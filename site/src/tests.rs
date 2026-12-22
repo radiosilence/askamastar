@@ -1,7 +1,6 @@
 //! The site as a browser finds it.
 
 #[path = "../../tests/client/mod.rs"]
-#[expect(dead_code, reason = "the crate's own tests use more of it")]
 mod client;
 
 use std::collections::BTreeSet;

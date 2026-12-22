@@ -96,11 +96,11 @@ impl Kit {
             let tickets = ids.into_iter().map(|id| TicketCard::live(id, kitchen));
             join_all(tickets).await
         };
-        let (around, tickets) = tokio::join!(Around::load(kitchen), tickets);
+        let (around, tickets) = Around::load(kitchen, tickets).await?;
         Ok(Self {
             // One that was served since the list was read is left out.
             tickets: tickets.into_iter().flatten().collect(),
-            around: around?,
+            around,
         })
     }
 
@@ -115,12 +115,15 @@ impl Kit {
 }
 
 impl Around {
-    async fn load(kitchen: &Kitchen) -> Result<Self> {
+    /// Beside the `rest` of the page, after which what was asked is all there to be read.
+    async fn load<T>(kitchen: &Kitchen, rest: impl Future<Output = T>) -> Result<(Self, T)> {
         let stations = Station::ALL.map(|station| StationLink::live(station, kitchen));
-        Ok(Self {
-            stations: try_join_all(stations).await?,
+        let (stations, rest) = tokio::join!(try_join_all(stations), rest);
+        let around = Self {
+            stations: stations?,
             queries: Queries::live((), kitchen).await?,
-        })
+        };
+        Ok((around, rest))
     }
 }
 
@@ -157,14 +160,15 @@ impl Page for Line {
     type View = LineView;
 
     async fn load(&self, kitchen: &Window) -> Result<LineView> {
-        let (around, dishes) = tokio::join!(Around::load(kitchen), kitchen.dishes_at(self.station));
+        let dishes = kitchen.dishes_at(self.station);
+        let (around, dishes) = Around::load(kitchen, dishes).await?;
         let dishes = dishes.into_iter();
         Ok(LineView {
             station: self.station,
             dishes: dishes
                 .map(|dish| (dish.table, DishRow { dish }.into_live(kitchen)))
                 .collect(),
-            around: around?,
+            around,
         })
     }
 

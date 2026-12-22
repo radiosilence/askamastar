@@ -50,7 +50,7 @@ fn main() {
         let mut list = format!("pub const {name}: &[(&str, &str)] = &[\n");
         for file in files {
             let name = file.strip_prefix("..").unwrap().display().to_string();
-            let path = file.canonicalize().unwrap();
+            let path = file.canonicalize().unwrap().display().to_string();
             writeln!(list, "    ({name:?}, include_str!({path:?})),").unwrap();
         }
         list + "];\n"
@@ -89,33 +89,11 @@ fn font(letters: &str) -> Vec<u8> {
     glyphs.add_glyph(&Glyph::Empty).unwrap();
     glyphs.add_glyph(&dot()).unwrap();
     let mut metrics = vec![LongMetric::new(ADVANCE, 0); 2];
-    let mut names = Vec::new();
+    let mut places = Vec::new();
     for (letter, dots) in &letters {
-        let mut drawn: Option<CompositeGlyph> = None;
-        for &(x, y) in dots {
-            let flags = ComponentFlags {
-                round_xy_to_grid: false,
-                ..ComponentFlags::default()
-            };
-            let anchor = Anchor::Offset { x, y };
-            let part = Component::new(GlyphId::new(1), anchor, Transform::default(), flags);
-            let around = Bbox {
-                x_min: x,
-                y_min: y,
-                x_max: x + DOT,
-                y_max: y + DOT,
-            };
-            match &mut drawn {
-                Some(drawn) => drawn.add_component(part, around),
-                None => drawn = Some(CompositeGlyph::new(part, around)),
-            }
-        }
+        glyphs.add_glyph(&placed(dots)).unwrap();
+        places.push((*letter, GlyphId::new(u32::try_from(metrics.len()).unwrap())));
         let left = dots.iter().map(|(x, _)| *x).min().unwrap_or(0);
-        match drawn {
-            Some(drawn) => glyphs.add_glyph(&drawn).unwrap(),
-            None => glyphs.add_glyph(&Glyph::Empty).unwrap(),
-        };
-        names.push((*letter, GlyphId::new(u32::try_from(metrics.len()).unwrap())));
         metrics.push(LongMetric::new(ADVANCE, left));
     }
     let (glyf, loca, format) = glyphs.build();
@@ -187,13 +165,37 @@ fn font(letters: &str) -> Vec<u8> {
     font.add_table(&maxp).unwrap();
     font.add_table(&os2).unwrap();
     font.add_table(&Hmtx::new(metrics, Vec::new())).unwrap();
-    font.add_table(&Cmap::from_mappings(names).unwrap())
+    font.add_table(&Cmap::from_mappings(places).unwrap())
         .unwrap();
     font.add_table(&loca).unwrap();
     font.add_table(&glyf).unwrap();
     font.add_table(&Name::new(named.to_vec())).unwrap();
     font.add_table(&Post::default()).unwrap();
     font.build()
+}
+
+/// The one dot, wherever a letter has one.
+fn placed(dots: &[(i16, i16)]) -> Glyph {
+    let mut drawn: Option<CompositeGlyph> = None;
+    for &(x, y) in dots {
+        let flags = ComponentFlags {
+            round_xy_to_grid: false,
+            ..ComponentFlags::default()
+        };
+        let anchor = Anchor::Offset { x, y };
+        let part = Component::new(GlyphId::new(1), anchor, Transform::default(), flags);
+        let around = Bbox {
+            x_min: x,
+            y_min: y,
+            x_max: x + DOT,
+            y_max: y + DOT,
+        };
+        match &mut drawn {
+            Some(drawn) => drawn.add_component(part, around),
+            None => drawn = Some(CompositeGlyph::new(part, around)),
+        }
+    }
+    drawn.map_or(Glyph::Empty, Glyph::Composite)
 }
 
 /// The letters that a line names, each with where its dots are.

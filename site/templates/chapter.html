@@ -1,6 +1,6 @@
 {% extends "layout.html" %}
 {% block title %}{% if doc.name.is_empty() %}askamastar{% else %}{{ doc.title }} · askamastar{% endif %}{% endblock %}
-{% block says %}<meta name="description" content="{{ doc.says }}">{% endblock %}
+{% block says %}{% if !doc.says.is_empty() %}<meta name="description" content="{{ doc.says }}">{% endif %}{% endblock %}
 {% block main %}
 <div class="{% if doc.name.is_empty() %}story{% else %}chapter{% endif %}">
   <h1>{{ doc.title }}</h1>
