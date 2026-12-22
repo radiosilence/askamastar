@@ -124,9 +124,9 @@ was read into it, or a message a script raised, goes in an element that is kept:
 <div{{ askamastar::keep("sheets") }}><dialog id="add">…</dialog></div>
 ```
 
-`sheets` becomes its `id`. It is left alone until the address changes, other than by a search being typed on the same path.
-It is not compared, so the time goes in one too, and what is drawn from the address does not. A patch to something inside
-it still applies.
+`sheets` becomes its `id`. It is left alone until the address changes, other than by a search being typed, a `stay` or a
+`more` on the same path. It is not compared, so the time goes in one too, and what is drawn from the address does not. A
+patch to something inside it still applies.
 
 After an action that sets a cookie, such as signing in or out, the browser loads the page the answer leads to, from its
 top. Nothing typed, opened or kept on the page it was sent from is left. A session layer around the router sets its

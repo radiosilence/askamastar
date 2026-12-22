@@ -21,10 +21,11 @@ const KEEP: &str = " data-keep=\"\" data-ignore-morph=\"\"";
 /// these is as the server drew it when the page is opened, and after that is changed only by what is patched into it by
 /// name. Another page has its own, and so has the same page once it is loaded [`afresh`](crate::afresh()), as after signing out.
 ///
-/// A page is its address, the search included, so following a link to `?page=2` leaves it for another. A search that is
-/// being typed is the exception: what is kept stays for as long as the path is the same. So nothing in it should be drawn
-/// from the address, such as a link that exports what was searched for. An element that moves from one list to another is
-/// put there as the server drew it.
+/// A page is its address, the search included, so following a link to `?page=2` leaves it for another. The exceptions are
+/// a search that is being typed, and a link written with [`stay`](crate::Address::stay) or
+/// [`more`](crate::Address::more): what is kept stays for as long as the path is the same. So nothing in it should be
+/// drawn from the address, such as a link that exports what was searched for. An element that moves from one list to
+/// another is put there as the server drew it.
 ///
 /// It is not compared, so what is different each time it is drawn, such as the time, belongs in one too. The same goes
 /// for the attributes written after these. For that its end tag has to be written, not left to be implied as a `<li>`'s
