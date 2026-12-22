@@ -307,6 +307,19 @@ async fn what_was_typed_on_a_row_is_not_sent_for_another() {
 
 #[tokio::test]
 #[ignore = "needs Chrome"]
+async fn what_is_ticked_stays_so_as_a_row_opens() {
+    let (_server, mut page) = at("/feed?shown=60&is_live=true").await;
+    page.press("#pick").await;
+    page.press("#month").await;
+    page.until("document.querySelectorAll('#picks button').length == 2")
+        .await;
+    page.settles("document.querySelector('#pick').checked")
+        .await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
 async fn a_list_that_leads_elsewhere_waits_to_be_pressed() {
     let (_server, mut page) = at("/feed?leaves_at=10").await;
     page.settles(&format!(
