@@ -1,0 +1,1 @@
+- **The browser tests wait a minute for Chrome to start.** The first ones on a CI runner could give up on it, which held up a release.
