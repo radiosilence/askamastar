@@ -3,8 +3,8 @@
     {% for ticket in kit.tickets %}{{ ticket }}{% else %}<p>Nothing is on order.</p>{% endfor %}
   </div>
   <div class="does" id="does">
-    {% if kit.has_room() %}<form{{ crate::pass::Order::at().form() }}><button>Take another order</button></form>{% else %}<p>There is no room on the rail.</p>{% endif %}
-    <form{{ crate::pass::Begin::at().form() }}><button>Start the evening again</button></form>
+    {% if kit.has_room() %}<form{{ crate::pass::Order::at().form() }}><button>Another order</button></form>{% else %}<p>There is no room on the rail.</p>{% endif %}
+    <form{{ crate::pass::Begin::at().form() }}><button>New evening</button></form>
   </div>
   {% let around = &kit.around %}
   {% include "around.html" %}
