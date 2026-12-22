@@ -1,1 +1,0 @@
-- **`afresh` has the browser load the page an action leads to.** An answer that sets a cookie does so by itself, where the page used to be read in place, so nothing one person typed or opened is left for the next. An application whose session layer sets the cookie says it with `afresh(Redirect::to("/"))`.

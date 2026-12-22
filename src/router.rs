@@ -104,6 +104,10 @@ struct Afresh;
 ///
 /// An answer that sets a cookie is one already. This is for an application whose sessions are a layer around its router,
 /// which sets the cookie after the action has answered.
+///
+/// It says something only of a redirect with a 301, a 302 or a 303, as `Redirect::to` answers, from a handler added with
+/// [`handle`](RouterExt::handle). Any other answer is as it was. Pages the person was on before are the browser's, which
+/// may show one as it was left: a page with something private on it sends `Cache-Control: no-store`.
 pub fn afresh(answer: impl IntoResponse) -> Response {
     let mut answer = answer.into_response();
     answer.extensions_mut().insert(Afresh);

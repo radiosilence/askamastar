@@ -1,0 +1,1 @@
+- **`afresh` has the browser load the page an action leads to.** It is for signing somebody in or out where a session layer sets the cookie, which askamastar cannot see: `afresh(Redirect::to("/"))`. Nothing typed, opened or kept on the page the action was sent from is left.
