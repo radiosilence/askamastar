@@ -551,7 +551,7 @@ async fn why_a_page_could_not_be_drawn_is_for_the_application() {
         type Cx = ();
         type View = Broken;
         async fn load(&self, (): &()) -> axum::response::Result<Broken> {
-            std::future::ready(Ok(Broken)).await
+            Ok(Broken)
         }
     }
     let app: Router = Router::new().page::<Whatever>();

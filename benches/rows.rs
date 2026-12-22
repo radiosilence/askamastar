@@ -101,7 +101,7 @@ impl Page for Rows {
     type View = RowsView;
 
     async fn load(&self, app: &State<App>) -> axum::response::Result<RowsView> {
-        std::future::ready(Ok(RowsView { rows: app.all() })).await
+        Ok(RowsView { rows: app.all() })
     }
 
     fn changes(&self, app: &State<App>) -> Option<Changes> {
@@ -125,7 +125,7 @@ impl Page for Parts {
     async fn load(&self, app: &State<App>) -> axum::response::Result<PartsView> {
         let rows = app.all().into_iter();
         let rows = rows.map(|row| OneRow { row }.into_live(app)).collect();
-        std::future::ready(Ok(PartsView { rows })).await
+        Ok(PartsView { rows })
     }
 
     fn changes(&self, app: &State<App>) -> Option<Changes> {
@@ -148,7 +148,7 @@ impl Part for OneRow {
 
     async fn load(id: u32, app: &App) -> axum::response::Result<Self> {
         let row = app.one(id).ok_or(StatusCode::NOT_FOUND)?;
-        std::future::ready(Ok(Self { row })).await
+        Ok(Self { row })
     }
 
     fn changes(id: u32, app: &App) -> Changes {

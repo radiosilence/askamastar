@@ -63,3 +63,5 @@ unsafe_code = "forbid"
 
 [workspace.lints.clippy]
 pedantic = { level = "warn", priority = -1 }
+# A page or a part that has nothing to wait for still loads.
+unused_async_trait_impl = "allow"

@@ -1,9 +1,6 @@
 //! An application with something on it for each thing a browser could get wrong.
 
-#![expect(
-    clippy::unused_async_trait_impl,
-    reason = "most of these pages have nothing to wait for"
-)]
+#![expect(reason = "most of these pages have nothing to wait for")]
 
 use std::convert::Infallible;
 use std::net::SocketAddr;

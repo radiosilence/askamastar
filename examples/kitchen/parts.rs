@@ -149,7 +149,7 @@ impl Part for Waited {
     }
 
     fn changes(_: (u32, Instant), _: &Kitchen) -> Changes {
-        every(Duration::from_secs(60))
+        every(Duration::from_secs(20))
     }
 }
 
