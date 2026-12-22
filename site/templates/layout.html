@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>{% block title %}{% endblock %}</title>
+  {% block says %}{% endblock %}
+  <link rel="icon" href="{{ url("icon.svg") }}">
+  <link rel="preload" href="{{ url("dots.ttf") }}" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="{{ url("style.css") }}">
+  {{ askamastar::head() }}
+</head>
+<body{{ askamastar::body() }}>
+  <a class="skip" href="#main">Skip to the page</a>
+  <header>
+    <nav aria-label="Pages">
+      <a{{ Story::at().link() }}>askamastar</a>
+      {% for doc in Layout::chapters() %}
+      <a{{ Chapter::at(doc.name).link() }}>{{ doc.title }}</a>
+      {% endfor %}
+      <a{{ Pass::at().link() }}>Kitchen</a>
+      <a href="{{ docs::API }}">API</a>
+      <a href="https://github.com/radiosilence/askamastar">GitHub</a>
+    </nav>
+    {% block search %}
+    <form class="search" role="search"{{ Search::at().form() }}>
+      <input type="search" name="{{ Search::Q }}" aria-label="Search" placeholder="Search" enterkeyhint="search">
+    </form>
+    {% endblock %}
+  </header>
+  <main id="main" tabindex="-1">{% block main %}{% endblock %}</main>
+</body>
+</html>

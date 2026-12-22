@@ -1,0 +1,8 @@
+<div class="stations">{% for station in around.stations %}{{ station }}{% endfor %}</div>
+<div class="printout">
+  {{ around.queries }}
+  <section>
+    <h2>What this window was sent</h2>
+    <ol{{ askamastar::keep("sent") }} data-on:datastar-fetch="evt.detail.type == 'datastar-patch-elements' && (({elements = '', selector = '', mode}) => (el.sheet = document.createElement('template'), el.sheet.innerHTML = elements, (elements.startsWith('<!') ? ['the page'] : mode == 'remove' ? ['no ' + selector.split('&quot;')[1]] : Array.from(el.sheet.content.children).map(sent => sent.id)).filter(id => id != 'queries').forEach(id => (el.prepend(Object.assign(document.createElement('li'), {textContent: id})), el.children[12]?.remove(), requestAnimationFrame(() => [el.firstChild, document.getElementById(id)].forEach(sent => sent?.animate([{color: '#e8001c'}, {color: '#e8001c', offset: .8}, {}], 2500)))))))(evt.detail.argsRaw)"></ol>
+  </section>
+</div>

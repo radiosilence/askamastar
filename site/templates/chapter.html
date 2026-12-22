@@ -1,0 +1,24 @@
+{% extends "layout.html" %}
+{% block title %}{% if doc.name.is_empty() %}askamastar{% else %}{{ doc.title }} · askamastar{% endif %}{% endblock %}
+{% block says %}<meta name="description" content="{{ doc.says }}">{% endblock %}
+{% block main %}
+<div class="{% if doc.name.is_empty() %}story{% else %}chapter{% endif %}">
+  <h1>{{ doc.title }}</h1>
+  {% if !doc.name.is_empty() %}
+  <nav class="contents" aria-label="On this page">
+    <ol>
+      {% for (id, title) in doc.contents() %}
+      <li><a href="#{{ id }}">{{ title }}</a></li>
+      {% endfor %}
+    </ol>
+  </nav>
+  {% endif %}
+  <article>{{ doc.body|safe }}</article>
+  {% if let Some(kit) = kit %}
+  <details class="aside" id="kitchen">
+    <summary>The kitchen</summary>
+    {% include "kit.html" %}
+  </details>
+  {% endif %}
+</div>
+{% endblock %}

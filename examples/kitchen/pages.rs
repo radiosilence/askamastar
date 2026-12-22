@@ -7,7 +7,7 @@ use futures_util::future::{join_all, try_join_all};
 
 use super::kitchen::{Kitchen, Station, Topic};
 use super::parts::{DishRow, Queries, StationLink, TicketCard};
-use super::{Line, Order, Pass};
+use super::{Begin, Line, Order, Pass};
 
 pub struct Layout {
     stations: Vec<Live<StationLink>>,

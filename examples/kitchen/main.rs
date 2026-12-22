@@ -29,6 +29,10 @@ struct Line {
     station: Station,
 }
 
+/// The evening begins again.
+#[post("/evening")]
+struct Begin {}
+
 /// A table orders.
 #[post("/tickets")]
 struct Order {}
@@ -47,6 +51,11 @@ struct Step {
 #[post("/dishes/{id}/cancel")]
 struct Cancel {
     id: u32,
+}
+
+async fn begin(State(kitchen): State<Kitchen>, back: Back, _: Begin) -> Redirect {
+    kitchen.begin();
+    back.or(&Pass::at())
 }
 
 async fn order(State(kitchen): State<Kitchen>, back: Back, _: Order) -> Redirect {
@@ -74,6 +83,7 @@ pub(crate) fn app(kitchen: Kitchen) -> Router {
     Router::new()
         .page::<Pass>()
         .page::<Line>()
+        .handle(begin)
         .handle(order)
         .handle(serve)
         .handle(step)
@@ -86,9 +96,7 @@ pub(crate) fn app(kitchen: Kitchen) -> Router {
 #[tokio::main]
 async fn main() -> std::io::Result<()> {
     let kitchen = Kitchen::default();
-    for _ in 0..6 {
-        kitchen.order();
-    }
+    kitchen.begin();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:3000").await?;
     axum::serve(listener, app(kitchen)).await
 }

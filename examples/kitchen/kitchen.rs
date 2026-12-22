@@ -1,6 +1,7 @@
 //! What has been ordered and how far it is. The kitchen is pretend, and so is the database it is kept in, which takes its
 //! time over each query, prints it and remembers it.
 
+use std::collections::VecDeque;
 use std::fmt::{self, Display};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
@@ -11,6 +12,12 @@ use tokio::time::{Instant, sleep};
 
 /// How long the database takes over a query.
 pub const QUERY: Duration = Duration::from_millis(20);
+
+/// How many tickets there is room for on the rail.
+pub const RAIL: usize = 10;
+
+/// How many of the last queries are remembered.
+const REMEMBERED: usize = 1000;
 
 #[derive(Clone, Default)]
 pub struct Kitchen {
@@ -42,7 +49,9 @@ struct Data {
     /// How many there have been.
     orders: usize,
     last: u32,
-    queries: Vec<String>,
+    /// The last of what was asked, and how much was in all.
+    queries: VecDeque<String>,
+    asked: usize,
 }
 
 #[derive(Clone)]
@@ -193,16 +202,23 @@ impl Kitchen {
         sleep(QUERY).await;
         let answer = {
             let mut data = self.data();
-            data.queries.push(query.to_string());
+            data.queries.truncate(REMEMBERED - 1);
+            data.queries.push_front(query.to_string());
+            data.asked += 1;
             read(&data)
         };
         self.topics.changed([Topic::Queries]);
         answer
     }
 
-    /// Everything that was asked, but for this.
-    pub fn queries(&self) -> Vec<String> {
-        self.data().queries.clone()
+    /// How much has been asked, but for this.
+    pub fn asked(&self) -> usize {
+        self.data().asked
+    }
+
+    /// The last `count` things that were, the latest first.
+    pub fn queries(&self, count: usize) -> Vec<String> {
+        self.data().queries.iter().take(count).cloned().collect()
     }
 
     fn data(&self) -> MutexGuard<'_, Data> {
@@ -212,12 +228,36 @@ impl Kitchen {
 
 /// What is done. Each says what it changed, once that is there to be read.
 impl Kitchen {
-    /// A table orders, whatever is next in [`ORDERS`].
-    pub fn order(&self) -> u32 {
-        let (id, stations) = self.data().order();
+    /// The evening begins, or begins again, with the first orders on the rail.
+    pub fn begin(&self) {
+        let last = {
+            let mut data = self.data();
+            let last = data.last;
+            data.tickets.clear();
+            data.dishes.clear();
+            (data.orders, data.last) = (0, 0);
+            for _ in 0..6 {
+                data.order();
+            }
+            last.max(data.last)
+        };
+        let all = |id| [Topic::Ticket(id), Topic::Tally(id), Topic::Dish(id)];
+        let stations = Station::ALL.map(Topic::Station);
+        let changed = (1..=last).flat_map(all).chain(stations);
+        self.topics.changed(changed.chain([Topic::Tickets]));
+    }
+
+    /// A table orders, whatever is next in [`ORDERS`], if there is room on the rail.
+    pub fn order(&self) {
+        let stations = {
+            let mut data = self.data();
+            if data.tickets.len() == RAIL {
+                return;
+            }
+            data.order()
+        };
         let stations = stations.into_iter().map(Topic::Station);
         self.topics.changed(stations.chain([Topic::Tickets]));
-        id
     }
 
     /// A dish goes on to another stage. Two people may press the same button, so it never goes back.
@@ -278,8 +318,8 @@ impl Data {
         self.dishes.iter().filter(at)
     }
 
-    /// The ticket, and the stations that have something of it to cook.
-    fn order(&mut self) -> (u32, Vec<Station>) {
+    /// The stations that have something to cook of the next order.
+    fn order(&mut self) -> Vec<Station> {
         let (table, dishes) = ORDERS[self.orders % ORDERS.len()];
         self.orders += 1;
         let ticket = self.next();
@@ -301,7 +341,7 @@ impl Data {
                 stage: Stage::Waiting,
             });
         }
-        (ticket, stations)
+        stations
     }
 
     fn next(&mut self) -> u32 {

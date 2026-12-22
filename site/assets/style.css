@@ -1,0 +1,182 @@
+/* Black, white and one red, which is what has just changed and nothing else. Paper hangs from a steel rail, as it does in
+   the figures, and is lettered with the same dots. */
+
+@font-face {
+  font-family: Dots;
+  src: url(dots.ttf) format("truetype");
+  font-display: block;
+}
+
+:root {
+  color-scheme: light dark;
+  --ground: light-dark(#fff, #000);
+  --ink: light-dark(#000, #fff);
+  --quiet: light-dark(#595959, #a6a6a6);
+  --rule: light-dark(#c8c8c8, #404040);
+  --code: light-dark(#f1f1f1, #161616);
+  --dots: Dots, ui-monospace, monospace;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --rail: linear-gradient(#fff 0 9px, #000 9px 11px, #fff 11px 16px, #000 16px 18px, #fff 18px 20px, #000 20px 22px, #fff 22px 23px, #000 23px);
+  --torn: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 0 / 9px 100%;
+  font: 1.0625rem / 1.6 "Helvetica Neue", Helvetica, Arial, sans-serif;
+  background: var(--ground);
+  color: var(--ink);
+  scroll-padding-top: 1.5rem;
+  -webkit-text-size-adjust: 100%;
+}
+
+*, ::before, ::after { box-sizing: border-box }
+body { margin: 0 }
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: .2em }
+a:hover { text-decoration-thickness: 2px }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 2px }
+main:focus { outline: none }
+h1, h2, h3, h4 { font-family: var(--dots); font-weight: 400; line-height: 1.2; text-wrap: balance }
+h1 { font-size: 2.5rem; margin: 0 }
+
+.skip { position: absolute; left: 1rem; top: -4rem; z-index: 3; background: #fff; color: #000; padding: .5rem 1rem }
+.skip:focus { top: 1rem }
+
+/* The rail across the top, and the pages on it. */
+
+header { display: flex; background: var(--rail) #000; color: #fff }
+header nav { flex: 1; min-width: 0; display: flex; gap: 6px; padding: 24px 1rem 0; height: 76px; overflow-x: auto; scrollbar-width: none }
+header nav a { flex: none; height: 36px; padding: 7px 12px; background: #fff; color: #000; font: 1.125rem / 1 var(--dots); text-decoration: none; mask: var(--torn) }
+header nav a:hover, header nav a[aria-current] { height: 48px; padding-top: 19px }
+header nav a:focus-visible, .stations a:focus-visible { outline-offset: -4px }
+.search { flex: none; padding: 30px 1rem 0 .5rem }
+input { font: inherit; color: inherit; width: 100%; padding: .4rem .7rem; border: 2px solid currentColor; border-radius: 0; background: var(--ground); appearance: none }
+.search input { width: 11rem; height: 34px; background: #000; color: #fff; border-color: #fff }
+.search input::placeholder { color: #a6a6a6; opacity: 1 }
+@media (width < 60rem) {
+  header { display: block; padding-bottom: .75rem }
+  .search { padding: 0 1rem }
+  .search input { width: 100% }
+}
+
+/* What is read. */
+
+article p, article ul, article ol { margin: 0 0 1.15rem }
+article ul, article ol { padding-left: 1.25rem }
+article li { margin-bottom: .35rem }
+article h2 { font-size: 1.75rem; margin: 3.5rem 0 1.25rem }
+article h3 { font-size: 1.375rem; margin: 2.5rem 0 1rem }
+article h4 { font-size: 1.125rem; margin: 2rem 0 .75rem }
+article hr { border: 0; border-top: 2.5px dotted; margin: 5rem auto 0 }
+article img { display: block; width: 100%; height: auto; margin: 0 0 1.75rem }
+.anchor { text-decoration: none; color: var(--quiet); padding-inline: .5ch; opacity: 0 }
+.anchor::before { content: "#" }
+:is(h2, h3, h4):hover .anchor, .anchor:focus { opacity: 1 }
+
+code, pre { font-family: var(--mono) }
+code { font-size: .9em; overflow-wrap: anywhere }
+.code { margin: 0 0 1.5rem }
+pre { margin: 0; padding: .9rem 1.1rem; background: var(--code); font-size: .875rem; line-height: 1.55; overflow-x: auto }
+pre code { font-size: inherit; overflow-wrap: normal }
+.whence { margin: .3rem 0 0; font: .8125rem / 1.4 var(--mono); text-align: right }
+.whence a { color: var(--quiet); text-decoration: none }
+.whence a:hover { text-decoration: underline }
+.c-comment { color: var(--quiet) }
+.c-keyword:not(.c-operator), .c-storage, .c-tag.c-entity { font-weight: 700 }
+
+.table { overflow-x: auto; margin: 0 0 1.75rem }
+table { border-collapse: collapse; font-size: .9375rem; line-height: 1.45; font-variant-numeric: tabular-nums }
+th, td { padding: .5rem 1.5rem .5rem 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--rule) }
+th { border-bottom: 2.5px dotted var(--ink) }
+[align=right] { text-align: right }
+
+.story h1 { position: absolute; clip-path: inset(50%) }
+.story article { font-size: 1.1875rem; padding: 0 1.25rem 6rem }
+.story article > * { max-width: 40rem; margin-inline: auto }
+.story article > img { max-width: 52.5rem }
+.story article > img:first-child { max-width: none; width: 100vw; margin: 0 -1.25rem 2.5rem; max-height: 26rem; background: #000 }
+.story h2 { font-size: 2.5rem; margin-top: 4.5rem }
+
+.chapter { padding: 2.5rem 1.25rem 6rem; max-width: 48rem; margin: 0 auto }
+.contents { margin: 1.5rem 0 2.5rem; font-size: .9375rem; line-height: 1.4 }
+.contents ol { list-style: none; margin: 0; padding: 0; columns: 14rem }
+.contents a { display: block; padding: .25rem 0; text-decoration: none }
+.contents a:hover { text-decoration: underline }
+
+@media (width >= 64rem) {
+  .chapter {
+    max-width: none; display: grid; justify-content: center; align-items: start; gap: 0 3rem;
+    grid-template: "contents head" auto "contents text" 1fr / 12rem minmax(0, 46rem);
+  }
+  .chapter h1 { grid-area: head; margin-bottom: 2.5rem }
+  .chapter article { grid-area: text }
+  .contents { grid-area: contents; position: sticky; top: 1.5rem; margin: 0; max-height: calc(100dvh - 3rem); overflow-y: auto }
+  .contents ol { columns: auto }
+}
+
+/* The kitchen beside the page, or in a drawer under it where there is no room. */
+
+.aside { background: #000; color: #fff }
+.aside summary { font: 1.25rem / 1 var(--dots); padding: 1rem 1.25rem; cursor: pointer; border-top: 2px solid #fff }
+@media (width < 80rem) {
+  .aside { position: fixed; inset: auto 0 0; z-index: 2; max-height: 75dvh; overflow-y: auto; overscroll-behavior: contain }
+}
+@media (width >= 80rem) {
+  .chapter:has(.aside) { grid-template: "contents head aside" auto "contents text aside" 1fr / 11rem minmax(0, 42rem) 24rem; gap: 0 2.5rem }
+  .aside { grid-area: aside; position: sticky; top: 1.5rem; max-height: calc(100dvh - 3rem); overflow-y: auto }
+  @supports selector(::details-content) {
+    .aside summary { display: none }
+    .aside::details-content { content-visibility: visible; display: block }
+  }
+}
+
+.kit { background: #000; color: #fff; padding: 0 0 1rem; font: 1.25rem / 1.1 var(--dots) }
+.kit h2 { font-size: inherit; margin: 0 }
+.kit p, .kit ul, .kit ol { margin: 0; padding: 0; list-style: none }
+.rail { display: flex; align-items: flex-start; gap: 10px; padding: 24px 12px 14px; min-height: 12rem; background: var(--rail) no-repeat; overflow-x: auto; scrollbar-color: #fff #000; scrollbar-width: thin }
+.rail:focus-visible { outline-offset: -3px }
+.rail > p { padding: 1rem 0 }
+.rail > article { flex: none; width: 13.5rem; padding: 14px 14px 22px; background: #fff; color: #000; mask: var(--torn); rotate: -.6deg; transform-origin: top }
+.rail > article:nth-child(even) { rotate: .5deg }
+.rail article h2 { display: flex; justify-content: space-between; padding-bottom: 10px; border-bottom: 2.5px dotted; text-transform: uppercase }
+.rail li { padding: 10px 0 0 }
+.rail li > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 58px }
+.rail li p { flex: 1 0 100% }
+.cooking, .ready { align-content: flex-start }
+.cooking > p::after { content: "\A cooking"; white-space: pre; text-transform: uppercase }
+.ready > p::after { content: "\A ready"; white-space: pre; text-transform: uppercase }
+.rail footer { display: flex; justify-content: space-between; align-items: center; min-height: 40px; margin-top: 10px; padding-top: 8px; border-top: 2.5px dotted; font-size: 1.125rem }
+
+.kit button { font: 1.125rem / 1 var(--dots); color: inherit; background: none; border: 2px solid; border-radius: 0; padding: 5px 8px 6px; min-height: 28px; cursor: pointer }
+.kit button:hover { background: #000; color: #fff; border-color: #000 }
+.does { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px 16px }
+.does button:hover { background: #fff; color: #000; border-color: #fff }
+.kit form[aria-busy=true] button { opacity: .5; transition: opacity 0s .15s }
+.kit form[data-failed]::after { content: "Try again." }
+
+.stations { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 24px 12px 16px; background: var(--rail) no-repeat }
+.stations a { display: flex; flex-direction: column; gap: 4px; padding: 8px 8px 16px; background: #fff; color: #000; font-size: 1.125rem; text-decoration: none; mask: var(--torn) }
+.stations a[aria-current] { padding-top: 20px }
+
+.printout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1.25rem; margin: 0 12px; padding: 14px 12px 14px 32px; color: #000; font-size: 1.125rem; background: radial-gradient(circle at 12px 10px, #000 4px, #0000 4.5px) 0 0 / 24px 20px repeat-y, #fff }
+.printout h2 { padding-bottom: 8px; margin-bottom: 8px; border-bottom: 2.5px dotted }
+.printout ol { min-height: calc(8 * 1.1em); line-height: 1.2 }
+.printout li:nth-child(n + 9) { display: none }
+
+.whole { max-width: 80rem; margin: 0 auto; padding: 2.5rem 1.25rem 6rem }
+.whole > p { max-width: 40rem; margin: 1rem 0 2rem }
+.whole .rail { flex-wrap: wrap; row-gap: 20px }
+.line { flex: 1; max-width: 32rem; background: #fff; color: #000; mask: var(--torn); padding: 6px 14px 22px !important }
+.line li { display: flex; gap: 1rem; padding: 12px 0 0 }
+.line b { flex: 0 0 8ch; font-weight: 400 }
+.line > li > div { flex: 1 }
+
+.found { max-width: 48rem; margin: 0 auto; padding: 2.5rem 1.25rem 6rem }
+.found form { margin: 1.5rem 0 2rem }
+.found input { font-size: 1.25rem }
+.found ol { list-style: none; margin: 0; padding: 0 }
+.found li { padding: 1.25rem 0; border-top: 1px solid var(--rule) }
+.found li a { font: 1.375rem / 1.2 var(--dots); text-decoration: none }
+.found li a:hover { text-decoration: underline }
+.found li span { color: var(--quiet); margin-left: .75rem }
+.found li p { margin: .5rem 0 0; overflow-wrap: anywhere }
+mark { background: none; color: inherit; font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px }
+
+@media (prefers-reduced-motion: no-preference) {
+  header nav a { transition: height .12s steps(3), padding .12s steps(3) }
+}
