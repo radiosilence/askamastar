@@ -91,11 +91,8 @@ impl<P: Page> Open<P> {
     /// Loads what has changed, and says what the page is sent for it. `None` if it is over, since the page cannot be
     /// loaded.
     async fn again(&mut self) -> Option<Vec<PatchElements>> {
-        let shown = {
-            let follows = lock(&self.follows);
-            let (due, told) = (follows.take(), Arc::clone(follows.told()));
-            Arc::new(Shown::new(Arc::clone(&self.drawn), self.began, due, told))
-        };
+        let told = lock(&self.follows).take();
+        let shown = Arc::new(Shown::new(Arc::clone(&self.drawn), self.began, told));
         let mut here = Here::new(Arc::clone(&self.address), Drawing::Loading);
         here.shown = Some(Arc::clone(&shown));
         let parts = if shown.is_changed() {
@@ -257,9 +254,7 @@ mod tests {
         Open,
     }
 
-    const STYLES: [Style; 12] = [
-        Style::Plain,
-        Style::Plain,
+    const STYLES: [Style; 10] = [
         Style::Plain,
         Style::Plain,
         Style::Bare,
@@ -284,6 +279,8 @@ mod tests {
     #[derive(Clone)]
     struct App {
         items: Arc<Mutex<Vec<Option<Item>>>>,
+        /// Those that had something in them that is gone, and have not been told.
+        untold: Arc<Mutex<Vec<usize>>>,
         topics: Topics<usize>,
         any: Sender<()>,
         numbers: Arc<Mutex<Numbers>>,
@@ -331,31 +328,41 @@ mod tests {
         /// Changes something, and tells of it.
         fn change(&self) {
             let mut items = self.items.lock().unwrap();
-            let (id, what) = (self.below(items.len()), self.below(8));
+            let (id, what) = (self.below(items.len()), self.below(12));
             let last = items.len();
+            let mut changed = vec![id];
             if what == 0 && id > 0 {
-                // What it was in shows that it is gone, and is not told.
+                // It cannot be loaded, and what it was in is told of that only once there is another by its name.
                 items[id] = None;
-                for item in items.iter_mut().flatten() {
-                    item.inside.retain(|inside| *inside != id);
+                let mut untold = self.untold.lock().unwrap();
+                for (around, item) in items.iter_mut().enumerate() {
+                    if let Some(item) = item
+                        && item.inside.contains(&id)
+                    {
+                        item.inside.retain(|inside| *inside != id);
+                        untold.push(around);
+                    }
                 }
             } else if let Some(item) = &mut items[id] {
                 match what {
-                    1 if id > 0 => item.style = STYLES[self.below(STYLES.len())],
-                    2 | 3 if id + 1 < last => {
+                    1..=3 if id > 0 => item.style = STYLES[self.below(STYLES.len())],
+                    4..=6 if id + 1 < last && item.inside.len() < 3 => {
                         let new = id + 1 + self.below(last - id - 1);
                         let at = self.below(item.inside.len() + 1);
                         item.inside.insert(at, new);
-                        items[new].get_or_insert_with(|| Item {
-                            text: 7,
-                            style: Style::Plain,
-                            inside: Vec::new(),
+                        items[new].get_or_insert_with(|| {
+                            changed.append(&mut self.untold.lock().unwrap());
+                            Item {
+                                text: 7,
+                                style: STYLES[self.below(STYLES.len())],
+                                inside: Vec::new(),
+                            }
                         });
                     }
-                    4 if !item.inside.is_empty() => {
+                    7 if !item.inside.is_empty() => {
                         item.inside.remove(self.below(item.inside.len()));
                     }
-                    5 if !item.inside.is_empty() => {
+                    8 if !item.inside.is_empty() => {
                         let by = self.below(item.inside.len());
                         item.inside.rotate_left(by);
                     }
@@ -363,7 +370,7 @@ mod tests {
                 }
             }
             drop(items);
-            self.topics.changed([id]);
+            self.topics.changed(changed);
             self.any.send_replace(());
         }
     }
@@ -378,9 +385,9 @@ mod tests {
 
         fn changes(&self, app: &App) -> Option<Changes> {
             let own = app.topics.follow([self.0]);
-            Some(match self.0 % 5 {
-                3 => watch(app.any.subscribe()),
-                4 => own.or(watch(app.any.subscribe())),
+            Some(match self.0 {
+                3 | 8 => watch(app.any.subscribe()),
+                5 => own.or(watch(app.any.subscribe())),
                 _ => own,
             })
         }
@@ -396,7 +403,8 @@ mod tests {
         fn write(&self, page: &mut dyn fmt::Write, values: &dyn Values) -> askama::Result<()> {
             let (id, text) = (self.id, self.item.text);
             let (start, end) = match self.item.style {
-                Style::Plain | Style::Filtered => (format!("<div id=\"b{id}\">{text}"), "</div>"),
+                Style::Plain => (format!("<div id=\"b{id}\">{text}"), "</div>"),
+                Style::Filtered => (format!("<ul id=\"b{id}\">{text}"), "</ul>"),
                 Style::Bare => (format!("<div>{text}"), "</div>"),
                 Style::Two => (
                     format!("<i id=\"b{id}\">{text}</i><b id=\"c{id}\">"),
@@ -490,7 +498,8 @@ mod tests {
     /// Whatever changes, and whenever, a page that is open ends as it would be if it were opened then.
     async fn ends_as_it_is(seed: u64, is_slow: bool, steps: usize) {
         let app = App {
-            items: Arc::new(Mutex::new(vec![None; 14])),
+            items: Arc::new(Mutex::new(vec![None; 9])),
+            untold: Arc::default(),
             topics: Topics::default(),
             any: Sender::new(()),
             numbers: Arc::new(Mutex::new(Numbers(seed))),
@@ -508,12 +517,12 @@ mod tests {
         let mut changes = 0;
         for step in 0..steps {
             let mut said = compared(&html).0.replace("foot ", "") + "\n";
-            let (changing, count) = (app.clone(), 1 + app.below(4));
+            let (changing, count) = (app.clone(), 1 + app.below(6));
             changes += count;
             let changing = tokio::spawn(async move {
                 for _ in 0..count {
                     changing.change();
-                    tokio::time::sleep(Duration::from_millis(changing.below(90) as u64)).await;
+                    tokio::time::sleep(Duration::from_millis(changing.below(70) as u64)).await;
                 }
             });
             let mut is_quiet = false;

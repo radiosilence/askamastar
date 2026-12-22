@@ -1,18 +1,21 @@
 //! What a change to one row of ten thousand costs, beside the same page wired to Datastar by hand.
 //!
 //! `cargo bench --bench rows`. By hand it is drawn two ways: the whole list again, and the one row, by code that has
-//! been told which it is. Everything is asked in process on one thread, as in `plain.rs`.
+//! been told which it is. By askamastar as well: as one view, and with each row a part. Everything is asked in process
+//! on one thread, as in `plain.rs`.
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use askama::Template;
 use askama_datastar::{Html, Pace, PatchElements, paced, stream};
-use askamastar::{Address as _, Changes, Page, RouterExt, get, post, view, watch};
+use askamastar::{
+    Address as _, Changes, Live, Page, Part, RouterExt, Topics, get, post, view, watch,
+};
 use axum::Router;
 use axum::body::Body;
 use axum::extract::State;
-use axum::http::Request;
+use axum::http::{Request, StatusCode};
 use axum::response::Response;
 use axum::routing::get as at;
 use futures_util::StreamExt as _;
@@ -33,6 +36,13 @@ struct Item {
 struct App {
     rows: Arc<Mutex<Vec<Item>>>,
     changed: Sender<()>,
+    topics: Topics<Topic>,
+}
+
+#[derive(PartialEq, Eq, Hash)]
+enum Topic {
+    List,
+    Row(u32),
 }
 
 impl App {
@@ -45,12 +55,14 @@ impl App {
         Self {
             rows: Arc::new(Mutex::new((1..=ROWS).map(row).collect())),
             changed: Sender::new(()),
+            topics: Topics::default(),
         }
     }
 
-    fn edit(&self, edit: impl FnOnce(&mut Vec<Item>)) {
-        edit(&mut self.rows.lock().expect("nobody panicked"));
+    fn edit(&self, edit: impl FnOnce(&mut Vec<Item>) -> Topic) {
+        let changed = edit(&mut self.rows.lock().expect("nobody panicked"));
         self.changed.send_replace(());
+        self.topics.changed([changed]);
     }
 
     fn all(&self) -> Vec<Item> {
@@ -88,6 +100,56 @@ impl Page for Rows {
 
     fn changes(&self, app: &State<App>) -> Option<Changes> {
         Some(watch(app.changed.subscribe()))
+    }
+}
+
+/// The same page, with each row a part of it.
+#[get("/parts")]
+struct Parts;
+
+#[view("bench/parts.html")]
+struct PartsView {
+    rows: Vec<Live<OneRow>>,
+}
+
+impl Page for Parts {
+    type Cx = State<App>;
+    type View = PartsView;
+
+    async fn load(&self, app: &State<App>) -> axum::response::Result<PartsView> {
+        let rows = app.all().into_iter();
+        let rows = rows.map(|row| OneRow(row.id).with(OneRowView { row }, app));
+        let rows = rows.collect();
+        std::future::ready(Ok(PartsView { rows })).await
+    }
+
+    fn changes(&self, app: &State<App>) -> Option<Changes> {
+        Some(app.topics.follow([Topic::List]))
+    }
+}
+
+#[derive(PartialEq, Eq, Hash)]
+struct OneRow(u32);
+
+#[view("bench/row.html")]
+struct OneRowView {
+    row: Item,
+}
+
+impl Part for OneRow {
+    type Cx = App;
+    type View = OneRowView;
+
+    async fn load(&self, app: &App) -> axum::response::Result<OneRowView> {
+        let rows = app.rows.lock().expect("nobody panicked");
+        let row = rows.iter().find(|row| row.id == self.0).cloned();
+        let row = row.ok_or(StatusCode::NOT_FOUND)?;
+        drop(rows);
+        std::future::ready(Ok(OneRowView { row })).await
+    }
+
+    fn changes(&self, app: &App) -> Option<Changes> {
+        Some(app.topics.follow([Topic::Row(self.0)]))
     }
 }
 
@@ -133,7 +195,7 @@ async fn measure(
     router: &Router,
     address: &str,
     headers: &[(&str, &str)],
-    change: impl Fn(&mut Vec<Item>),
+    change: impl Fn(&mut Vec<Item>) -> Topic,
 ) {
     let mut viewer = ask(router, address, headers)
         .await
@@ -157,7 +219,7 @@ async fn measure(
         }
     }
     let ms = fastest.as_secs_f64() * 1e3;
-    println!("{what:<34}{bytes:>10}{ms:>11.2} ms");
+    println!("{what:<34}{bytes:>10}{ms:>11.3} ms");
 }
 
 #[tokio::main(flavor = "current_thread", start_paused = true)]
@@ -174,12 +236,14 @@ async fn main() {
             at(|State(app): State<App>| async move { follow(&app, middle) }),
         )
         .with_state(app.clone());
-    let ours = Router::new().page::<Rows>().with_state(app.clone());
+    let ours = Router::new().page::<Rows>().page::<Parts>();
+    let ours = ours.with_state(app.clone());
     let live = [("datastar-request", "true"), ("last-event-id", "")];
 
     let count = |rows: &mut Vec<Item>| {
         let middle = rows.len() / 2;
         rows[middle].count += 1;
+        Topic::Row(rows[middle].id)
     };
     measure(
         "one row, by hand, the list",
@@ -199,7 +263,8 @@ async fn main() {
         count,
     )
     .await;
-    measure("one row, askamastar", &app, &ours, "/", &live, count).await;
+    measure("one row, one view", &app, &ours, "/", &live, count).await;
+    measure("one row, a part", &app, &ours, "/parts", &live, count).await;
     let add = |rows: &mut Vec<Item>| {
         let id = u32::try_from(rows.len()).expect("few") + 1;
         let label = format!("Row number {id}");
@@ -211,6 +276,7 @@ async fn main() {
                 count: 0,
             },
         );
+        Topic::List
     };
     measure(
         "a new row, by hand, the list",
@@ -221,7 +287,8 @@ async fn main() {
         add,
     )
     .await;
-    measure("a new row, askamastar", &app, &ours, "/", &live, add).await;
+    measure("a new row, one view", &app, &ours, "/", &live, add).await;
+    measure("a new row, a part", &app, &ours, "/parts", &live, add).await;
 
     let view = RowsView { rows: app.all() };
     let mut fastest = [Duration::MAX; 2];

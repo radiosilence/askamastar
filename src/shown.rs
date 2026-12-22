@@ -19,7 +19,7 @@ use foldhash::fast::FixedState;
 use futures_util::future::join_all;
 use smallvec::SmallVec;
 
-use crate::changes::{Moments, PAGE, Told, is_since};
+use crate::changes::{Moments, PAGE, is_since};
 use crate::here::{Drawing, Here, Loading, during, within};
 use crate::part::{AnyPart, Of, key, same};
 use crate::view::{Drawn, Node};
@@ -179,9 +179,8 @@ pub struct Shown {
     pub drawn: Arc<Drawn>,
     /// When it began to be loaded, but for the parts of it that have been since.
     began: Instant,
-    /// Who was told of a change before this load of it, and who has been since.
-    due: Moments,
-    told: Arc<Told>,
+    /// Who was told of a change before this load of it.
+    told: Moments,
     by_key: OnceLock<HashMap<u64, SmallVec<[usize; 1]>, FixedState>>,
 }
 
@@ -194,11 +193,10 @@ pub struct Fresh {
 }
 
 impl Shown {
-    pub fn new(drawn: Arc<Drawn>, began: Instant, due: Moments, told: Arc<Told>) -> Self {
+    pub fn new(drawn: Arc<Drawn>, began: Instant, told: Moments) -> Self {
         Self {
             drawn,
             began,
-            due,
             told,
             by_key: OnceLock::new(),
         }
@@ -235,17 +233,17 @@ impl Shown {
 
     /// Whether the page itself has changed since it was loaded.
     pub fn is_changed(&self) -> bool {
-        self.has_changed(PAGE, self.began)
+        is_since(&self.told, PAGE, self.began)
     }
 
-    fn has_changed(&self, id: usize, began: Instant) -> bool {
-        is_since(&self.due, id, began) || self.told.since(id, began)
+    fn has_changed(&self, node: &Node) -> bool {
+        is_since(&self.told, node.id, node.began)
     }
 
     /// Whether this part can be taken as the page has it, by all that it follows itself.
     pub fn is_known(&self, node: usize) -> bool {
         let node = &self.drawn.nodes[node];
-        node.is_known && !node.is_loose && !self.has_changed(node.id, node.began)
+        node.is_known && !node.is_loose && !self.has_changed(node)
     }
 
     /// The parts inside that one, or on the page, that have changed since they were loaded and are in no other that has,
@@ -255,7 +253,7 @@ impl Shown {
         let nodes = &self.drawn.nodes;
         let mut changed = Vec::new();
         for mut node in inside(nodes, around) {
-            if !self.has_changed(nodes[node].id, nodes[node].began) {
+            if !self.has_changed(&nodes[node]) {
                 continue;
             }
             while nodes[node].is_loose {

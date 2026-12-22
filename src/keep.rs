@@ -96,12 +96,13 @@ impl Markup {
         if holes.is_empty() || found.is_empty() {
             return (markup, found);
         }
-        // `None` in one of the holes.
+        // `None` in one of the holes. What is at the end of one is before the end tag, so it is in it, with nothing in
+        // itself.
         let moved = |at: usize| match holes.partition_point(|hole| hole.start <= at) {
             0 => Some(at),
             after => {
                 let into = at.checked_sub(holes[after - 1].end)?;
-                Some(markup.kept[after - 1].at + 1 + into)
+                (into > 0).then(|| markup.kept[after - 1].at + 1 + into)
             }
         };
         let mut left = vec![0; found.len() + 1];

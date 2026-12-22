@@ -281,7 +281,7 @@ impl<T> Drop for Joined<T> {
 
 /// Who has been told of a change, and when they last were.
 #[derive(Default)]
-pub struct Told {
+struct Told {
     who: Mutex<Moments>,
     waker: AtomicWaker,
 }
@@ -291,11 +291,6 @@ pub type Moments = HashMap<usize, Instant, FixedState>;
 impl Told {
     fn tell(&self, who: usize) {
         lock(&self.who).insert(who, Instant::now());
-    }
-
-    /// Whether `who` has been told of one since it `began` to be loaded.
-    pub fn since(&self, who: usize, began: Instant) -> bool {
-        is_since(&lock(&self.who), who, began)
     }
 }
 
@@ -382,10 +377,6 @@ impl Follows {
         } else {
             Poll::Pending
         }
-    }
-
-    pub fn told(&self) -> &Arc<Told> {
-        &self.told
     }
 
     /// Who has been told since this was last asked.
