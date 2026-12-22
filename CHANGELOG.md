@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.2.1
+
+### Added
+
+- **A failed action says why.** Plain text that a handler answers an error with is the value of the form's `data-failed`, and the `text` of the `error` event a component can listen for. It used to be dropped.
+- **A guide to moving an application here.** `askamastar::guide` has code from séanced before its move beside the same in a small example, and what the move did and did not save.
+
+### Changed
+
+- **The README says what askamastar is for.** It has one live page written by hand and with askamastar, what differs between them in use, and when a part of a page needs `keep`.
+
+### Fixed
+
+- **What is typed stays on its page.** Text in a field of a `keep` element, or of no form, could follow a link to another page that draws the field the same, and be saved there. A kept element is now new on another page, with its `data-init` run again, and a field in no form is as the server wrote it, as those in forms were. One with a `data-bind` still says what its signal holds, and one in an element with `data-ignore-morph` is left alone.
+- **A restart is not told of as a failure.** The `<body>` of a live page has the `data-reopen-url` that marks a stream which opens again by itself, so that a listener which reports failed requests, such as koan-kit-web's `Flash`, leaves it out while the server restarts.
+- **A form in a part drawn before its page posts in place.** A part drawn in `load`, or by a handler for a region that loads by itself, is drawn as the page's own template would draw it. Its forms used to leave the page to post, and its links never had `aria-current`.
+
 ## 0.2.0
 
 ### Added
