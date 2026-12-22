@@ -291,6 +291,13 @@ impl Elements {
     }
 }
 
+/// The first `id` in `html` that an element there can be sent alone by, and how much is before that element.
+pub fn first_id(html: &str) -> Option<(&str, usize)> {
+    let (elements, _) = read(html, 0);
+    let first = elements.first()?;
+    Some((&html[first.id.clone()], first.place.at.start))
+}
+
 /// The elements of `html` from `start` on that have an `id`, the end of one that has none being the largest number, and
 /// whether every element that starts there ends there and no other does.
 fn read(html: &str, start: usize) -> (Vec<Element>, bool) {

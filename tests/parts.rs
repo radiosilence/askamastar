@@ -76,6 +76,8 @@ enum How {
     Twice,
     /// Through a filter.
     Filtered,
+    /// Through one that changes it.
+    Altered,
     /// In something that is kept.
     Kept,
     /// Following something that only says so when it changes.
@@ -274,11 +276,22 @@ async fn one_that_cannot_be_found_by_itself_is_sent_with_what_it_is_in() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn one_written_through_a_filter_is_loaded_with_what_it_is_in() {
-    let mut page = open(2, "filtered").await;
+async fn one_written_through_a_filter_is_found_by_its_id_unless_that_changed_it() {
+    let mut page = open(3, "filtered").await;
+    for _ in 0..2 {
+        let (did, sent) = page.changes(2).await;
+        assert_eq!(did, ["load 2", "draw 2"]);
+        assert_eq!(sent, ["row-2"]);
+    }
+    let (did, sent) = page.grows().await;
+    assert_eq!(did, ["load all", "follow 4", "load 4", "draw 4"]);
+    assert_eq!(sent, ["heading", "rows"]);
+    assert_eq!(page.changes(4).await.0, ["load 4", "draw 4"]);
+
+    let mut page = open(2, "altered").await;
     let (did, sent) = page.changes(2).await;
     assert_eq!(did, ["load all", "load 1", "load 2", "draw 1", "draw 2"]);
-    assert_eq!(sent, ["row-2"]);
+    assert_eq!(sent, ["ROW-2"]);
 }
 
 #[tokio::test(start_paused = true)]

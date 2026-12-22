@@ -103,8 +103,10 @@ use crate::{Changes, View};
 /// long as a change takes to reach them all, one may be ahead of another.
 ///
 /// It is sent by the `id` of the one element that it is. Without one, or with one that is on the page twice, the element
-/// around it that has one is sent, and in the end the page: it is right, and more than it had to be. One that is written
-/// through a filter, or into a variable, is loaded with what is around it.
+/// around it that has one is sent, and in the end the page: it is right, and more than it had to be.
+///
+/// One that is written through a filter, as what is in a component's block is, or into a variable, is found on the page
+/// by the first `id` in it. If it has none, or was changed on the way, it is loaded with what is around it.
 ///
 /// One inside something [kept](crate::keep()) is the browser's with the rest of it, and is loaded with the page alone.
 ///
