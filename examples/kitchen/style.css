@@ -20,7 +20,7 @@ nav { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; b
 nav a { color: var(--muted); text-decoration: none; padding: .5rem 0; border-bottom: 2px solid transparent; margin-bottom: -1px }
 nav a:hover { color: inherit }
 nav a[aria-current] { color: inherit; border-color: currentColor }
-nav a, h1 { text-transform: capitalize }
+nav a { text-transform: capitalize }
 nav span, time, footer p { color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 400 }
 nav span { display: inline-block; min-width: 2ch; text-align: end }
 time { font-size: 1rem }

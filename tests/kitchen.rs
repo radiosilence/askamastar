@@ -1,4 +1,4 @@
-//! The kitchen example, end to end: what is asked of its database, and sent to a page that is open, for each thing done.
+//! The kitchen example, end to end: what each thing that is done asks of its database, and sends to a page that is open.
 
 #[path = "../examples/kitchen/main.rs"]
 #[expect(dead_code, reason = "the example's own `main`")]
@@ -23,43 +23,65 @@ struct Open {
 
 /// What a change came to.
 struct Came {
-    /// What the database was asked, in order of what it says.
+    /// What the database was asked, in alphabetical order.
     asked: Vec<String>,
-    /// What the page was sent, without what the database was asked, which is on the page too.
-    sent: String,
-    /// How long after the change it was sent.
+    /// The elements that the page was sent by their ids, those that are inside another left out. That of what the
+    /// database was asked, which is on the page too, is not among them.
+    sent: Vec<String>,
+    /// How long after the change the first of them came.
     after: Duration,
 }
 
-/// A kitchen with three tickets, `for_a` while already, and its page at `address`.
-async fn open(address: &str, for_a: Duration) -> Open {
+/// The page at `address` of a kitchen that was given three orders `ago`.
+async fn open(address: &str, ago: Duration) -> Open {
     let kitchen = Kitchen::default();
     for _ in 0..3 {
         kitchen.order();
     }
-    advance(for_a).await;
+    advance(ago).await;
     let app = kitchen::app(kitchen.clone());
     let shown = text(ask(&app, address, &[]).await).await;
     let page = Following::of(&app, address, version(&shown)).await;
     let mut open = Open { kitchen, app, page };
-    open.sent().await;
+    open.comes().await;
     open
 }
 
+/// The ids of the outermost elements of what is `said`.
+fn ids(said: &str) -> Vec<String> {
+    let (mut ids, mut depth) = (Vec::new(), 0_i32);
+    for tag in said.split('<').skip(1) {
+        if tag.starts_with('/') {
+            depth -= 1;
+        } else {
+            let id = tag.split_once('>').unwrap().0.split_once("id=\"");
+            if depth == 0 {
+                let (_, id) = id.unwrap_or_else(|| panic!("no id: {tag}"));
+                ids.push(id.split_once('"').unwrap().0.to_owned());
+            }
+            depth += 1;
+        }
+    }
+    ids
+}
+
 impl Open {
-    /// Everything it is sent until it is quiet, and when the first of it came.
-    async fn sent(&mut self) -> Came {
+    /// What comes of whatever has just been done, until nothing more does for a second.
+    async fn comes(&mut self) -> Came {
         let before = self.kitchen.queries().len();
-        let began = Instant::now();
-        let (mut sent, mut after) = (String::new(), None);
+        let (began, mut after) = (Instant::now(), None);
+        let mut sent = Vec::new();
         while let Some(said) = self.page.next().await {
-            if !said.contains("id=\"queries\"") || said.matches("event: ").count() > 1 {
+            let ids = ids(&said).into_iter().filter(|id| id != "queries");
+            let was = sent.len();
+            sent.extend(ids);
+            if sent.len() > was {
                 after.get_or_insert(began.elapsed());
-                sent.push_str(&said);
             }
         }
         let mut asked = self.kitchen.queries().split_off(before);
         asked.sort();
+        sent.sort();
         Came {
             asked,
             sent,
@@ -70,38 +92,33 @@ impl Open {
     async fn post(&mut self, action: &str, form: &str) -> Came {
         let answer = send(&self.app, action, form, &[]).await;
         assert_eq!(answer.status(), 303, "{action}");
-        self.sent().await
+        self.comes().await
     }
 }
 
 #[tokio::test(start_paused = true)]
-async fn whatever_is_done_on_the_pass_asks_for_what_it_changed() {
+async fn whatever_is_done_asks_for_what_it_changed_and_sends_that() {
     let mut pass = open("/", Duration::ZERO).await;
 
-    let started = pass.post("/dishes/2/stage", "stage=cooking").await;
-    assert_eq!(started.asked, ["dish 2"]);
-    assert!(
-        started
-            .sent
-            .contains("<div id=\"dish-2\" class=\"cooking\">"),
-        "{}",
-        started.sent
-    );
-    assert!(!started.sent.contains("id=\"ticket-"), "{}", started.sent);
-    assert_eq!(started.after, QUERY);
+    let start = pass.post("/dishes/2/stage", "stage=cooking").await;
+    assert_eq!(start.asked, ["dish 2"]);
+    assert_eq!(start.sent, ["dish-2"]);
 
     let ready = pass.post("/dishes/2/stage", "stage=ready").await;
-    assert_eq!(
-        ready.asked,
-        [
-            "dish 2",
-            "how many are at the fryer",
-            "the tally of ticket 1"
-        ]
-    );
-    println!("{}", ready.sent);
+    let grill = "how many are at the grill";
+    assert_eq!(ready.asked, ["dish 2", grill, "the tally of ticket 1"]);
+    assert_eq!(ready.sent, ["dish-2", "station-grill", "tally-1"]);
+    // They are asked for at once.
+    assert_eq!(ready.after, QUERY);
 
-    let cancelled = pass.post("/dishes/3/cancel", "").await;
-    assert_eq!(cancelled.asked, ["how many are at the grill", "ticket 1"]);
-    println!("{}", cancelled.sent);
+    let cancel = pass.post("/dishes/3/cancel", "").await;
+    assert_eq!(cancel.asked, ["how many are at the pastry", "ticket 1"]);
+    assert_eq!(cancel.sent, ["station-pastry", "ticket-1"]);
+
+    let serve = pass.post("/tickets/1/serve", "").await;
+    assert_eq!(serve.asked, ["the open tickets"]);
+    assert_eq!(serve.sent, ["tickets"]);
+
+    let order = pass.post("/tickets", "").await;
+    println!("{:?}\n{:?}", order.asked, order.sent);
 }

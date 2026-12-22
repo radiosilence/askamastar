@@ -39,6 +39,8 @@ struct Data {
     /// In the order they came.
     tickets: Vec<Ticket>,
     dishes: Vec<Dish>,
+    /// How many there have been.
+    orders: usize,
     last: u32,
     queries: Vec<String>,
 }
@@ -46,7 +48,7 @@ struct Data {
 #[derive(Clone)]
 pub struct Ticket {
     pub id: u32,
-    pub table: u32,
+    pub table: usize,
     pub ordered: Instant,
 }
 
@@ -54,7 +56,7 @@ pub struct Ticket {
 pub struct Dish {
     pub id: u32,
     pub ticket: u32,
-    pub table: u32,
+    pub table: usize,
     pub name: &'static str,
     pub station: Station,
     pub stage: Stage,
@@ -267,16 +269,17 @@ impl Data {
 
     /// The ticket, and the stations that have something of it to cook.
     fn order(&mut self) -> (u32, Vec<Station>) {
-        let ticket = self.next();
-        let table = 1 + ticket * 7 % 20;
+        let (ticket, nth) = (self.next(), self.orders);
+        self.orders += 1;
+        let table = 1 + nth * 7 % 20;
         self.tickets.push(Ticket {
             id: ticket,
             table,
             ordered: Instant::now(),
         });
         let mut stations = Vec::new();
-        for i in 0..2 + ticket % 4 {
-            let (name, station) = MENU[(ticket * 5 + i * 3) as usize % MENU.len()];
+        for i in 0..2 + nth * 3 % 4 {
+            let (name, station) = MENU[(nth * 5 + i * 3) % MENU.len()];
             stations.push(station);
             let id = self.next();
             self.dishes.push(Dish {

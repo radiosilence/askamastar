@@ -58,7 +58,7 @@ pub struct LineView {
     layout: Layout,
     station: Station,
     /// Each with its table.
-    dishes: Vec<(u32, Live<DishRow>)>,
+    dishes: Vec<(usize, Live<DishRow>)>,
 }
 
 impl Page for Line {
