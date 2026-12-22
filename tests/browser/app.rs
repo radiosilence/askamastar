@@ -487,6 +487,12 @@ impl Server {
         }
     }
 
+    /// Answers as a proxy does while what is behind it, which has been stopped, restarts.
+    pub fn stand_in(&mut self) {
+        let answer = async || StatusCode::SERVICE_UNAVAILABLE;
+        self.running = Some(serve(self.at, |_| Router::new().fallback(answer)).1);
+    }
+
     pub fn start_again(&mut self) {
         let app = self.app.clone();
         self.running = Some(serve(self.at, |_| router(app)).1);

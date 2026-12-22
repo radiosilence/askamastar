@@ -636,6 +636,34 @@ async fn a_page_catches_up_with_a_server_that_went_away() {
     page.close().await;
 }
 
+/// The page asks again by itself, so there is nothing for a person to be told. What tells them of a request that failed
+/// goes by `data-reopen-url`, as koan-kit-web's `Flash` does.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_restart_behind_a_proxy_is_not_told_of_as_something_that_failed() {
+    let (mut server, mut page) = at("/").await;
+    page.read(
+        "window.failed = [], document.addEventListener('datastar-fetch', ({detail: {type, el, argsRaw}}) =>\
+         type == 'error' && failed.push([argsRaw.status, el.id || el.localName, !el.dataset.reopenUrl]))",
+    )
+    .await;
+    server.stop();
+    sleep(Duration::from_millis(300)).await;
+    server.stand_in();
+    page.until("failed.length > 0").await;
+    assert_eq!(page.read("failed[0]").await, json!(["503", "body", false]));
+    server.stop();
+    server.app.act("while away");
+    sleep(Duration::from_millis(300)).await;
+    server.start_again();
+    page.until(&did("while away")).await;
+
+    page.press("#fails button").await;
+    page.until("document.querySelector('#fails').hasAttribute('data-failed')")
+        .await;
+    assert_eq!(page.read("failed.at(-1)[2]").await, json!(true));
+    page.close().await;
+}
 /// Neither what is kept nor what is in no form, where the two pages are drawn the same.
 #[tokio::test]
 #[ignore = "needs Chrome"]
