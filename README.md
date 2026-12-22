@@ -111,8 +111,11 @@ was read into it, or a message a script raised, goes in an element that is kept:
 ```
 
 `sheets` becomes its `id`. It is left alone for as long as its page is open, and is not compared, so the time goes in one
-too. A patch to something inside it still applies. It is drawn again by another page, and by an action that sets a
-cookie, so what is in it does not outlive a sign-out in the same tab.
+too. A patch to something inside it still applies. Another page has its own.
+
+After an action that sets a cookie, such as signing in or out, the browser loads the next page whole, so nothing typed,
+opened or kept by one person is there for the next. If a session layer around the router sets the cookie, the action
+cannot be seen to: answer with `askamastar::afresh(Redirect::to("/"))`.
 
 ## Actions
 

@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use askama_datastar::{Html, events};
-use askamastar::{Address, Changes, Page, RouterExt, get, post, view, watch};
+use askamastar::{Address, Changes, Page, RouterExt, afresh, get, keep, post, view, watch};
 use axum::Router;
 use axum::body::Body;
 use axum::extract::{FromRequestParts, State};
@@ -53,6 +53,9 @@ pub struct Do {
 /// Leads to the page it is on, with a cookie.
 #[post("/sign-out")]
 pub struct SignOut {}
+
+#[post("/sign-out-layered")]
+pub struct SignOutLayered {}
 
 /// Answered by a login in place of what was asked for, as every page is from then on.
 #[post("/gate")]
@@ -242,7 +245,13 @@ async fn large(State(app): State<App>, headers: HeaderMap) -> Response {
 const LOGIN: &str = "<!doctype html><html><body><p>Log in</p></body></html>";
 
 async fn sign_out(SignOut {}: SignOut) -> impl IntoResponse {
+    sleep(Duration::from_millis(500)).await;
     ([("set-cookie", "session=; Max-Age=0")], Redirect::to("/"))
+}
+
+/// Where a layer around the router would set the cookie.
+async fn sign_out_layered(SignOutLayered {}: SignOutLayered) -> impl IntoResponse {
+    afresh(Redirect::to("/"))
 }
 
 async fn gate(State(app): State<App>, Gate {}: Gate) -> Response {
@@ -268,6 +277,7 @@ fn router(app: App) -> Router {
         .handle(act)
         .handle(gate)
         .handle(sign_out)
+        .handle(sign_out_layered)
         .datastar()
         .route("/login", get(async || axum::response::Html(LOGIN)))
         .route("/file", get(async || "a file"))
@@ -278,6 +288,14 @@ fn router(app: App) -> Router {
             get(async || {
                 let read = Html::trusted("<p id=\"said\">read since</p>");
                 events([read.patch().into()])
+            }),
+        )
+        .route(
+            "/nested",
+            get(async || {
+                let inner = keep("inner");
+                let read = format!("<p id=\"said\">read since<i{inner}></i></p>");
+                events([Html::trusted(read).patch().into()])
             }),
         )
         .with_state(app)
