@@ -5,7 +5,7 @@ use crate::sheet::{Ink, Paper, Sheet, width};
 
 /// From one dot to the next, in what is there to be read.
 const DOT: f32 = 2.6;
-const LINE: f32 = 24.0;
+const LINE: f32 = 22.0;
 /// From one dish to the next.
 const DISH: f32 = 54.0;
 
@@ -195,7 +195,7 @@ fn printout(sheet: &mut Sheet, x: f32, moment: &Moment) {
             sheet.text(x, y, DOT, ink, line);
             y += LINE;
         }
-        y += 8.0;
+        y += 6.0;
     }
 }
 

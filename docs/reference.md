@@ -37,7 +37,9 @@ In a template, `link` writes a link's attributes and `form` a search form's:
 
 ```html
 <a{{ at.page(at.page + 1).link() }}>More</a>
+```
 
+```html
 <form{{ at.live_form() }}>
   <input type="search" name="{{ Albums::Q }}" value="{{ at.q }}">
 </form>

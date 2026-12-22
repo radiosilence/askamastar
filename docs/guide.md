@@ -146,7 +146,7 @@ template. The rest of the difference is in what happens next:
 |---|---|---|
 | The action's path or a field of the search is renamed | It compiles, and the buttons and links lead nowhere | The links and forms follow, or it does not compile |
 | `?page=x` | 400 | The first page |
-| One album of twenty is starred | The list is sent, 5.3 kB | Its `<li>` is sent, 0.3 kB |
+| One album of twenty is starred | The list is sent, 2.5 kB | Its `<li>` is sent, 0.3 kB |
 | Something else on the page comes to depend on the stars | It is stale until somebody adds it to the stream | It is sent |
 | "More" is pressed | The browser loads a page | The page changes in place, and Back works |
 | The connection drops and a change is missed | The page is stale until the next change | It is sent the current page when it reconnects |
