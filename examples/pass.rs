@@ -4,6 +4,7 @@
 //! `cargo run --example pass`, then open <http://127.0.0.1:3000>. The terminal lists what the database is asked.
 
 #[path = "kitchen/kitchen.rs"]
+#[expect(dead_code, reason = "`examples/kitchen` asks for more")]
 pub(crate) mod kitchen;
 
 use askamastar::{Back, Changes, Page, RouterExt, get, post, view, watch};
