@@ -636,6 +636,39 @@ async fn a_page_catches_up_with_a_server_that_went_away() {
     page.close().await;
 }
 
+/// Neither what is kept nor what is in no form, where the two pages are drawn the same.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_was_typed_in_no_form_is_not_on_the_next_page_of_its_kind() {
+    let (_server, mut page) = at("/albums/a").await;
+    let fields = "[...['kept', 'text', 'line', 'bound'].map(id => document.getElementById(id).value),\
+        document.querySelector('#tick').checked, document.querySelector('#pick').value,\
+        document.querySelector('#word').textContent, document.querySelector('#unnamed').hasAttribute('value'), window.inits]";
+    for field in ["#kept", "#text", "#line", "#bound"] {
+        page.write(field, "for a").await;
+    }
+    page.read("document.querySelector('#tick').click(), document.querySelector('#pick').value = 'three'")
+        .await;
+    let typed = json!([
+        "for a", "for a", "for a", "for a", true, "three", "for a", false, 1
+    ]);
+    assert_eq!(page.read(fields).await, typed);
+
+    page.press("#to-more").await;
+    page.settles(&shows("Album", "/albums/a?more=true")).await;
+    assert_eq!(page.read(fields).await, typed);
+
+    page.press("#to-b").await;
+    page.settles(&format!("{} && window.inits > 1", shows("Album", "/albums/b")))
+        .await;
+    // A signal outlives a page, and its field says what it holds.
+    assert_eq!(
+        page.read(fields).await,
+        json!(["", "as drawn", "", "for a", false, "two", "for a", false, 2])
+    );
+    page.close().await;
+}
+
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn what_is_kept_outlives_the_page_being_drawn_again_and_not_the_page() {
