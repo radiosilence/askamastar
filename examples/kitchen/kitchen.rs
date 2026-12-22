@@ -222,10 +222,11 @@ impl Kitchen {
             dish.stage = stage;
             dish.clone()
         };
-        let and = [Topic::Tally(dish.ticket), Topic::Station(dish.station)];
-        let and = (stage == Stage::Ready).then_some(and);
-        self.topics
-            .changed(and.into_iter().flatten().chain([Topic::Dish(id)]));
+        let mut changed = vec![Topic::Dish(id)];
+        if stage == Stage::Ready {
+            changed.extend([Topic::Tally(dish.ticket), Topic::Station(dish.station)]);
+        }
+        self.topics.changed(changed);
     }
 
     /// A dish that nobody has started is not wanted after all.

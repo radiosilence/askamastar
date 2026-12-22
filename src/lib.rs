@@ -13,6 +13,7 @@ mod changes;
 mod elements;
 pub mod guide;
 mod here;
+pub mod how_it_works;
 mod instead;
 mod keep;
 mod nested;
@@ -22,6 +23,7 @@ mod part;
 mod route;
 mod router;
 mod shown;
+pub mod tutorial;
 mod view;
 
 pub use action::Action;
