@@ -87,8 +87,8 @@ use crate::{Changes, View};
 /// - [`into_live`](Self::into_live), for what the loader has read already. It is drawn again from that. This is the one
 ///   for a list that one query can read.
 /// - [`live`](Self::live), for what the part reads itself. One that is on the page is taken as it is, and neither loaded
-///   nor drawn, if all that it follows are [`Topics`](crate::Topics) and none has changed since. This is the one for
-///   what is slow to read, and for what every page has, such as a count in the layout.
+///   nor drawn, if all that it follows are [`Topics`](crate::Topics) and [`every`](crate::every()), and none has changed
+///   since. This is the one for what is slow to read, and for what every page has, such as a count in the layout.
 ///
 /// A page that is opened, or that connects again as each does within a minute or so, is loaded whole.
 ///
@@ -106,7 +106,10 @@ use crate::{Changes, View};
 /// around it that has one is sent, and in the end the page: it is right, and more than it had to be. One that is written
 /// through a filter, or into a variable, is loaded with what is around it.
 ///
-/// One inside something [kept](crate::keep()) is the browser's with the rest of it, and is not loaded again.
+/// One inside something [kept](crate::keep()) is the browser's with the rest of it, and is loaded with the page alone.
+///
+/// The [tutorial](crate::tutorial) builds an application of parts, and [how it works](crate::how_it_works) has pictures
+/// of what is loaded and sent.
 pub trait Part: View + Send + Sized + 'static {
     /// Which it is of those of its type: a job's number, or `()` where there is only one.
     type Key: Clone + Eq + Hash + Send + Sync + 'static;

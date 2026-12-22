@@ -41,10 +41,16 @@ impl Page for Pass {
         }
         Ok(PassView { tickets })
     }
+
+    fn changes(&self, app: &State<App>) -> Option<Changes> {
+        Some(watch(app.changed.subscribe()))
+    }
+}
 ```
 
-`Cx` is what a page is loaded from, asked for as a handler of axum's would ask for it. The view is an Askama template with
-two calls in it, one in its `<head>` and one on its `<body>`, which bring the behaviour of everything below:
+`Cx` is what a page is loaded from, asked for as a handler of axum's would ask for it. `changes` is for [every
+window](#every-window), below. The view is an Askama template with two calls in it, one in its `<head>` and one on its
+`<body>`, which bring the behaviour of everything that follows:
 
 ```html
   {{ askamastar::head() }}
@@ -101,16 +107,19 @@ works as it stands with scripts turned off. With them the form is sent in place,
 
 # Every window
 
-`changed` is a `tokio::sync::watch` channel, and the page follows it:
+The page's `changes` says when it is to be loaded again, which is whenever something is sent to `changed`, a
+`tokio::sync::watch` channel. `step` does so once it has done what it has to:
 
 ```rust,ignore
-    fn changes(&self, app: &State<App>) -> Option<Changes> {
-        Some(watch(app.changed.subscribe()))
-    }
+pub(crate) struct App {
+    pub(crate) kitchen: Kitchen,
+    /// Sent to whenever something is done.
+    changed: Sender<()>,
+}
 ```
 
-With the page open in two windows, a press of Start in one changes the dish in both. The page was loaded again for each of
-them and compared with what that window had. One dish differed, so one dish was sent.
+With the page open in two windows, a press of Start in one changes the dish in both. The page is loaded again for each of
+them and compared with what that window has. One dish differs, so one dish is sent.
 
 # What that costs
 

@@ -34,7 +34,7 @@ fn the_tutorial_shows_what_the_examples_run() {
         assert!(examples.contains(code), "not in the examples:\n{code}");
         shown += 1;
     }
-    assert_eq!(shown, 23);
+    assert_eq!(shown, 22);
 }
 
 #[test]

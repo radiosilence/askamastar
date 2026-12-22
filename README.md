@@ -161,7 +161,9 @@ application grows by adding addresses and pages without another way to update on
 [séanced](https://github.com/radiosilence/seanced), a Soulseek client, was moved to it from the arrangement on the left.
 Its eleven stream modules went, and 88 hand-written routes became 8. The
 [guide](https://github.com/radiosilence/askamastar/blob/main/docs/guide.md) sets its code beside the same written here,
-for somebody moving an application of their own.
+for somebody moving an application of their own. For somebody starting one, the
+[tutorial](https://github.com/radiosilence/askamastar/blob/main/docs/tutorial.md) begins with a single page and ends with
+several that share their parts, each of which is read, drawn and sent by itself.
 
 What it asks for in return is server time and a larger first load, both measured under
 [What it costs](#what-it-costs), and that a row which changes has an `id`. For a page with one region to update and
@@ -291,8 +293,8 @@ what differs. The two drawings are compared as trees, on the server, by the elem
 ```
 
 One album renamed sends that `<li>`, one added is put in its place, and one removed is taken out, however long the list.
-A change to something with no `id` sends the nearest element around it that has one, or the page. Nothing says which
-parts of a page depend on what, so there is nothing to keep in step with the template.
+A change to something with no `id` sends the nearest element around it that has one, or the page. Nothing says what on a
+page depends on what, so there is nothing to keep in step with the template.
 
 A page that was asleep or offline says which version it has when it reconnects, and is sent the current one if that has
 moved on.
@@ -321,6 +323,61 @@ async fn sign_out(session: Session, SignOut {}: SignOut) -> impl IntoResponse {
     askamastar::afresh(Redirect::to("/"))
 }
 ```
+
+## Parts
+
+A live page reads all that it shows at each change. Where that is too much, what changes by itself is made a part, which is
+a view that can load itself:
+
+```rust,ignore
+impl Part for Card {
+    type Key = u32;
+    type Cx = App;
+
+    fn key(&self) -> u32 {
+        self.album.id
+    }
+
+    async fn load(id: u32, app: &App) -> axum::response::Result<Self> {
+        let (album, stars) = app.album(id).await.ok_or(StatusCode::NOT_FOUND)?;
+        Ok(Self { album, stars })
+    }
+
+    fn changes(id: u32, app: &App) -> Changes {
+        app.topics.follow([Topic::Album(id)])
+    }
+}
+```
+
+The page makes its cards parts from what it has read, and the template writes them as before, `{{ card }}`:
+
+```rust,ignore
+let albums = app.albums(&self.artist, &self.q, self.page).await;
+let cards = albums.into_iter().map(|(album, stars)| Card { album, stars }.into_live(app));
+Ok(AlbumsView { at: self.clone(), cards: cards.collect() })
+```
+
+`topics` is a `Topics<Topic>` beside the data, with a type of the application's own for what there is to say. Whatever
+stars an album says that it did:
+
+```rust,ignore
+app.topics.changed([Topic::Album(id)]);
+```
+
+Each open page that has that album loads the one, draws its card and sends it, wherever on the page it is. The page itself
+follows what decides which albums there are.
+
+A part can have parts in it. What is inside what is found as the page is drawn, from where each is written, and is declared
+nowhere:
+
+<img alt="A page of a kitchen's tickets as nested bars. The page is the widest. In it are four stations and three tickets, and in the first ticket are how long it has waited, two dishes and a tally, each with the topic it follows. Below is the page's markup as one line of text, where dish 2 is a stretch of it, and new markup for that dish takes the stretch's place." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/tree.svg">
+
+`into_live` is for what has been read already, as by one query for a whole list. A part that reads for itself is made with
+`Card::live(id, app).await?`, and when what is around it is loaded, it is neither loaded nor drawn unless it has changed.
+That suits what is slow to read, and what every page has, such as a count in the layout.
+
+A part follows the time with `every(Duration::from_secs(20))`, a `tokio::sync::watch` channel with `watch`, and any stream
+with `into`.
 
 ## Actions
 
@@ -403,6 +460,21 @@ let app = Router::new()
 `handle` reads the route off the handler's own arguments, so a path is written once. These are methods on axum's
 `Router`, and any other route, layer or service goes beside them.
 
+## How it works
+
+A page is loaded and drawn one way, whatever asked for it:
+
+<img alt="A browser asking for an address, a link that is followed and a change to what the page shows all lead to load, which reads what the page shows, and then to the view, which draws it. The first is answered with the page, the second with the page in place of the one shown, and the third with the elements that changed." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/one-drawing.svg">
+
+A change finds the parts that follow it in the windows that are open, and those are all that is loaded, drawn, compared and
+sent:
+
+<img alt="A window on the pass posts that dish 2 is cooking. The server writes that to the database and says that the topic Dish(2) changed. An index has the pages and the parts that it is for: two windows, one on the pass and one on the grill. For each, the server reads dish 2, draws it and compares it with what is on the page, and sends the one element." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/round.svg">
+
+[How it works](https://github.com/radiosilence/askamastar/blob/main/docs/how-it-works.md) has the rest, with a figure for
+each: how it is known what is inside what, what each kind of change loads, how none is missed, and how what to send is
+decided.
+
 ## Examples
 
 - [`notes`](https://github.com/radiosilence/askamastar/blob/main/examples/notes.rs) is a whole application in one file:
@@ -410,9 +482,12 @@ let app = Router::new()
 - [`downloads`](https://github.com/radiosilence/askamastar/tree/main/examples/downloads) is a queue that moves by itself:
   progress on every page, questions answered from a list, a form that explains what is wrong with it, and a prompt before
   something is removed.
+- [`kitchen`](https://github.com/radiosilence/askamastar/tree/main/examples/kitchen) is made of parts, over a database that
+  is slow on purpose. It lists what each press asked of it beside the page.
+  [`pass`](https://github.com/radiosilence/askamastar/blob/main/examples/pass.rs) is its first page without them.
 
 ```sh
-cargo run --example downloads
+cargo run --example kitchen
 ```
 
 ## Editors
@@ -493,7 +568,10 @@ needs a button to be sent by, which can go in a `<noscript>`.
 - A list whose items change places is sent whole.
 - `Cx` is read when a page opens, and again when an action's answer sets a cookie. What else can change while the page is
   open, such as a session kept on the server, is read in `load`.
-- A server keeps the last drawing of each open page that has `changes`, so ten thousand rows are about 3 MB a viewer.
+- A server keeps the last drawing of each open page that is live, and an entry for each part of it. Ten thousand rows are
+  about 4 MB for each viewer, or 8 MB with each row a part.
+- A part is loaded by itself on a page of the router. In a handler's answer it is a view and no more, until the page around
+  it is next loaded.
 - Behind a proxy, `Host` has to be passed on unchanged: where a browser does not send `Sec-Fetch-Site`, as on plain HTTP,
   it is what a POST's `Origin` is compared with.
 - Uploads are not read: a handler for `multipart/form-data` is an ordinary axum route.
