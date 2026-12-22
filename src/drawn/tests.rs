@@ -8,6 +8,7 @@ use askama_datastar::PatchElements;
 use super::browser::{Numbers, apply, read, spaced};
 use super::elements::Elements;
 use super::markup::Markup;
+use super::nested::nest;
 use super::{Drawn, Node, Written};
 use crate::body::Stream;
 use crate::keep::keep;
@@ -277,6 +278,24 @@ fn rows_that_changed_places_are_sent_in_their_list() {
     assert!(said[0].starts_with("<ul id=\"list\">"), "{said:?}");
 }
 
+/// It is in both of them for as long as only the one that it has come to has been loaded again.
+#[test]
+fn a_row_that_was_in_two_lists_for_a_moment_is_sent_alone_afterwards() {
+    let of = |a: &str, b: &str| {
+        let foot = "long ".repeat(60);
+        drawn(&format!(
+            "<body><ul id=\"a\">{a}</ul><ul id=\"b\">{b}</ul><p>{foot}</p></body>"
+        ))
+    };
+    let (row, now) = ("<li id=\"x\">1</li>", "<li id=\"x\">2</li>");
+    let mut page = of(row, "");
+    for is in [of(row, row), of("", row)] {
+        next(&mut page, is);
+    }
+    let said = next(&mut page, of("", now));
+    assert!(said[0].contains(&format!("elements {now}\n")), "{said:?}");
+}
+
 /// Pages that differ in every way at once, from numbers that are the same each time.
 #[test]
 fn whatever_changes_the_page_ends_as_it_is() {
@@ -353,9 +372,10 @@ fn a_page_is_what_it_would_be_if_it_were_drawn_afresh() {
     let mut shown = draw(&all).html;
     let mut alone = 0;
     for step in 0..6000 {
-        let was = page.markup.html.clone();
+        let was = page.markup.html.split("<p>foot").next().unwrap().to_owned();
         let changed = all.change(&mut numbers);
         let parts: Option<Vec<usize>> = changed.into_iter().collect();
+        let is_whole = parts.is_none();
         let events = if let Some(mut parts) = parts {
             parts.sort_unstable();
             let mut next = 0;
@@ -373,10 +393,8 @@ fn a_page_is_what_it_would_be_if_it_were_drawn_afresh() {
         };
         let is = Drawn::once(draw(&all));
         let of = || {
-            format!(
-                "after {step}, from {was}\nto {}\nby {events:#?}",
-                is.markup.html
-            )
+            let is = is.markup.html.split("<p>foot").next().unwrap();
+            format!("after {step}, from {was}\nto {is}\nby {events:#?}")
         };
         shown = events.iter().fold(shown, |html, event| apply(&html, event));
         assert_eq!(compared(&shown), spaced(&is.markup.html), "{}", of());
@@ -387,8 +405,14 @@ fn a_page_is_what_it_would_be_if_it_were_drawn_afresh() {
             "{}",
             of()
         );
-        let elements = Elements::of(&is.markup).all;
-        assert_eq!(page.elements.as_ref().unwrap().all, elements, "{}", of());
+        let elements = page.elements.as_ref().unwrap();
+        let mut expected = Elements::of(&is.markup).all;
+        if !is_whole {
+            // One whose name something else had that is gone may not be known to be alone yet.
+            expected.retain(|element| !elements.taken.contains(element.name(&is.markup.html)));
+            nest(&mut expected);
+        }
+        assert_eq!(elements.all, expected, "{}", of());
         alone += usize::from(events.iter().any(|event| !event.contains("id=\"e40\"")));
     }
     assert!(alone > 3000, "{alone}");
