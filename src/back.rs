@@ -6,8 +6,8 @@ use std::future::{Future, ready};
 use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 use axum::http::uri::PathAndQuery;
-use axum::http::{HeaderMap, Uri, header};
-use axum::response::Redirect;
+use axum::http::{HeaderMap, StatusCode, Uri, header};
+use axum::response::{IntoResponse, Redirect, Response};
 
 use crate::Address;
 use crate::route::from_text;
@@ -16,23 +16,22 @@ use crate::route::from_text;
 /// for:
 ///
 /// ```
-/// use askamastar::{Address, Back, get, post};
-/// use axum::{extract::State, response::Redirect};
-///
-/// #[get("/albums")]
-/// struct Albums {
-///     q: String,
-/// }
+/// use askamastar::{Back, post};
+/// use axum::extract::State;
 ///
 /// #[post("/albums/{id}/star")]
 /// struct Star {
 ///     id: u32,
 /// }
 ///
-/// async fn star(State(app): State<()>, back: Back, Star { id }: Star) -> Redirect {
-///     back.or(&Albums::at())
+/// async fn star(State(app): State<()>, back: Back, Star { id }: Star) -> Back {
+///     back
 /// }
 /// ```
+///
+/// Where the browser did not say which page that was, the answer is a 204: it stays on the page it has, which shows what
+/// was done if it is [live](crate::Page::changes) and otherwise once it is loaded again. [`or`](Self::or) leads
+/// to a page of the application's choosing instead.
 ///
 /// It is the request's `Referer`, less the site's name, so it leads nowhere but this site. A browser leaves it out under
 /// a `Referrer-Policy` of `no-referrer`. An action that takes away the page it is asked for on redirects somewhere else.
@@ -101,6 +100,16 @@ impl Back {
     pub fn or(self, other: &impl Address) -> Redirect {
         self.0
             .map_or_else(|| other.redirect(), |at| Redirect::to(&at))
+    }
+}
+
+/// A redirect to that page, or a 204 if the browser did not say which it was.
+impl IntoResponse for Back {
+    fn into_response(self) -> Response {
+        self.0.map_or_else(
+            || StatusCode::NO_CONTENT.into_response(),
+            |at| Redirect::to(&at).into_response(),
+        )
     }
 }
 

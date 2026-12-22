@@ -1,0 +1,1 @@
+- **`Back` is an answer by itself.** A handler that leaves the person where they are returns it, with no other address to name. It is a redirect to the page they were on, or a 204 if the browser did not say which that was.

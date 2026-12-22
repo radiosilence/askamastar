@@ -94,7 +94,7 @@ pub use askamastar_macros::get;
 /// `at` gives the [`Action`] a template writes on a `<form>`.
 pub use askamastar_macros::post;
 
-/// What a page draws: a struct and its Askama template, named by its path under `templates/`.
+/// What a page draws, or part of one: a struct and its Askama template, named by its path under `templates/`.
 ///
 /// ```ignore
 /// #[view("album.html")]
@@ -108,11 +108,55 @@ pub use askamastar_macros::post;
 /// It derives [`askama::Template`](https://docs.rs/askama). Give an `id` to what changes by itself, such as each item of a
 /// list: that is how Datastar finds what to change on an open page, so an element that has one is sent without what is
 /// around it.
+///
+/// # Parts
+///
+/// A part of a page with a template of its own is a view as well. Another view has it as a field and writes it as
+/// markup, `{{ player }}` or `{% for track in tracks %}{{ track }}{% endfor %}`, with what it was given escaped once. It is
+/// drawn as the page is, so a link in it knows where it leads from, and a form in it posts in place.
+///
+/// ```ignore
+/// #[view("track.html")]
+/// struct TrackView {
+///     track: Track,
+///     is_playing: bool,
+/// }
+///
+/// #[view("album.html")]
+/// struct AlbumView {
+///     layout: Layout,
+///     tracks: Vec<TrackView>,
+/// }
+/// ```
+///
+/// A handler can answer with one, for what is loaded once the page is up, such as a preview. Datastar puts it in place of
+/// the element with the same `id`:
+///
+/// ```ignore
+/// #[get("/albums/{id}/preview")]
+/// struct Preview {
+///     id: u32,
+/// }
+///
+/// async fn preview(State(app): State<App>, Preview { id }: Preview) -> Result<PreviewView, StatusCode> {
+///     app.preview(id).await.map(PreviewView::of).ok_or(StatusCode::NOT_FOUND)
+/// }
+/// ```
+///
+/// The template has to be one that Askama escapes, by its extension, since what is written as markup had better be:
+///
+/// ```compile_fail
+/// #[askamastar::view("note.txt")]
+/// struct Note {
+///     text: String,
+/// }
+/// ```
 pub use askamastar_macros::view;
 
 #[doc(hidden)]
 pub mod __private {
     pub use crate::action::action;
+    pub use crate::page::part;
     pub use crate::route::{address, from_address, from_form, segment};
     pub use {askama, axum, serde};
 }

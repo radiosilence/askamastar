@@ -1,0 +1,1 @@
+- **A view can be written inside another.** `{{ card }}` is its markup where `card` is a struct under `#[view]`, drawn as part of the page, so an application needs no trait of its own to draw it first. A handler can answer with one too, for a part that is loaded once the page is up.
