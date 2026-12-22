@@ -129,10 +129,10 @@ th { border-bottom: 2.5px dotted var(--ink) }
   }
 }
 
-.kit { background: #000; color: #fff; padding: 0 0 1rem; font: 1.25rem / 1.1 var(--dots) }
+.kit { background: #000; color: #fff; padding: 8px 0 12px; font: 1.25rem / 1.1 var(--dots) }
 .kit h2 { font-size: inherit; margin: 0 }
 .kit p, .kit ul, .kit ol { margin: 0; padding: 0; list-style: none }
-.rail { display: flex; align-items: flex-start; gap: 10px; padding: 24px 12px 14px; min-height: 12rem; background: var(--rail) no-repeat; overflow-x: auto; scrollbar-color: #fff #000; scrollbar-width: thin }
+.rail { display: flex; align-items: flex-start; gap: 10px; padding: 24px 12px 14px; min-height: 12rem; background: var(--rail) 8px 0 / calc(100% - 16px) no-repeat; overflow-x: auto; scrollbar-color: #fff #000; scrollbar-width: thin }
 .rail:focus-visible { outline-offset: -3px }
 .rail > p { padding: 1rem 0 }
 .rail > article { flex: none; width: 13.5rem; padding: 14px 14px 22px; background: #fff; color: #000; mask: var(--torn); rotate: -.6deg; transform-origin: top }
@@ -153,12 +153,13 @@ th { border-bottom: 2.5px dotted var(--ink) }
 .kit form[aria-busy=true] button { opacity: .5; transition: opacity 0s .15s }
 .kit form[data-failed]::after { content: "Try again." }
 
-.stations { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 24px 12px 16px; background: var(--rail) no-repeat }
+.stations { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 24px 12px 16px; background: var(--rail) 8px 0 / calc(100% - 16px) no-repeat }
 .stations a { display: flex; flex-direction: column; gap: 4px; padding: 8px 8px 16px; background: #fff; color: #000; font-size: 1.125rem; text-decoration: none; mask: var(--torn) }
 .stations a[aria-current] { padding-top: 20px }
 
-.printout { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 0 12px; padding: 14px 10px 14px 32px; color: #000; font-size: 1rem; background: radial-gradient(circle at 12px 10px, #000 4px, #0000 4.5px) 0 0 / 24px 20px repeat-y, #fff }
-.printout h2 { padding-bottom: 8px; margin-bottom: 8px; border-bottom: 2.5px dotted }
+.printout { display: grid; grid-template: auto 1fr / 1fr 1fr; gap: 0 14px; margin: 0 12px; padding: 14px 10px 14px 32px; color: #000; font-size: 1rem; background: radial-gradient(circle at 12px 10px, #000 4px, #0000 4.5px) 0 0 / 24px 20px repeat-y, #fff }
+.printout section { display: grid; grid-row: span 2; grid-template-rows: subgrid }
+.printout h2 { align-self: end; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 2.5px dotted }
 .printout ol { min-height: calc(8 * 1.1em); line-height: 1.2 }
 .printout li:nth-child(n + 9) { display: none }
 
