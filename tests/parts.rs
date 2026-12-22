@@ -74,10 +74,10 @@ enum How {
     Bare,
     /// The first of them once more after the others.
     Twice,
-    /// Through a filter.
+    /// Through a filter that passes on what is in its block.
+    Passed,
+    /// Through one that makes a string of it.
     Filtered,
-    /// Through one that changes it.
-    Altered,
     /// In something that is kept.
     Kept,
     /// Following something that only says so when it changes.
@@ -124,6 +124,24 @@ impl Part for Row {
             return watch(app.any.subscribe());
         }
         app.topics.follow([Topic::Row(id)])
+    }
+}
+
+mod filters {
+    use std::fmt::{self, Display, Formatter};
+
+    /// What is in the block, between the two halves of what is around it, as it is written.
+    struct Boxed<'a, T>(&'a T);
+
+    impl<T: Display> Display for Boxed<'_, T> {
+        fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+            write!(f, "<div class=\"box\">{}</div>", self.0)
+        }
+    }
+
+    #[askama::filter_fn]
+    pub fn boxed<T: Display>(content: T, _: &dyn askama::Values) -> askama::Result<impl Display> {
+        Ok(askama::filters::Safe(Boxed(&content).to_string()))
     }
 }
 
@@ -276,8 +294,8 @@ async fn one_that_cannot_be_found_by_itself_is_sent_with_what_it_is_in() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn one_written_through_a_filter_is_found_by_its_id_unless_that_changed_it() {
-    let mut page = open(3, "filtered").await;
+async fn one_in_the_block_of_a_filter_is_loaded_by_itself_if_that_passes_it_on() {
+    let mut page = open(3, "passed").await;
     for _ in 0..2 {
         let (did, sent) = page.changes(2).await;
         assert_eq!(did, ["load 2", "draw 2"]);
@@ -288,10 +306,10 @@ async fn one_written_through_a_filter_is_found_by_its_id_unless_that_changed_it(
     assert_eq!(sent, ["heading", "rows"]);
     assert_eq!(page.changes(4).await.0, ["load 4", "draw 4"]);
 
-    let mut page = open(2, "altered").await;
+    let mut page = open(2, "filtered").await;
     let (did, sent) = page.changes(2).await;
     assert_eq!(did, ["load all", "load 1", "load 2", "draw 1", "draw 2"]);
-    assert_eq!(sent, ["ROW-2"]);
+    assert_eq!(sent, ["row-2"]);
 }
 
 #[tokio::test(start_paused = true)]

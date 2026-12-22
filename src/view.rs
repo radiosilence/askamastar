@@ -60,7 +60,7 @@ pub struct Node {
     pub place: Place,
     /// When it began to be loaded. What it is told of from then on may be missing from it.
     pub began: Instant,
-    /// Whether there is no saying where it is, since it was written into something else first.
+    /// Whether there is no saying where it is, since something else gathered it before it was written.
     pub is_loose: bool,
     /// Whether it can be asked if it has changed.
     pub is_known: bool,

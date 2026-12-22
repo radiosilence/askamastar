@@ -245,13 +245,15 @@ mod tests {
         Beside,
         /// What is inside is the browser's.
         Kept,
-        /// What is inside is written into something else first.
+        /// What is inside is written through something that passes it on.
+        Passed,
+        /// What is inside is gathered by something else first.
         Filtered,
         /// The same, and that changes it.
         Altered,
         /// The same, and that is written here twice.
         Echoed,
-        /// Each of those inside is written into something else, and those are here from the last to the first.
+        /// Each of those inside is gathered, and they are here from the last to the first.
         Turned,
         /// What is inside is in an element where space shows, and nothing is sent alone.
         Pre,
@@ -261,10 +263,11 @@ mod tests {
 
     const BLOCKS: usize = 9;
 
-    const STYLES: [Style; 14] = [
+    const STYLES: [Style; 15] = [
         Style::Plain,
         Style::Plain,
-        Style::Filtered,
+        Style::Passed,
+        Style::Passed,
         Style::Bare,
         Style::Two,
         Style::Nothing,
@@ -424,9 +427,11 @@ mod tests {
             let (id, text) = (self.name, self.item.text);
             let (start, end) = match self.item.style {
                 Style::Plain => (format!("<div id=\"b{id}\">{text}"), "</div>"),
-                Style::Filtered | Style::Altered | Style::Echoed | Style::Turned => {
-                    (format!("<ul id=\"b{id}\">{text}"), "</ul>")
-                }
+                Style::Passed
+                | Style::Filtered
+                | Style::Altered
+                | Style::Echoed
+                | Style::Turned => (format!("<ul id=\"b{id}\">{text}"), "</ul>"),
                 Style::Bare => (format!("<div>{text}"), "</div>"),
                 Style::Two => (
                     format!("<i id=\"b{id}\">{text}</i><b id=\"c{id}\">"),
@@ -441,6 +446,11 @@ mod tests {
             page.write_str(&start)?;
             let inside = || self.inside.iter().map(|part| format!("\n {part}"));
             match self.item.style {
+                Style::Passed => {
+                    for part in &self.inside {
+                        write!(page, "\n {part}")?;
+                    }
+                }
                 Style::Filtered => page.write_str(&inside().collect::<String>())?,
                 Style::Altered => {
                     page.write_str(&inside().collect::<String>().replace("</div>", "!</div>"))?;

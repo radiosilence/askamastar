@@ -2,14 +2,12 @@
 //! as they are.
 //!
 //! A part writes itself into the middle of whatever template it is in, and only the text as a whole knows how far along
-//! that is. So what a page is drawn into counts what is written, beside the call that draws it, as the page is in
-//! [`here`](crate::here). One that is written into something else first, as into the block of a filter, is looked for in
-//! the page once that is there.
+//! that is. So what a page is drawn into is held beside the call that draws it, as the page is in
+//! [`here`](crate::here).
 
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt;
-use std::iter;
 use std::mem;
 use std::ops::Range;
 use std::rc::Rc;
@@ -23,7 +21,6 @@ use smallvec::SmallVec;
 use tracing::debug;
 
 use crate::changes::{Moments, PAGE, is_since};
-use crate::elements::{Elements, first_id};
 use crate::here::{Drawing, Here, Loading, during, within};
 use crate::part::{AnyPart, Of, hash, same};
 use crate::view::{Drawn, Node};
@@ -38,7 +35,7 @@ pub struct Written {
 /// A part in it, in the order they start, each followed by those inside it.
 pub struct Found {
     pub part: Arc<dyn AnyPart>,
-    /// `None` if it was written into something else first and is not here as it was drawn, or has no `id` to be found by.
+    /// `None` if it was gathered by something else before it was written here, which may have changed it.
     pub at: Option<Range<usize>>,
     /// The one after this and all those inside it.
     pub next: usize,
@@ -67,11 +64,8 @@ impl Loaded {
     }
 }
 
-/// Something to be drawn into, which is all that is on the page or what a part in it says.
-struct Out {
-    html: String,
-    noted: Rc<Noted>,
-}
+/// What a page is drawn into, or a part of one that is written through something else.
+struct Out(Rc<Noted>);
 
 /// What is noted of a drawing as it is made.
 #[derive(Default)]
@@ -80,20 +74,16 @@ struct Noted {
     found: RefCell<Vec<Found>>,
 }
 
-/// What is being drawn into.
 #[derive(Default)]
 struct Into {
+    html: String,
     /// Where in memory the [`Out`] is. What is handed that to write to writes straight into it.
     out: usize,
-    written: usize,
-    /// The parts that were written into something else, by where they are in `found`, and what each says.
-    apart: Vec<(usize, String)>,
 }
 
 impl fmt::Write for Out {
     fn write_str(&mut self, text: &str) -> fmt::Result {
-        self.html.push_str(text);
-        self.noted.into.borrow_mut().written = self.html.len();
+        self.0.into.borrow_mut().html.push_str(text);
         Ok(())
     }
 }
@@ -113,8 +103,9 @@ pub fn draw(here: Here, view: &dyn View, room: usize) -> askama::Result<Written>
     }
     let noted = Rc::new(Noted::default());
     let _restore = Restore(NOTED.replace(Some(Rc::clone(&noted))));
-    let write = |out: &mut dyn fmt::Write| within(here, || view.write(out, NO_VALUES));
-    let html = noted.draw(room + room / 8, 0, write)?;
+    let html = noted.draw(room + room / 8, |out| {
+        within(here, || view.write(out, NO_VALUES))
+    })?;
     Ok(Written {
         html,
         found: noted.found.take(),
@@ -126,79 +117,45 @@ fn address(of: &dyn fmt::Write) -> usize {
 }
 
 impl Noted {
+    fn written(&self) -> usize {
+        self.into.borrow().html.len()
+    }
+
     /// How much is written, if it is straight into what is being drawn that `dest` writes.
     fn start(&self, dest: &dyn fmt::Write) -> Option<usize> {
         let into = self.into.borrow();
-        (address(dest) == into.out).then_some(into.written)
+        (address(dest) == into.out).then(|| into.html.len())
     }
 
-    /// What `write` writes, which is about `room` long, with the parts in it, from the one at `first` on, where they are
-    /// in that.
+    /// What `write` writes, which is about `room` long. Until it has, that is what is being drawn.
     fn draw(
         self: &Rc<Self>,
         room: usize,
-        first: usize,
         write: impl FnOnce(&mut dyn fmt::Write) -> askama::Result<()>,
     ) -> askama::Result<String> {
-        let mut out = Out {
-            html: String::with_capacity(room),
-            noted: Rc::clone(self),
-        };
+        let mut out = Out(Rc::clone(self));
         let around = self.into.replace(Into {
+            html: String::with_capacity(room),
             out: address(&out),
-            ..Into::default()
         });
         let written = write(&mut out);
-        let Into { apart, .. } = self.into.replace(around);
-        written?;
-        if !apart.is_empty() {
-            find(&out.html, apart, &mut self.found.borrow_mut(), first);
-        }
-        Ok(out.html)
+        let Into { html, .. } = self.into.replace(around);
+        written.map(|()| html)
     }
-}
 
-/// Finds in `html` those of the parts `found` in it, from the one at `first` on, that were written `apart`.
-///
-/// Whatever it was written into may have changed it, repeated it or left it out. So it is only where the first `id` in it
-/// is on the one element that has it, and everything around that is what it says.
-fn find(html: &str, apart: Vec<(usize, String)>, found: &mut [Found], first: usize) {
-    let elements = Elements::of(html, iter::empty());
-    let by_id = elements.all.iter().map(|element| {
-        let id = &html[element.id.clone()];
-        (id, element.place.at.start)
-    });
-    let by_id: HashMap<&str, usize, FixedState> = by_id.collect();
-    for (part, own) in apart {
-        let at = first_id(&own).and_then(|(id, before)| {
-            let start = by_id.get(id)?.checked_sub(before)?;
-            let at = start..start + own.len();
-            (html.get(at.clone()) == Some(&*own)).then_some(at)
-        });
-        let next = found[part].next;
-        for inside in &mut found[part + 1..next] {
-            let start = at.as_ref().map(|at| at.start);
-            inside.at = start.and_then(|start| {
-                let at = inside.at.take()?;
-                Some(start + at.start..start + at.end)
-            });
-        }
-        found[part].at = at;
-    }
-    // They may have been put here in another order than they were written in.
-    let (mut part, mut end) = (first, 0);
-    while part < found.len() {
-        let next = found[part].next;
-        match &found[part].at {
-            Some(at) if at.start < end => {
-                for part in &mut found[part..next] {
-                    part.at = None;
-                }
-            }
-            Some(at) => end = at.end,
-            None => {}
-        }
-        part = next;
+    /// Writes `own` to `dest`, and says where it is if that passed it on as it is.
+    ///
+    /// A formatter does. What gathers it first may change it, or put it anywhere, or nowhere. Text without a tag is not
+    /// enough to tell by: there may be none of it, and what escapes markup leaves it as it is.
+    fn pass(
+        &self,
+        own: &str,
+        dest: &mut dyn fmt::Write,
+    ) -> Result<Option<Range<usize>>, fmt::Error> {
+        let start = self.written();
+        dest.write_str(own)?;
+        let is_there = own.contains('<') && self.into.borrow().html.get(start..) == Some(own);
+        Ok(is_there.then(|| start..start + own.len()))
     }
 }
 
@@ -212,7 +169,6 @@ pub fn place(
     let Some(noted) = NOTED.with_borrow(Clone::clone) else {
         return write(dest);
     };
-    let start = noted.start(dest);
     let first = noted.found.borrow().len();
     noted.found.borrow_mut().push(Found {
         part,
@@ -220,22 +176,25 @@ pub fn place(
         next: 0,
         loaded,
     });
-    let own = if start.is_some() {
+    let start = noted.start(dest);
+    let at = if let Some(start) = start {
         write(dest)?;
-        None
+        Some(start..noted.written())
     } else {
-        let own = noted.draw(0, first + 1, write)?;
-        dest.write_str(&own)?;
-        Some(own)
+        // The parts in it are where they are in what it says, wherever that goes.
+        let own = noted.draw(0, write)?;
+        let at = noted.pass(&own, dest)?;
+        for part in &mut noted.found.borrow_mut()[first + 1..] {
+            part.at = at.as_ref().and_then(|at| {
+                let inside = part.at.take()?;
+                Some(at.start + inside.start..at.start + inside.end)
+            });
+        }
+        at
     };
     let mut found = noted.found.borrow_mut();
     let next = found.len();
-    found[first].next = next;
-    let mut into = noted.into.borrow_mut();
-    match own {
-        None => found[first].at = start.map(|start| start..into.written),
-        Some(own) => into.apart.push((first, own)),
-    }
+    (found[first].at, found[first].next) = (at, next);
     Ok(())
 }
 
@@ -348,8 +307,8 @@ impl Shown {
             while nodes[node].is_loose {
                 debug!(
                     part = nodes[node].part.name(),
-                    "loaded with what is around it: it was written through something else, as the block of a filter, and \
-                     is not on the page as it was drawn, once, by an `id` in it"
+                    "loaded with what is around it: something gathers it before it is written to the page, such as a \
+                     filter that makes a string of its block"
                 );
                 node = nodes[node]
                     .place
