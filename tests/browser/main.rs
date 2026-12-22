@@ -636,6 +636,84 @@ async fn a_page_catches_up_with_a_server_that_went_away() {
     page.close().await;
 }
 
+/// The page asks again by itself, so there is nothing for a person to be told. What tells them of a request that failed
+/// goes by `data-reopen-url`, as koan-kit-web's `Flash` does.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_restart_behind_a_proxy_is_not_told_of_as_something_that_failed() {
+    let (mut server, mut page) = at("/").await;
+    page.read(
+        "window.failed = [], document.addEventListener('datastar-fetch', ({detail: {type, el, argsRaw}}) =>\
+         type == 'error' && failed.push([argsRaw.status, el.id || el.localName, !el.dataset.reopenUrl]))",
+    )
+    .await;
+    server.stop();
+    sleep(Duration::from_millis(300)).await;
+    server.stand_in();
+    page.until("failed.length > 0").await;
+    assert_eq!(page.read("failed[0]").await, json!(["503", "body", false]));
+    server.stop();
+    server.app.act("while away");
+    sleep(Duration::from_millis(300)).await;
+    server.start_again();
+    page.until(&did("while away")).await;
+
+    page.press("#fails button").await;
+    page.until("document.querySelector('#fails').hasAttribute('data-failed')")
+        .await;
+    assert_eq!(page.read("failed.at(-1)[2]").await, json!(true));
+    page.close().await;
+}
+/// Neither what is kept nor what is in no form, where the two pages are drawn the same.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_was_typed_in_no_form_is_not_on_the_next_page_of_its_kind() {
+    let (_server, mut page) = at("/albums/a").await;
+    let fields = "[...['kept', 'text', 'line', 'bound', 'volume'].map(id => document.getElementById(id).value),\
+        document.querySelector('#tick').checked, document.querySelector('#pick').value,\
+        document.querySelector('#word').textContent, document.querySelector('#unnamed').hasAttribute('value'), window.inits]";
+    for field in ["#kept", "#text", "#line", "#bound", "#volume"] {
+        page.write(field, "for a").await;
+    }
+    page.read(
+        "document.querySelector('#tick').click(), document.querySelector('#pick').value = 'three'",
+    )
+    .await;
+    let typed = json!([
+        "for a",
+        "as drawnfor a",
+        "for a",
+        "for a",
+        "for a",
+        true,
+        "three",
+        "for a",
+        false,
+        1
+    ]);
+    assert_eq!(page.read(fields).await, typed);
+
+    page.press("#to-open").await;
+    page.settles(&shows("Album", "/albums/a?is_open=true"))
+        .await;
+    assert_eq!(page.read(fields).await, typed);
+
+    page.press("#to-b").await;
+    page.settles(&format!(
+        "{} && window.inits > 1",
+        shows("Album", "/albums/b")
+    ))
+    .await;
+    // A signal outlives a page, and its field says what it holds. What is ignored is not the page's.
+    assert_eq!(
+        page.read(fields).await,
+        json!([
+            "", "as drawn", "", "for a", "for a", false, "two", "for a", false, 2
+        ])
+    );
+    page.close().await;
+}
+
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn what_is_kept_outlives_the_page_being_drawn_again_and_not_the_page() {
