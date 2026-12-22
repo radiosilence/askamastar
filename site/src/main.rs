@@ -28,7 +28,7 @@ use tower_http::set_header::SetResponseHeaderLayer;
 use pass::kitchen::Kitchen;
 
 /// How long nothing is pressed for before the evening begins again.
-const QUIET: Duration = Duration::from_secs(10 * 60);
+const QUIET: Duration = Duration::from_mins(10);
 
 /// The site over `kitchen`, which tells `pressed` of each press.
 fn app(kitchen: Kitchen, pressed: watch::Sender<()>) -> Router {
@@ -71,9 +71,9 @@ async fn main() -> std::io::Result<()> {
     let at = std::env::var("BIND_ADDR").unwrap_or_else(|_| "127.0.0.1:3000".to_owned());
     let listener = TcpListener::bind(&at).await?;
     println!("http://{}", listener.local_addr()?);
-    let (pressed, presses) = watch::channel(());
+    let (pressed, heard) = watch::channel(());
     let kitchen = Kitchen::default();
-    tokio::spawn(begin_when_quiet(kitchen.clone(), presses));
+    tokio::spawn(begin_when_quiet(kitchen.clone(), heard));
     // Open pages would hold a graceful stop up for good, and connect again by themselves.
     tokio::select! {
         served = axum::serve(listener, app(kitchen, pressed)) => served,

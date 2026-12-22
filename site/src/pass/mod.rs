@@ -18,7 +18,7 @@ use axum::http::Method;
 use axum::http::request::Parts;
 use axum::middleware::{Next, from_fn};
 use axum::response::{Redirect, Result};
-use futures_util::future::{join_all, try_join_all};
+use futures_util::future::{join, join_all, try_join_all};
 use tokio::sync::watch;
 
 use kitchen::{Kitchen, Log, RAIL, Stage, Station, Topic};
@@ -118,7 +118,9 @@ impl Around {
     /// Beside the `rest` of the page, after which what was asked is all there to be read.
     async fn load<T>(kitchen: &Kitchen, rest: impl Future<Output = T>) -> Result<(Self, T)> {
         let stations = Station::ALL.map(|station| StationLink::live(station, kitchen));
-        let (stations, rest) = tokio::join!(try_join_all(stations), rest);
+        // This asks in the same order each time, where tokio's `join!` takes turns. A list in another order is another page,
+        // which would be sent to a window that has just been given it.
+        let (stations, rest) = join(try_join_all(stations), rest).await;
         let around = Self {
             stations: stations?,
             queries: Queries::live((), kitchen).await?,

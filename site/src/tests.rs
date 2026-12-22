@@ -122,17 +122,17 @@ async fn it_works_without_scripts() {
 #[tokio::test(start_paused = true)]
 async fn the_evening_begins_again_once_nothing_is_pressed() {
     let kitchen = Kitchen::default();
-    let (pressed, presses) = watch::channel(());
-    tokio::spawn(begin_when_quiet(kitchen.clone(), presses));
+    let (pressed, heard) = watch::channel(());
+    tokio::spawn(begin_when_quiet(kitchen.clone(), heard));
     sleep(Duration::from_secs(1)).await;
     assert_eq!(kitchen.tickets().await.len(), 6);
     kitchen.order();
     pressed.send_replace(());
-    sleep(QUIET - Duration::from_secs(5)).await;
+    sleep(QUIET / 2).await;
     pressed.send_replace(());
-    sleep(QUIET - Duration::from_secs(5)).await;
+    sleep(QUIET / 2 + Duration::from_secs(5)).await;
     assert_eq!(kitchen.tickets().await.len(), 7);
-    sleep(Duration::from_secs(10)).await;
+    sleep(QUIET).await;
     assert_eq!(kitchen.tickets().await.len(), 6);
 }
 

@@ -218,7 +218,7 @@ fn page(source: &Source, syntaxes: &SyntaxSet) -> Result<Doc, String> {
                 continue;
             }
             NodeValue::Paragraph if says.is_empty() => {
-                says = text.split_whitespace().collect::<Vec<_>>().join(" ")
+                says = text.split_whitespace().collect::<Vec<_>>().join(" ");
             }
             _ => {}
         }
@@ -232,10 +232,10 @@ fn page(source: &Source, syntaxes: &SyntaxSet) -> Result<Doc, String> {
                 NodeValue::SoftBreak | NodeValue::LineBreak => section.text.push(' '),
                 NodeValue::HtmlInline(html) if html.starts_with("<img") => *html = figure(html)?,
                 NodeValue::CodeBlock(_) => return Err("there is code in a list".to_owned()),
-                NodeValue::Paragraph | NodeValue::TableCell | NodeValue::Item(_) => {
-                    if !section.text.is_empty() && !section.text.ends_with(' ') {
-                        section.text.push(' ');
-                    }
+                NodeValue::Paragraph | NodeValue::TableCell | NodeValue::Item(_)
+                    if !section.text.is_empty() && !section.text.ends_with(' ') =>
+                {
+                    section.text.push(' ');
                 }
                 _ => {}
             }

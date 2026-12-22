@@ -45,7 +45,7 @@ impl Page for Story {
     type Cx = ();
     type View = ChapterView;
 
-    async fn load(&self, _: &()) -> Result<ChapterView> {
+    async fn load(&self, (): &()) -> Result<ChapterView> {
         Ok(ChapterView {
             doc: docs::named("").expect("the README is always there"),
             kit: None,
@@ -78,7 +78,7 @@ impl Page for Search {
     type Cx = ();
     type View = SearchView;
 
-    async fn load(&self, _: &()) -> Result<SearchView> {
+    async fn load(&self, (): &()) -> Result<SearchView> {
         Ok(SearchView {
             found: find(&self.q),
             at: self.clone(),
