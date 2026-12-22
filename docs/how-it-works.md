@@ -106,7 +106,7 @@ One row of ten thousand changes, on one core of an M1 Pro (`cargo bench --bench 
 
 | | server | sent |
 |---|--:|--:|
-| The page as one view | 5.4 ms | 0.4 kB |
+| The page as one view | 5.5 ms | 0.4 kB |
 | The row as a part | 0.08 ms | 0.4 kB |
 
 As one view, all of the rows are read, drawn and compared to find the one. As a part, the cost is the row's, and that of

@@ -503,28 +503,31 @@ page wired to Datastar by hand. On one core of an M1 Pro:
 
 | | sent | gzipped | server |
 |---|--:|--:|--:|
-| Load, by hand | 3.6 kB | 1.0 kB | 5 µs |
-| Load | 8.9 kB | 2.7 kB | 13 µs |
-| Update, by hand, all of `<main>` | 4.9 kB | 0.9 kB | 12 µs |
+| Load, by hand | 3.6 kB | 1.0 kB | 6 µs |
+| Load | 13.7 kB | 4.2 kB | 15 µs |
+| Update, by hand, all of `<main>` | 4.9 kB | 0.9 kB | 11 µs |
 | Update, by hand, only the section that can change | 1.1 kB | 0.3 kB | 4 µs |
-| Update | 1.2 kB | 0.4 kB | 16 µs |
+| Update | 1.1 kB | 0.4 kB | 17 µs |
 
 And a change to a list of ten thousand rows, 2.7 MB of page:
 
 | | sent | server |
 |---|--:|--:|
-| One row changed, by hand, the list | 2.7 MB | 2.5 ms |
+| One row changed, by hand, the list | 2.7 MB | 2.4 ms |
 | One row changed, by hand, the row | 0.3 kB | under 0.01 ms |
-| One row changed | 0.4 kB | 5.4 ms |
-| A row added, by hand, the list | 2.7 MB | 2.5 ms |
+| One row changed | 0.4 kB | 5.5 ms |
+| One row changed, each a part | 0.4 kB | 0.08 ms |
+| A row added, by hand, the list | 2.7 MB | 2.4 ms |
 | A row added | 0.5 kB | 5.9 ms |
+| A row added, each a part | 0.5 kB | 7.3 ms |
 
 In Chrome, one of those rows is changed 16 ms after the click that asked for it, and one is added in 22 ms, most of it
 the browser laying ten thousand rows out again. A thousand changed at once are sent as the list and take 170 ms.
 
 An update is about the size of the smallest that could be written by hand, without anybody working out what a change
 touches. It costs the server more to find, because the whole page is drawn to be sure that nothing else on it moved: of
-the 5.4 ms, 4 are drawing ten thousand rows. The markup a load has over the page by hand is the `<body>`'s attributes,
+the 5.5 ms, 4 are drawing ten thousand rows. A row that is a part is all that is drawn, and what is left of its 0.08 ms
+goes on moving the text after it. None of these has a database, whose queries are most of what parts save. The markup a load has over the page by hand is the `<body>`'s attributes,
 the same on every page. An action that leads to another page takes two requests, its own and one for that page. One
 that leads to the live page it is on takes one, and the page's stream shows what it did.
 

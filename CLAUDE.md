@@ -13,7 +13,10 @@ A typed router for axum, Askama and Datastar, published to crates.io as `askamas
 - **The address is the page's state.** What a page draws depends on its address and what it loads. Nothing is kept in signals, cookies or the stream's own memory that a reload would lose.
 - **A page is drawn one way.** A load, a visit in place and a live update all go through `Page::load` and `View::draw`; tested in `tests/notes.rs`.
 - **An address round-trips.** What `Display` writes, the extractor reads back as the same value, whatever the text; tested in `tests/routes.rs`.
-- **What is sent makes the page as it is.** The page is drawn whole at each change, and `Drawn::next` sends elements only if doing what it says to the old page makes the new one, space left by what was removed aside; tested in `src/view.rs` against thousands of generated pages.
+- **What is sent makes the page as it is.** Elements are sent only if doing what is said to the old page makes the new one, space left by what was removed aside; tested in `src/view.rs` and `src/open.rs` against thousands of generated pages.
+- **An open page is what loading it again would give**, for an application that tells of what it changes. At a change, each part told of since it *began* to be loaded is loaded again, or what is around it is. One is taken as the page has it only if all that it follows can be asked whether it changed, as `Topics` and `every` can and a stream cannot. A stream that connects loads the whole page and takes nothing from an earlier one, which is what puts right a change nobody told of. Tested in `src/open.rs` against generated trees of parts, and in `tests/parts.rs` and `tests/kitchen.rs`.
+- **What is inside what is found, not declared.** A part is where it was written in this drawing of the page, and no API asks for its parent, its children or its place.
+- **A change costs what changed.** What is loaded, drawn, compared, named and sent for a part does not grow with the page around it, but for moving text; tested by its queries in `tests/kitchen.rs` and measured by `benches/rows.rs`.
 - **No address and no text reaches an expression.** The attributes in `src/body.rs` are constant, and read `data-at`, `action` and `href`; tested in `tests/notes.rs`.
 - **A view is escaped before it is markup.** One is written into another as it is, so `#[view]` refuses a template that Askama does not escape; tested in `src/lib.rs`.
 - **What is kept is the browser's.** An element under `keep()` is not compared, and is not touched while its page is open; tested in `src/keep.rs` and `tests/browser/`.
@@ -66,19 +69,29 @@ mise run fast    # Cargo.lock and format, in seconds; the pre-push hook
 | `src/route.rs` | `Route` and `Address`: reading and writing addresses |
 | `src/action.rs` | `Action`: a form that posts |
 | `src/back.rs` | `Back`: the page a form was sent from |
-| `src/page.rs` | `Page`: loading, serving and following a page |
+| `src/page.rs` | `Page`: loading a page, serving it and handing it on to be followed |
+| `src/part.rs` | `Part` and `Live`: a view that can load itself, and one written into what is around it |
+| `src/changes.rs` | `Changes` and `Topics`: what says when, which part of a page that is for, and what changed since a moment |
+| `src/open.rs` | An open page: which parts to load at a change, and one round of it |
+| `src/shown.rs` | The parts of a drawing: finding where each is written, and taking one as the page has it |
+| `src/nested.rs` | Stretches of text inside one another, kept in step as one is swapped for another |
 | `src/instead.rs` | `instead`: a page drawn in place of one that cannot be loaded |
 | `src/view.rs` | `View` and `Drawn`: comparing two drawings, and what an open page is sent |
 | `src/elements.rs` | Reading the elements with an `id` out of a drawing |
+| `src/browser.rs` | For the tests: a page to which what was sent is done as Datastar does it |
 | `src/body.rs` | `head` and `body`: everything the browser is given |
 | `src/keep.rs` | `keep`, and a page's markup without what is kept |
 | `src/here.rs` | The page being drawn, for `aria-current` and `body` |
 | `src/router.rs` | `RouterExt`: pages and handlers on axum's router, the origin check, and how an action sent in place is told where to go and says what it did |
 | `examples/notes.rs` | A whole application in one file; `tests/notes.rs` runs it |
 | `docs/guide.md` | `askamastar::guide`: séanced before and after its move |
+| `docs/tutorial.md` | `askamastar::tutorial`: from `examples/pass.rs` to `examples/kitchen/`; `tests/tutorial.rs` checks its code against theirs |
+| `docs/how-it-works.md` | `askamastar::how_it_works`, with the figures that it and the README show in `docs/*.svg` |
 | `examples/wishes.rs` | What the guide's code is cut from; `tests/guide.rs` runs it and checks that the two agree |
 | `examples/downloads/` | A larger one, for what a live queue asks of a page; `tests/downloads.rs` runs it |
+| `examples/pass.rs` | A page that is loaded whole at each change, where the tutorial starts |
+| `examples/kitchen/` | The same made of parts, over a database that is slow and says what it was asked; `tests/kitchen.rs` runs it |
 | `benches/plain.rs` | The downloads example's list beside the same page wired by hand, for the README's figures |
-| `benches/rows.rs` | One change among ten thousand rows, the same way |
+| `benches/rows.rs` | One change among ten thousand rows, the same way, as one view and with each row a part |
 | `tests/client/` | A browser with a page open, as far as a server can tell, for both |
 | `tests/browser/` | Chrome, and an application with something on it for each thing a browser could get wrong |
