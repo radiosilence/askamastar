@@ -1,5 +1,6 @@
 What changes when an application wired to Datastar by hand moves to askamastar: one page written both ways, and then the
-steps that a larger application took. The [tutorial](crate::tutorial) is for somebody starting one.
+steps that a larger application took. For somebody starting one, the [tutorial](crate::tutorial) begins with a single page
+and ends with several that share their parts, each of which is read, drawn and sent by itself.
 
 # One page, twice
 

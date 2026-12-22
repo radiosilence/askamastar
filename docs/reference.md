@@ -50,7 +50,9 @@ the end of a list that leads to more of it with `more`:
 
 ```html
 <a{{ at.sort(Sort::Year).stay() }}>By year</a>
+```
 
+```html
 {% if more %}<a{{ at.shown(at.shown + 50).more() }}>More</a>{% endif %}
 ```
 
@@ -442,6 +444,19 @@ needs a button to be sent by, which can go in a `<noscript>`.
 - Behind a proxy, `Host` has to be passed on unchanged: where a browser does not send `Sec-Fetch-Site`, as on plain HTTP,
   it is what a POST's `Origin` is compared with.
 - Uploads are not read: a handler for `multipart/form-data` is an ordinary axum route.
+
+# Examples
+
+- [`notes`](https://github.com/radiosilence/askamastar/blob/main/examples/notes.rs) is a whole application in one file:
+  a searched and sorted list, a page for each note, and two actions.
+- [`albums`](https://github.com/radiosilence/askamastar/tree/main/examples/albums) has the code on this page, and one of
+  its pages wired to Datastar by hand.
+- [`downloads`](https://github.com/radiosilence/askamastar/tree/main/examples/downloads) is a queue that moves by itself:
+  progress on every page, questions answered from a list, a form that explains what is wrong with it, and a prompt before
+  something is removed.
+- [`kitchen`](https://github.com/radiosilence/askamastar/tree/main/examples/kitchen) is made of parts, over a database that
+  is slow on purpose. It lists what each press asked of it beside the page.
+  [`pass`](https://github.com/radiosilence/askamastar/blob/main/examples/pass.rs) is its first page without them.
 
 # Related crates
 
