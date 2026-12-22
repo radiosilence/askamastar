@@ -81,10 +81,10 @@ const SEEN: &str = "data-seen=\"\"";
 /// - Going back shows the page as it was left, `y` down it, which is kept in the history as the page scrolls. Going
 ///   back and forward again before the page came is staying. A page that is `gone` is not shown as it was left.
 /// - Before Datastar acts on an answer: an error that came in an event, for the `text` it has to say, is made the one
-///   Datastar would have told of, so that whatever listens for those hears both. What an answer to a form says is noted for `send`, a whole page being what a login in
-///   front of the action answers with, which the page's own address leads to as well. Where an action posted by an
-///   attribute of the application's own says to go, the page goes at once. A visit's page that is not one of
-///   these is dropped, for the browser to load.
+///   Datastar would have told of, so that whatever listens for those hears both. What an answer to a form says is noted
+///   for `send`, a whole page being what a login in front of the action answers with, which the page's own address
+///   leads to as well. Where an action posted by an attribute of the application's own says to go, the page goes at
+///   once. A visit's page that is not one of these is dropped, for the browser to load.
 /// - After it has: a whole page brings its address in `data-at`. If that is another, the history and the scroll go
 ///   there, no popover is open, and every form is as the server wrote it, not as the page before left the same element,
 ///   unless the visit `stays`: it was typed, or is `near`, to the same path with something else searched for. One still
