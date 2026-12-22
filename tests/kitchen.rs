@@ -41,10 +41,9 @@ async fn open(address: &str, ago: Duration) -> Open {
     advance(ago).await;
     let app = kitchen::app(kitchen.clone());
     let shown = text(ask(&app, address, &[]).await).await;
-    let page = Following::of(&app, address, version(&shown)).await;
-    let mut open = Open { kitchen, app, page };
-    open.comes().await;
-    open
+    let mut page = Following::of(&app, address, version(&shown)).await;
+    while page.next().await.is_some() {}
+    Open { kitchen, app, page }
 }
 
 /// The ids of the outermost elements of what is `said`.
