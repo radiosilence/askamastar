@@ -369,6 +369,26 @@ form[data-failed]::after { content: "That did not work. Try again." }
 form[data-failed]:not([data-failed=""])::after { content: attr(data-failed) }
 ```
 
+An action that did something no page shows says so with its answer:
+
+```rust,ignore
+async fn ban(State(app): State<App>, back: Back, Ban { user }: Ban) -> Result<(Said, Back), AppError> {
+    app.ban(&user).await?;
+    Ok((askamastar::said(format!("Banned {user}")), back))
+}
+```
+
+The words come in a `datastar-fetch` event of the type `datastar-said`, once the page the answer leads to is shown. Those
+of an action that failed come in one of the type `error`, so what shows the one can show the other:
+
+```html
+<output data-on:datastar-fetch="evt.detail.type == 'datastar-said' && (el.textContent = evt.detail.argsRaw.text)"></output>
+```
+
+They are kept nowhere, so they are lost where the browser loads the page itself, as it does after a redirect that sets a
+cookie or leads off the site and without scripts, and on somebody who is on their way to another page when the answer
+comes. They are never the only place that says something that matters.
+
 ## The router
 
 ```rust,ignore

@@ -25,7 +25,7 @@ pub use instead::instead;
 pub use keep::keep;
 pub use page::{Changes, DrawError, Page, watch};
 pub use route::{Address, Refused, Route};
-pub use router::{Handles, RouterExt, afresh};
+pub use router::{Handles, RouterExt, Said, afresh, said};
 pub use view::View;
 
 /// The address of a page.

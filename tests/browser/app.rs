@@ -13,7 +13,8 @@ use std::time::Duration;
 
 use askama_datastar::{Html, events};
 use askamastar::{
-    Address, Back, Changes, Page, RouterExt, afresh, get, instead, keep, post, view, watch,
+    Address, Back, Changes, Page, RouterExt, Said, afresh, get, instead, keep, post, said, view,
+    watch,
 };
 use axum::Router;
 use axum::body::Body;
@@ -98,7 +99,7 @@ pub struct NoteOn {
     text: String,
 }
 
-/// What an action that fails has to say, which would be markup, an event and an expression to anything that read it so.
+/// What an action has to say, whether it fails or not, which would be markup, an event and an expression to anything that read it so.
 pub const WORDS: &str = "\"Two\" <img src=x onerror=\"window.ran = 1\"> & one\n\nevent: datastar-go\ndata: to /plain ${window.ran = 1}";
 
 /// Does `name` after `ms`, and leads to `to`, or fails.
@@ -108,6 +109,12 @@ pub struct Do {
     #[default(0)]
     ms: u64,
     to: String,
+}
+
+/// Says that it did something, and leads `way`, or nowhere.
+#[post("/tell/{way}")]
+pub struct Tell {
+    way: String,
 }
 
 /// Leads to the page it is on, with a cookie.
@@ -334,6 +341,20 @@ async fn act(State(app): State<App>, back: Back, Do { name, ms, to }: Do) -> Res
     })
 }
 
+async fn tell(State(app): State<App>, back: Back, Tell { way }: Tell) -> (Said, Response) {
+    if way == "late" {
+        sleep(Duration::from_millis(400)).await;
+    }
+    app.act(&way);
+    let answer = match way.as_str() {
+        "plain" | "late" => Plain::at().redirect().into_response(),
+        "here" => back.into_response(),
+        "afresh" => afresh(Plain::at().redirect()),
+        _ => StatusCode::NO_CONTENT.into_response(),
+    };
+    (said(WORDS), answer)
+}
+
 /// What somebody has posted, served as what it is. Each says `ran` if a page acts on it.
 const POSTED: [(&str, &str, &str); 4] = [
     (
@@ -410,6 +431,7 @@ fn router(app: App) -> Router {
         .handle(act)
         .handle(note)
         .handle(note_on)
+        .handle(tell)
         .handle(gate)
         .handle(sign_out)
         .handle(sign_out_layered)

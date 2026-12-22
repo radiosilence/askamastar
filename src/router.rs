@@ -1,14 +1,16 @@
 //! Pages and actions on an axum router.
 
+use std::convert::Infallible;
+
 use askama_datastar::{is_datastar, script};
 use axum::Router;
-use axum::body::{Body, to_bytes};
+use axum::body::{Body, HttpBody as _, to_bytes};
 use axum::extract::{FromRequestParts, Request};
 use axum::handler::Handler;
 use axum::http::uri::Authority;
 use axum::http::{HeaderName, HeaderValue, Method, StatusCode, header};
 use axum::middleware::{Next, from_fn};
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse, IntoResponseParts, Response, ResponseParts};
 use axum::routing::{get, on};
 
 use crate::body::SCRIPT;
@@ -116,6 +118,59 @@ pub fn afresh(answer: impl IntoResponse) -> Response {
     answer
 }
 
+/// What an action did, as [`said`] has it.
+#[derive(Clone, Debug)]
+pub struct Said(String);
+
+/// Tells the person what an action did, where nothing on the page shows it. It goes before any answer:
+///
+/// ```
+/// use askamastar::{Back, Said, post, said};
+///
+/// #[post("/users/{user}/ban")]
+/// struct Ban {
+///     user: String,
+/// }
+///
+/// async fn ban(back: Back, Ban { user }: Ban) -> (Said, Back) {
+///     // The user is banned here.
+///     (said(format!("Banned {user}")), back)
+/// }
+/// ```
+///
+/// The `<body>` raises a `datastar-fetch` event on `document` once the page the answer leads to is shown. That is at once
+/// if it is shown already, if the answer leads nowhere, as a 204 does, or if the person has gone elsewhere meanwhile. The
+/// event's `detail.type` is `datastar-said`, `detail.el` the form, or whatever else posted the action, and
+/// `detail.argsRaw.text` the words:
+///
+/// ```html
+/// <output data-on:datastar-fetch="evt.detail.type == 'datastar-said' && (el.textContent = evt.detail.argsRaw.text)"></output>
+/// ```
+///
+/// It is the event in which a component hears [why an action failed](crate::Action::form), whose type is `error`.
+///
+/// The words are only ever text. They are dropped if they are over 4 kB, and from an answer that is an error, has a body,
+/// or is a 307 or a 308, which has the form posted again. Where the answer leads to a file, they are said on the page
+/// shown, which stays as the browser downloads it.
+///
+/// They are kept nowhere, so they can be lost. The browser loads the page itself after a redirect that is [`afresh`], sets
+/// a cookie or leads off the site, and without scripts, and is told nothing. Somebody on their way to another page when the
+/// answer comes is told on the one they are leaving, and what shows it goes with that. So this is never the only place that
+/// says something that matters.
+#[must_use]
+pub fn said(words: impl Into<String>) -> Said {
+    Said(words.into())
+}
+
+impl IntoResponseParts for Said {
+    type Error = Infallible;
+
+    fn into_response_parts(self, mut answer: ResponseParts) -> Result<ResponseParts, Infallible> {
+        answer.extensions_mut().insert(self);
+        Ok(answer)
+    }
+}
+
 /// What every action goes through. One that another site's page asked for is refused.
 ///
 /// What a handler draws for a page that asked in place is drawn as that page's own parts are.
@@ -143,13 +198,29 @@ async fn act(request: Request, next: Next) -> Response {
     }
 }
 
-/// The most that is read of what an error says: some sentences, for a person.
+/// The most that an action says of what it did, or an error of why: some sentences, for a person.
 const WORDS: usize = 4096;
+
+/// `words` as lines of an event's data, whatever is in them, or no lines if they are blank or too long to be for a person.
+fn text(words: &str) -> String {
+    if words.len() > WORDS || words.trim().is_empty() {
+        return String::new();
+    }
+    // A carriage return ends a line of an event too.
+    let words = words.trim().replace("\r\n", "\n");
+    let mut lines = String::new();
+    for line in words.split(['\n', '\r']) {
+        lines.push_str("data: text ");
+        lines.push_str(line);
+        lines.push('\n');
+    }
+    lines
+}
 
 /// An error as the page that asked is told of it, with what the handler said if that is plain text. Datastar drops the
 /// body of an error, and says only its status, so it is told in an event that `body` makes that error of.
 ///
-/// The words are lines of the event's data, whatever is in them, and the page only ever sets them as text.
+/// The page only ever sets the words as text.
 async fn failed(response: Response) -> Response {
     let kind = response.headers().get(header::CONTENT_TYPE);
     let is_text = kind.is_some_and(|kind| kind.as_bytes().starts_with(b"text/plain"));
@@ -160,21 +231,16 @@ async fn failed(response: Response) -> Response {
     let status = parts.status.as_u16();
     // One too long to be for a person is an error like any other, with nothing to say.
     let said = to_bytes(body, WORDS).await.unwrap_or_default();
-    let said = std::str::from_utf8(&said).unwrap_or_default().trim();
+    let text = text(std::str::from_utf8(&said).unwrap_or_default());
     let mut response = Response::from_parts(parts, Body::empty());
     response.headers_mut().remove(header::CONTENT_LENGTH);
-    if said.is_empty() {
+    if text.is_empty() {
         return response;
     }
-    let mut event = format!("event: datastar-failed\ndata: status {status}\n");
-    // A carriage return ends a line of an event too.
-    for line in said.replace("\r\n", "\n").split(['\n', '\r']) {
-        event.push_str("data: text ");
-        event.push_str(line);
-        event.push('\n');
-    }
-    event.push('\n');
-    in_event(response, event)
+    in_event(
+        response,
+        format!("event: datastar-failed\ndata: status {status}\n{text}\n"),
+    )
 }
 
 /// `response` answering with `event`. The rest of it stands, a cookie it sets above all.
@@ -195,8 +261,13 @@ fn in_event(mut response: Response, event: String) -> Response {
 ///
 /// A 307 or a 308 asks for the form to be posted again, which `fetch` does and a visit would not.
 ///
+/// What the action [`said`] goes with it, for the `<body>` to say there. Beside an answer that leads nowhere and has
+/// nothing in it, that is an event by itself, the one an application listens for.
+///
 /// Datastar passes on any event whose name starts with its own, and does nothing with those it does not know.
 fn told(response: Response) -> Response {
+    let said = response.extensions().get::<Said>();
+    let text = said.map_or_else(String::new, |Said(words)| text(words));
     let is_redirect = matches!(
         response.status(),
         StatusCode::SEE_OTHER | StatusCode::FOUND | StatusCode::MOVED_PERMANENTLY
@@ -206,13 +277,17 @@ fn told(response: Response) -> Response {
         .filter(|_| is_redirect)
         .and_then(|to| std::str::from_utf8(to.as_bytes()).ok())
     else {
-        return response;
+        let is_empty = response.status().is_success() && response.body().is_end_stream();
+        if text.is_empty() || !is_empty {
+            return response;
+        }
+        return in_event(response, format!("event: datastar-said\n{text}\n"));
     };
     // A page's stream was opened with the cookies there were, and goes on drawing by those.
     let is_afresh = response.extensions().get::<Afresh>().is_some()
         || response.headers().contains_key(header::SET_COOKIE);
     let afresh = if is_afresh { "data: afresh true\n" } else { "" };
-    let event = format!("event: datastar-go\ndata: to {to}\n{afresh}\n");
+    let event = format!("event: datastar-go\ndata: to {to}\n{afresh}{text}\n");
     in_event(response, event)
 }
 

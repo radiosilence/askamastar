@@ -31,7 +31,8 @@ impl Action {
     /// What the route itself says of a form it could not read is left out, as is anything over 4 kB.
     ///
     /// A component that shows messages finds the same in the `datastar-fetch` event that Datastar sends for an error, of
-    /// the type `error`, as `evt.detail.argsRaw.text` beside `status`. It is there for whatever posts the action.
+    /// the type `error`, as `evt.detail.argsRaw.text` beside `status`. It is there for whatever posts the action. What an
+    /// action that succeeded has to say comes in another, from [`said`](crate::said()).
     #[must_use]
     pub fn form(&self) -> Html {
         let path = &self.path;

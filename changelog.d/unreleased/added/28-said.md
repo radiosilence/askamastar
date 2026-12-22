@@ -1,0 +1,1 @@
+- **An action can say what it did.** `(said("Banned them"), back)` answers as `back` does, and the page hears the words in a `datastar-fetch` event of the type `datastar-said` once the page the answer leads to is shown. It is for what no page shows, and used to be lost.
