@@ -37,6 +37,8 @@ async fn a_press_says_beside_the_page_what_was_asked_and_sent() {
     let mut other = Chrome::open(&format!("{at}/kitchen/grill")).await;
     let sent = "document.querySelectorAll('#sent li').length";
     assert_eq!(page.read(sent).await, json!(0));
+    // In a window as small as this the kitchen is in a drawer.
+    page.press("#kitchen summary").await;
     page.press("#step-2 button").await;
     for page in [&mut page, &mut other] {
         let (asked, sent) = (latest("queries", "dish 2"), latest("sent", "dish-2"));
@@ -101,7 +103,7 @@ async fn no_page_is_wider_than_a_small_window() {
         page.read("document.querySelectorAll('details').forEach(details => details.open = true)")
             .await;
         let width = page.read("document.documentElement.scrollWidth").await;
-        assert_eq!(width, json!(320), "{address}");
+        assert_eq!(width, json!(320), "the width of {address}");
     }
     page.close().await;
 }

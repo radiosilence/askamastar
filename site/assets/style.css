@@ -160,6 +160,7 @@ th:first-child, td:first-child { padding-left: 0; min-width: 9rem }
 .stations { display: grid; grid-template-columns: repeat(4, 1fr); align-items: start; gap: 6px; margin-top: 12px; padding: 24px 12px 0; background: var(--rail) 8px 0 / calc(100% - 16px) no-repeat }
 .stations a { display: flex; flex-direction: column; gap: 4px; padding: 8px 8px 16px; background: #fff; color: #000; font-size: 1.125rem; text-decoration: none; mask: var(--torn) }
 .stations a[aria-current] { padding-top: 20px }
+@media (width < 26rem) { .stations { grid-template-columns: 1fr 1fr } }
 
 .printout { display: grid; grid-template: auto 1fr / 1fr 1fr; gap: 0 14px; margin: 0 12px; padding: 14px 10px 14px 32px; color: #000; font-size: 1rem; background: radial-gradient(circle at 12px 10px, #000 4px, #0000 4.5px) 0 0 / 24px 20px repeat-y, #fff }
 .printout section { display: grid; grid-row: span 2; grid-template-rows: subgrid }
