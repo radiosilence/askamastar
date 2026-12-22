@@ -1,0 +1,1 @@
+- **A guide to moving an application here.** `askamastar::guide` has code from séanced before its move beside the same in a small example, and what the move did and did not save.
