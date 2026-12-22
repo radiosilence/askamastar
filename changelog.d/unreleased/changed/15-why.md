@@ -1,0 +1,1 @@
+- **The README says what askamastar is for.** It has one live page written by hand and with askamastar, what differs between them in use, and when a part of a page needs `keep`.
