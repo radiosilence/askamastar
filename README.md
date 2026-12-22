@@ -56,9 +56,10 @@ the end of a list that leads to more of it with `more`:
 {% if more %}<a{{ at.shown(at.shown + 50).more() }}>More</a>{% endif %}
 ```
 
-Both leave the page scrolled where it is, with what was typed in its forms. Back undoes a `stay`. A `more` is followed by
-itself as it comes near the window and takes the place of the address in the history, so Back leaves the list; one that
-fails waits to be pressed.
+Both leave the page scrolled where it is, with what was typed in its forms, but for a `live_form`, which shows what the
+address searches for. Back undoes a `stay`. A `more` is followed by itself as it comes near the window and takes the place
+of the address in the history, so Back leaves the list; one that fails, or leads to another path, waits to be pressed, and
+none is followed while a form waits for its answer.
 
 Any other link or search form on the page is followed in place as well, so a component that writes its own `<a href>`
 needs nothing added. One with a `target`, a `download`, a fragment or `rel="external"` is the browser's.
@@ -241,6 +242,9 @@ needs a button to be sent by, which can go in a `<noscript>`.
 - Addresses are written from the root of the site, so these routes cannot be nested under a prefix.
 - A search form's address holds what its fields say. Any other part of the search that should be kept is an
   `<input type="hidden">`.
+- What is typed in a form stays there while the page changes around it, unless the form comes to post something else: when
+  its action differs or a hidden field does, it is taken for another row's and is as the server wrote it. A hidden field
+  that differs at every drawing, such as the time, would empty it each time.
 - An action that answers with an error leaves the page as it is, and marks its form with `data-failed`. A form with
   mistakes worth explaining redirects to a page that explains them, with what was typed in its address.
 - A link or a redirect to something that is not a page, such as a file, is asked for twice: by the page, which reads its

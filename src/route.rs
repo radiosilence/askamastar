@@ -60,7 +60,8 @@ pub trait Address: Route + Serialize + DeserializeOwned + Clone + fmt::Display {
     /// [`link`](Self::link)'s attributes, for a link that changes part of the page being read, such as a tab or a row
     /// that opens: `<a{{ at.days(30).stay() }}>`.
     ///
-    /// The page stays where it is scrolled to, and what was typed in its forms is left. Going back undoes it. Only the
+    /// The page stays where it is scrolled to, and what was typed in its forms is left, except in a
+    /// [`live_form`](Self::live_form), which shows what the address searches for. Going back undoes it. Only the
     /// one that leads to the address being drawn has `aria-current`, since the others are its alternatives and not what
     /// it is inside.
     ///
@@ -81,7 +82,8 @@ pub trait Address: Route + Serialize + DeserializeOwned + Clone + fmt::Display {
     /// `<a{{ at.shown(at.shown + 50).more() }}>More</a>`.
     ///
     /// It is followed by itself as it comes near the window, again for as long as there is another such link there, and
-    /// not after one that fails, which waits to be pressed. It [stays](Self::stay) on the page and takes the place of
+    /// not after one that fails or leads to another path, which waits to be pressed. None is while a form waits for its
+    /// answer. It [stays](Self::stay) on the page and takes the place of
     /// the address in the history, so that going back leaves the list. Without scripts it is a link to a longer page.
     /// Write it only while there is more to show.
     ///
