@@ -5,6 +5,8 @@
 
 mod assets;
 mod docs;
+#[cfg(test)]
+mod in_chrome;
 mod pages;
 mod pass;
 mod search;

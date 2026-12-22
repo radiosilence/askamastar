@@ -13,6 +13,8 @@ use syntect::util::LinesWithEndings;
 use crate::assets::{self, FIGURES, SOURCES};
 
 const REPOSITORY: &str = "https://github.com/radiosilence/askamastar/blob/main/";
+/// Where this is, as the README says it.
+const HERE: &str = "https://askamastar.radiosilence.dev";
 /// Where the README and the docs have their figures from.
 const RAW: &str = "https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/";
 pub const API: &str = "https://docs.rs/askamastar/latest/askamastar/";
@@ -277,7 +279,7 @@ fn leads(url: &str, from: &str, links: &mut Vec<(String, String)>) -> Result<Str
     {
         source.name.to_owned()
     } else if to.starts_with("https://") {
-        return Ok(url.to_owned());
+        return Ok(url.strip_prefix(HERE).unwrap_or(url).to_owned());
     } else {
         return Err(format!("{url} leads nowhere"));
     };
@@ -407,6 +409,7 @@ mod tests {
         assert_eq!(leads(&format!("{REPOSITORY}docs/tutorial.md")), "/tutorial");
         assert_eq!(leads("#one-page-twice"), "#one-page-twice");
         assert_eq!(leads("https://axum.rs/#a"), "https://axum.rs/#a");
+        assert_eq!(leads(&format!("{HERE}/kitchen")), "/kitchen");
         assert_eq!(leads("crate::Part"), format!("{API}trait.Part.html"));
         assert_eq!(links.len(), 4);
     }

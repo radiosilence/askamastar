@@ -159,7 +159,8 @@ serde = { version = "1", features = ["derive"] }
 ```
 
 The kitchen is [an example](https://github.com/radiosilence/askamastar/tree/main/examples/kitchen), over a database that is
-slow on purpose, and lists what each press asks of it. Open it in two windows:
+slow on purpose, and lists what each press asks of it. [One is open](https://askamastar.radiosilence.dev/kitchen) to
+whoever comes by. For one of your own, in two windows:
 
 ```sh
 cargo run --example kitchen

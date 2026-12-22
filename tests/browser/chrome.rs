@@ -97,7 +97,8 @@ impl Chrome {
         chrome
     }
 
-    async fn ask(&mut self, method: &str, params: Value) -> Value {
+    /// What the protocol answers.
+    pub async fn ask(&mut self, method: &str, params: Value) -> Value {
         self.asked += 1;
         let mut said = json!({"id": self.asked, "method": method, "params": params});
         if let Some(session) = &self.session {

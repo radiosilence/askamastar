@@ -21,6 +21,8 @@ on:
       - "macros/**"
       - "Cargo.*"
       - "tests/figures/letters.txt"
+      - "tests/browser/chrome.rs"
+      - "tests/client/mod.rs"
       - ".github/workflows/site.yml"
 
 permissions:
@@ -58,7 +60,7 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
         working-directory: site
       - if: ${{ !cancelled() }}
-        run: cargo test --locked
+        run: cargo test --locked -- --include-ignored
         working-directory: site
 
   build:

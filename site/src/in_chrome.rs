@@ -1,0 +1,107 @@
+//! What a browser does with the site, in Chrome. These are ignored unless asked for, since they need it:
+//! `cargo test -- --ignored`.
+
+#[path = "../../tests/browser/chrome.rs"]
+#[expect(dead_code, reason = "the crate's own tests use more of it")]
+mod chrome;
+
+use serde_json::json;
+use tokio::net::TcpListener;
+use tokio::sync::watch;
+
+use crate::pass::kitchen::{Kitchen, Stage};
+use crate::{app, docs};
+use chrome::Chrome;
+
+/// The site, and where it is.
+async fn serve() -> (Kitchen, String) {
+    let kitchen = Kitchen::default();
+    kitchen.begin();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let at = format!("http://{}", listener.local_addr().unwrap());
+    let app = app(kitchen.clone(), watch::channel(()).0);
+    tokio::spawn(async { axum::serve(listener, app).await });
+    (kitchen, at)
+}
+
+/// That the latest thing in the list of what was asked, or sent, is `what`.
+fn latest(list: &str, what: &str) -> String {
+    format!("document.querySelector('#{list} li')?.textContent == '{what}'")
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_press_says_beside_the_page_what_was_asked_and_sent() {
+    let (kitchen, at) = serve().await;
+    let mut page = Chrome::open(&format!("{at}/how-it-works")).await;
+    let mut other = Chrome::open(&format!("{at}/kitchen/grill")).await;
+    let sent = "document.querySelectorAll('#sent li').length";
+    assert_eq!(page.read(sent).await, json!(0));
+    page.press("#step-2 button").await;
+    for page in [&mut page, &mut other] {
+        let (asked, sent) = (latest("queries", "dish 2"), latest("sent", "dish-2"));
+        page.settles(&format!("{asked} && {sent}")).await;
+        page.until("document.querySelector('#dish-2').className == 'cooking'")
+            .await;
+    }
+    assert_eq!(page.read(sent).await, json!(1));
+
+    kitchen.step(2, Stage::Ready);
+    kitchen.step(3, Stage::Ready);
+    page.until("!!document.querySelector('#tally-1 button')")
+        .await;
+    page.press("#tally-1 button").await;
+    let (asked, sent) = (
+        latest("queries", "open tickets"),
+        latest("sent", "no ticket-1"),
+    );
+    page.until(&format!("{asked} && {sent}")).await;
+    page.close().await;
+    other.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_is_typed_is_found_and_leads_to_where_it_is_said() {
+    let (_, at) = serve().await;
+    let mut page = Chrome::open(&format!("{at}/search")).await;
+    page.write("#q", "what it costs").await;
+    let first = "document.querySelector('#found a')";
+    page.until(&format!(
+        "{first}?.textContent == 'What it costs' && location.search == '?q=what+it+costs'"
+    ))
+    .await;
+    let to = page
+        .read(&format!("{first}.href.replace(location.origin, '')"))
+        .await;
+    page.press("#found a").await;
+    page.until(&format!("location.pathname + location.hash == {to}"))
+        .await;
+    page.until("Math.abs(document.querySelector(location.hash).getBoundingClientRect().top) < 100")
+        .await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn no_page_is_wider_than_a_small_window() {
+    let (_, at) = serve().await;
+    let mut page = Chrome::open(&at).await;
+    let small = json!({"width": 320, "height": 640, "deviceScaleFactor": 1, "mobile": false});
+    page.ask("Emulation.setDeviceMetricsOverride", small).await;
+    let docs = docs::all().iter().map(docs::Doc::address);
+    let others = ["/kitchen", "/kitchen/grill", "/search?q=part", "/nothing"];
+    for address in docs.chain(others.map(str::to_owned)) {
+        page.ask("Page.navigate", json!({"url": format!("{at}{address}")}))
+            .await;
+        page.until(&format!(
+            "location.pathname + location.search == '{address}' && document.readyState == 'complete'"
+        ))
+        .await;
+        page.read("document.querySelectorAll('details').forEach(details => details.open = true)")
+            .await;
+        let width = page.read("document.documentElement.scrollWidth").await;
+        assert_eq!(width, json!(320), "{address}");
+    }
+    page.close().await;
+}

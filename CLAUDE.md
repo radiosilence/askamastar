@@ -76,8 +76,9 @@ lettered.
 `site.yml` publishes an image for each commit on `main`, and jaritanet deploys it.
 
 ```sh
-cd site && cargo run   # http://127.0.0.1:3000
+cd site && cargo run                 # http://127.0.0.1:3000
 cd site && cargo test
+cd site && cargo test -- --ignored   # in Chrome
 ```
 
 ## Changelog

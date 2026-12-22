@@ -16,6 +16,7 @@ repository.workspace = true
 description = "A typed router for axum, Askama and Datastar: the address is the page's state, and a page load, a click and a live update all draw the same template"
 keywords = ["askama", "datastar", "axum", "router", "hypermedia"]
 categories = ["web-programming", "template-engine"]
+homepage = "https://askamastar.radiosilence.dev"
 documentation = "https://docs.rs/askamastar"
 readme = "README.md"
 include = ["src/", "docs/", "README.md", "CHANGELOG.md", "LICENSE-MIT", "LICENSE-APACHE"]
