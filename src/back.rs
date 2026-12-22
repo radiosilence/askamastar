@@ -70,6 +70,9 @@ impl Back {
     ///
     /// It is read as a request for the page would be, so what the search says wrongly has its default. `None` as well if
     /// the browser did not say.
+    ///
+    /// Only the address is looked at, not which route answered it. With a page at `/albums/new` beside `/albums/{id}`
+    /// whose `id` is text, this is an album called `new` on the former, where axum gives the page to the other route.
     #[must_use]
     pub fn at<A: Address>(&self) -> Option<A> {
         let at = self.0.as_deref()?;
