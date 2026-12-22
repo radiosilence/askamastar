@@ -14,13 +14,13 @@ use memchr::{memchr, memchr3, memmem};
 
 /// An element with an `id`.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Part {
+pub struct Element {
     /// All of it, its tags included.
     pub at: Range<usize>,
     /// What is between its tags.
     pub inner: Range<usize>,
     pub id: Range<usize>,
-    /// The part after this one and all those inside it.
+    /// The one after this and all those inside it.
     pub next: usize,
 }
 
@@ -96,13 +96,13 @@ fn is_plain(id: &str) -> bool {
 /// An element whose end has not been found.
 struct Open<'a> {
     name: &'a str,
-    part: Option<usize>,
+    element: Option<usize>,
 }
 
 /// The elements of a page that can be sent alone, in the order they start.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Parts {
-    pub all: Vec<Part>,
+pub struct Elements {
+    pub all: Vec<Element>,
     /// Whether some element was left out for having an `id` that another has.
     doubled: bool,
 }
@@ -115,14 +115,14 @@ pub struct Same {
     pub is_after: usize,
 }
 
-impl Parts {
+impl Elements {
     /// None that has an `id` in `taken`.
     pub fn of(html: &str, taken: &[String]) -> Self {
         let (mut all, _) = read(html, 0);
         let mut times: HashMap<&str, u32, FixedState> = HashMap::default();
         times.reserve(all.len());
-        for part in &all {
-            *times.entry(&html[part.id.clone()]).or_default() += 1;
+        for element in &all {
+            *times.entry(&html[element.id.clone()]).or_default() += 1;
         }
         for id in taken {
             if let Some(times) = times.get_mut(&**id) {
@@ -130,13 +130,13 @@ impl Parts {
             }
         }
         let doubled = times.values().any(|&times| times > 1);
-        all.retain(|part| part.at.end != usize::MAX && times[&html[part.id.clone()]] == 1);
+        all.retain(|element| element.at.end != usize::MAX && times[&html[element.id.clone()]] == 1);
         nest(&mut all);
         Self { all, doubled }
     }
 
-    /// The parts of `is`, given that these are the parts of `was`. Only what is between the parts that are the same is
-    /// read, so that a row is not looked for among ten thousand others.
+    /// Those of `is`, given that these are those of `was`. Only what is between the ones that are the same is read, so that
+    /// a row is not looked for among ten thousand others.
     pub fn next(&self, was: &str, is: &str, same: Same, taken: &[String]) -> Self {
         self.reread(was, is, same, taken)
             .unwrap_or_else(|| Self::of(is, taken))
@@ -148,22 +148,22 @@ impl Parts {
             return None;
         }
         let moved = |at: usize| at - same.was_after + same.is_after;
-        // The innermost part that has all of the change inside it, and those directly inside that which have some.
+        // The innermost that has all of the change inside it, and those directly inside that which have some.
         let (mut within, mut inner) = (0..self.all.len(), 0..was.len());
         let (from, to) = loop {
             let mut from = within.start;
             while from < within.end && self.all[from].at.end <= same.before {
                 (inner.start, from) = (self.all[from].at.end, self.all[from].next);
             }
-            let Some(part) = self.all[..within.end].get(from) else {
+            let Some(element) = self.all[..within.end].get(from) else {
                 break (from, from);
             };
-            if part.inner.start <= same.before && same.was_after <= part.inner.end {
-                let name = tag(was, part.at.start + 1)?.name;
+            if element.inner.start <= same.before && same.was_after <= element.inner.end {
+                let name = tag(was, element.at.start + 1)?.name;
                 if one_of(&WHOLE, name) || one_of(&TEXT, name) {
                     return None;
                 }
-                (within, inner) = (from + 1..part.next, part.inner.clone());
+                (within, inner) = (from + 1..element.next, element.inner.clone());
                 continue;
             }
             let mut to = from;
@@ -187,22 +187,22 @@ impl Parts {
         new.retain(|id| !gone.contains(id));
         let (before, after) = (&self.all[..from], &self.all[to..]);
         if !new.is_empty()
-            && (before.iter().chain(after)).any(|part| new.contains(&was[part.id.clone()]))
+            && (before.iter().chain(after)).any(|element| new.contains(&was[element.id.clone()]))
         {
             return None;
         }
-        let before = before.iter().cloned().map(|mut part| {
+        let before = before.iter().cloned().map(|mut element| {
             // One around the change ends after it.
-            if part.at.end > inner.start {
-                part.at.end = moved(part.at.end);
-                part.inner.end = moved(part.inner.end);
+            if element.at.end > inner.start {
+                element.at.end = moved(element.at.end);
+                element.inner.end = moved(element.inner.end);
             }
-            part
+            element
         });
-        let after = after.iter().map(|part| Part {
-            at: moved(part.at.start)..moved(part.at.end),
-            inner: moved(part.inner.start)..moved(part.inner.end),
-            id: moved(part.id.start)..moved(part.id.end),
+        let after = after.iter().map(|element| Element {
+            at: moved(element.at.start)..moved(element.at.end),
+            inner: moved(element.inner.start)..moved(element.inner.end),
+            id: moved(element.id.start)..moved(element.id.end),
             next: 0,
         });
         let mut all = Vec::with_capacity(self.all.len() + read.len());
@@ -219,9 +219,9 @@ impl Parts {
 
 /// The elements of `html` from `start` on that have an `id`, the end of one that has none being the largest number, and
 /// whether every element that starts there ends there and no other does.
-fn read(html: &str, start: usize) -> (Vec<Part>, bool) {
+fn read(html: &str, start: usize) -> (Vec<Element>, bool) {
     let bytes = html.as_bytes();
-    let mut parts: Vec<Part> = Vec::new();
+    let mut elements: Vec<Element> = Vec::new();
     let mut open: Vec<Open<'_>> = Vec::new();
     let mut closed = true;
     // How many of those open are to be sent whole.
@@ -233,13 +233,13 @@ fn read(html: &str, start: usize) -> (Vec<Part>, bool) {
         match bytes.get(at) {
             Some(b'!') if bytes[at..].starts_with(b"!--") => {
                 let Some(end) = memmem::find(&bytes[at..], b"-->") else {
-                    return (parts, false);
+                    return (elements, false);
                 };
                 at += end + 3;
             }
             Some(b'/') => {
                 let Some(end) = memchr(b'>', &bytes[at..]) else {
-                    return (parts, false);
+                    return (elements, false);
                 };
                 let name = html[at + 1..at + end].trim_ascii();
                 at += end + 1;
@@ -252,36 +252,36 @@ fn read(html: &str, start: usize) -> (Vec<Part>, bool) {
                 };
                 for (i, open) in open.drain(opened..).enumerate() {
                     whole -= usize::from(one_of(&WHOLE, open.name));
-                    if let (0, Some(part)) = (i, open.part) {
-                        parts[part].inner.end = start;
-                        parts[part].at.end = at;
+                    if let (0, Some(element)) = (i, open.element) {
+                        elements[element].inner.end = start;
+                        elements[element].at.end = at;
                     }
                 }
             }
             Some(b) if b.is_ascii_alphabetic() => {
                 let Some(tag) = tag(html, at) else {
-                    return (parts, false);
+                    return (elements, false);
                 };
                 at = tag.end;
                 let id = tag.id.filter(|id| {
                     whole == 0 && is_plain(&html[id.clone()]) && !one_of(&FIXED, tag.name)
                 });
-                let part = id.map(|id| {
-                    parts.push(Part {
+                let element = id.map(|id| {
+                    elements.push(Element {
                         at: start..at,
                         inner: at..at,
                         id,
                         next: 0,
                     });
-                    parts.len() - 1
+                    elements.len() - 1
                 });
                 let in_drawing = whole > 0 || one_of(&["svg", "math"], tag.name);
                 if one_of(&VOID, tag.name) || (tag.closed && in_drawing) {
                     continue;
                 }
-                if let Some(part) = part {
+                if let Some(element) = element {
                     // Until its end is found.
-                    parts[part].at.end = usize::MAX;
+                    elements[element].at.end = usize::MAX;
                 }
                 if one_of(&TEXT, tag.name) {
                     at = text_end(html, at, tag.name);
@@ -289,13 +289,13 @@ fn read(html: &str, start: usize) -> (Vec<Part>, bool) {
                 whole += usize::from(one_of(&WHOLE, tag.name));
                 open.push(Open {
                     name: tag.name,
-                    part,
+                    element,
                 });
             }
             _ => {}
         }
     }
-    (parts, closed && open.is_empty())
+    (elements, closed && open.is_empty())
 }
 
 /// Where the text of an element that holds only text ends.
@@ -404,26 +404,27 @@ pub fn written_ids(html: &str) -> impl Iterator<Item = &str> {
     tags.filter_map(|tag| Some(&html[tag.id?]))
 }
 
-fn ids<'a>(html: &'a str, parts: &[Part]) -> HashSet<&'a str, FixedState> {
-    parts.iter().map(|part| &html[part.id.clone()]).collect()
+fn ids<'a>(html: &'a str, elements: &[Element]) -> HashSet<&'a str, FixedState> {
+    let ids = elements.iter().map(|element| &html[element.id.clone()]);
+    ids.collect()
 }
 
-/// Works out which of `parts` are inside which.
-fn nest(parts: &mut [Part]) {
+/// Works out which of `elements` are inside which.
+fn nest(elements: &mut [Element]) {
     let mut around: Vec<usize> = Vec::new();
-    for i in 0..parts.len() {
+    for i in 0..elements.len() {
         while let Some(&last) = around.last() {
-            if parts[last].at.end > parts[i].at.start {
+            if elements[last].at.end > elements[i].at.start {
                 break;
             }
-            parts[last].next = i;
+            elements[last].next = i;
             around.pop();
         }
         around.push(i);
     }
-    let end = parts.len();
+    let end = elements.len();
     for last in around {
-        parts[last].next = end;
+        elements[last].next = end;
     }
 }
 
@@ -434,34 +435,35 @@ pub fn is_blank(text: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{Part, Parts};
+    use super::{Element, Elements};
 
-    /// Each part's `id`, and those of the ones directly inside it.
+    /// Each element's `id`, and those of the ones directly inside it.
     fn tree(html: &str) -> String {
-        fn list(html: &str, parts: &[Part], mut at: usize, end: usize) -> String {
+        fn list(html: &str, elements: &[Element], mut at: usize, end: usize) -> String {
             let mut out = Vec::new();
             while at < end {
-                let part = &parts[at];
+                let element = &elements[at];
                 assert!(
-                    html[part.at.clone()].starts_with('<') && html[part.at.clone()].ends_with('>')
+                    html[element.at.clone()].starts_with('<')
+                        && html[element.at.clone()].ends_with('>')
                 );
-                let inside = list(html, parts, at + 1, part.next);
+                let inside = list(html, elements, at + 1, element.next);
                 let inside = if inside.is_empty() {
                     inside
                 } else {
                     format!("({inside})")
                 };
-                out.push(html[part.id.clone()].to_owned() + &inside);
-                at = part.next;
+                out.push(html[element.id.clone()].to_owned() + &inside);
+                at = element.next;
             }
             out.join(" ")
         }
-        let parts = Parts::of(html, &[]).all;
-        list(html, &parts, 0, parts.len())
+        let elements = Elements::of(html, &[]).all;
+        list(html, &elements, 0, elements.len())
     }
 
     #[test]
-    fn an_element_with_an_id_is_a_part() {
+    fn an_element_with_an_id_is_found() {
         for (html, expected) in [
             ("<ul id=\"a\"><li id='b'>1</li><li\n ID = \"c\">", "b"),
             (

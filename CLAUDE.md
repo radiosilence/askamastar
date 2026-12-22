@@ -67,7 +67,7 @@ mise run fast    # Cargo.lock and format, in seconds; the pre-push hook
 | `src/back.rs` | `Back`: the page a form was sent from |
 | `src/page.rs` | `Page`: loading, serving and following a page |
 | `src/view.rs` | `View` and `Drawn`: comparing two drawings, and what an open page is sent |
-| `src/parts.rs` | Reading the elements with an `id` out of a drawing |
+| `src/elements.rs` | Reading the elements with an `id` out of a drawing |
 | `src/body.rs` | `head` and `body`: everything the browser is given |
 | `src/keep.rs` | `keep`, and a page's markup without what is kept |
 | `src/here.rs` | The page being drawn, for `aria-current` and `body` |

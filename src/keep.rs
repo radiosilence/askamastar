@@ -7,7 +7,7 @@ use askama_datastar::Html;
 use memchr::memmem;
 
 use crate::body::versioned;
-use crate::parts::{inside, tag_around, written_ids};
+use crate::elements::{inside, tag_around, written_ids};
 use crate::view::version;
 
 /// What [`keep`] writes. Askama escapes `"` in text, so this is found only where that put it.
