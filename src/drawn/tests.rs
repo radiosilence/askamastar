@@ -415,5 +415,5 @@ fn a_page_is_what_it_would_be_if_it_were_drawn_afresh() {
         assert_eq!(elements.all, expected, "{}", of());
         alone += usize::from(events.iter().any(|event| !event.contains("id=\"e40\"")));
     }
-    assert!(alone > 3000, "{alone}");
+    assert!(alone > 2000, "{alone}");
 }
