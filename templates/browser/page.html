@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8">
-    <title>{{ heading }}</title>
+    <title{{ askamastar::keep("title") }}>{{ heading }}</title>
     {{ askamastar::head() }}
     <style>
       body { margin: 0; padding: 0 22rem 0 1rem }
@@ -10,7 +10,7 @@
       #items li { height: 5rem }
     </style>
   </head>
-  <body{{ askamastar::body() }}>
+  <body{{ askamastar::body() }} data-on:read-in="@get('/into')">
     <h1 id="heading">{{ heading }}</h1>
     <aside>
       <nav>
@@ -35,8 +35,9 @@
         <input name="{{ Do::NAME }}" aria-label="Say">
         <button>Say</button>
       </form>
+      <form id="sign-out"{{ SignOut::at().form() }}><button>Sign out</button></form>
       <form id="gate"{{ Gate::at().form() }}><button>Gate</button></form>
-      <div id="kept"{{ askamastar::keep() }} data-drawn="{{ drawn }}">
+      <div{{ askamastar::keep("kept") }} data-drawn="{{ drawn }}">
         <button id="read" type="button" data-on:click="@get('/into')">Read</button>
         <dialog><p id="said">as drawn</p></dialog>
       </div>

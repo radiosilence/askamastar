@@ -47,6 +47,10 @@ pub struct Do {
     to: String,
 }
 
+/// Leads to the page it is on, with a cookie.
+#[post("/sign-out")]
+pub struct SignOut {}
+
 /// Answered by a login in place of what was asked for, as every page is from then on.
 #[post("/gate")]
 pub struct Gate {}
@@ -183,6 +187,10 @@ async fn act(State(app): State<App>, Do { name, ms, to }: Do) -> Result<Redirect
 
 const LOGIN: &str = "<!doctype html><html><body><p>Log in</p></body></html>";
 
+async fn sign_out(SignOut {}: SignOut) -> impl IntoResponse {
+    ([("set-cookie", "session=; Max-Age=0")], Redirect::to("/"))
+}
+
 async fn gate(State(app): State<App>, Gate {}: Gate) -> Response {
     *app.is_locked.lock().unwrap() = true;
     axum::response::Html(LOGIN).into_response()
@@ -197,6 +205,7 @@ fn router(app: App) -> Router {
         .page::<Slow>()
         .handle(act)
         .handle(gate)
+        .handle(sign_out)
         .datastar()
         .route("/login", get(async || axum::response::Html(LOGIN)))
         .route("/file", get(async || "a file"))

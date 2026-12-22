@@ -104,11 +104,12 @@ Whatever is sent, the page is made what the server drew. What only the browser k
 was read into it, or a message a script raised, goes in an element that is kept:
 
 ```html
-<div id="sheets"{{ askamastar::keep() }}><dialog id="add">…</dialog></div>
+<div{{ askamastar::keep("sheets") }}><dialog id="add">…</dialog></div>
 ```
 
-It is left alone for as long as its page is open, and is not compared, so the time goes in one too. A patch to something
-inside it still applies.
+`sheets` becomes its `id`. It is left alone for as long as its page is open, and is not compared, so the time goes in one
+too. A patch to something inside it still applies. It is drawn again by another page, and by an action that sets a
+cookie, so what is in it does not outlive a sign-out in the same tab.
 
 ## Actions
 

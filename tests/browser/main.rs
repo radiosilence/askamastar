@@ -290,5 +290,42 @@ async fn what_is_kept_outlives_the_page_being_drawn_again_and_not_the_page() {
     let dialog =
         "[document.querySelector('dialog').open, document.querySelector('#said').textContent]";
     assert_eq!(page.read(dialog).await, json!([false, "as drawn"]));
+    assert_eq!(page.read("document.title").await, json!("Plain"));
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_is_kept_does_not_follow_a_search_to_another_page() {
+    let (_server, mut page) = at("/plain").await;
+    page.press("#read").await;
+    let said = |text: &str| format!("document.querySelector('#said').textContent == '{text}'");
+    page.until(&said("read since")).await;
+    page.write("#search input", "item").await;
+    page.until(&shows("Home", "/?q=item")).await;
+    page.settles(&said("as drawn")).await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_is_kept_does_not_outlive_a_sign_out() {
+    let (_server, mut page) = at("/").await;
+    page.press("#read").await;
+    let said = |text: &str| format!("document.querySelector('#said').textContent == '{text}'");
+    page.until(&said("read since")).await;
+    page.press("#sign-out button").await;
+    page.settles(&said("as drawn")).await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn an_attribute_of_the_body_can_patch_what_is_kept() {
+    let (_server, mut page) = at("/").await;
+    page.read("document.body.dispatchEvent(new CustomEvent('read-in')) && null")
+        .await;
+    page.settles("document.querySelector('#said').textContent == 'read since'")
+        .await;
     page.close().await;
 }

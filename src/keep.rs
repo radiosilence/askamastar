@@ -1,29 +1,33 @@
 //! Elements that are the browser's once they are on the page.
 
+use std::fmt::Display;
 use std::ops::Range;
 
 use askama_datastar::Html;
 use memchr::memmem;
 
 use crate::body::versioned;
-use crate::parts::inside;
+use crate::parts::{inside, tag_around, written_ids};
 use crate::view::version;
 
 /// What [`keep`] writes. Askama escapes `"` in text, so this is found only where that put it.
 const KEEP: &str = " data-keep=\"\" data-ignore-morph=\"\"";
 
-/// The attributes of an element that is left alone while its page is open: `<div id="sheets"{{ askamastar::keep() }}>`.
+/// The attributes of an element that is left alone while its page is open: `<div{{ askamastar::keep("sheets") }}>`,
+/// where `sheets` becomes its `id`, by which it is known from one drawing to the next. No other element has the same.
 ///
 /// Everything else on a page is made what the server last drew, so what the browser alone knows of it is lost when the
 /// page is drawn again: that a dialog is open, what was read into it, a message raised by a script. An element with
 /// these is as the server drew it when the page is opened, and after that is changed only by what is patched into it by
-/// name. Another page has its own.
+/// name. Another page has its own, and so has the same page once an action has set a cookie, as signing out does.
 ///
 /// It is not compared, so what is different each time it is drawn, such as the time, belongs in one too. The same goes
-/// for the attributes written after these.
+/// for the attributes written after these. For that its end tag has to be written, not left to be implied as a `<li>`'s
+/// can be.
 #[must_use]
-pub fn keep() -> Html {
-    Html::trusted(KEEP)
+pub fn keep(id: impl Display) -> Html {
+    let id = id.to_string().replace('&', "&#38;").replace('"', "&#34;");
+    Html::trusted(format!(" id=\"{id}\"{KEEP}"))
 }
 
 /// A page as it was drawn, with what is kept taken out of it.
@@ -33,6 +37,8 @@ pub struct Markup {
     pub html: String,
     /// What was taken out, and where the `>` that stands for it is.
     kept: Vec<(usize, String)>,
+    /// Every `id` in what was taken out. An element with one of these is not the only one on the page.
+    pub taken: Vec<String>,
 }
 
 impl Markup {
@@ -40,23 +46,27 @@ impl Markup {
         let mut from = 0;
         let mut without = String::new();
         let mut kept = Vec::new();
+        let mut taken = Vec::new();
         while let Some(found) = memmem::find(&html.as_bytes()[from..], KEEP.as_bytes()) {
             let at = from + found + KEEP.len();
-            let Some(inside) = html[..at].rfind('<').and_then(|tag| inside(&html, tag)) else {
-                break; // It has no end, so there is no saying what is in it.
-            };
             without.push_str(&html[from..at]);
+            let Some(inside) = tag_around(&html, at).and_then(|tag| inside(&html, tag)) else {
+                from = at; // Its end is not written, so there is no saying what is in it.
+                continue;
+            };
             kept.push((without.len(), html[at..inside.end].to_owned()));
+            taken.extend(written_ids(&html[inside.clone()]).map(str::to_owned));
             without.push('>');
             from = inside.end;
         }
         if kept.is_empty() {
-            return Self { html, kept };
+            return Self { html, kept, taken };
         }
         without.push_str(&html[from..]);
         Self {
             html: without,
             kept,
+            taken,
         }
     }
 
@@ -96,8 +106,8 @@ mod tests {
     use super::{Markup, keep};
 
     fn page(inside: &str) -> String {
-        let keep = keep();
-        format!("<body><p>a</p><div id=\"k\"{keep}{inside}</div><p>b</p></body>")
+        let keep = keep("k");
+        format!("<body><p>a</p><div{keep}{inside}</div><p>b</p></body>")
     }
 
     #[test]
@@ -133,13 +143,51 @@ mod tests {
 
     #[test]
     fn one_with_no_end_is_compared_like_anything_else() {
-        let html = format!("<p{}>a", keep());
+        let html = format!("<p{}>a", keep("k"));
         assert_eq!(Markup::new(html.clone()).html, html);
+    }
+
+    /// What comes after such an element would otherwise be taken for part of it, and never be sent again.
+    #[test]
+    fn one_whose_end_is_implied_is_compared_like_anything_else() {
+        let keep = keep("k");
+        for html in [
+            format!("<ul><li>a<ul><li{keep}>12:00<li>b</li></ul></li></ul>"),
+            format!("<svg><g><g{keep}><path/><g/></g></g></svg>"),
+        ] {
+            assert_eq!(Markup::new(html.clone()).html, html);
+        }
+    }
+
+    #[test]
+    fn one_without_an_end_leaves_the_next_kept() {
+        let html = format!("<p{}>a{}", keep("p"), page(">one"));
+        let without = format!("<p{}>a{}", keep("p"), page(">"));
+        assert_eq!(Markup::new(html).html, without);
+    }
+
+    #[test]
+    fn a_tag_is_found_whatever_its_attributes_say() {
+        for before in [
+            "data-show=\"$width < 600\"",
+            "data-show=\"$a<b && c>d\"",
+            "data-show='$a<b' title=\"it's\"",
+            "title=\"<b>\"",
+        ] {
+            let page = |inside: &str| format!("<p>a</p><div {before}{}{inside}</div>", keep("k"));
+            assert_eq!(Markup::new(page(">12:00")).html, page(">"), "{before}");
+        }
+    }
+
+    #[test]
+    fn an_id_stays_in_its_attribute() {
+        let html = keep("a\" onclick=\"b&quot;").to_string();
+        assert!(html.starts_with(" id=\"a&#34; onclick=&#34;b&#38;quot;\" data-keep"));
     }
 
     #[test]
     fn nobody_can_write_one_in_text() {
-        let text = keep().to_string();
+        let text = keep("k").to_string();
         let escaped = askama::filters::escape(&text, askama::filters::Html).unwrap();
         let html = format!("<p>{escaped}</p>");
         assert_eq!(Markup::new(html.clone()).html, html);

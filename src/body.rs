@@ -45,8 +45,10 @@ const SEEN: &str = "data-seen=\"\"";
 ///   same address, which may be another row's.
 ///
 /// - `hold` has Datastar leave alone what is [kept](crate::keep()), which it does to an element that says so both on the
-///   page and in what is sent. It would drop a patch to something inside as well, so the page says so only while one of
-///   the page's own answers is acted on.
+///   page and in what is sent. It would drop a patch to something inside as well, so the page says so only while
+///   something that has a kept element in it is put on the page, which `guard` sees to. Another page brings its own, and
+///   a search that is typed stays on its page for as long as it leads to the same path. So does a page that is read
+///   `afresh`, since what is kept may be somebody's who has just signed out.
 ///
 /// And the listeners, in order:
 ///
@@ -58,8 +60,7 @@ const SEEN: &str = "data-seen=\"\"";
 /// - Before Datastar acts on an answer: what one to a form says is noted for `send`, a whole page being what a login in
 ///   front of the action answers with, which the page's own address leads to as well. Where an action posted by an
 ///   attribute of the application's own says to go, the page goes at once. A visit's page that is not one of
-///   these is dropped, for the browser to load. What is kept is held if the answer is about the page it is on, or came
-///   of typing.
+///   these is dropped, for the browser to load.
 /// - After it has: a whole page brings its address in `data-at`. If that is another, the history and the scroll go
 ///   there, and every form is as the server wrote it, not as the page before left the same element. One still waiting
 ///   for its answer gives its place to a copy, so that the answer is not taken for the copy's. Part of a page
@@ -74,19 +75,22 @@ const ATTRIBUTES: &str = concat!(
     r#" el.reset = form => HTMLFormElement.prototype.reset.call(form);"#,
     r#" el.renew = form => (el.reset(form), form.ariaBusy = null, form.removeAttribute('data-failed'),"#,
     r#" el.sent.has(form) && form.replaceWith(form.cloneNode(true)));"#,
-    r#" el.hold = on => el.querySelectorAll('[data-keep]').forEach(kept => kept.toggleAttribute('data-ignore-morph', on));"#,
+    r#" el.hold = on => document.querySelectorAll('[data-keep]').forEach(kept => kept.toggleAttribute('data-ignore-morph', on));"#,
     r#" el.hold(false);"#,
+    r#" el.path = at => el.by == 'typing' ? at.split('?')[0] : at;"#,
+    r#" el.guard = (elements, page) => elements?.includes(' data-keep=') && (!page || !el.afresh && el.path(el.dataset.at)"#,
+    r#" == el.path(elements.split(' data-at=&quot;')[1].split('&quot;')[0].replaceAll('&amp;' + '#38;', '&amp;'))) && el.hold(true);"#,
     r#" el.query = (form, by) => form.getAttribute('action') + '?' + new URLSearchParams(new FormData(form, by));"#,
     r#" el.keep = () => el.here() == el.dataset.at && history.replaceState({...history.state, y: scrollY}, '');"#,
-    r#" el.visit = (url, by) => (el.visiting?.abort(), el.following?.abort(), el.visiting = new AbortController(),"#,
-    r#" by == 'answer' || (el.typing = null), by && by != 'back' || el.moves++, el.by = by, el.shown = false, el.ariaBusy = true, by == 'back' || el.keep(),"#,
+    r#" el.visit = (url, by, afresh) => (el.visiting?.abort(), el.following?.abort(), el.visiting = new AbortController(),"#,
+    r#" by == 'answer' || (el.typing = null), by && by != 'back' || el.moves++, el.by = by, el.afresh = afresh, el.shown = false, el.ariaBusy = true, by == 'back' || el.keep(),"#,
     r#" (visiting => @get(url, {retry: 'never', requestCancellation: visiting}).catch(() => {}).then(() =>"#,
     r#" visiting == el.visiting && (el.ariaBusy = null,"#,
     r#" el.shown || visiting.signal.aborted || by == 'typing' || location.assign(url), el.follow())))(el.visiting));"#,
-    r#" el.follow = () => (el.following?.abort(), el.following = new AbortController(), el.at = el.dataset.at,"#,
+    r#" el.follow = () => (el.following?.abort(), el.afresh = false, el.following = new AbortController(), el.at = el.dataset.at,"#,
     r#" el.heard = Date.now(), el.lost = false, 'live' in el.dataset && void @get(el.at, {headers: {'last-event-id': el.dataset.seen},"#,
     r#" retry: 'always', retryMaxCount: Infinity, requestCancellation: el.following}));"#,
-    r#" el.leave = (to, afresh) => to.origin == location.origin ? !afresh && el.told(to) || el.visit(to.href, 'answer')"#,
+    r#" el.leave = (to, afresh) => to.origin == location.origin ? !afresh && el.told(to) || el.visit(to.href, 'answer', afresh)"#,
     r#" : to.protocol == 'javascript:' || location.assign(to.href);"#,
     r#" el.told = to => to.href == new URL(el.dataset.at, location) && el.here() == el.dataset.at"#,
     r#" && 'live' in el.dataset && !el.ariaBusy && !el.lost && Date.now() - el.heard < 20000;"#,
@@ -113,11 +117,10 @@ const ATTRIBUTES: &str = concat!(
     r#" data-on:scroll__window__debounce.200ms="el.keep()""#,
     r#" data-on:datastar-fetch__capture="(({type, argsRaw}, sent, page) => sent"#,
     r#" ? type == 'error' ? sent.failed = true : type == 'datastar-go' ? (sent.to = argsRaw.to, sent.afresh = argsRaw.afresh)"#,
-    r#" : page && (sent.to = el.dataset.at, sent.afresh = true, evt.stopImmediatePropagation())"#,
+    r#" : page ? (sent.to = el.dataset.at, sent.afresh = true, evt.stopImmediatePropagation()) : el.guard(argsRaw.elements)"#,
     r#" : type == 'datastar-go' ? el.leave(new URL(argsRaw.to, location), argsRaw.afresh)"#,
     r#" : page && !argsRaw.elements.includes(' data-at=') ? evt.stopImmediatePropagation()"#,
-    r#" : evt.detail.el == el && type == 'datastar-patch-elements' && (!page || el.by == 'typing' || argsRaw.elements"#,
-    r#".includes(' data-at=' + JSON.stringify(el.dataset.at.replaceAll('&amp;', '&amp;' + '#38;')))) && el.hold(true))"#,
+    r#" : type == 'datastar-patch-elements' && el.guard(argsRaw.elements, page))"#,
     r#"(evt.detail, el.sent.get(evt.detail.el), evt.detail.type == 'datastar-patch-elements'"#,
     r#" && evt.detail.argsRaw.elements?.includes('</body>'))""#,
     r#" data-on:datastar-fetch="(({type, el: from, argsRaw}) => (from == el && (type.startsWith('datastar-')"#,

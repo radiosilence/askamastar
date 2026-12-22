@@ -34,7 +34,7 @@ pub struct Drawn {
 impl Drawn {
     pub fn new(markup: Markup) -> Self {
         Self {
-            parts: Parts::of(&markup.html),
+            parts: Parts::of(&markup.html, &markup.taken),
             markup,
         }
     }
@@ -49,10 +49,12 @@ impl Drawn {
     pub fn next(&self, markup: Markup) -> Option<(Self, Vec<PatchElements>)> {
         let (was, is) = (&self.markup.html, &markup.html);
         let same = same(was.as_bytes(), is.as_bytes())?;
-        let now = Self {
-            parts: self.parts.next(was, is, same),
-            markup,
+        let parts = if self.markup.taken == markup.taken {
+            self.parts.next(was, is, same, &markup.taken)
+        } else {
+            Parts::of(is, &markup.taken)
         };
+        let now = Self { parts, markup };
         let mut events = match changes(&Inside::page(self), &Inside::page(&now), same) {
             Some(changes) if size(&changes) < now.markup.html.len() => now.events(self, &changes),
             _ => vec![now.markup.whole().patch()],
@@ -429,7 +431,7 @@ mod tests {
             return elements;
         }
         let find = |html: &str, id: &str| {
-            let all = Parts::of(html).all;
+            let all = Parts::of(html, &[]).all;
             let part = all.into_iter().find(|part| &html[part.id.clone()] == id);
             part.unwrap_or_else(|| panic!("no {id} in {html}"))
         };
@@ -457,7 +459,7 @@ mod tests {
             }
             None => {
                 let mut next = 0;
-                let all = Parts::of(&elements).all;
+                let all = Parts::of(&elements, &[]).all;
                 let first = read_inside(&elements);
                 while let Some(part) = all.get(next) {
                     let inside = read_inside(&elements[part.at.clone()]);
@@ -477,7 +479,11 @@ mod tests {
             .next(Markup::new(is.to_owned()))
             .unwrap();
         assert_eq!(now.markup.drawn(0..now.markup.html.len()), is);
-        assert_eq!(now.parts, Parts::of(is), "read as if afresh, from {was}");
+        assert_eq!(
+            now.parts,
+            Parts::of(is, &[]),
+            "read as if afresh, from {was}"
+        );
         let events: Vec<String> = events
             .iter()
             .map(|event| event.as_datastar_event().to_string())
@@ -543,8 +549,12 @@ mod tests {
     #[test]
     fn what_is_kept_is_not_a_change_and_comes_with_what_is_new() {
         let long = "a row that is longer than what is said of where to put another".repeat(3);
-        let row =
-            |id: u32, kept: &str| format!("<li id=\"r{id}\"><b{}>{kept}</b>{long}</li>", keep());
+        let row = |id: u32, kept: &str| {
+            format!(
+                "<li id=\"r{id}\"><b{}>{kept}</b>{long}</li>",
+                keep(format!("at-{id}"))
+            )
+        };
         let foot = "foot ".repeat(60);
         let page = |rows: &[String]| {
             let rows = rows.concat();
@@ -660,6 +670,21 @@ mod tests {
         assert!(said(&page("a b", row), &page("a b", ""))[0].ends_with("mode remove"));
         assert!(said(&page("a b", row), &page("a\nb", ""))[0].starts_with("<div id=\"all\">"));
         assert!(said(&page("a b", ""), &page("a\nb", row))[0].starts_with("<div id=\"all\">"));
+    }
+
+    /// The browser would put it in the one that is kept, which is found first.
+    #[test]
+    fn an_element_whose_id_is_also_in_what_is_kept_is_not_sent_alone() {
+        let page = |error: &str| {
+            let sheet = keep("sheet");
+            Markup::new(format!(
+                "<body><div{sheet}><p id=\"error\"></p></div><main id=\"main\"><p id=\"error\">{error}</p>{}</main></body>",
+                "a".repeat(500)
+            ))
+        };
+        let (_, events) = Drawn::new(page("")).next(page("no")).unwrap();
+        let sent = askama_datastar::DatastarEvent::from(events.into_iter().next().unwrap());
+        assert!(sent.to_string().contains("<main id=\"main\">"), "{sent}");
     }
 
     #[test]
