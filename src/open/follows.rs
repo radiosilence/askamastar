@@ -57,15 +57,15 @@ impl Follows {
         self.follow(PAGE, changes, Instant::now());
     }
 
-    /// Has a part told of what it follows, and of what has changed of that since it began to be loaded.
-    pub fn part(&mut self, new: New<'_>) -> Followed {
+    /// Has a part told of what it follows, and of what has changed of that since it began to be loaded. `around` is the number
+    /// of what it is in.
+    pub fn part(&mut self, new: New<'_>, around: usize) -> Followed {
         self.last += 1;
         let is_late = new.changes.is_none();
         let changes = new.changes.unwrap_or_else(|| new.part.changes());
         let can_be_asked = changes.can_be_asked();
         if is_late && !can_be_asked {
             // It was read with what is around it, and may have changed since. One load of that is enough for any number.
-            let around = new.around.unwrap_or(PAGE);
             self.told.tell([around], Instant::now());
         }
         self.follow(self.last, changes, new.began);

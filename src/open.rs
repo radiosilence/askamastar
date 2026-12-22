@@ -22,7 +22,7 @@ mod tests;
 pub use follows::{Told, lock};
 pub use shown::{Loading, Shown, load};
 
-use follows::Follows;
+use follows::{Follows, PAGE};
 
 struct Open<P: Page> {
     page: P,
@@ -51,7 +51,7 @@ pub async fn follow<P: Page>(
         follows.page(changes);
     }
     let here = Here::new(address, Drawing::Loading);
-    let drawn = number(write(&page, &cx, here, 0).await?, None, &mut follows);
+    let drawn = number(write(&page, &cx, here, 0).await?, PAGE, None, &mut follows);
     let version = drawn.version();
     let is_new = version != seen;
     if follows.is_empty() {
@@ -102,8 +102,10 @@ impl<P: Page> Open<P> {
         // Whether the same parts are on it as were.
         let has_the_same;
         let events = if let Some(parts) = shown.fresh(&here, None).await {
-            let parts = parts.into_iter();
-            let parts = parts.map(|(node, written)| (node, self.number(written, &shown)));
+            let parts = parts.into_iter().map(|(node, written)| {
+                let of = shown.followed(node).id;
+                (node, self.number(written, of, &shown))
+            });
             let parts: Vec<_> = parts.collect();
             let mut each = parts.iter();
             has_the_same =
@@ -116,7 +118,7 @@ impl<P: Page> Open<P> {
             // Datastar opens the stream again in a second, and is told why then. Whoever deleted what the page shows is
             // on their way to another by that time, and should not be sent back to see it gone.
             let written = write(&self.page, &self.cx, here, room).await.ok()?;
-            let is = self.number(written, &shown);
+            let is = self.number(written, PAGE, &shown);
             has_the_same = is.numbers(None).eq(self.drawn.numbers(None));
             drop(shown);
             Arc::make_mut(&mut self.drawn).next(is, &self.stream)
@@ -127,19 +129,21 @@ impl<P: Page> Open<P> {
         Some(events)
     }
 
-    fn number(&self, written: Written, shown: &Shown) -> Drawn {
-        number(written, Some(shown), &mut lock(&self.follows))
+    fn number(&self, written: Written, of: usize, shown: &Shown) -> Drawn {
+        number(written, of, Some(shown), &mut lock(&self.follows))
     }
 }
 
-/// What was `written`, each part of it followed as it is on the page that is `shown`, or from now on if it is not there.
-fn number(written: Written, shown: Option<&Shown>, follows: &mut Follows) -> Drawn {
+/// What was `written` of the page, or of the part with this number. Each part in it is followed as it is on the page that is
+/// `shown`, or from now on if it is not there.
+fn number(written: Written, of: usize, shown: Option<&Shown>, follows: &mut Follows) -> Drawn {
     // Most are where they were, one after another.
     let mut likely = 0;
     Drawn::of(written, |new| {
         let known = shown.and_then(|shown| Some((shown, shown.find(new.part, likely)?)));
         let Some((shown, node)) = known else {
-            return follows.part(new);
+            let around = new.around.unwrap_or(of);
+            return follows.part(new, around);
         };
         likely = node + 1;
         shown.followed(node)

@@ -1,0 +1,281 @@
+//! An application with rows on a page in every way that a part can be on one, which says what it does to show them.
+
+use std::collections::BTreeMap;
+use std::mem;
+use std::sync::{Arc, Mutex};
+
+use askamastar::{Changes, Live, Page, Part, RouterExt as _, Topics, get, view, watch};
+use axum::Router;
+use axum::extract::State;
+use axum::http::StatusCode;
+use axum::response::Result;
+use futures_util::future::try_join_all;
+use serde::{Deserialize, Serialize};
+use tokio::sync::watch::Sender;
+
+/// Rows by their numbers, and what is done to show them.
+#[derive(Clone, Default)]
+pub struct App {
+    rows: Arc<Mutex<BTreeMap<u32, u32>>>,
+    topics: Topics<Topic>,
+    any: Sender<()>,
+    did: Arc<Mutex<Vec<String>>>,
+}
+
+#[derive(Hash)]
+pub enum Topic {
+    Rows,
+    Row(u32),
+}
+
+impl App {
+    pub fn of(rows: u32) -> Self {
+        let app = Self::default();
+        *app.rows.lock().unwrap() = (1..=rows).map(|id| (id, 0)).collect();
+        app
+    }
+
+    fn does(&self, what: impl Into<String>) {
+        self.did.lock().unwrap().push(what.into());
+    }
+
+    /// What has been done since this was last asked.
+    pub fn did(&self) -> Vec<String> {
+        mem::take(&mut *self.did.lock().unwrap())
+    }
+
+    /// Changes the rows, and says that `topic` did.
+    pub fn change(&self, topic: Topic, change: impl FnOnce(&mut BTreeMap<u32, u32>)) {
+        change(&mut self.rows.lock().unwrap());
+        self.topics.changed([topic]);
+    }
+
+    /// Reads every row at once.
+    fn read(&self, how: How) -> Vec<Live<Row>> {
+        let rows = self.rows.lock().unwrap().clone();
+        let rows = rows.into_iter().map(|(id, value)| Row {
+            id,
+            how,
+            value,
+            app: self.clone(),
+        });
+        rows.map(|row| row.into_live(self)).collect()
+    }
+
+    pub fn router(&self) -> Router {
+        let answer = async |State(app): State<App>| {
+            let row = Row::live((1, How::Plain), &app).await?;
+            Ok::<_, axum::response::ErrorResponse>(RowsView {
+                at: Rows::at(),
+                rows: vec![row],
+                again: None,
+                early: String::new(),
+            })
+        };
+        Router::new()
+            .page::<Rows>()
+            .page::<Grouped>()
+            .route("/answer", axum::routing::get(answer))
+            .with_state(self.clone())
+    }
+}
+
+/// How a row is on the page.
+#[derive(Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum How {
+    /// From what the page has read.
+    #[default]
+    Read,
+    /// Read by itself, as are all below.
+    Plain,
+    /// With no `id`.
+    Bare,
+    /// The first of them once more after the others.
+    Twice,
+    /// Through a filter that passes on what is in its block.
+    Passed,
+    /// Through one that makes a string of it.
+    Gathered,
+    /// Made into markup as the page is loaded.
+    Early,
+    /// In something that is kept.
+    Kept,
+    /// Each right after a field that is kept.
+    Beside,
+    /// Following something that only says so when it changes.
+    Watched,
+    /// The same, from what the page has read.
+    ReadWatched,
+}
+
+#[view("parts/one.html")]
+struct Row {
+    id: u32,
+    how: How,
+    value: u32,
+    app: App,
+}
+
+impl Row {
+    fn drawn(&self) -> &'static str {
+        self.app.does(format!("draw {}", self.id));
+        ""
+    }
+}
+
+impl Part for Row {
+    type Key = (u32, How);
+    type Cx = App;
+
+    fn key(&self) -> (u32, How) {
+        (self.id, self.how)
+    }
+
+    async fn load((id, how): (u32, How), app: &App) -> Result<Self> {
+        app.does(format!("load {id}"));
+        let value = app.rows.lock().unwrap().get(&id).copied();
+        Ok(Self {
+            id,
+            how,
+            value: value.ok_or(StatusCode::NOT_FOUND)?,
+            app: app.clone(),
+        })
+    }
+
+    fn changes((id, how): (u32, How), app: &App) -> Changes {
+        app.does(format!("follow {id}"));
+        if matches!(how, How::Watched | How::ReadWatched) {
+            return watch(app.any.subscribe());
+        }
+        app.topics.follow([Topic::Row(id)])
+    }
+}
+
+#[expect(
+    clippy::inline_always,
+    clippy::unnecessary_wraps,
+    clippy::unused_self,
+    reason = "what Askama makes of a filter"
+)]
+mod filters {
+    use std::fmt::{self, Display, Formatter};
+
+    use askama::filters::{HtmlSafe, Safe};
+
+    /// What is in a block, written where it goes in the box.
+    pub struct Boxed<T>(T);
+
+    impl<T: Display> Display for Boxed<T> {
+        fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+            write!(f, "<div class=\"box\">{}</div>", self.0)
+        }
+    }
+
+    impl<T: Display> HtmlSafe for Boxed<T> {}
+
+    #[askama::filter_fn]
+    pub fn boxed<T: Display + Copy>(
+        content: &Safe<T>,
+        _: &dyn askama::Values,
+    ) -> askama::Result<Boxed<T>> {
+        Ok(Boxed(content.0))
+    }
+}
+
+#[get("/")]
+struct Rows {
+    how: How,
+    /// Whether it follows nothing itself.
+    still: bool,
+}
+
+#[view("parts/rows.html")]
+struct RowsView {
+    at: Rows,
+    rows: Vec<Live<Row>>,
+    again: Option<Live<Row>>,
+    early: String,
+}
+
+impl Page for Rows {
+    type Cx = State<App>;
+    type View = RowsView;
+
+    async fn load(&self, app: &State<App>) -> Result<RowsView> {
+        app.does("load all");
+        let how = self.how;
+        let mut rows = if matches!(how, How::Read | How::ReadWatched) {
+            app.read(how)
+        } else {
+            let ids: Vec<u32> = app.rows.lock().unwrap().keys().copied().collect();
+            try_join_all(ids.into_iter().map(|id| Row::live((id, how), app))).await?
+        };
+        let again = if how == How::Twice {
+            Some(Row::live((1, how), app).await?)
+        } else {
+            None
+        };
+        let mut early = String::new();
+        if how == How::Early {
+            early.extend(rows.drain(..).map(|row| row.to_string()));
+        }
+        Ok(RowsView {
+            at: self.clone(),
+            rows,
+            again,
+            early,
+        })
+    }
+
+    fn changes(&self, app: &State<App>) -> Option<Changes> {
+        (!self.still).then(|| app.topics.follow([Topic::Rows]))
+    }
+}
+
+/// The same rows in a part of their own, which has read them.
+#[get("/grouped")]
+struct Grouped {
+    how: How,
+}
+
+#[view("parts/grouped.html")]
+struct GroupedView {
+    group: Live<Group>,
+}
+
+#[view("parts/group.html")]
+struct Group {
+    how: How,
+    rows: Vec<Live<Row>>,
+}
+
+impl Page for Grouped {
+    type Cx = State<App>;
+    type View = GroupedView;
+
+    async fn load(&self, app: &State<App>) -> Result<GroupedView> {
+        app.does("load all");
+        let group = Group::live(self.how, app).await?;
+        Ok(GroupedView { group })
+    }
+}
+
+impl Part for Group {
+    type Key = How;
+    type Cx = App;
+
+    fn key(&self) -> How {
+        self.how
+    }
+
+    async fn load(how: How, app: &App) -> Result<Self> {
+        app.does("load group");
+        let rows = app.read(how);
+        Ok(Self { how, rows })
+    }
+
+    fn changes(_: How, app: &App) -> Changes {
+        app.topics.follow([Topic::Rows])
+    }
+}

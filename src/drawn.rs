@@ -86,7 +86,7 @@ pub struct New<'a> {
     pub began: Instant,
     /// What it follows, if that was asked for before it was loaded.
     pub changes: Option<Changes>,
-    /// The number of the part that it is directly inside of.
+    /// The number of the part that it is directly inside of, if that is in what was written as well.
     pub around: Option<usize>,
 }
 

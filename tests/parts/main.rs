@@ -1,225 +1,17 @@
 //! What is loaded, drawn and sent of a page for each way that a part can be on it.
 
+mod app;
+#[path = "../client/mod.rs"]
 #[expect(dead_code, reason = "nothing is posted here")]
 mod client;
-#[path = "client/sent.rs"]
+#[path = "../client/sent.rs"]
 mod sent;
 
 use std::collections::BTreeMap;
-use std::mem;
-use std::sync::{Arc, Mutex};
 
-use askamastar::{Changes, Live, Page, Part, RouterExt as _, Topics, get, view, watch};
-use axum::Router;
-use axum::extract::State;
+use app::{App, Topic};
 use axum::http::StatusCode;
-use axum::response::Result;
 use client::{Following, ask, text, version};
-use futures_util::future::try_join_all;
-use serde::{Deserialize, Serialize};
-use tokio::sync::watch::Sender;
-
-/// Rows by their numbers, and what is done to show them.
-#[derive(Clone, Default)]
-struct App {
-    rows: Arc<Mutex<BTreeMap<u32, u32>>>,
-    topics: Topics<Topic>,
-    any: Sender<()>,
-    did: Arc<Mutex<Vec<String>>>,
-}
-
-#[derive(Hash)]
-enum Topic {
-    Rows,
-    Row(u32),
-}
-
-impl App {
-    fn of(rows: u32) -> Self {
-        let app = Self::default();
-        *app.rows.lock().unwrap() = (1..=rows).map(|id| (id, 0)).collect();
-        app
-    }
-
-    fn does(&self, what: impl Into<String>) {
-        self.did.lock().unwrap().push(what.into());
-    }
-
-    fn router(&self) -> Router {
-        let answer = async |State(app): State<App>| {
-            let row = Row::live((1, How::Plain), &app).await?;
-            Ok::<_, axum::response::ErrorResponse>(RowsView {
-                at: Rows::at(),
-                rows: vec![row],
-                again: None,
-                early: String::new(),
-            })
-        };
-        Router::new()
-            .page::<Rows>()
-            .route("/answer", axum::routing::get(answer))
-            .with_state(self.clone())
-    }
-}
-
-/// How a row is on the page.
-#[derive(Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum How {
-    /// From what the page has read.
-    #[default]
-    Read,
-    /// Read by itself, as are all below.
-    Plain,
-    /// With no `id`.
-    Bare,
-    /// The first of them once more after the others.
-    Twice,
-    /// Through a filter that passes on what is in its block.
-    Passed,
-    /// Through one that makes a string of it.
-    Gathered,
-    /// Made into markup as the page is loaded.
-    Early,
-    /// In something that is kept.
-    Kept,
-    /// Each right after a field that is kept.
-    Beside,
-    /// Following something that only says so when it changes.
-    Watched,
-    /// The same, from what the page has read.
-    ReadWatched,
-}
-
-#[view("parts/one.html")]
-struct Row {
-    id: u32,
-    how: How,
-    value: u32,
-    app: App,
-}
-
-impl Row {
-    fn drawn(&self) -> &'static str {
-        self.app.does(format!("draw {}", self.id));
-        ""
-    }
-}
-
-impl Part for Row {
-    type Key = (u32, How);
-    type Cx = App;
-
-    fn key(&self) -> (u32, How) {
-        (self.id, self.how)
-    }
-
-    async fn load((id, how): (u32, How), app: &App) -> Result<Self> {
-        app.does(format!("load {id}"));
-        let value = app.rows.lock().unwrap().get(&id).copied();
-        Ok(Self {
-            id,
-            how,
-            value: value.ok_or(StatusCode::NOT_FOUND)?,
-            app: app.clone(),
-        })
-    }
-
-    fn changes((id, how): (u32, How), app: &App) -> Changes {
-        app.does(format!("follow {id}"));
-        if matches!(how, How::Watched | How::ReadWatched) {
-            return watch(app.any.subscribe());
-        }
-        app.topics.follow([Topic::Row(id)])
-    }
-}
-
-#[expect(
-    clippy::inline_always,
-    clippy::unnecessary_wraps,
-    clippy::unused_self,
-    reason = "what Askama makes of a filter"
-)]
-mod filters {
-    use std::fmt::{self, Display, Formatter};
-
-    use askama::filters::{HtmlSafe, Safe};
-
-    /// What is in a block, written where it goes in the box.
-    pub struct Boxed<T>(T);
-
-    impl<T: Display> Display for Boxed<T> {
-        fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-            write!(f, "<div class=\"box\">{}</div>", self.0)
-        }
-    }
-
-    impl<T: Display> HtmlSafe for Boxed<T> {}
-
-    #[askama::filter_fn]
-    pub fn boxed<T: Display + Copy>(
-        content: &Safe<T>,
-        _: &dyn askama::Values,
-    ) -> askama::Result<Boxed<T>> {
-        Ok(Boxed(content.0))
-    }
-}
-
-#[get("/")]
-struct Rows {
-    how: How,
-    /// Whether it follows nothing itself.
-    still: bool,
-}
-
-#[view("parts/rows.html")]
-struct RowsView {
-    at: Rows,
-    rows: Vec<Live<Row>>,
-    again: Option<Live<Row>>,
-    early: String,
-}
-
-impl Page for Rows {
-    type Cx = State<App>;
-    type View = RowsView;
-
-    async fn load(&self, app: &State<App>) -> Result<RowsView> {
-        app.does("load all");
-        let how = self.how;
-        let rows = app.rows.lock().unwrap().clone();
-        let mut rows: Vec<_> = if matches!(how, How::Read | How::ReadWatched) {
-            let rows = rows.into_iter().map(|(id, value)| Row {
-                id,
-                how,
-                value,
-                app: app.0.clone(),
-            });
-            rows.map(|row| row.into_live(app)).collect()
-        } else {
-            try_join_all(rows.into_keys().map(|id| Row::live((id, how), app))).await?
-        };
-        let again = if how == How::Twice {
-            Some(Row::live((1, how), app).await?)
-        } else {
-            None
-        };
-        let mut early = String::new();
-        if how == How::Early {
-            early.extend(rows.drain(..).map(|row| row.to_string()));
-        }
-        Ok(RowsView {
-            at: self.clone(),
-            rows,
-            again,
-            early,
-        })
-    }
-
-    fn changes(&self, app: &State<App>) -> Option<Changes> {
-        (!self.still).then(|| app.topics.follow([Topic::Rows]))
-    }
-}
 
 /// An open page of rows.
 struct Open {
@@ -228,11 +20,14 @@ struct Open {
 }
 
 async fn open(rows: u32, how: &str) -> Open {
+    open_at(rows, &format!("/?how={how}")).await
+}
+
+async fn open_at(rows: u32, address: &str) -> Open {
     let app = App::of(rows);
     let router = app.router();
-    let address = format!("/?how={how}");
-    let shown = text(ask(&router, &address, &[]).await).await;
-    let page = Following::of(&router, &address, version(&shown)).await;
+    let shown = text(ask(&router, address, &[]).await).await;
+    let page = Following::of(&router, address, version(&shown)).await;
     let mut open = Open { app, page };
     assert_eq!(open.comes().await.1, [""; 0], "nothing has changed");
     open
@@ -245,33 +40,37 @@ impl Open {
         while let Some(said) = self.page.next().await {
             sent.extend(sent::sent(&said));
         }
-        (mem::take(&mut *self.app.did.lock().unwrap()), sent)
+        (self.app.did(), sent)
     }
 
     /// The same, once a row has another value and that has been told.
     async fn changes(&mut self, id: u32) -> (Vec<String>, Vec<String>) {
-        *self.app.rows.lock().unwrap().get_mut(&id).unwrap() += 1;
-        self.app.topics.changed([Topic::Row(id)]);
+        let change = |rows: &mut BTreeMap<_, _>| *rows.get_mut(&id).unwrap() += 1;
+        self.app.change(Topic::Row(id), change);
         self.comes().await
     }
 
     /// The same, once there is one more.
     async fn grows(&mut self) -> (Vec<String>, Vec<String>) {
-        {
-            let mut rows = self.app.rows.lock().unwrap();
+        self.app.change(Topic::Rows, |rows| {
             let next = rows.keys().max().unwrap() + 1;
             rows.insert(next, 0);
-        }
-        self.app.topics.changed([Topic::Rows]);
+        });
         self.comes().await
     }
 
     /// The same, once there is one less and only that has been told of it.
     async fn loses(&mut self, id: u32) -> (Vec<String>, Vec<String>) {
-        self.app.rows.lock().unwrap().remove(&id);
-        self.app.topics.changed([Topic::Row(id)]);
+        self.app.change(Topic::Row(id), |rows| {
+            rows.remove(&id);
+        });
         self.comes().await
     }
+}
+
+/// Those of what was `did` that were loading something.
+fn loaded(did: &[String]) -> Vec<&String> {
+    did.iter().filter(|did| did.starts_with("load")).collect()
 }
 
 #[tokio::test(start_paused = true)]
@@ -375,8 +174,7 @@ async fn one_beside_what_is_kept_is_the_pages() {
 async fn one_that_follows_a_stream_is_loaded_whenever_what_it_is_in_is() {
     let mut page = open(2, "watched").await;
     let (did, _) = page.grows().await;
-    let loaded = did.iter().filter(|did| did.starts_with("load"));
-    assert_eq!(loaded.count(), 4, "{did:?}");
+    assert_eq!(loaded(&did).len(), 4, "{did:?}");
 }
 
 /// A stream cannot say if any has changed between when they were read and when it was asked for.
@@ -385,12 +183,19 @@ async fn many_that_were_read_together_and_follow_a_stream_are_read_together_agai
     let app = App::of(300);
     let router = app.router();
     let shown = text(ask(&router, "/?how=readwatched", &[]).await).await;
-    app.did.lock().unwrap().clear();
+    app.did();
     let mut page = Following::of(&router, "/?how=readwatched", version(&shown)).await;
     assert!(page.next().await.is_none());
-    let did = mem::take(&mut *app.did.lock().unwrap());
-    let loaded = did.iter().filter(|did| did.starts_with("load"));
-    assert_eq!(loaded.collect::<Vec<_>>(), ["load all"; 2]);
+    assert_eq!(loaded(&app.did()), ["load all"; 2]);
+}
+
+/// What they were read with is what is loaded again for them, which need not be the page.
+#[tokio::test(start_paused = true)]
+async fn one_that_follows_a_stream_has_what_it_is_in_loaded_again_and_no_more() {
+    let mut page = open_at(2, "/grouped?how=readwatched").await;
+    let (did, sent) = page.grows().await;
+    assert_eq!(loaded(&did), ["load group"; 2]);
+    assert_eq!(sent, ["group"]);
 }
 
 /// An action on such a page shows what it did by loading it, which one that is told of all that changes has no need of.
@@ -414,7 +219,7 @@ async fn a_page_whose_last_part_has_gone_is_sent_without_it_before_it_is_over() 
     let router = app.router();
     let address = "/?how=plain&still=true";
     let shown = text(ask(&router, address, &[]).await).await;
-    app.rows.lock().unwrap().clear();
+    app.change(Topic::Rows, BTreeMap::clear);
     let follow = async |version: &str| {
         let headers = [client::IN_PLACE, ("last-event-id", version)];
         ask(&router, address, &headers).await
@@ -432,11 +237,10 @@ async fn a_page_that_connects_again_loads_everything() {
     let router = app.router();
     let shown = text(ask(&router, "/?how=plain", &[]).await).await;
     for _ in 0..2 {
-        app.did.lock().unwrap().clear();
+        app.did();
         let mut page = Following::of(&router, "/?how=plain", version(&shown)).await;
         assert!(page.next().await.is_none());
-        let did = mem::take(&mut *app.did.lock().unwrap());
-        assert_eq!(did.iter().filter(|did| did.starts_with("load")).count(), 3);
+        assert_eq!(loaded(&app.did()).len(), 3);
     }
 }
 
