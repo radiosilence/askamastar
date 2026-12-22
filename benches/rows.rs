@@ -247,9 +247,15 @@ async fn main() {
     let ours = ours.with_state(app.clone());
     let live = [("datastar-request", "true"), ("last-event-id", "")];
 
+    // Longer or shorter each time, so what comes after it moves.
     let count = |rows: &mut Vec<Item>| {
         let middle = rows.len() / 2;
-        rows[middle].count += 1;
+        let count = &mut rows[middle].count;
+        *count = if *count < 10 {
+            *count + 1000
+        } else {
+            *count % 10 + 1
+        };
         Topic::Row(rows[middle].id)
     };
     measure(
