@@ -45,10 +45,6 @@ impl App {
         self.did.lock().unwrap().push(what.into());
     }
 
-    fn set(&self, id: u32, value: u32) {
-        self.rows.lock().unwrap().insert(id, value);
-    }
-
     fn router(&self) -> Router {
         let answer = async |State(app): State<App>| {
             let row = Row::live((1, How::Plain), &app).await?;
@@ -213,10 +209,11 @@ impl Open {
 
     /// The same, once there is one more.
     async fn grows(&mut self) -> (Vec<String>, Vec<String>) {
-        let mut rows = self.app.rows.lock().unwrap();
-        let next = rows.keys().max().unwrap() + 1;
-        rows.insert(next, 0);
-        drop(rows);
+        {
+            let mut rows = self.app.rows.lock().unwrap();
+            let next = rows.keys().max().unwrap() + 1;
+            rows.insert(next, 0);
+        }
         self.app.topics.changed([Topic::Rows]);
         self.comes().await
     }
@@ -258,7 +255,7 @@ async fn one_that_is_gone_is_left_to_what_it_is_in() {
     let mut page = open(3, "plain").await;
     let (did, sent) = page.loses(3).await;
     assert_eq!(did, ["load 3", "load all"]);
-    assert_eq!(sent, ["no row-3", "heading"]);
+    assert_eq!(sent, ["heading", "no row-3"]);
 }
 
 /// One element with an `id` that no other has is how it would be found on the page.

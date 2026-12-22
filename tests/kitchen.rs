@@ -2,7 +2,7 @@
 
 #[path = "../examples/kitchen/main.rs"]
 #[expect(dead_code, reason = "the example's own `main`")]
-mod kitchen;
+mod example;
 
 mod client;
 #[path = "client/sent.rs"]
@@ -12,8 +12,8 @@ use std::time::Duration;
 
 use axum::Router;
 use client::{Following, ask, send, text, version};
-use kitchen::Kitchen;
-use kitchen::kitchen::QUERY;
+use example::Kitchen;
+use example::kitchen::QUERY;
 use tokio::time::{Instant, advance};
 
 /// A page of a kitchen, open in a browser.
@@ -40,7 +40,7 @@ async fn open(address: &str, ago: Duration) -> Open {
         kitchen.order();
     }
     advance(ago).await;
-    let app = kitchen::app(kitchen.clone());
+    let app = example::app(kitchen.clone());
     let shown = text(ask(&app, address, &[]).await).await;
     let mut page = Following::of(&app, address, version(&shown)).await;
     while page.next().await.is_some() {}
