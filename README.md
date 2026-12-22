@@ -160,6 +160,9 @@ async fn star(State(app): State<App>, back: Back, Star { id }: Star) -> Redirect
 }
 ```
 
+`back.at::<Album>()` is that page as an address, if it is an `Album`: an action that deletes one asks whether it is the
+one being shown, and leads somewhere else if so.
+
 A form is `aria-busy` while it is being answered, and so is the `<body>` while a page is on its way, so a stylesheet can
 show it:
 

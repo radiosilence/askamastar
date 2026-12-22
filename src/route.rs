@@ -9,7 +9,7 @@ use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::MethodFilter;
-use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
+use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
@@ -248,12 +248,44 @@ async fn params<T: Route>(parts: &mut Parts) -> Result<Pairs, Refused> {
 /// If the path does not parse.
 pub async fn from_address<T: Route + DeserializeOwned>(parts: &mut Parts) -> Result<T, Refused> {
     let params = params::<T>(parts).await?;
-    let mut query = pairs(parts.uri.query().unwrap_or_default().as_bytes());
+    from_parts(&params, parts.uri.query().unwrap_or_default()).ok_or_else(Refused::nowhere)
+}
+
+/// The route that `path` and `query` are the address of, if they are of `T`'s.
+pub fn from_text<T: Route + DeserializeOwned>(path: &str, query: &str) -> Option<T> {
+    let mut given = path.split('/');
+    let mut params = Pairs::new();
+    for part in T::PATH.split('/') {
+        let given = given.next()?;
+        // A parameter is one whole segment.
+        let name = part
+            .strip_prefix('{')
+            .and_then(|part| part.strip_suffix('}'));
+        let Some(name) = name else {
+            if part != given {
+                return None;
+            }
+            continue;
+        };
+        let value = percent_decode_str(given).decode_utf8().ok()?;
+        if value.is_empty() || value == NOTHING {
+            return None;
+        }
+        params.push((name.to_owned(), value.into_owned()));
+    }
+    if given.next().is_some() {
+        return None;
+    }
+    from_parts(&params, query)
+}
+
+fn from_parts<T: Route + DeserializeOwned>(params: &Pairs, query: &str) -> Option<T> {
+    let mut query = pairs(query.as_bytes());
     // A parameter is what the path says it is, whatever the query says.
     query.retain(|(key, _)| T::KEYS.contains(&key.as_str()));
 
     if let Ok(route) = read(&params.iter().chain(&query).collect::<Vec<_>>()) {
-        return Ok(route);
+        return Some(route);
     }
     let mut kept: Vec<_> = params.iter().collect();
     for key in T::KEYS {
@@ -263,7 +295,7 @@ pub async fn from_address<T: Route + DeserializeOwned>(parts: &mut Parts) -> Res
             kept = with;
         }
     }
-    read(&kept).map_err(|_| Refused::nowhere())
+    read(&kept).ok()
 }
 
 /// A route from its path and the form posted to it, which must say everything. `P` is what the path says by itself.
