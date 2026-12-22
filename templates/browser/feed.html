@@ -40,6 +40,10 @@
         <input type="hidden" name="{{ NoteOn::ID }}" value="{{ n }}">
         <input class="by-field" name="{{ NoteOn::TEXT }}" aria-label="Note on {{ n }}">
       </form>
+      <form{{ NoteOn::at().form() }}>
+        <input class="by-button" name="{{ NoteOn::TEXT }}" aria-label="Note on {{ n }}">
+        <button name="{{ NoteOn::ID }}" value="{{ n }}">Save</button>
+      </form>
       {%- endfor %}
     </aside>
     <ul id="rows">

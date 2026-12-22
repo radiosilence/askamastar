@@ -28,6 +28,7 @@
         <a id="to-html" href="/post.html">HTML</a>
         <a id="to-out" href="/out">Out</a>
         <a id="to-large" href="/large">A large file</a>
+        <a id="to-sign-out" href="/sign-out">Sign out</a>
       </nav>
       <form id="search"{{ home.live_form() }}><input name="{{ Home::Q }}" value="{{ home.q }}" aria-label="Search"></form>
       {%- for button in buttons %}
@@ -44,11 +45,16 @@
         <button>Say</button>
       </form>
       <form id="sign-out"{{ SignOut::at().form() }}><button>Sign out</button></form>
+      <form id="sign-out-layered"{{ SignOutLayered::at().form() }}><button>Sign out</button></form>
       <form id="gate"{{ Gate::at().form() }}><button>Gate</button></form>
       <div{{ askamastar::keep("kept") }} data-drawn="{{ drawn }}">
         <button id="read" type="button" data-on:click="@get('/into')">Read</button>
-        <dialog><p id="said">as drawn</p></dialog>
+        <button id="nest" type="button" data-on:click="@get('/nested')">Nest</button>
+        <input id="note" aria-label="Note">
+        <i class="icon"/></i>
+        <dialog><p id="said">as drawn</p><button id="leave" form="sign-out">Leave</button><a id="in-dialog" href="/third">Third</a></dialog>
       </div>
+      <div id="menu" popover><a id="in-menu" href="/third">Third</a></div>
       <div id="links" hidden>
         <a id="plain" href="/third"><b>A link</b></a>
         <a id="relative" href="third?q=1">A link</a>
@@ -60,6 +66,9 @@
         <a id="elsewhere" href="http://localhost:1/">Another site</a>
         <a id="mail" href="mailto:a@example.com">Mail</a>
         <a id="handled" href="/third" data-on:click="evt.preventDefault()">Handled</a>
+        <p contenteditable>Being written, with <a id="written" href="/third">a link</a></p>
+        <form method="post" action="/third"><a href="/third"><button id="button-within">Go</button> <input id="field-within" type="checkbox"></a></form>
+        <label>I accept <a id="in-label" href="/third">the terms</a> <input type="checkbox"></label>
         <svg><a id="drawn" href="/third"><text>Drawn</text></a></svg>
         <form action="/?q=before"><input name="q" value="a b"><button id="search-plain" name="by" value="go">Go</button>
           <button id="another-way" formmethod="post">Post</button>

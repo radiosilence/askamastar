@@ -1,0 +1,1 @@
+- **A page is not left inert by a dialog it closed.** An update or another page that took the `open` from a modal `<dialog>` left everything else on the page unable to be pressed until it was loaded again.
