@@ -54,7 +54,7 @@ impl Drawn {
         } else {
             Parts::of(is, &markup.taken)
         };
-        let now = Self { parts, markup };
+        let now = Self { markup, parts };
         let mut events = match changes(&Inside::page(self), &Inside::page(&now), same) {
             Some(changes) if size(&changes) < now.markup.html.len() => now.events(self, &changes),
             _ => vec![now.markup.whole().patch()],
@@ -683,7 +683,7 @@ mod tests {
             ))
         };
         let (_, events) = Drawn::new(page("")).next(page("no")).unwrap();
-        let sent = askama_datastar::DatastarEvent::from(events.into_iter().next().unwrap());
+        let sent = events[0].as_datastar_event();
         assert!(sent.to_string().contains("<main id=\"main\">"), "{sent}");
     }
 
