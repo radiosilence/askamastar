@@ -19,6 +19,7 @@ A typed router for axum, Askama and Datastar, published to crates.io as `askamas
 - **What is kept is the browser's.** An element under `keep()` is not compared, and is not touched while its page is open; tested in `src/keep.rs` and `tests/browser/`.
 - **A visit reads only a page.** What comes back from an address is given to Datastar only if `serve` marked it as a page of this site, since Datastar acts on whatever it is given; tested in `tests/browser/`.
 - **What an action's error says is text.** It reaches the page as `data-failed` and in the `error` event's `argsRaw.text`, and is never markup or an expression; tested in `tests/browser/`.
+- **What an action says it did is text, and is kept nowhere.** It goes from the answer to one `datastar-said` event, after the page it leads to is shown, and never into a header, a cookie, markup or an expression; tested in `tests/routes.rs` and `tests/browser/`.
 - **It works without scripts.** Every link has an `href` and every form an `action`; tested in `tests/notes.rs`.
 - **The page goes where an action's answer says as it goes anywhere else.** An action sent in place is told its redirect in an event, not redirected, since `fetch` would hide where it ended and could not leave the site; tested in `tests/routes.rs`.
 - **The browser is sent no script but Datastar.** Behaviour is attributes on `<body>` and on forms.
@@ -32,7 +33,7 @@ change. Each test in `tests/browser/main.rs` is something that has been wrong or
 Use its `press`, `write` and `go`, not a script's `.click()` or `history.back()`: Chrome skips history entries made
 without a real click.
 
-The attributes depend on the `evt.detail` of `datastar-fetch` events, on Datastar passing on events of its own prefix that it does not know (`datastar-go`, `datastar-failed`), on it patching from a `datastar-fetch` event it did not send itself, with `{type: 'datastar-patch-elements', el, argsRaw: {elements}}` as its `detail`, and on its `retry` and `requestCancellation` options. Check those against the release notes when `askama_datastar` moves to a new Datastar.
+The attributes depend on the `evt.detail` of `datastar-fetch` events, on Datastar passing on events of its own prefix that it does not know (`datastar-go`, `datastar-failed`, `datastar-said`) to `document`, the last of which applications hear as Datastar sends it, on it patching from a `datastar-fetch` event it did not send itself, with `{type: 'datastar-patch-elements', el, argsRaw: {elements}}` as its `detail`, and on its `retry` and `requestCancellation` options. Check those against the release notes when `askama_datastar` moves to a new Datastar.
 
 ## Macros
 
@@ -71,7 +72,7 @@ mise run fast    # Cargo.lock and format, in seconds; the pre-push hook
 | `src/body.rs` | `head` and `body`: everything the browser is given |
 | `src/keep.rs` | `keep`, and a page's markup without what is kept |
 | `src/here.rs` | The page being drawn, for `aria-current` and `body` |
-| `src/router.rs` | `RouterExt`: pages and handlers on axum's router, the origin check, and how an action sent in place is told where to go |
+| `src/router.rs` | `RouterExt`: pages and handlers on axum's router, the origin check, and how an action sent in place is told where to go and says what it did |
 | `examples/notes.rs` | A whole application in one file; `tests/notes.rs` runs it |
 | `docs/guide.md` | `askamastar::guide`: séanced before and after its move |
 | `examples/wishes.rs` | What the guide's code is cut from; `tests/guide.rs` runs it and checks that the two agree |
