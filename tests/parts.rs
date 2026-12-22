@@ -361,7 +361,7 @@ async fn one_beside_what_is_kept_is_the_pages() {
         assert_eq!(did, [format!("load {id}"), format!("draw {id}")]);
         assert_eq!(sent, [format!("row-{id}")]);
     }
-    assert_eq!(page.grows().await.1, ["heading", "rows"]);
+    assert_eq!(page.grows().await.1, ["heading", "4", "row-4"]);
 }
 
 /// What it follows cannot be asked if it has changed.

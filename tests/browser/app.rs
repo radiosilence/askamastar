@@ -8,8 +8,8 @@ use std::time::Duration;
 
 use askama_datastar::{Html, events};
 use askamastar::{
-    Address, Back, Changes, Page, RouterExt, Said, afresh, get, instead, keep, post, said, view,
-    watch,
+    Address, Back, Changes, Live, Page, Part, RouterExt, Said, afresh, get, instead, keep, post,
+    said, view, watch,
 };
 use axum::Router;
 use axum::body::Body;
@@ -78,6 +78,22 @@ pub struct Album {
 #[view("browser/album.html")]
 pub struct AlbumView {
     at: Album,
+}
+
+/// A page that follows nothing itself, and has something on it that does.
+#[get("/still")]
+pub struct Still {}
+
+#[view("browser/still.html")]
+pub struct StillView {
+    done: Vec<String>,
+    count: Live<Count>,
+}
+
+/// How much has been done.
+#[view("browser/count.html")]
+pub struct Count {
+    done: usize,
 }
 
 /// Writes on a row.
@@ -294,6 +310,35 @@ impl Page for Feed {
     }
 }
 
+impl Page for Still {
+    type Cx = State<App>;
+    type View = StillView;
+
+    async fn load(&self, app: &State<App>) -> Result<StillView> {
+        Ok(StillView {
+            done: app.done(),
+            count: Count::live((), app).await?,
+        })
+    }
+}
+
+impl Part for Count {
+    type Key = ();
+    type Cx = App;
+
+    fn key(&self) {}
+
+    async fn load((): (), app: &App) -> Result<Self> {
+        Ok(Self {
+            done: app.done().len(),
+        })
+    }
+
+    fn changes((): (), app: &App) -> Changes {
+        watch(app.changed.subscribe())
+    }
+}
+
 impl Page for Album {
     type Cx = ();
     type View = AlbumView;
@@ -422,6 +467,7 @@ fn router(app: App) -> Router {
         .page::<Third>()
         .page::<Slow>()
         .page::<Feed>()
+        .page::<Still>()
         .page::<Album>()
         .handle(act)
         .handle(note)

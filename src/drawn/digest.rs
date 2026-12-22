@@ -2,7 +2,7 @@
 //!
 //! It is of the text that is in no part, added to one for each part of what that says and where it comes. So a part can come
 //! to say something else without what is around it being read, and what it is in has the number it would have if it were
-//! drawn again. A loose part is taken for text, since it is never changed by itself.
+//! drawn again. One that something gathered is taken for text, since it is never changed by itself.
 
 use std::hash::{BuildHasher as _, Hash as _, Hasher as _};
 use std::mem;
@@ -10,13 +10,13 @@ use std::ops::Range;
 
 use foldhash::fast::FixedState;
 
-use super::Node;
 use super::nested::Place;
+use super::{Hold, Node};
 
 /// That of `html`, and of each of `nodes`, which are the parts in it.
 pub fn digest(html: &str, nodes: &mut [Node]) -> u64 {
     for node in (0..nodes.len()).rev() {
-        if nodes[node].is_loose {
+        if nodes[node].hold == Hold::Gathered {
             continue;
         }
         let Place { at, next, .. } = nodes[node].place.clone();
@@ -31,7 +31,7 @@ fn one(html: &str, at: Range<usize>, nodes: &mut [Node], within: Range<usize>) -
     let (mut from, mut node, mut nth, mut parts) = (at.start, within.start, 0, 0_u64);
     while node < within.end {
         let part = &mut nodes[node];
-        if !part.is_loose {
+        if part.hold != Hold::Gathered {
             html[from..part.place.at.start].hash(&mut text);
             from = part.place.at.end;
             part.nth = nth;

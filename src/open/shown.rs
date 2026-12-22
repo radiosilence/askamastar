@@ -13,7 +13,7 @@ use tracing::debug;
 use super::follows::{Followed, Moments, PAGE};
 use crate::Changes;
 use crate::drawn::nested::Place;
-use crate::drawn::{Drawn, Found, Loaded, Node, Written};
+use crate::drawn::{Drawn, Found, Hold, Loaded, Node, Written};
 use crate::here::{Here, during, here};
 use crate::part::AnyPart;
 
@@ -98,14 +98,13 @@ impl Shown {
     ///
     /// If one inside it is being loaded, and that has come to ask for this one, then this has, and has not been told yet.
     fn is_as_it_was(&self, node: usize, loading: Option<&Loading>) -> bool {
-        let Node {
-            is_loose, followed, ..
-        } = self.drawn.nodes[node];
         let mut loading = std::iter::successors(loading, |of| of.within.as_deref());
-        followed.can_be_asked
-            && !is_loose
-            && !self.has_changed(&self.drawn.nodes[node])
-            && !loading.any(|inner| self.drawn.inside(Some(node)).contains(&inner.node))
+        let inside = self.drawn.inside(Some(node));
+        let node = &self.drawn.nodes[node];
+        node.followed.can_be_asked
+            && node.hold == Hold::Firm
+            && !self.has_changed(node)
+            && !loading.any(|inner| inside.contains(&inner.node))
     }
 
     /// What a part is directly inside of, if that is another part inside `around`.
@@ -128,8 +127,8 @@ impl Shown {
         some
     }
 
-    /// The parts to load for all that has changed inside that one, or on the page. For one that something gathered, this has
-    /// what that was written into. `None` if it takes loading what they are all in.
+    /// The parts to load for all that has changed inside that one, or on the page. For one that is not held firmly, this has
+    /// what is around it. `None` if it takes loading what they are all in.
     fn changed(&self, around: Option<usize>) -> Option<Vec<usize>> {
         let page = self.told.get(&PAGE);
         if around.is_none() && page.is_some_and(|at| *at >= self.drawn.began) {
@@ -141,11 +140,11 @@ impl Shown {
             if !self.has_changed(&nodes[node]) {
                 continue;
             }
-            while nodes[node].is_loose {
+            while nodes[node].hold != Hold::Firm {
                 debug!(
                     part = nodes[node].part.name(),
-                    "loaded with what is around it: something gathers it before it is written to the page, such as a \
-                     filter that makes a string of its block"
+                    "loaded with what is around it: it is written through something that may not pass on what it says \
+                     next, such as a filter that makes a string of its block"
                 );
                 node = self.outer(node, around)?;
             }
@@ -205,7 +204,7 @@ impl Shown {
                     next: next - inside.start,
                     around: around.and_then(|around| around.checked_sub(inside.start)),
                 },
-                is_loose: part.is_loose,
+                hold: part.hold,
                 loaded: Loaded::Alone(part.began, None),
             }
         });

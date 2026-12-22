@@ -107,7 +107,11 @@ impl Markup {
                 }
             };
             kept.push(Kept {
-                place: Place::new(left.len()..left.len() + 1),
+                place: Place {
+                    at: left.len()..left.len() + 1,
+                    next: kept.len() + 1,
+                    around: None,
+                },
                 html: html[start..end].to_owned(),
                 ids,
                 shorter: 0,

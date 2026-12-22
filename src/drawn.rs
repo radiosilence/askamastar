@@ -32,7 +32,7 @@ pub use markup::Markup;
 use nested::{Nested, Place, Swap};
 use patch::Patches;
 use same::Same;
-pub use written::{Found, Loaded, Written, draw, gather, paste, place};
+pub use written::{Found, Hold, Loaded, Written, draw, gather, paste, place};
 
 /// A page as it was drawn, or part of one.
 #[derive(Clone)]
@@ -54,10 +54,9 @@ pub struct Node {
     pub place: Place,
     /// When it began to be loaded. What it is told of from then on may be missing from it.
     pub began: Instant,
-    /// Whether what it says next may not go where it is, since it is written through something else.
-    pub is_loose: bool,
+    pub hold: Hold,
     pub followed: Followed,
-    /// How many are before it, directly inside the same, that are not loose.
+    /// How many are before it, directly inside the same, that are where they were written.
     nth: usize,
     digest: u64,
 }
@@ -110,7 +109,7 @@ impl Drawn {
                 part: found.part,
                 place: found.place,
                 began,
-                is_loose: found.is_loose,
+                hold: found.hold,
                 followed,
                 nth: 0,
                 digest: 0,

@@ -31,12 +31,21 @@ pub struct Written {
 /// A part in it.
 pub struct Found {
     pub part: Arc<dyn AnyPart>,
-    /// Where it is. One that something gathered could be anywhere, or be changed, so this is where that was given it, with
-    /// nothing in it.
     pub place: Place,
-    /// Whether what it says next may not go there as it is, and so takes drawing what is around it.
-    pub is_loose: bool,
+    pub hold: Hold,
     pub loaded: Loaded,
+}
+
+/// How a part is held at its place. What is inside one is held no better than that is.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Hold {
+    /// It is there, and so will be whatever it says next.
+    Firm,
+    /// It is there, but what it was written through may not pass on what it says next: text without markup in it is the same
+    /// once it is escaped.
+    Loose,
+    /// Something gathered it, and it could be anywhere or be changed. Its place is where that was handed it, and is empty.
+    Gathered,
 }
 
 /// How a part was loaded.
@@ -63,7 +72,7 @@ impl Found {
         Self {
             part: Arc::clone(&self.part),
             place: self.place.clone(),
-            is_loose: self.is_loose,
+            hold: self.hold,
             loaded: match &mut self.loaded {
                 Loaded::Around => Loaded::Around,
                 Loaded::Alone(began, changes) => Loaded::Alone(*began, changes.take()),
@@ -197,7 +206,7 @@ pub fn place(
         sheet.found.push(Found {
             part,
             place: Place::new(start..start),
-            is_loose: false,
+            hold: Hold::Firm,
             loaded,
         });
         (start, sheet.found.len() - 1, sheet.pen == address(pen))
@@ -214,21 +223,24 @@ pub fn place(
     let (html, mut found) = fill(0, write)?;
     pen.write_str(&html)?;
     let sheet = &mut *sheet.borrow_mut();
-    let is_passed_on = sheet.html.get(start..) == Some(&html);
-    // Text without markup is passed on as it is by what would escape that.
-    let is_loose = !is_passed_on || !html.contains('<');
+    let hold = if sheet.html.get(start..) != Some(&html) {
+        Hold::Gathered
+    } else if html.contains('<') {
+        Hold::Firm
+    } else {
+        Hold::Loose
+    };
     for part in &mut found {
-        part.is_loose |= is_loose;
-        if !is_passed_on {
+        part.hold = part.hold.max(hold);
+        if hold == Hold::Gathered {
             part.place.at = 0..0;
         }
     }
     sheet.note(start, found);
     let next = sheet.found.len();
     let this = &mut sheet.found[node];
-    this.is_loose = is_loose;
-    this.place.next = next;
-    if is_passed_on {
+    (this.hold, this.place.next) = (hold, next);
+    if hold != Hold::Gathered {
         this.place.at.end += html.len();
     }
     Ok(())

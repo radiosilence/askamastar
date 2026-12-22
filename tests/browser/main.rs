@@ -785,6 +785,20 @@ async fn a_page_catches_up_with_a_server_that_went_away() {
     page.close().await;
 }
 
+/// It is told of what changes in its part and of nothing else, so it is loaded again as one that follows nothing is.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_an_action_did_is_shown_on_a_page_that_only_follows_a_part_of_it() {
+    let (_server, mut page) = at("/still").await;
+    page.press("#again button").await;
+    page.settles(&format!(
+        "{} && document.querySelector('#count').textContent == '1' && {IDLE}",
+        did("again")
+    ))
+    .await;
+    page.close().await;
+}
+
 /// The page asks again by itself, so there is nothing for a person to be told. What tells them of a request that failed
 /// goes by `data-reopen-url`, as koan-kit-web's `Flash` does.
 #[tokio::test]
