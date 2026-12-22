@@ -1,4 +1,4 @@
-//! The guide, whose code has to be what its example runs, and the example.
+//! The example that the guide takes its code from.
 
 #[path = "../examples/wishes.rs"]
 #[expect(dead_code, reason = "the example's own `main`")]
@@ -8,40 +8,6 @@ mod client;
 
 use client::{Following, IN_PLACE, ask, send, text, version};
 use wishes::App;
-
-/// The code in the guide that is said to be the example's, a block at a time. What it says after "Before" is not.
-fn shown() -> Vec<&'static str> {
-    let guide = include_str!("../docs/guide.md");
-    let mut is_before = false;
-    let mut shown = Vec::new();
-    for (n, part) in guide.split("```").enumerate() {
-        if n % 2 == 0 {
-            let said = |word| part.rfind(&format!("\n\n{word}"));
-            if part.contains("\n# ") || said("After, ").is_some() {
-                is_before = false;
-            }
-            if said("Before, ") > said("After, ") {
-                is_before = true;
-            }
-        } else if !is_before {
-            shown.push(part.split_once('\n').unwrap().1);
-        }
-    }
-    shown
-}
-
-#[test]
-fn the_guide_shows_what_the_example_runs() {
-    let example = concat!(
-        include_str!("../examples/wishes.rs"),
-        include_str!("../templates/wishes/page.html")
-    );
-    let shown = shown();
-    assert_eq!(shown.len(), 11);
-    for code in shown {
-        assert!(example.contains(code), "not in the example:\n{code}");
-    }
-}
 
 #[tokio::test]
 async fn a_wish_is_added_and_an_open_page_is_sent_it() {

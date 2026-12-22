@@ -10,6 +10,7 @@ mod client;
 mod example;
 mod mechanism;
 #[path = "../client/kitchen.rs"]
+#[expect(dead_code, reason = "`tests/kitchen.rs` asks how long it took")]
 mod open;
 mod scene;
 #[path = "../client/sent.rs"]
@@ -24,7 +25,12 @@ use scene::Moment;
 use sheet::{Sheet, escaped};
 
 /// The pages that show them.
-const PAGES: [&str; 3] = ["README.md", "docs/tutorial.md", "docs/how-it-works.md"];
+const PAGES: [&str; 4] = [
+    "README.md",
+    "docs/how-it-works.md",
+    "docs/reference.md",
+    "docs/tutorial.md",
+];
 
 const AT: &str = "https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/";
 

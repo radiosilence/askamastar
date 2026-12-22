@@ -165,7 +165,6 @@ impl Sheet {
         let points = match to {
             Side::Right => [(x, y), (x - l, y - h), (x - l, y + h)],
             Side::Left => [(x, y), (x + l, y - h), (x + l, y + h)],
-            Side::Down => [(x, y), (x - h, y - l), (x + h, y - l)],
             Side::Up => [(x, y), (x - h, y + l), (x + h, y + l)],
         };
         self.shape(&points, ink);
@@ -255,7 +254,6 @@ impl Sheet {
 pub enum Side {
     Right,
     Left,
-    Down,
     Up,
 }
 

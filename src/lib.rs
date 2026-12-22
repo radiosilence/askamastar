@@ -20,6 +20,7 @@ mod nested;
 mod open;
 mod page;
 mod part;
+pub mod reference;
 mod route;
 mod router;
 mod shown;

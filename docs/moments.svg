@@ -1,54 +1,44 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 252" width="760" height="252" role="img">
-  <title>A part is loaded again if a change was told since it began to be loaded</title>
-  <desc>Three timelines of a part being read and drawn, with the moment that a change to it was told. A change told before the reading began is in what was read, so there is nothing to do. One told during the reading may have come too late to be in it, so the part is loaded again. One told afterwards is not in it, so the part is loaded again.</desc>
-  <style>
-    svg { --ground: #fff; --ink: #161616; --muted: #5f5f5f; --rule: #c4c4c4; --soft: #f0f0f0; --accent: #b3400b; --wash: #fbe7dd }
-    @media (prefers-color-scheme: dark) {
-      svg { --ground: #161616; --ink: #ededed; --muted: #a3a3a3; --rule: #4a4a4a; --soft: #2e2e2e; --accent: #ff9a62; --wash: #43291b }
-    }
-    .ground { fill: var(--ground) }
-    text { font: 13px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: var(--ink) }
-    .code { font: 12px ui-monospace, "SF Mono", Menlo, Consolas, monospace }
-    .muted { fill: var(--muted) }
-    .accent { fill: var(--accent) }
-    .strong { font-weight: 600 }
-    .mid { text-anchor: middle }
-    .end { text-anchor: end }
-    .box { fill: var(--ground); stroke: var(--rule) }
-    .still { fill: var(--soft) }
-    .hit { fill: var(--wash); stroke: var(--accent) }
-    .full { fill: var(--accent) }
-    .line { fill: none; stroke: var(--rule) }
-    .go { fill: none; stroke: var(--accent); stroke-width: 1.5 }
-    .way { fill: none; stroke: var(--muted) }
-    .head { fill: var(--accent) }
-    .tip { fill: var(--muted) }
-  </style>
-  <rect class="ground" width="760" height="252"/>
-  <!-- When the part was loaded, the same for all three -->
-  <text class="mid muted" x="250" y="28">began</text>
-  <text class="mid muted" x="400" y="28">drawn</text>
-  <path class="line" d="M250 36V236"/>
-  <path class="line" d="M400 36V236"/>
-  <text x="20" y="80.5">Told before it began</text>
-  <path class="line" d="M170 76H530"/>
-  <rect class="still" x="250" y="67" width="150" height="18" rx="2"/>
-  <path class="go" d="M190 58V94"/>
-  <path class="head" d="M190 62m-5 -5h10l-5 7z"/>
-  <text x="552" y="72">It is in what was read.</text>
-  <text class="muted" x="552" y="90">Nothing to do.</text>
-  <text x="20" y="144.5">Told while it was read</text>
-  <path class="line" d="M170 140H530"/>
-  <rect class="still" x="250" y="131" width="150" height="18" rx="2"/>
-  <path class="go" d="M322 122V158"/>
-  <path class="head" d="M322 126m-5 -5h10l-5 7z"/>
-  <text x="552" y="136">It may have come too late.</text>
-  <text class="strong accent" x="552" y="154">Loaded again.</text>
-  <text x="20" y="208.5">Told since</text>
-  <path class="line" d="M170 204H530"/>
-  <rect class="still" x="250" y="195" width="150" height="18" rx="2"/>
-  <path class="go" d="M470 186V222"/>
-  <path class="head" d="M470 190m-5 -5h10l-5 7z"/>
-  <text x="552" y="200">It cannot be in it.</text>
-  <text class="strong accent" x="552" y="218">Loaded again.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 420" width="840" height="420" role="img">
+<title>Three timelines of a part being read and drawn. A change told before the reading began is in what was read, so there is nothing to do. One told meanwhile may have come too late, so the part is read again. One told since is not in it, so the part is read again.</title>
+<style>
+.fk{fill:#000}.fw{fill:#fff}.fr{fill:#e8001c}
+.k,.w,.r{stroke-linecap:round;stroke-width:.94}
+.k,.lk,.nk{stroke:#000}.w,.lw,.nw{stroke:#fff}.r,.lr,.nr{stroke:#e8001c}
+.lk,.lw,.lr{stroke-linecap:round}.nk,.nw,.nr{fill:none}
+.p{stroke:#000;stroke-width:2.5}
+@media (prefers-reduced-motion:no-preference){.r,.fr,.nr,.lr{animation:print .5s steps(9) .7s backwards}@keyframes print{from{clip-path:inset(-9px 100% -9px -9px)}to{clip-path:inset(-9px)}}}
+</style>
+<defs><path id="l58" d="M1 1h0M2 1h0M1 2h0M2 2h0M1 4h0M2 4h0M1 5h0M2 5h0"/><path id="l97" d="M1 2h0M2 2h0M3 2h0M4 3h0M1 4h0M2 4h0M3 4h0M4 4h0M0 5h0M4 5h0M1 6h0M2 6h0M3 6h0M4 6h0"/><path id="l98" d="M0 0h0M0 1h0M0 2h0M2 2h0M3 2h0M0 3h0M1 3h0M4 3h0M0 4h0M4 4h0M0 5h0M4 5h0M0 6h0M1 6h0M2 6h0M3 6h0"/><path id="l99" d="M1 2h0M2 2h0M3 2h0M0 3h0M0 4h0M0 5h0M4 5h0M1 6h0M2 6h0M3 6h0"/><path id="l100" d="M4 0h0M4 1h0M1 2h0M2 2h0M4 2h0M0 3h0M3 3h0M4 3h0M0 4h0M4 4h0M0 5h0M4 5h0M1 6h0M2 6h0M3 6h0M4 6h0"/><path id="l101" d="M1 2h0M2 2h0M3 2h0M0 3h0M4 3h0M0 4h0M1 4h0M2 4h0M3 4h0M4 4h0M0 5h0M1 6h0M2 6h0M3 6h0"/><path id="l102" d="M2 0h0M3 0h0M1 1h0M4 1h0M1 2h0M0 3h0M1 3h0M2 3h0M1 4h0M1 5h0M1 6h0"/><path id="l103" d="M1 2h0M2 2h0M3 2h0M4 2h0M0 3h0M4 3h0M0 4h0M4 4h0M0 5h0M4 5h0M1 6h0M2 6h0M3 6h0M4 6h0M4 7h0M1 8h0M2 8h0M3 8h0"/><path id="l104" d="M0 0h0M0 1h0M0 2h0M2 2h0M3 2h0M0 3h0M1 3h0M4 3h0M0 4h0M4 4h0M0 5h0M4 5h0M0 6h0M4 6h0"/><path id="l105" d="M2 0h0M1 2h0M2 2h0M2 3h0M2 4h0M2 5h0M1 6h0M2 6h0M3 6h0"/><path id="l108" d="M1 0h0M2 0h0M2 1h0M2 2h0M2 3h0M2 4h0M2 5h0M1 6h0M2 6h0M3 6h0"/><path id="l109" d="M0 2h0M1 2h0M3 2h0M0 3h0M2 3h0M4 3h0M0 4h0M2 4h0M4 4h0M0 5h0M2 5h0M4 5h0M0 6h0M2 6h0M4 6h0"/><path id="l110" d="M0 2h0M2 2h0M3 2h0M0 3h0M1 3h0M4 3h0M0 4h0M4 4h0M0 5h0M4 5h0M0 6h0M4 6h0"/><path id="l111" d="M1 2h0M2 2h0M3 2h0M0 3h0M4 3h0M0 4h0M4 4h0M0 5h0M4 5h0M1 6h0M2 6h0M3 6h0"/><path id="l114" d="M0 2h0M2 2h0M3 2h0M0 3h0M1 3h0M4 3h0M0 4h0M0 5h0M0 6h0"/><path id="l115" d="M1 2h0M2 2h0M3 2h0M4 2h0M0 3h0M1 4h0M2 4h0M3 4h0M4 5h0M0 6h0M1 6h0M2 6h0M3 6h0"/><path id="l116" d="M1 0h0M1 1h0M0 2h0M1 2h0M2 2h0M1 3h0M1 4h0M1 5h0M4 5h0M2 6h0M3 6h0"/><path id="l119" d="M0 2h0M4 2h0M0 3h0M4 3h0M0 4h0M2 4h0M4 4h0M0 5h0M2 5h0M4 5h0M1 6h0M3 6h0"/><path id="l121" d="M0 2h0M4 2h0M0 3h0M4 3h0M0 4h0M4 4h0M0 5h0M4 5h0M1 6h0M2 6h0M3 6h0M4 6h0M4 7h0M1 8h0M2 8h0M3 8h0"/></defs>
+<path d="M0 0h840v420H0z"/>
+<g class="w" transform="translate(216.4 17.2) scale(2.4)"><use href="#l98"/><use href="#l101" x="6"/><use href="#l103" x="12"/><use href="#l97" x="18"/><use href="#l110" x="24"/></g>
+<g class="w" transform="translate(396.4 17.2) scale(2.4)"><use href="#l100"/><use href="#l114" x="6"/><use href="#l97" x="12"/><use href="#l119" x="18"/><use href="#l110" x="24"/></g>
+<g class="w" transform="translate(15.2 75.2) scale(2.4)"><use href="#l116"/><use href="#l111" x="6"/><use href="#l108" x="12"/><use href="#l100" x="18"/></g>
+<g class="w" transform="translate(15.2 100.2) scale(2.4)"><use href="#l98"/><use href="#l101" x="6"/><use href="#l102" x="12"/><use href="#l111" x="18"/><use href="#l114" x="24"/><use href="#l101" x="30"/></g>
+<path class="nw" stroke-width="3" d="M162 96L536 96"/>
+<path class="fw" d="M250 72h180v48h-180z"/>
+<g class="k" transform="translate(269.2 89.2) scale(2.4)"><use href="#l114"/><use href="#l101" x="6"/><use href="#l97" x="12"/><use href="#l100" x="18"/><use href="#l105" x="24"/><use href="#l110" x="30"/><use href="#l103" x="36"/></g>
+<path class="nr" stroke-width="4" d="M200 56L200 132"/>
+<path class="fr" d="M198 54L226 65L198 76z"/>
+<g class="w" transform="translate(561.2 75.2) scale(2.4)"><use href="#l105"/><use href="#l116" x="6"/><use href="#l119" x="18"/><use href="#l97" x="24"/><use href="#l115" x="30"/><use href="#l114" x="42"/><use href="#l101" x="48"/><use href="#l97" x="54"/><use href="#l100" x="60"/><use href="#l58" x="66"/></g>
+<g class="w" transform="translate(561.2 100.2) scale(2.4)"><use href="#l110"/><use href="#l111" x="6"/><use href="#l116" x="12"/><use href="#l104" x="18"/><use href="#l105" x="24"/><use href="#l110" x="30"/><use href="#l103" x="36"/><use href="#l116" x="48"/><use href="#l111" x="54"/><use href="#l100" x="66"/><use href="#l111" x="72"/></g>
+<g class="w" transform="translate(15.2 195.2) scale(2.4)"><use href="#l116"/><use href="#l111" x="6"/><use href="#l108" x="12"/><use href="#l100" x="18"/></g>
+<g class="w" transform="translate(15.2 220.2) scale(2.4)"><use href="#l109"/><use href="#l101" x="6"/><use href="#l97" x="12"/><use href="#l110" x="18"/><use href="#l119" x="24"/><use href="#l104" x="30"/><use href="#l105" x="36"/><use href="#l108" x="42"/><use href="#l101" x="48"/></g>
+<path class="nw" stroke-width="3" d="M162 216L536 216"/>
+<path class="fw" d="M250 192h180v48h-180z"/>
+<g class="k" transform="translate(269.2 209.2) scale(2.4)"><use href="#l114"/><use href="#l101" x="6"/><use href="#l97" x="12"/><use href="#l100" x="18"/><use href="#l105" x="24"/><use href="#l110" x="30"/><use href="#l103" x="36"/></g>
+<path class="nr" stroke-width="4" d="M392 176L392 252"/>
+<path class="fr" d="M390 174L418 185L390 196z"/>
+<g class="w" transform="translate(561.2 195.2) scale(2.4)"><use href="#l105"/><use href="#l116" x="6"/><use href="#l109" x="18"/><use href="#l97" x="24"/><use href="#l121" x="30"/><use href="#l98" x="42"/><use href="#l101" x="48"/><use href="#l116" x="60"/><use href="#l111" x="66"/><use href="#l111" x="72"/><use href="#l108" x="84"/><use href="#l97" x="90"/><use href="#l116" x="96"/><use href="#l101" x="102"/><use href="#l58" x="108"/></g>
+<path class="fw" d="M554 215h153.6v26h-153.6z"/>
+<g class="r" transform="translate(561.2 220.2) scale(2.4)"><use href="#l114"/><use href="#l101" x="6"/><use href="#l97" x="12"/><use href="#l100" x="18"/><use href="#l97" x="30"/><use href="#l103" x="36"/><use href="#l97" x="42"/><use href="#l105" x="48"/><use href="#l110" x="54"/></g>
+<g class="w" transform="translate(15.2 315.2) scale(2.4)"><use href="#l116"/><use href="#l111" x="6"/><use href="#l108" x="12"/><use href="#l100" x="18"/></g>
+<g class="w" transform="translate(15.2 340.2) scale(2.4)"><use href="#l115"/><use href="#l105" x="6"/><use href="#l110" x="12"/><use href="#l99" x="18"/><use href="#l101" x="24"/></g>
+<path class="nw" stroke-width="3" d="M162 336L536 336"/>
+<path class="fw" d="M250 312h180v48h-180z"/>
+<g class="k" transform="translate(269.2 329.2) scale(2.4)"><use href="#l114"/><use href="#l101" x="6"/><use href="#l97" x="12"/><use href="#l100" x="18"/><use href="#l105" x="24"/><use href="#l110" x="30"/><use href="#l103" x="36"/></g>
+<path class="nr" stroke-width="4" d="M490 296L490 372"/>
+<path class="fr" d="M488 294L516 305L488 316z"/>
+<g class="w" transform="translate(561.2 315.2) scale(2.4)"><use href="#l105"/><use href="#l116" x="6"/><use href="#l119" x="18"/><use href="#l97" x="24"/><use href="#l115" x="30"/><use href="#l110" x="42"/><use href="#l111" x="48"/><use href="#l116" x="54"/><use href="#l114" x="66"/><use href="#l101" x="72"/><use href="#l97" x="78"/><use href="#l100" x="84"/><use href="#l58" x="90"/></g>
+<path class="fw" d="M554 335h153.6v26h-153.6z"/>
+<g class="r" transform="translate(561.2 340.2) scale(2.4)"><use href="#l114"/><use href="#l101" x="6"/><use href="#l97" x="12"/><use href="#l100" x="18"/><use href="#l97" x="30"/><use href="#l103" x="36"/><use href="#l97" x="42"/><use href="#l105" x="48"/><use href="#l110" x="54"/></g>
 </svg>

@@ -433,7 +433,7 @@ A dish that is started at the pass changes here too, and nothing was written to 
 
 # What each press costs
 
-<img alt="Five presses on the pass with the parts that each loads and the queries it makes. Start: the dish, one query. Ready: the dish, the ticket's tally and the station's count, three. Cancel: the ticket, whose other parts are drawn from the same query, and the station's count, two. Serve: the list of tickets, one. Another order: that list, the new ticket and the counts of three stations, five. Every other part is neither loaded nor drawn." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/presses.svg">
+<img alt="Five presses on the pass, each with the parts of the page that it loads, in red, and what it asks of the database. Start dish 2: dish 2. Cancel dish 3: pastry count and ticket 1. Ready dish 2: dish 2, grill count and tally 1. Serve ticket 1: open tickets. Take an order: open tickets, pastry count and ticket 22. Every other part is as it was." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/presses.svg">
 
 Start asks for the dish, whether there are three tickets or three hundred, and shows 20 ms after the press. Ready asks for
 three things at once and takes as long. The list beside the page of what was asked is a part too, so each of these can be
