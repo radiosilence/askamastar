@@ -1,14 +1,21 @@
 //! A page as it was drawn, and what turns one drawing into the next.
 
 use std::collections::HashSet;
-use std::hash::BuildHasher as _;
+use std::fmt;
+use std::hash::{BuildHasher as _, Hash as _, Hasher as _};
+use std::mem;
 use std::ops::Range;
+use std::sync::Arc;
 
+use askama::Values;
 use askama_datastar::{ElementPatchMode, Html, PatchElements};
 use foldhash::fast::FixedState;
 
 use crate::elements::{Element, Elements, Same, is_blank};
 use crate::keep::Markup;
+use crate::nested::{self, Nested, Place, Swap};
+use crate::part::AnyPart;
+use crate::shown::{Found, Written};
 
 /// What a page draws, or part of one. [`view`](macro@crate::view) implements it.
 #[diagnostic::on_unimplemented(
@@ -22,79 +29,326 @@ pub trait View {
     ///
     /// The template's own.
     fn draw(&self) -> askama::Result<String>;
+
+    /// Its markup, into the page that is being drawn, where a [`Part`](crate::Part) inside it can be told where it is.
+    #[doc(hidden)]
+    fn write(&self, page: &mut dyn fmt::Write, _: &dyn Values) -> askama::Result<()> {
+        Ok(page.write_str(&self.draw()?)?)
+    }
 }
 
-/// A page as it was drawn.
-#[derive(Clone, Debug)]
+/// A page as it was drawn, or part of one.
+#[derive(Clone)]
 pub struct Drawn {
-    markup: Markup,
-    elements: Elements,
+    pub markup: Markup,
+    /// The parts in it.
+    pub nodes: Vec<Node>,
+    /// What it says, as a number: the same whenever and by whatever it is drawn.
+    name: u64,
+    /// Read once they are first needed.
+    elements: Option<Elements>,
 }
+
+/// A [`Part`](crate::Part) in it.
+#[derive(Clone)]
+pub struct Node {
+    /// The number by which it is told of a change.
+    pub id: u64,
+    pub part: Arc<dyn AnyPart>,
+    pub place: Place,
+    /// Whether there is no saying where it is, since it was written into something else first.
+    pub is_loose: bool,
+    /// Whether it can be asked if it has changed.
+    pub is_known: bool,
+    /// How many there are before it that are inside the same.
+    nth: usize,
+    name: u64,
+}
+
+impl Nested for Node {
+    fn place(&self) -> &Place {
+        &self.place
+    }
+
+    fn place_mut(&mut self) -> &mut Place {
+        &mut self.place
+    }
+}
+
+/// This many changes at once are told of one by one, however few of a page they are.
+const FEW: usize = 128;
 
 impl Drawn {
-    pub fn new(markup: Markup) -> Self {
+    /// What was `written`. Each part of it is given its number by `number`, which has to say whether it can be asked if it
+    /// has changed too, and is told which the part is inside.
+    pub fn of(
+        written: Written,
+        mut number: impl FnMut(&mut Found, Option<usize>) -> (u64, bool),
+    ) -> Self {
+        let (markup, found) = Markup::of(written);
+        let mut nodes: Vec<Node> = Vec::with_capacity(found.len());
+        let mut around: Vec<usize> = Vec::new();
+        for (i, mut found) in found.into_iter().enumerate() {
+            while around
+                .pop_if(|outer| nodes[*outer].place.next <= i)
+                .is_some()
+            {}
+            let around_this = around.last().copied();
+            let (id, is_known) = number(&mut found, around_this);
+            nodes.push(Node {
+                id,
+                part: found.part,
+                is_loose: found.at.is_none(),
+                is_known,
+                place: Place {
+                    at: found.at.unwrap_or_default(),
+                    next: found.next,
+                    around: around_this,
+                },
+                nth: 0,
+                name: 0,
+            });
+            around.push(i);
+        }
+        let name = name(&markup.html, &mut nodes);
         Self {
-            elements: Elements::of(&markup.html, &markup.taken),
             markup,
+            nodes,
+            name,
+            elements: None,
         }
     }
 
-    /// The page as it is now, and what one showing this is sent to show it, in order. `None` if it does already.
+    /// Names the page, the same for the same page whichever process drew it.
+    pub fn version(&self) -> String {
+        format!("{:016x}", self.name)
+    }
+
+    /// The page whole, for a browser. It has the address, if what it shows can change.
+    pub fn whole(&self, live: Option<&str>) -> Html {
+        self.markup.whole(&self.version(), live)
+    }
+
+    /// Makes it `now`, and says what a page showing it as it was is sent to show that, in order. Nothing if it does
+    /// already.
     ///
     /// Both are compared from the outside in. Where the only difference between two elements is in the elements with an
     /// `id` inside them, those are what is sent; where there is any other, the element is, and in the end the page.
     /// So whatever is sent, the page it makes is this one, but for the space that is left where something was removed.
     ///
     /// The last event brings the version, so that a page that has only some of them is not taken for one that has all.
-    pub fn next(&self, markup: Markup) -> Option<(Self, Vec<PatchElements>)> {
-        let (was, is) = (&self.markup.html, &markup.html);
-        let same = same(was.as_bytes(), is.as_bytes())?;
-        let elements = if self.markup.taken == markup.taken {
-            self.elements.next(was, is, same, &markup.taken)
-        } else {
-            Elements::of(is, &markup.taken)
-        };
-        let now = Self { markup, elements };
-        let mut events = match changes(&Inside::page(self), &Inside::page(&now), same) {
-            Some(changes) if size(&changes) < now.markup.html.len() => now.events(self, &changes),
-            _ => vec![now.markup.whole().patch()],
-        };
-        if let Some(last) = events.pop() {
-            events.push(last.id(now.markup.version()));
-        }
-        Some((now, events))
+    pub fn next(&mut self, now: Self, live: &str) -> Vec<PatchElements> {
+        let was = mem::replace(self, now);
+        self.after(&was.markup, was.elements, live)
     }
 
-    fn events(&self, before: &Self, changes: &[Change]) -> Vec<PatchElements> {
-        let (mut removed, mut added) = (Vec::new(), Vec::new());
-        // By what the browser has to be reading for each to be an element: it drops a `<tr>` that comes after a `<p>`.
-        let mut swapped: Vec<(&str, String)> = Vec::new();
+    /// The same, where all that is new is the parts at these places among [`nodes`](Self::nodes), which are apart from one
+    /// another and in order. Nothing else of the page is read, if each of them can be sent without what is around it.
+    pub fn swap(&mut self, parts: Vec<(usize, Self)>, live: &str) -> Vec<PatchElements> {
+        self.read();
+        if parts.len() <= FEW
+            && let Some((elements, sent)) = self.alone(&parts)
+        {
+            self.put(parts);
+            if let Some(Elements { all, .. }) = &mut self.elements {
+                nested::swap(all, elements);
+            }
+            return sent.events(self.version());
+        }
+        let (was, elements) = (self.markup.clone(), self.elements.take());
+        self.put(parts);
+        self.after(&was, elements, live)
+    }
+
+    fn read(&mut self) -> &Elements {
+        let Markup { html, .. } = &self.markup;
+        self.elements
+            .get_or_insert_with(|| Elements::of(html, self.markup.ids_kept()))
+    }
+
+    /// What a page that showed `was` is sent.
+    fn after(&mut self, was: &Markup, read: Option<Elements>, live: &str) -> Vec<PatchElements> {
+        let read = read.unwrap_or_else(|| Elements::of(&was.html, was.ids_kept()));
+        let is = &self.markup;
+        let keeps_the_same = was.ids_kept().eq(is.ids_kept());
+        let Some(same) = same(was.html.as_bytes(), is.html.as_bytes()) else {
+            self.elements = keeps_the_same.then_some(read);
+            return Vec::new();
+        };
+        let elements = if keeps_the_same {
+            read.next(&was.html, is, same)
+        } else {
+            Elements::of(&is.html, is.ids_kept())
+        };
+        let (old, new) = (Text::of(was, &read), Text::of(is, &elements));
+        let sent = match changes(&Inside::all(old), &Inside::all(new), same) {
+            Some(changes) if size(&changes) < is.html.len() => {
+                let mut sent = Sent::default();
+                sent.add(&was.html, is, &changes);
+                sent.events(self.version())
+            }
+            _ => vec![self.whole(Some(live)).patch().id(self.version())],
+        };
+        self.elements = Some(elements);
+        sent
+    }
+
+    /// What is sent for each of `parts` alone, and the elements to take the place of those in it. `None` if one of them
+    /// takes looking at what is around it.
+    fn alone(&self, parts: &[(usize, Self)]) -> Option<(Vec<Swap<Element>>, Sent)> {
+        let elements = self.elements.as_ref()?;
+        let mut added = HashSet::default();
+        let mut sent = Sent::default();
+        let mut swaps = Vec::with_capacity(parts.len());
+        for (node, part) in parts {
+            let (was, is) = (&self.markup, &part.markup);
+            let at = &self.nodes[*node].place.at;
+            let Some(same) = same(was.html[at.clone()].as_bytes(), is.html.as_bytes()) else {
+                if was.ids_kept_in(at.clone()).eq(is.ids_kept()) {
+                    continue;
+                }
+                return None;
+            };
+            let same = Same {
+                before: same.before + at.start,
+                was_after: same.was_after + at.start,
+                is_after: same.is_after,
+            };
+            let swap = elements.part(was, at, is, &mut added)?;
+            let old = Text::of(was, elements);
+            let new = Text {
+                html: &is.html,
+                elements: &swap.new,
+            };
+            let (within, all) = (swap.old.clone(), 0..swap.new.len());
+            let changes = changes(
+                &Inside::new(old, at.clone(), None, within),
+                &Inside::new(new, 0..is.html.len(), None, all),
+                same,
+            )?;
+            sent.add(&was.html, is, &changes);
+            swaps.push(swap);
+        }
+        Some((swaps, sent))
+    }
+
+    /// Puts each of `parts` in its place, in the text and among the parts.
+    fn put(&mut self, parts: Vec<(usize, Self)>) {
+        let mut texts = Vec::with_capacity(parts.len());
+        let mut swaps = Vec::with_capacity(parts.len());
+        for (node, part) in parts {
+            self.rename(node, part.name);
+            let Place { at, next, .. } = self.nodes[node].place.clone();
+            swaps.push(Swap {
+                at: at.clone(),
+                len: part.markup.html.len(),
+                old: node + 1..next,
+                around: Some(node),
+                new: part.nodes,
+            });
+            texts.push((at, part.markup));
+        }
+        self.markup.swap(&texts);
+        nested::swap(&mut self.nodes, swaps);
+    }
+
+    /// Gives a part the name of what it now says, and all that it is inside the name that makes theirs.
+    fn rename(&mut self, node: usize, name: u64) {
+        let (mut at, mut name) = (Some(node), name);
+        while let Some(node) = at {
+            let Node { nth, place, .. } = &self.nodes[node];
+            let (nth, around) = (*nth, place.around);
+            let was = mem::replace(&mut self.nodes[node].name, name);
+            let outer = around.map_or(self.name, |around| self.nodes[around].name);
+            name = outer
+                .wrapping_sub(named(nth, was))
+                .wrapping_add(named(nth, name));
+            at = around;
+        }
+        self.name = name;
+    }
+}
+
+/// Names `html`, which `nodes` are in, and each of those.
+///
+/// A name is of the text that is in no part, added to one of each part by its name and its place. So a part can be given
+/// another without reading what is around it, and what it is all in is named as it would be if it were drawn again.
+fn name(html: &str, nodes: &mut [Node]) -> u64 {
+    for i in (0..nodes.len()).rev() {
+        let Place { at, next, .. } = nodes[i].place.clone();
+        if !nodes[i].is_loose {
+            nodes[i].name = name_of(html, at, nodes, i + 1..next);
+        }
+    }
+    name_of(html, 0..html.len(), nodes, 0..nodes.len())
+}
+
+fn name_of(html: &str, at: Range<usize>, nodes: &mut [Node], within: Range<usize>) -> u64 {
+    let mut own = FixedState::default().build_hasher();
+    let (mut from, mut node, mut nth, mut parts) = (at.start, within.start, 0, 0_u64);
+    while node < within.end {
+        let part = &mut nodes[node];
+        if !part.is_loose {
+            html[from..part.place.at.start].hash(&mut own);
+            from = part.place.at.end;
+            part.nth = nth;
+            parts = parts.wrapping_add(named(nth, part.name));
+            nth += 1;
+        }
+        node = part.place.next;
+    }
+    html[from..at.end].hash(&mut own);
+    own.finish().wrapping_add(parts)
+}
+
+fn named(nth: usize, name: u64) -> u64 {
+    FixedState::default().hash_one((nth, name))
+}
+
+/// What a page is sent, as it is gathered.
+#[derive(Default)]
+struct Sent {
+    removed: Vec<String>,
+    /// By what the browser has to be reading for each to be an element: it drops a `<tr>` that comes after a `<p>`.
+    swapped: Vec<(&'static str, String)>,
+    added: Vec<PatchElements>,
+}
+
+impl Sent {
+    fn add(&mut self, was: &str, is: &Markup, changes: &[Change]) {
         for change in changes {
             match change {
-                Change::Removed(id) => removed.push(by_id(&before.markup.html[id.clone()])),
+                Change::Removed(id) => self.removed.push(by_id(&was[id.clone()])),
                 Change::Added(at, mode, id) => {
-                    let added_here = Html::trusted(self.markup.drawn(at.clone())).patch();
-                    let id = by_id(&self.markup.html[id.clone()]);
-                    added.push(added_here.selector(id).mode(*mode));
+                    let added = Html::trusted(is.drawn(at.clone())).patch();
+                    let id = by_id(&is.html[id.clone()]);
+                    self.added.push(added.selector(id).mode(*mode));
                 }
                 Change::Changed(at) => {
-                    let html = self.markup.drawn(at.clone());
+                    let html = is.drawn(at.clone());
                     let inside = read_inside(&html);
-                    match swapped.iter_mut().find(|(other, _)| *other == inside) {
+                    let mut swapped = self.swapped.iter_mut();
+                    match swapped.find(|(other, _)| *other == inside) {
                         Some((_, together)) => together.push_str(&html),
-                        None => swapped.push((inside, html)),
+                        None => self.swapped.push((inside, html)),
                     }
                 }
             }
         }
-        // One that moved from one list to another has left the first before it is put in the second.
+    }
+
+    /// In order: one that moved from one list to another has left the first before it is put in the second.
+    fn events(self, version: String) -> Vec<PatchElements> {
         let mut events = Vec::new();
-        if !removed.is_empty() {
-            events.push(PatchElements::new_remove(removed.join(",")));
+        if !self.removed.is_empty() {
+            events.push(PatchElements::new_remove(self.removed.join(",")));
         }
-        let swapped = swapped.into_iter();
+        let swapped = self.swapped.into_iter();
         events.extend(swapped.map(|(_, html)| Html::trusted(html).patch()));
-        events.extend(added);
+        events.extend(self.added);
+        if let Some(last) = events.pop() {
+            events.push(last.id(version));
+        }
         events
     }
 }
@@ -137,11 +391,6 @@ fn same(was: &[u8], is: &[u8]) -> Option<Same> {
     })
 }
 
-/// Names a page, the same for the same page whichever process drew it.
-pub fn version(html: &str) -> String {
-    format!("{:016x}", FixedState::default().hash_one(html))
-}
-
 /// A selector for an `id` that needs no escaping.
 fn by_id(id: &str) -> String {
     format!("[id=\"{id}\"]")
@@ -167,11 +416,27 @@ fn size(changes: &[Change]) -> usize {
     changes.iter().map(size).sum()
 }
 
-/// What is inside an element, or the page.
+/// Some text, and the elements of it that have an `id`.
+#[derive(Clone, Copy)]
+struct Text<'a> {
+    html: &'a str,
+    elements: &'a [Element],
+}
+
+impl<'a> Text<'a> {
+    fn of(markup: &'a Markup, read: &'a Elements) -> Self {
+        Self {
+            html: &markup.html,
+            elements: &read.all,
+        }
+    }
+}
+
+/// What is inside an element, a part or the page.
 struct Inside<'a> {
-    page: &'a Drawn,
+    page: Text<'a>,
     at: Range<usize>,
-    /// The element's `id`, unless this is the page.
+    /// The element's `id`, if it is one.
     id: Option<&'a Range<usize>>,
     /// Those with an `id` directly inside.
     elements: Vec<&'a Element>,
@@ -180,24 +445,19 @@ struct Inside<'a> {
 }
 
 impl<'a> Inside<'a> {
-    fn page(page: &'a Drawn) -> Self {
-        Self::new(
-            page,
-            0..page.markup.html.len(),
-            None,
-            0..page.elements.all.len(),
-        )
+    fn all(page: Text<'a>) -> Self {
+        Self::new(page, 0..page.html.len(), None, 0..page.elements.len())
     }
 
-    fn element(page: &'a Drawn, element: &'a Element) -> Self {
-        let all = &page.elements.all;
-        let first = all.partition_point(|e| e.at.start <= element.at.start);
-        let within = first..element.next;
+    fn element(page: Text<'a>, element: &'a Element) -> Self {
+        let start = element.place.at.start;
+        let first = page.elements.partition_point(|e| e.place.at.start <= start);
+        let within = first..element.place.next;
         Self::new(page, element.inner.clone(), Some(&element.id), within)
     }
 
     fn new(
-        page: &'a Drawn,
+        page: Text<'a>,
         at: Range<usize>,
         id: Option<&'a Range<usize>>,
         within: Range<usize>,
@@ -206,8 +466,8 @@ impl<'a> Inside<'a> {
         let mut elements = Vec::new();
         let mut next = within.start;
         while next < within.end {
-            elements.push(&page.elements.all[next]);
-            next = page.elements.all[next].next;
+            elements.push(&page.elements[next]);
+            next = page.elements[next].place.next;
         }
         Self {
             page,
@@ -220,7 +480,7 @@ impl<'a> Inside<'a> {
 
     fn id_of(&self, element: usize) -> Option<&'a str> {
         let element = self.elements.get(element)?;
-        Some(&self.page.markup.html[element.id.clone()])
+        Some(&self.page.html[element.id.clone()])
     }
 
     fn ids(&self) -> HashSet<&'a str, FixedState> {
@@ -233,28 +493,28 @@ impl<'a> Inside<'a> {
     /// in a `<tbody>` nobody wrote.
     fn around(&self, element: usize) -> Option<Range<usize>> {
         let id = self.id?;
-        let html = &self.page.markup.html;
+        let html = self.page.html;
         let tag = &html[html[..id.start].rfind('<')?..];
         let is_table = tag.get(..6)?.eq_ignore_ascii_case("<table");
-        let row = read_inside(&html[self.elements[element].at.clone()]) == "tbody";
+        let row = read_inside(&html[self.elements[element].place.at.clone()]) == "tbody";
         (!(is_table && row)).then(|| id.clone())
     }
 
     /// Where the space before an element starts: the end of the one before, or of the tag of what they are in.
     fn after(&self, element: usize) -> usize {
         let before = element.checked_sub(1);
-        before.map_or(self.at.start, |before| self.elements[before].at.end)
+        before.map_or(self.at.start, |before| self.elements[before].place.at.end)
     }
 
     /// Where the space before an element ends, which may be the one after the last.
     fn before(&self, element: usize) -> usize {
         let element = self.elements.get(element);
-        element.map_or(self.at.end, |element| element.at.start)
+        element.map_or(self.at.end, |element| element.place.at.start)
     }
 
     /// What is written before an element, since the one before it.
     fn between(&self, element: usize) -> &'a str {
-        &self.page.markup.html[self.after(element)..self.before(element)]
+        &self.page.html[self.after(element)..self.before(element)]
     }
 }
 
@@ -297,14 +557,15 @@ fn changes(was: &Inside<'_>, is: &Inside<'_>, same: Same) -> Option<Vec<Change>>
         let (Some(old), Some(new)) = (was.elements.get(i), is.elements.get(j)) else {
             // A browser takes about 0.4 ms over an element changed or removed alone, and 0.01 ms over one in a list that
             // is as it was, so many are quicker in what they are in, though it is more to send.
-            let many = changes.len() > 128 && changes.len() * 32 > is.all;
+            let many = changes.len() > FEW && changes.len() * 32 > is.all;
             return (!many).then_some(changes);
         };
-        let (old_html, new_html) = (&was.page.markup.html, &is.page.markup.html);
-        let untouched = old.at.end <= same.before || old.at.start >= same.was_after;
-        if !untouched && old_html[old.at.clone()] != new_html[new.at.clone()] {
+        let (old_html, new_html) = (was.page.html, is.page.html);
+        let (old_at, new_at) = (&old.place.at, &new.place.at);
+        let untouched = old_at.end <= same.before || old_at.start >= same.was_after;
+        if !untouched && old_html[old_at.clone()] != new_html[new_at.clone()] {
             let same_tag =
-                old_html[old.at.start..old.inner.start] == new_html[new.at.start..new.inner.start];
+                old_html[old_at.start..old.inner.start] == new_html[new_at.start..new.inner.start];
             let inside = same_tag
                 .then(|| {
                     let was = Inside::element(was.page, old);
@@ -312,8 +573,8 @@ fn changes(was: &Inside<'_>, is: &Inside<'_>, same: Same) -> Option<Vec<Change>>
                 })
                 .and_then(|(was, is)| self::changes(&was, &is, same));
             match inside {
-                Some(inside) if size(&inside) < new.at.len() => changes.extend(inside),
-                _ => changes.push(Change::Changed(new.at.clone())),
+                Some(inside) if size(&inside) < new_at.len() => changes.extend(inside),
+                _ => changes.push(Change::Changed(new_at.clone())),
             }
         }
         i += 1;
@@ -382,7 +643,7 @@ fn added(is: &Inside<'_>, new: Range<usize>, changes: &mut Vec<Change>) -> Optio
     while from < new.end {
         let more = (from + 1..new.end).take_while(|&element| is_blank(is.between(element)));
         let to = from + 1 + more.count();
-        let (first, last) = (&is.elements[from].at, &is.elements[to - 1].at);
+        let (first, last) = (&is.elements[from].place.at, &is.elements[to - 1].place.at);
         if start == is.after(from) && is_blank(is.between(from)) {
             let at = start..last.end;
             changes.push(match from.checked_sub(1) {
@@ -395,9 +656,7 @@ fn added(is: &Inside<'_>, new: Range<usize>, changes: &mut Vec<Change>) -> Optio
             start = last.end;
         } else if is_blank(is.between(to)) {
             let at = first.start..is.before(to);
-            written
-                .text
-                .push_str(&is.page.markup.html[start..first.start]);
+            written.text.push_str(&is.page.html[start..first.start]);
             start = at.end;
             changes.push(match is.elements.get(to) {
                 Some(after) => Change::Added(at, ElementPatchMode::Before, after.id.clone()),
@@ -411,7 +670,7 @@ fn added(is: &Inside<'_>, new: Range<usize>, changes: &mut Vec<Change>) -> Optio
     }
     written
         .text
-        .push_str(&is.page.markup.html[start..is.before(new.end)]);
+        .push_str(&is.page.html[start..is.before(new.end)]);
     Some(written)
 }
 

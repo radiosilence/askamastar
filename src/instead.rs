@@ -6,9 +6,10 @@ use axum::response::{IntoResponse, Response};
 
 use crate::View;
 use crate::body::PAGE;
-use crate::here::{Drawing, Here, here, within};
-use crate::keep::Markup;
+use crate::here::{Drawing, Here, here};
 use crate::page::undrawn;
+use crate::shown::draw;
+use crate::view::Drawn;
 
 /// What [`Page::load`](crate::Page::load) fails with for `view` to be drawn in place of the page, with `status`: that
 /// there is no such album, in the layout that every page has.
@@ -58,12 +59,12 @@ impl<V: View> IntoResponse for Instead<V> {
             });
         };
         let here = Here {
-            live: false,
             drawing: Drawing::Whole,
             ..here
         };
-        within(here, || view.draw()).map_or_else(undrawn, |html| {
-            (status, [(PAGE, "")], Markup::new(html).whole()).into_response()
+        draw(here, &view, 0).map_or_else(undrawn, |written| {
+            let page = Drawn::of(written, |_, _| (0, false));
+            (status, [(PAGE, "")], page.whole(None)).into_response()
         })
     }
 }

@@ -1,5 +1,7 @@
 //! What the browser is given: attributes, and Datastar to read them. There is no other script.
 
+use std::fmt::Write as _;
+
 use askama_datastar::{Html, script};
 use axum::http::HeaderName;
 
@@ -249,17 +251,22 @@ pub fn body() -> Html {
         // Drawn by something other than its route, such as a test of the template.
         return Html::new();
     };
-    let at = here.address.replace('&', "&#38;");
-    // The second is `askama_datastar`'s mark of what opens its own stream again, so that a failure of it is not told of.
-    let live = if here.live {
-        format!(" data-live data-reopen-url=\"{at}\"")
-    } else {
-        String::new()
-    };
-    Html::trusted(format!(r#" data-at="{at}" {SEEN}{live}{ATTRIBUTES}"#))
+    let at = escaped(&here.address);
+    Html::trusted(format!(r#" data-at="{at}" {SEEN}{ATTRIBUTES}"#))
 }
 
-/// `page` with its version written in.
-pub fn versioned(page: &str, version: &str) -> Html {
-    Html::trusted(page.replacen(SEEN, &format!("data-seen=\"{version}\""), 1))
+fn escaped(address: &str) -> String {
+    address.replace('&', "&#38;")
+}
+
+/// `page` with what is only known once it is drawn: its version and, if what it shows can change, that it is followed, at
+/// the address given.
+pub fn versioned(page: &str, version: &str, live: Option<&str>) -> Html {
+    let mut seen = format!("data-seen=\"{version}\"");
+    if let Some(at) = live {
+        // The second is `askama_datastar`'s mark of what opens its own stream again, so that a failure of it is not told
+        // of.
+        write!(seen, " data-live data-reopen-url=\"{}\"", escaped(at)).expect("a string takes it");
+    }
+    Html::trusted(page.replacen(SEEN, &seen, 1))
 }

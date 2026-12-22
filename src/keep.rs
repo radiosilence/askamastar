@@ -1,6 +1,6 @@
 //! Elements that are the browser's once they are on the page.
 
-use std::fmt::Display;
+use std::fmt::{self, Display};
 use std::ops::Range;
 
 use askama_datastar::Html;
@@ -8,7 +8,7 @@ use memchr::memmem;
 
 use crate::body::versioned;
 use crate::elements::{inside, tag_around, written_ids};
-use crate::view::version;
+use crate::shown::{Found, Written};
 
 /// What [`keep`] writes. Askama escapes `"` in text, so this is found only where that put it.
 const KEEP: &str = " data-keep=\"\" data-ignore-morph=\"\"";
@@ -36,23 +36,34 @@ pub fn keep(id: impl Display) -> Html {
     Html::trusted(format!(" id=\"{id}\"{KEEP}"))
 }
 
-/// A page as it was drawn, with what is kept taken out of it.
+/// A page as it was drawn, or part of one, with what is kept taken out of it.
 #[derive(Clone, Debug)]
 pub struct Markup {
     /// All that is compared. An element that is kept is here with nothing in it.
     pub html: String,
-    /// What was taken out, and where the `>` that stands for it is.
-    kept: Vec<(usize, String)>,
-    /// Every `id` in what was taken out. An element with one of these is not the only one on the page.
-    pub taken: Vec<String>,
+    kept: Vec<Kept>,
+}
+
+/// What was taken out of an element that is kept.
+#[derive(Clone, Debug)]
+struct Kept {
+    /// Where the `>` that stands for it is.
+    at: usize,
+    html: String,
+    /// Every `id` in it. An element with one of these is not the only one on the page.
+    ids: Vec<String>,
 }
 
 impl Markup {
     pub fn new(html: String) -> Self {
+        Self::without(html, |_| {})
+    }
+
+    /// `hole` is told where each thing is that is taken out.
+    fn without(html: String, mut hole: impl FnMut(Range<usize>)) -> Self {
         let mut from = 0;
         let mut without = String::new();
         let mut kept = Vec::new();
-        let mut taken = Vec::new();
         while let Some(found) = memmem::find(&html.as_bytes()[from..], KEEP.as_bytes()) {
             let at = from + found + KEEP.len();
             without.push_str(&html[from..at]);
@@ -60,50 +71,153 @@ impl Markup {
                 from = at; // Its end is not written, so there is no saying what is in it.
                 continue;
             };
-            kept.push((without.len(), html[at..inside.end].to_owned()));
-            taken.extend(written_ids(&html[inside.clone()]).map(str::to_owned));
+            kept.push(Kept {
+                at: without.len(),
+                html: html[at..inside.end].to_owned(),
+                ids: written_ids(&html[inside.clone()])
+                    .map(str::to_owned)
+                    .collect(),
+            });
+            hole(at..inside.end);
             without.push('>');
             from = inside.end;
         }
         if kept.is_empty() {
-            return Self { html, kept, taken };
+            return Self { html, kept };
         }
         without.push_str(&html[from..]);
         Self {
             html: without,
             kept,
-            taken,
         }
     }
 
-    /// Part of it as it was drawn, for a page that does not have it yet.
-    pub fn drawn(&self, at: Range<usize>) -> String {
-        let first = self.kept.partition_point(|(hole, _)| *hole < at.start);
-        let mut from = at.start;
-        let mut html = String::new();
-        for (hole, kept) in &self.kept[first..] {
-            if *hole >= at.end {
-                break;
-            }
-            html.push_str(&self.html[from..*hole]);
-            html.push_str(kept);
-            from = hole + 1;
+    /// What was written, and the parts that are in what is left of it. One that is kept is the browser's.
+    pub fn of(written: Written) -> (Self, Vec<Found>) {
+        let Written { html, mut found } = written;
+        let mut holes = Vec::new();
+        let markup = Self::without(html, |hole| holes.push(hole));
+        if holes.is_empty() || found.is_empty() {
+            return (markup, found);
         }
-        html.push_str(&self.html[from..at.end]);
+        // `None` in one of the holes.
+        let moved = |at: usize| match holes.partition_point(|hole| hole.start <= at) {
+            0 => Some(at),
+            after => {
+                let into = at.checked_sub(holes[after - 1].end)?;
+                Some(markup.kept[after - 1].at + 1 + into)
+            }
+        };
+        let mut left = vec![0; found.len() + 1];
+        let mut gone = 0;
+        for (i, part) in found.iter_mut().enumerate() {
+            if let Some(at) = part.at.take() {
+                match moved(at.start) {
+                    Some(start) => part.at = moved(at.end).map(|end| start..end),
+                    None => gone = gone.max(part.next),
+                }
+            }
+            left[i + 1] = left[i] + usize::from(i >= gone);
+        }
+        let mut i = 0;
+        found.retain_mut(|part| {
+            part.next = left[part.next];
+            i += 1;
+            left[i] > left[i - 1]
+        });
+        (markup, found)
+    }
+
+    /// Those that were taken out of part of it, by where they are among all.
+    fn kept_in(&self, at: &Range<usize>) -> Range<usize> {
+        let before = |end: usize| self.kept.partition_point(|kept| kept.at < end);
+        before(at.start)..before(at.end)
+    }
+
+    /// Every `id` in what was taken out of part of it.
+    pub fn ids_kept_in(&self, at: Range<usize>) -> impl Iterator<Item = &str> {
+        let kept = self.kept[self.kept_in(&at)].iter();
+        kept.flat_map(|kept| &kept.ids).map(String::as_str)
+    }
+
+    /// Every `id` in what was taken out.
+    pub fn ids_kept(&self) -> impl Iterator<Item = &str> {
+        self.ids_kept_in(0..self.html.len())
+    }
+
+    /// How long part of it was as it was drawn.
+    pub fn drawn_len(&self, at: Range<usize>) -> usize {
+        let kept = self.kept[self.kept_in(&at)].iter();
+        at.len() + kept.map(|kept| kept.html.len() - 1).sum::<usize>()
+    }
+
+    /// Writes part of it as it was drawn, for a page that does not have it yet.
+    pub fn write(&self, at: Range<usize>, to: &mut dyn fmt::Write) -> fmt::Result {
+        let mut from = at.start;
+        for kept in &self.kept[self.kept_in(&at)] {
+            to.write_str(&self.html[from..kept.at])?;
+            to.write_str(&kept.html)?;
+            from = kept.at + 1;
+        }
+        to.write_str(&self.html[from..at.end])
+    }
+
+    pub fn drawn(&self, at: Range<usize>) -> String {
+        let mut html = String::with_capacity(self.drawn_len(at.clone()));
+        self.write(at, &mut html)
+            .expect("a string takes all that is written to it");
         html
     }
 
-    /// All of it as it was drawn, with its version written in.
-    pub fn whole(&self) -> Html {
-        let version = self.version();
-        if self.kept.is_empty() {
-            return versioned(&self.html, &version);
+    /// Puts each of `new`, which are in order and apart from one another, where the text at that place is.
+    pub fn swap(&mut self, new: &[(Range<usize>, Self)]) {
+        if !self.kept.is_empty() || new.iter().any(|(_, new)| !new.kept.is_empty()) {
+            self.swap_kept(new);
         }
-        versioned(&self.drawn(0..self.html.len()), &version)
+        if new.iter().all(|(at, new)| at.len() == new.html.len()) {
+            for (at, new) in new {
+                self.html.replace_range(at.clone(), &new.html);
+            }
+            return;
+        }
+        let room = new.iter().map(|(_, new)| new.html.len()).sum::<usize>();
+        let mut html = String::with_capacity(self.html.len() + room);
+        let mut from = 0;
+        for (at, new) in new {
+            html.push_str(&self.html[from..at.start]);
+            html.push_str(&new.html);
+            from = at.end;
+        }
+        html.push_str(&self.html[from..]);
+        self.html = html;
     }
 
-    pub fn version(&self) -> String {
-        version(&self.html)
+    fn swap_kept(&mut self, new: &[(Range<usize>, Self)]) {
+        let mut old = std::mem::take(&mut self.kept).into_iter().peekable();
+        let mut by = 0_usize;
+        let moved = |mut kept: Kept, by: usize| {
+            kept.at = kept.at.wrapping_add(by);
+            kept
+        };
+        for (at, new) in new {
+            while let Some(before) = old.next_if(|kept| kept.at < at.start) {
+                self.kept.push(moved(before, by));
+            }
+            while old.next_if(|kept| kept.at < at.end).is_some() {}
+            let inside = new.kept.iter().cloned();
+            let start = at.start.wrapping_add(by);
+            self.kept.extend(inside.map(|kept| moved(kept, start)));
+            by = by.wrapping_add(new.html.len().wrapping_sub(at.len()));
+        }
+        self.kept.extend(old.map(|kept| moved(kept, by)));
+    }
+
+    /// All of it as it was drawn, with its version written in, and that it changes, if it does, at the address given.
+    pub fn whole(&self, version: &str, live: Option<&str>) -> Html {
+        if self.kept.is_empty() {
+            return versioned(&self.html, version, live);
+        }
+        versioned(&self.drawn(0..self.html.len()), version, live)
     }
 }
 
@@ -129,7 +243,6 @@ mod tests {
             let html = page(inside);
             let markup = Markup::new(html.clone());
             assert_eq!(markup.html, page(">"));
-            assert_eq!(markup.version(), Markup::new(page(">")).version());
             assert_eq!(markup.drawn(0..markup.html.len()), html);
         }
     }

@@ -4,7 +4,8 @@ use std::fmt::{self, Display};
 use std::sync::Arc;
 
 use askamastar::{
-    Address, Back, Changes, DrawError, Page, RouterExt, View, afresh, get, instead, post, said, view,
+    Address, Back, Changes, DrawError, Page, RouterExt, View, afresh, get, instead, post, said,
+    view,
 };
 use axum::Router;
 use axum::body::{Body, to_bytes};

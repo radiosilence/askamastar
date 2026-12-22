@@ -32,7 +32,9 @@ memchr = "2.8"
 percent-encoding = "2.3.2"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_html_form = "0.4.1"
-tokio = { version = "1.54.1", default-features = false, features = ["sync"] }
+smallvec = "1.16"
+tokio = { version = "1.54.1", default-features = false, features = ["sync", "time"] }
+tracing = { version = "0.1.41", default-features = false }
 
 [dev-dependencies]
 askama = "0.16.1"

@@ -12,16 +12,38 @@ use std::ops::Range;
 use foldhash::fast::FixedState;
 use memchr::{memchr, memchr3, memmem};
 
+use crate::keep::Markup;
+use crate::nested::{self, Nested, Place, Swap, nest, shift, stretch};
+
 /// An element with an `id`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Element {
     /// All of it, its tags included.
-    pub at: Range<usize>,
+    pub place: Place,
     /// What is between its tags.
     pub inner: Range<usize>,
     pub id: Range<usize>,
-    /// The one after this and all those inside it.
-    pub next: usize,
+}
+
+impl Nested for Element {
+    fn place(&self) -> &Place {
+        &self.place
+    }
+
+    fn place_mut(&mut self) -> &mut Place {
+        &mut self.place
+    }
+
+    fn shift(&mut self, by: usize) {
+        for at in [&mut self.place.at, &mut self.inner, &mut self.id] {
+            shift(at, by);
+        }
+    }
+
+    fn stretch(&mut self, by: usize) {
+        stretch(&mut self.place.at, by);
+        stretch(&mut self.inner, by);
+    }
 }
 
 /// Elements that have no end tag.
@@ -103,8 +125,8 @@ struct Open<'a> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Elements {
     pub all: Vec<Element>,
-    /// Whether some element was left out for having an `id` that another has.
-    doubled: bool,
+    /// Each `id` that more than one has, or that is in what is kept too. Those are left out.
+    doubled: HashSet<String, FixedState>,
 }
 
 /// What of two pages is the same: this much of the start, and what is after this in each.
@@ -116,104 +138,156 @@ pub struct Same {
 }
 
 impl Elements {
-    /// None that has an `id` in `taken`.
-    pub fn of(html: &str, taken: &[String]) -> Self {
+    /// None that has an `id` in `kept`.
+    pub fn of<'a>(html: &'a str, kept: impl Iterator<Item = &'a str>) -> Self {
         let (mut all, _) = read(html, 0);
         let mut times: HashMap<&str, u32, FixedState> = HashMap::default();
         times.reserve(all.len());
         for element in &all {
             *times.entry(&html[element.id.clone()]).or_default() += 1;
         }
-        for id in taken {
-            if let Some(times) = times.get_mut(&**id) {
+        for id in kept {
+            if let Some(times) = times.get_mut(id) {
                 *times += 1;
             }
         }
-        let doubled = times.values().any(|&times| times > 1);
-        all.retain(|element| element.at.end != usize::MAX && times[&html[element.id.clone()]] == 1);
+        all.retain(|element| {
+            element.place.at.end != usize::MAX && times[&html[element.id.clone()]] == 1
+        });
         nest(&mut all);
-        Self { all, doubled }
+        let doubled = times.into_iter().filter(|(_, times)| *times > 1);
+        Self {
+            all,
+            doubled: doubled.map(|(id, _)| id.to_owned()).collect(),
+        }
     }
 
     /// Those of `is`, given that these are those of `was`. Only what is between the ones that are the same is read, so that
     /// a row is not looked for among ten thousand others.
-    pub fn next(&self, was: &str, is: &str, same: Same, taken: &[String]) -> Self {
-        self.reread(was, is, same, taken)
-            .unwrap_or_else(|| Self::of(is, taken))
+    pub fn next(&self, was: &str, is: &Markup, same: Same) -> Self {
+        self.reread(was, is, same)
+            .unwrap_or_else(|| Self::of(&is.html, is.ids_kept()))
     }
 
     /// `None` if what changed could not be read without what is around it.
-    fn reread(&self, was: &str, is: &str, same: Same, taken: &[String]) -> Option<Self> {
-        if self.doubled {
+    fn reread(&self, was: &str, is: &Markup, same: Same) -> Option<Self> {
+        if !self.doubled.is_empty() {
             return None;
         }
         let moved = |at: usize| at - same.was_after + same.is_after;
         // The innermost that has all of the change inside it, and those directly inside that which have some.
-        let (mut within, mut inner) = (0..self.all.len(), 0..was.len());
+        let (mut within, mut inner, mut around) = (0..self.all.len(), 0..was.len(), None);
         let (from, to) = loop {
             let mut from = within.start;
-            while from < within.end && self.all[from].at.end <= same.before {
-                (inner.start, from) = (self.all[from].at.end, self.all[from].next);
+            while from < within.end && self.all[from].place.at.end <= same.before {
+                (inner.start, from) = (self.all[from].place.at.end, self.all[from].place.next);
             }
             let Some(element) = self.all[..within.end].get(from) else {
                 break (from, from);
             };
             if element.inner.start <= same.before && same.was_after <= element.inner.end {
-                let name = tag(was, element.at.start + 1)?.name;
+                let name = tag(was, element.place.at.start + 1)?.name;
                 if one_of(&WHOLE, name) || one_of(&TEXT, name) {
                     return None;
                 }
-                (within, inner) = (from + 1..element.next, element.inner.clone());
+                around = Some(from);
+                (within, inner) = (from + 1..element.place.next, element.inner.clone());
                 continue;
             }
             let mut to = from;
-            while to < within.end && self.all[to].at.start < same.was_after {
-                to = self.all[to].next;
+            while to < within.end && self.all[to].place.at.start < same.was_after {
+                to = self.all[to].place.next;
             }
             if to < within.end {
-                inner.end = self.all[to].at.start;
+                inner.end = self.all[to].place.at.start;
             }
             break (from, to);
         };
-        let (read, closed) = read(&is[..moved(inner.end)], inner.start);
+        let end = moved(inner.end);
+        let (mut new, closed) = read(&is.html[..end], inner.start);
         if !closed {
             return None;
         }
-        let gone = ids(was, &self.all[from..to]);
-        let mut new = ids(is, &read);
-        if new.len() < read.len() || taken.iter().any(|id| new.contains(&**id)) {
-            return None;
+        self.added(was, from..to, &is.html, &new, is.ids_kept())?;
+        nest(&mut new);
+        for element in &mut new {
+            element.shift(inner.start.wrapping_neg());
         }
-        new.retain(|id| !gone.contains(id));
-        let (before, after) = (&self.all[..from], &self.all[to..]);
-        if !new.is_empty()
-            && (before.iter().chain(after)).any(|element| new.contains(&was[element.id.clone()]))
-        {
-            return None;
-        }
-        let before = before.iter().cloned().map(|mut element| {
-            // One around the change ends after it.
-            if element.at.end > inner.start {
-                element.at.end = moved(element.at.end);
-                element.inner.end = moved(element.inner.end);
-            }
-            element
-        });
-        let after = after.iter().map(|element| Element {
-            at: moved(element.at.start)..moved(element.at.end),
-            inner: moved(element.inner.start)..moved(element.inner.end),
-            id: moved(element.id.start)..moved(element.id.end),
-            next: 0,
-        });
-        let mut all = Vec::with_capacity(self.all.len() + read.len());
-        all.extend(before);
-        all.extend(read);
-        all.extend(after);
-        nest(&mut all);
+        let mut all = self.all.clone();
+        let swap = Swap {
+            len: end - inner.start,
+            at: inner,
+            old: from..to,
+            around,
+            new,
+        };
+        nested::swap(&mut all, vec![swap]);
         Some(Self {
             all,
-            doubled: false,
+            doubled: HashSet::default(),
         })
+    }
+
+    /// Those of `is`, to take the place of those in what is `at` this place in `was`, which these are those of. `None` if
+    /// that takes reading what is around them too.
+    ///
+    /// `added` is what else has been added to the page at the same time, by its `id`.
+    pub fn part(
+        &self,
+        was: &Markup,
+        at: &Range<usize>,
+        is: &Markup,
+        added: &mut HashSet<String, FixedState>,
+    ) -> Option<Swap<Element>> {
+        let before = |end: usize| {
+            self.all
+                .partition_point(|element| element.place.at.start < end)
+        };
+        let old = before(at.start)..before(at.end);
+        // If the page has each element that is read here, this is not in the middle of a tag, a drawing or a text.
+        let (read_alone, were_closed) = read(&was.html[at.clone()], 0);
+        if old.is_empty() || old.len() != read_alone.len() || !were_closed {
+            return None;
+        }
+        let (mut new, closed) = read(&is.html, 0);
+        if !closed || !was.ids_kept_in(at.clone()).eq(is.ids_kept()) {
+            return None;
+        }
+        let ids = self.added(&was.html, old.clone(), &is.html, &new, was.ids_kept())?;
+        if !ids.into_iter().all(|id| added.insert(id.to_owned())) {
+            return None;
+        }
+        nest(&mut new);
+        Some(Swap {
+            at: at.clone(),
+            len: is.html.len(),
+            around: self.all[old.start].place.around,
+            old,
+            new,
+        })
+    }
+
+    /// Each `id` that comes with `new`, once those are in place of `old`. `None` if one of them would then not be the only
+    /// one with its own.
+    fn added<'a>(
+        &self,
+        was: &str,
+        old: Range<usize>,
+        is: &'a str,
+        new: &[Element],
+        mut kept: impl Iterator<Item = &'a str>,
+    ) -> Option<HashSet<&'a str, FixedState>> {
+        let mut added = ids(is, new);
+        if added.len() < new.len() || self.doubled.iter().any(|id| added.contains(&**id)) {
+            return None;
+        }
+        let gone = ids(was, &self.all[old.clone()]);
+        added.retain(|id| !gone.contains(id));
+        let mut others = self.all[..old.start].iter().chain(&self.all[old.end..]);
+        let is_apart = added.is_empty()
+            || !(kept.any(|id| added.contains(id))
+                || others.any(|element| added.contains(&was[element.id.clone()])));
+        is_apart.then_some(added)
     }
 }
 
@@ -254,7 +328,7 @@ fn read(html: &str, start: usize) -> (Vec<Element>, bool) {
                     whole -= usize::from(one_of(&WHOLE, open.name));
                     if let (0, Some(element)) = (i, open.element) {
                         elements[element].inner.end = start;
-                        elements[element].at.end = at;
+                        elements[element].place.at.end = at;
                     }
                 }
             }
@@ -268,10 +342,13 @@ fn read(html: &str, start: usize) -> (Vec<Element>, bool) {
                 });
                 let element = id.map(|id| {
                     elements.push(Element {
-                        at: start..at,
+                        place: Place {
+                            at: start..at,
+                            next: 0,
+                            around: None,
+                        },
                         inner: at..at,
                         id,
-                        next: 0,
                     });
                     elements.len() - 1
                 });
@@ -281,7 +358,7 @@ fn read(html: &str, start: usize) -> (Vec<Element>, bool) {
                 }
                 if let Some(element) = element {
                     // Until its end is found.
-                    elements[element].at.end = usize::MAX;
+                    elements[element].place.at.end = usize::MAX;
                 }
                 if one_of(&TEXT, tag.name) {
                     at = text_end(html, at, tag.name);
@@ -409,25 +486,6 @@ fn ids<'a>(html: &'a str, elements: &[Element]) -> HashSet<&'a str, FixedState> 
     ids.collect()
 }
 
-/// Works out which of `elements` are inside which.
-fn nest(elements: &mut [Element]) {
-    let mut around: Vec<usize> = Vec::new();
-    for i in 0..elements.len() {
-        while let Some(&last) = around.last() {
-            if elements[last].at.end > elements[i].at.start {
-                break;
-            }
-            elements[last].next = i;
-            around.pop();
-        }
-        around.push(i);
-    }
-    let end = elements.len();
-    for last in around {
-        elements[last].next = end;
-    }
-}
-
 /// Whether `text` is nothing but space.
 pub fn is_blank(text: &str) -> bool {
     text.trim_ascii().is_empty()
@@ -435,6 +493,8 @@ pub fn is_blank(text: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::iter;
+
     use super::{Element, Elements};
 
     /// Each element's `id`, and those of the ones directly inside it.
@@ -443,22 +503,20 @@ mod tests {
             let mut out = Vec::new();
             while at < end {
                 let element = &elements[at];
-                assert!(
-                    html[element.at.clone()].starts_with('<')
-                        && html[element.at.clone()].ends_with('>')
-                );
-                let inside = list(html, elements, at + 1, element.next);
+                let all = &html[element.place.at.clone()];
+                assert!(all.starts_with('<') && all.ends_with('>'));
+                let inside = list(html, elements, at + 1, element.place.next);
                 let inside = if inside.is_empty() {
                     inside
                 } else {
                     format!("({inside})")
                 };
                 out.push(html[element.id.clone()].to_owned() + &inside);
-                at = element.next;
+                at = element.place.next;
             }
             out.join(" ")
         }
-        let elements = Elements::of(html, &[]).all;
+        let elements = Elements::of(html, iter::empty()).all;
         list(html, &elements, 0, elements.len())
     }
 

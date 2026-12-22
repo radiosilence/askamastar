@@ -182,10 +182,11 @@ async fn act(request: Request, next: Next) -> Response {
     if !is_datastar(request.headers()) {
         return next.run(request).await;
     }
+    let from = Back::of(request.headers()).address();
     let here = Here {
-        address: Back::of(request.headers()).address().unwrap_or_default(),
-        live: false,
+        address: from.unwrap_or_default().into(),
         drawing: Drawing::Part,
+        shown: None,
     };
     let response = during(here, next.run(request)).await;
     if !is_action {

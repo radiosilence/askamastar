@@ -10,14 +10,17 @@
 use std::cell::RefCell;
 use std::future::{Future, poll_fn};
 use std::pin::pin;
+use std::sync::Arc;
+
+use crate::shown::Shown;
 
 /// The page being drawn.
 #[derive(Clone)]
 pub struct Here {
-    pub address: String,
-    /// Whether it has changes to follow.
-    pub live: bool,
+    pub address: Arc<str>,
     pub drawing: Drawing,
+    /// What it shows already, if it is open and is loaded again.
+    pub shown: Option<Arc<Shown>>,
 }
 
 /// What is drawn of a page.
@@ -104,8 +107,8 @@ mod tests {
         let from = |address: &str, to: &str| {
             let here = Here {
                 address: address.into(),
-                live: false,
                 drawing: Drawing::Whole,
+                shown: None,
             };
             within(here, || relation(to))
         };
