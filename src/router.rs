@@ -12,8 +12,9 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, on};
 
 use crate::body::SCRIPT;
+use crate::here::{Here, during};
 use crate::route::Unread;
-use crate::{Page, Route, page};
+use crate::{Back, Page, Route, page};
 
 /// What askamastar adds to axum's [`Router`]. The routes are axum's own, so they merge, take layers and share state
 /// with any others.
@@ -116,16 +117,23 @@ pub fn afresh(answer: impl IntoResponse) -> Response {
 }
 
 /// What every action goes through. One that another site's page asked for is refused.
+///
+/// What a handler draws for a page that asked in place is drawn as that page's own parts are.
 async fn act(request: Request, next: Next) -> Response {
-    if request.method() != Method::POST {
-        return next.run(request).await;
-    }
-    if !is_own(&request) {
+    let is_action = request.method() == Method::POST;
+    if is_action && !is_own(&request) {
         return (StatusCode::FORBIDDEN, "This came from another site.").into_response();
     }
-    let in_place = is_datastar(request.headers());
-    let response = next.run(request).await;
-    if !in_place {
+    if !is_datastar(request.headers()) {
+        return next.run(request).await;
+    }
+    let here = Here {
+        address: Back::of(request.headers()).address().unwrap_or_default(),
+        live: false,
+        is_whole: false,
+    };
+    let response = during(here, next.run(request)).await;
+    if !is_action {
         return response;
     }
     if response.status().is_client_error() || response.status().is_server_error() {

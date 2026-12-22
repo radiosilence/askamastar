@@ -236,7 +236,7 @@ const ATTRIBUTES: &str = concat!(
 /// Without scripts, the same page works by loading each address whole.
 #[must_use]
 pub fn body() -> Html {
-    let Some(here) = here() else {
+    let Some(here) = here().filter(|here| here.is_whole) else {
         // Drawn by something other than its route, such as a test of the template.
         return Html::new();
     };

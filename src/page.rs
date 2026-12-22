@@ -14,7 +14,7 @@ use futures_util::stream::{self, BoxStream, unfold};
 use tokio::sync::watch::Receiver;
 
 use crate::body::PAGE;
-use crate::here::{Here, within};
+use crate::here::{Here, during, within};
 use crate::keep::Markup;
 use crate::view::Drawn;
 use crate::{Address, View};
@@ -90,14 +90,15 @@ pub struct DrawError(pub Arc<askama::Error>);
 type Instead = Box<Response>;
 
 async fn draw<P: Page>(page: &P, cx: &P::Cx, live: bool) -> Result<Markup, Instead> {
-    let view = page
-        .load(cx)
-        .await
-        .map_err(|e| Box::new(Err::<Infallible, _>(e).into_response()))?;
-    let here = Here {
+    let mut here = Here {
         address: page.to_string(),
         live,
+        is_whole: false,
     };
+    let view = during(here.clone(), page.load(cx))
+        .await
+        .map_err(|e| Box::new(Err::<Infallible, _>(e).into_response()))?;
+    here.is_whole = true;
     within(here, || view.draw()).map(Markup::new).map_err(|e| {
         let failed = "This page could not be drawn.";
         let mut failed = (StatusCode::INTERNAL_SERVER_ERROR, failed).into_response();
