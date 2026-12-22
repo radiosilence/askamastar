@@ -29,7 +29,7 @@ pub fn apply(html: &str, event: &str) -> String {
     let find = |html: &str, id: &str| {
         let mut all = read(html).all.into_iter();
         let element = all.find(|element| element.name(html) == id);
-        element.unwrap_or_else(|| panic!("no {id} in {html}"))
+        element.unwrap_or_else(|| panic!("no {id}, or several, in {html}\nfor {event}"))
     };
     let mut html = html.to_owned();
     let ids = line("selector ").unwrap_or_default();

@@ -27,7 +27,7 @@ mod tests;
 mod written;
 
 use diff::{FEW, Inside, Text, changes, size};
-use elements::{Element, Elements, Ids};
+use elements::{Elements, Ids, Reread};
 pub use markup::Markup;
 use nested::{Nested, Place, Swap};
 use patch::Patches;
@@ -169,7 +169,7 @@ impl Drawn {
             && let Some((swaps, patches)) = self.alone(&parts, &read)
         {
             self.put(parts);
-            nested::swap(&mut read.all, swaps);
+            read.swap(swaps);
             self.elements = Some(read);
             return patches.events(self.version());
         }
@@ -241,15 +241,15 @@ impl Drawn {
         read: &Elements,
         added: &mut Ids<String>,
         patches: &mut Patches,
-    ) -> Option<Swap<Element>> {
+    ) -> Option<Reread> {
         let was = &self.markup;
-        let swap = read.part(was, at, is, added)?;
+        let reread = read.part(was, at, is, added)?;
         let new = Text {
             html: &is.html,
-            elements: &swap.new,
+            elements: &reread.swap.new,
         };
         let changes = changes(
-            &Inside::new(Text::of(was, read), at.clone(), swap.old.clone()),
+            &Inside::new(Text::of(was, read), at.clone(), reread.swap.old.clone()),
             &Inside::all(new),
             Same {
                 before: same.before + at.start,
@@ -258,7 +258,7 @@ impl Drawn {
             },
         )?;
         patches.add(&was.html, is, &changes);
-        Some(swap)
+        Some(reread)
     }
 
     /// Puts each of `parts` in its place, in the text and among the parts.
@@ -284,7 +284,7 @@ impl Drawn {
 }
 
 /// The elements to take the place of those in each of some parts, and what is sent for them.
-type Alone = (Vec<Swap<Element>>, Patches);
+type Alone = (Vec<Reread>, Patches);
 
 fn elements(markup: &Markup) -> Elements {
     Elements::of(&markup.html, markup.ids_kept())

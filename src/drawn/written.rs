@@ -172,17 +172,21 @@ pub async fn gather<F: Future>(load: F) -> (F::Output, Vec<Found>) {
         // Nothing is written onto this one, so all that is written meanwhile is taken for gathered.
         let sheet = Rc::<RefCell<Sheet>>::default();
         let polled = holding(&SHEET, Rc::clone(&sheet), || load.as_mut().poll(cx));
-        gathered.note(0, sheet.take().found);
+        gathered.note(sheet.take().found, 0, Hold::Gathered);
         polled
     });
     (loaded.await, gathered.found)
 }
 
 impl Sheet {
-    /// Notes the parts of something that was written on a sheet of its own, and is here from `start` on.
-    fn note(&mut self, start: usize, found: impl IntoIterator<Item = Found>) {
+    /// Notes the parts of something that was written on a sheet of its own, and is here from `start` on, held like this.
+    fn note(&mut self, found: impl IntoIterator<Item = Found>, start: usize, hold: Hold) {
         let first = self.found.len();
         self.found.extend(found.into_iter().map(|mut part| {
+            part.hold = part.hold.max(hold);
+            if hold == Hold::Gathered {
+                part.place.at = 0..0;
+            }
             part.shift(start.cast_signed());
             part.place.next += first;
             part
@@ -220,7 +224,7 @@ pub fn place(
         return Ok(());
     }
     // What this is written to may pass it on, as a formatter does, or gather it to do anything with.
-    let (html, mut found) = fill(0, write)?;
+    let (html, found) = fill(0, write)?;
     pen.write_str(&html)?;
     let sheet = &mut *sheet.borrow_mut();
     let hold = if sheet.html.get(start..) != Some(&html) {
@@ -230,13 +234,7 @@ pub fn place(
     } else {
         Hold::Loose
     };
-    for part in &mut found {
-        part.hold = part.hold.max(hold);
-        if hold == Hold::Gathered {
-            part.place.at = 0..0;
-        }
-    }
-    sheet.note(start, found);
+    sheet.note(found, start, hold);
     let next = sheet.found.len();
     let this = &mut sheet.found[node];
     (this.hold, this.place.next) = (hold, next);
@@ -251,7 +249,7 @@ pub fn paste(pen: &mut dyn fmt::Write, html: &str, found: &mut [Found]) -> askam
     if let Some(sheet) = SHEET.with_borrow(Clone::clone) {
         let sheet = &mut *sheet.borrow_mut();
         let start = sheet.html.len();
-        sheet.note(start, found.iter_mut().map(Found::take));
+        sheet.note(found.iter_mut().map(Found::take), start, Hold::Firm);
     }
     Ok(pen.write_str(html)?)
 }

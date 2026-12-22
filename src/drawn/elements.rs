@@ -4,7 +4,7 @@
 //! it was drawn, not from its template, since a list's rows are only known then. One that this cannot be sure of, such as
 //! one whose end is left to be implied, is sent as part of what is around it.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::ops::Range;
 
 use foldhash::fast::FixedState;
@@ -73,49 +73,66 @@ fn is_plain(id: &str) -> bool {
     !id.is_empty() && id.bytes().all(plain)
 }
 
-/// The elements of a page that can be sent alone, in the order they start.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// The elements of a page that can be sent alone.
+#[derive(Clone, Debug)]
 pub struct Elements {
+    /// In the order they start.
     pub all: Vec<Element>,
-    /// Each `id` that more than one has, or that is in what is kept too. Those are left out.
-    doubled: Ids<String>,
+    /// Every `id` on the page that is none of theirs: it is of what cannot be sent alone, or several have it. One that has
+    /// gone since may still be here.
+    taken: Ids<String>,
+    /// Whether another could be sent alone if it were the only one with its `id`.
+    is_doubled: bool,
 }
 
 pub type Ids<T> = HashSet<T, FixedState>;
 
+/// The elements of a part as it now is, to take the place of those it had.
+pub struct Reread {
+    pub swap: Swap<Element>,
+    taken: Vec<String>,
+}
+
 impl Elements {
-    /// None that has an `id` in `kept`.
+    /// `kept` is each `id` in what is kept, where one would be found too.
     pub fn of<'a>(html: &'a str, kept: impl Iterator<Item = &'a str>) -> Self {
-        let mut all = read(html, 0).all;
-        let mut times: HashMap<&str, u32, FixedState> = HashMap::default();
-        times.reserve(all.len());
+        let Read {
+            mut all, mut taken, ..
+        } = read(html, 0);
+        taken.extend(kept);
+        let mut ids: Ids<&str> = Ids::default();
+        ids.reserve(all.len());
+        let mut is_doubled = false;
         for element in &all {
-            *times.entry(element.name(html)).or_default() += 1;
-        }
-        for id in kept {
-            if let Some(times) = times.get_mut(id) {
-                *times += 1;
+            let id = element.name(html);
+            if taken.contains(id) || !ids.insert(id) {
+                taken.insert(id);
+                is_doubled = true;
             }
         }
-        all.retain(|element| element.place.at.end != UNKNOWN && times[element.name(html)] == 1);
+        all.retain(|element| !taken.contains(element.name(html)));
         nest(&mut all);
-        let doubled = times.into_iter().filter(|(_, times)| *times > 1);
         Self {
             all,
-            doubled: doubled.map(|(id, _)| id.to_owned()).collect(),
+            taken: taken.into_iter().map(str::to_owned).collect(),
+            is_doubled,
         }
     }
 
-    /// Those of `is`, given that these are those of `was`. Only what is between the ones that are the same is read, so that
-    /// a row is not looked for among ten thousand others.
+    /// Those of `is`, given that these are those of `was`, and that what is kept of both has the same in it. Only what is
+    /// between the ones that are the same is read, so that a row is not looked for among ten thousand others.
     pub fn next(&self, was: &str, is: &Markup, same: Same) -> Self {
-        self.reread(was, is, same)
-            .unwrap_or_else(|| Self::of(&is.html, is.ids_kept()))
+        let Some(reread) = self.reread(was, &is.html, same) else {
+            return Self::of(&is.html, is.ids_kept());
+        };
+        let mut next = self.clone();
+        next.swap(vec![reread]);
+        next
     }
 
     /// `None` if what changed could not be read without what is around it.
-    fn reread(&self, was: &str, is: &Markup, same: Same) -> Option<Self> {
-        if !self.doubled.is_empty() {
+    fn reread(&self, was: &str, is: &str, same: Same) -> Option<Reread> {
+        if self.is_doubled {
             return None;
         }
         // The innermost that has all of the change inside it, and those directly inside that which have some.
@@ -147,87 +164,95 @@ impl Elements {
             break (from, to);
         };
         let end = inner.end - same.was_after + same.is_after;
-        let mut new = read(&is.html[..end], inner.start).whole()?;
-        self.added(was, from..to, &is.html, &new, is.ids_kept())?;
-        nest(&mut new);
+        let read = read(&is[..end], inner.start).whole()?;
+        self.added(was, from..to, is, &read)?;
+        let mut new = read.all;
         for element in &mut new {
             element.shift(-inner.start.cast_signed());
         }
-        let mut all = self.all.clone();
-        let swap = Swap {
-            len: end - inner.start,
-            at: inner,
-            old: from..to,
-            around,
-            new,
-        };
-        nested::swap(&mut all, vec![swap]);
-        Some(Self {
-            all,
-            doubled: Ids::default(),
+        nest(&mut new);
+        Some(Reread {
+            taken: read.taken.into_iter().map(str::to_owned).collect(),
+            swap: Swap {
+                len: end - inner.start,
+                at: inner,
+                old: from..to,
+                around,
+                new,
+            },
         })
     }
 
     /// Those of `is`, to take the place of those in what is `at` this place in `was`, which these are those of. `None` if
     /// that takes reading what is around them too.
     ///
-    /// `added` is what else has been added to the page at the same time, by its `id`.
+    /// `added` is each `id` that others which take a place at the same time have added.
     pub fn part(
         &self,
         was: &Markup,
         at: &Range<usize>,
         is: &Markup,
         added: &mut Ids<String>,
-    ) -> Option<Swap<Element>> {
+    ) -> Option<Reread> {
         let before = |end: usize| {
             self.all
                 .partition_point(|element| element.place.at.start < end)
         };
         let old = before(at.start)..before(at.end);
         // If the page has each element that is read here, this is not in the middle of a tag, a drawing or a text.
-        let read_alone = read(&was.html[at.clone()], 0).whole()?;
-        if old.is_empty() || old.len() != read_alone.len() {
+        let read_alone = read(&was.html[at.clone()], 0).whole()?.all;
+        if old.is_empty() || old.len() != read_alone.len() || !was.keeps_as(at, is) {
             return None;
         }
-        let mut new = read(&is.html, 0).whole()?;
-        if !was.keeps_as(at, is) {
-            return None;
-        }
-        let ids = self.added(&was.html, old.clone(), &is.html, &new, was.ids_kept())?;
+        let read = read(&is.html, 0).whole()?;
+        let ids = self.added(&was.html, old.clone(), &is.html, &read)?;
         if !ids.into_iter().all(|id| added.insert(id.to_owned())) {
             return None;
         }
+        let mut new = read.all;
         nest(&mut new);
-        Some(Swap {
-            at: at.clone(),
-            len: is.html.len(),
-            around: self.all[old.start].place.around,
-            old,
-            new,
+        Some(Reread {
+            taken: read.taken.into_iter().map(str::to_owned).collect(),
+            swap: Swap {
+                at: at.clone(),
+                len: is.html.len(),
+                around: self.all[old.start].place.around,
+                old,
+                new,
+            },
         })
     }
 
-    /// Each `id` that comes with `new`, once those are in place of `old`. `None` if one of them would then not be the only
-    /// one with its own.
+    /// Each `id` that comes to the page with `new`, in place of `old`. `None` if one of those that can be sent alone would
+    /// not be the only one with its own.
     fn added<'a>(
         &self,
         was: &str,
         old: Range<usize>,
         is: &'a str,
-        new: &[Element],
-        mut kept: impl Iterator<Item = &'a str>,
+        new: &Read<'a>,
     ) -> Option<Ids<&'a str>> {
-        let mut added = ids(is, new);
-        if added.len() < new.len() || self.doubled.iter().any(|id| added.contains(&**id)) {
+        let mut added = ids(is, &new.all);
+        let is_taken = |id: &&str| new.taken.contains(id) || self.taken.contains(*id);
+        if added.len() < new.all.len() || added.iter().any(is_taken) {
             return None;
         }
         let gone = ids(was, &self.all[old.clone()]);
         added.retain(|id| !gone.contains(id));
+        let taken = new.taken.iter().filter(|id| !self.taken.contains(**id));
+        added.extend(taken);
         let mut others = self.all[..old.start].iter().chain(&self.all[old.end..]);
-        let is_apart = added.is_empty()
-            || !(kept.any(|id| added.contains(id))
-                || others.any(|element| added.contains(element.name(was))));
+        let is_apart = added.is_empty() || !others.any(|element| added.contains(element.name(was)));
         is_apart.then_some(added)
+    }
+
+    /// Puts those of each part in place of what it had.
+    pub fn swap(&mut self, parts: Vec<Reread>) {
+        let swaps = parts.into_iter().map(|part| {
+            self.taken.extend(part.taken);
+            part.swap
+        });
+        nested::swap(&mut self.all, swaps.collect());
     }
 }
 
@@ -236,15 +261,18 @@ fn ids<'a>(html: &'a str, elements: &[Element]) -> Ids<&'a str> {
 }
 
 /// The elements of some HTML that have an `id`.
-struct Read {
+struct Read<'a> {
+    /// Those that can be sent alone, if no other has the same.
     all: Vec<Element>,
+    /// The `id` of each of the others.
+    taken: Ids<&'a str>,
     /// Whether every element that starts there ends there, and no other does.
     is_whole: bool,
 }
 
-impl Read {
-    fn whole(self) -> Option<Vec<Element>> {
-        self.is_whole.then_some(self.all)
+impl Read<'_> {
+    fn whole(self) -> Option<Self> {
+        self.is_whole.then_some(self)
     }
 }
 
@@ -252,13 +280,14 @@ impl Read {
 const UNKNOWN: usize = usize::MAX;
 
 /// Those of `html` from `start` on.
-fn read(html: &str, start: usize) -> Read {
+fn read(html: &str, start: usize) -> Read<'_> {
     /// One that has not ended.
     struct Open<'a> {
         name: &'a str,
         element: Option<usize>,
     }
     let mut all: Vec<Element> = Vec::new();
+    let mut taken = Ids::default();
     let mut open: Vec<Open<'_>> = Vec::new();
     let mut is_whole = true;
     // How many of those open are to be sent whole.
@@ -266,17 +295,19 @@ fn read(html: &str, start: usize) -> Read {
     for token in Tokens::of(html, start) {
         match token {
             Token::Start(tag) => {
-                let id = tag.id.filter(|id| {
-                    whole == 0 && is_plain(&html[id.clone()]) && !one_of(&FIXED, tag.name)
-                });
-                let element = id.map(|id| {
+                let element = tag.id.and_then(|id| {
+                    let name = &html[id.clone()];
+                    if whole > 0 || !is_plain(name) || one_of(&FIXED, tag.name) {
+                        taken.insert(name);
+                        return None;
+                    }
                     let end = tag.at.end;
                     all.push(Element {
                         place: Place::new(tag.at.start..if tag.is_whole { end } else { UNKNOWN }),
                         inner: end..end,
                         id,
                     });
-                    all.len() - 1
+                    Some(all.len() - 1)
                 });
                 if !tag.is_whole {
                     whole += usize::from(one_of(&WHOLE, tag.name));
@@ -304,7 +335,20 @@ fn read(html: &str, start: usize) -> Read {
         }
     }
     is_whole &= open.is_empty();
-    Read { all, is_whole }
+    if !is_whole {
+        all.retain(|element| {
+            let is_known = element.place.at.end != UNKNOWN;
+            if !is_known {
+                taken.insert(element.name(html));
+            }
+            is_known
+        });
+    }
+    Read {
+        all,
+        taken,
+        is_whole,
+    }
 }
 
 #[cfg(test)]

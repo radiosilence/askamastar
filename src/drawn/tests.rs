@@ -34,8 +34,8 @@ fn sent(was: &str, is: &str) -> Vec<String> {
     let mut page = drawn(was);
     let events = next(&mut page, drawn(is));
     assert_eq!(page.markup.drawn(0..page.markup.html.len()), is);
-    let elements = page.elements.as_ref().unwrap();
-    assert_eq!(*elements, read(is), "read as if afresh, from {was}");
+    let elements = &page.elements.as_ref().unwrap().all;
+    assert_eq!(*elements, read(is).all, "read as if afresh, from {was}");
     let shown = events
         .iter()
         .fold(was.to_owned(), |html, event| apply(&html, event));
@@ -261,11 +261,15 @@ fn whatever_changes_the_page_ends_as_it_is() {
     fn list(numbers: &mut Numbers, ids: &mut Vec<u32>, depth: u32) -> String {
         let mut html = String::new();
         for _ in 0..numbers.below(6) {
-            match numbers.below(9) {
-                0 => html += "text",
-                8 => html += ["<pre>a b</pre>", "<pre>a\nb</pre>"][numbers.below(2)],
-                1 => html += "<br>",
-                2 => html += "<hr class=\"a\"> ",
+            match numbers.below(60) {
+                0..=5 => html += "text",
+                6..=11 => html += ["<pre>a b</pre>", "<pre>a\nb</pre>"][numbers.below(2)],
+                12..=17 => html += "<br>",
+                18..=23 => html += "<hr class=\"a\"> ",
+                // What cannot be sent alone, and may have the same `id` as something that could.
+                24 => write!(html, "<p id=\"e{}\">open", numbers.below(12)).unwrap(),
+                25 => write!(html, "<svg><g id=\"e{}\"/></svg>", numbers.below(12)).unwrap(),
+                26 => write!(html, "<i id=\"e{}\">again</i>", numbers.below(12)).unwrap(),
                 _ if ids.is_empty() => {}
                 _ => {
                     // Near the first, so that most stay in order.
