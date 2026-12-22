@@ -96,6 +96,12 @@ pub struct Count {
     done: usize,
 }
 
+/// Does something more, which is another thing each time, and answers once that has been shown.
+#[post("/steps/{done}")]
+pub struct Step {
+    done: usize,
+}
+
 /// Writes on a row.
 #[post("/rows/{id}/note")]
 pub struct Note {
@@ -348,6 +354,12 @@ impl Page for Album {
     }
 }
 
+async fn step(State(app): State<App>, Step { done }: Step) -> StatusCode {
+    app.act(&format!("step {done}"));
+    sleep(Duration::from_millis(400)).await;
+    StatusCode::NO_CONTENT
+}
+
 async fn note(State(app): State<App>, back: Back, Note { id, text }: Note) -> Redirect {
     app.act(&format!("{text} on {id}"));
     back.or(&Feed::at())
@@ -470,6 +482,7 @@ fn router(app: App) -> Router {
         .page::<Still>()
         .page::<Album>()
         .handle(act)
+        .handle(step)
         .handle(note)
         .handle(note_on)
         .handle(tell)

@@ -100,8 +100,8 @@ const SEEN: &str = "data-seen=\"\"";
 /// - After it has: a whole page brings its address in `data-at`. If that is another, the history and the scroll go
 ///   there, no popover is open, and every form, and every field that is in none, is as the server wrote it, not as the
 ///   page before left the same element, unless the visit `stays`: it was typed, or is `near`, to the same path with
-///   something else searched for. One still waiting for its answer gives its place to a copy, so that the answer is not
-///   taken for the copy's. A field bound to a signal is left to say what that holds. One in something the application
+///   something else searched for. One still waiting for its answer gives its place, and the focus, to a copy, so that the
+///   answer is not taken for the copy's. A field bound to a signal is left to say what that holds. One in something the application
 ///   has Datastar ignore, such as a player that goes on from page to page, is not the page's. A live search is as the
 ///   server wrote it after any visit to where a link leads, the address being all that is searched for. Part of a page
 ///   leaves it at no version `data-seen` can name. Datastar knows the version for the stream it has open; one opened
@@ -118,7 +118,8 @@ const ATTRIBUTES: &str = concat!(
     r#" data-init="el.moves = el.waiting = 0; el.sent = new WeakMap(); el.spent = new Set(); el.touched = new Set(); el.here = () => location.pathname + location.search;"#,
     r#" el.reset = form => HTMLFormElement.prototype.reset.call(form);"#,
     r#" el.renew = form => (el.reset(form), el.touched.delete(form), form.ariaBusy = null, form.removeAttribute('data-failed'),"#,
-    r#" el.sent.has(form) && form.replaceWith(form.cloneNode(true)));"#,
+    r#" el.sent.has(form) && ((copy, at) => (form.replaceWith(copy), copy.querySelectorAll('*')[at]?.focus({preventScroll: true})))"#,
+    r#"(form.cloneNode(true), Array.from(form.querySelectorAll('*')).indexOf(document.activeElement)));"#,
     r#" el.blank = field => field.form || field.closest('[data-ignore-morph]') || Array.from(field.attributes).some(({name}) => name.startsWith('data-bind'))"#,
     r#" || (field.options ? Array.from(field.options).forEach(option => option.selected = option.defaultSelected)"#,
     r#" : ['checkbox', 'radio'].includes(field.type) ? field.checked = field.defaultChecked"#,

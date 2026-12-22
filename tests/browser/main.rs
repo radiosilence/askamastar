@@ -799,6 +799,25 @@ async fn what_an_action_did_is_shown_on_a_page_that_only_follows_a_part_of_it() 
     page.close().await;
 }
 
+/// What a press did is shown before it is answered, and the button does something else by then. Its form gives way to one
+/// that is not waiting, and somebody who uses a keyboard is still on the button.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_button_that_changes_before_it_is_answered_keeps_the_focus_and_can_be_pressed_again() {
+    let (server, mut page) = at("/still").await;
+    page.read("document.querySelector('#step').focus()").await;
+    for done in 1..4 {
+        page.enter().await;
+        page.until(&format!(
+            "document.querySelector('#count').textContent == '{done}' && document.activeElement.id == 'step'"
+        ))
+        .await;
+    }
+    assert_eq!(server.app.done(), ["step 0", "step 1", "step 2"]);
+    page.settles("document.activeElement.id == 'step'").await;
+    page.close().await;
+}
+
 /// The page asks again by itself, so there is nothing for a person to be told. What tells them of a request that failed
 /// goes by `data-reopen-url`, as koan-kit-web's `Flash` does.
 #[tokio::test]
