@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 372" width="760" height="372" role="img">
+  <title>The parts of a page are where their markup is in it</title>
+  <desc>The kitchen&#x27;s pass drawn as nested bars. The page is the widest. In it are four station links and three tickets, and in the first ticket are how long it has waited, two dishes and a tally, each with what it follows. The second dish is picked out. Under the bars is the page&#x27;s markup as one line of text, where that dish is a stretch of it, and new markup for the dish takes that stretch&#x27;s place.</desc>
+  <style>
+    svg { --ground: #fff; --ink: #161616; --muted: #5f5f5f; --rule: #c4c4c4; --soft: #f0f0f0; --accent: #b3400b; --wash: #fbe7dd }
+    @media (prefers-color-scheme: dark) {
+      svg { --ground: #161616; --ink: #ededed; --muted: #a3a3a3; --rule: #4a4a4a; --soft: #2e2e2e; --accent: #ff9a62; --wash: #43291b }
+    }
+    .ground { fill: var(--ground) }
+    text { font: 13px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: var(--ink) }
+    .code { font: 12px ui-monospace, "SF Mono", Menlo, Consolas, monospace }
+    .muted { fill: var(--muted) }
+    .accent { fill: var(--accent) }
+    .strong { font-weight: 600 }
+    .mid { text-anchor: middle }
+    .end { text-anchor: end }
+    .box { fill: var(--ground); stroke: var(--rule) }
+    .still { fill: var(--soft) }
+    .hit { fill: var(--wash); stroke: var(--accent) }
+    .full { fill: var(--accent) }
+    .line { fill: none; stroke: var(--rule) }
+    .go { fill: none; stroke: var(--accent); stroke-width: 1.5 }
+    .way { fill: none; stroke: var(--muted) }
+    .head { fill: var(--accent) }
+    .tip { fill: var(--muted) }
+  </style>
+  <rect class="ground" width="760" height="372"/>
+  <!-- The page, and the parts that its template writes -->
+  <rect class="still" x="20" y="20" width="720" height="46" rx="3"/>
+  <text class="mid strong" x="380" y="39">The pass</text>
+  <text class="code mid muted" x="380" y="55">Tickets</text>
+  <rect class="still" x="20" y="70" width="46" height="46" rx="3"/>
+  <text class="mid" x="43" y="97">grill</text>
+  <rect class="still" x="70" y="70" width="46" height="46" rx="3"/>
+  <text class="mid" x="93" y="97">fryer</text>
+  <rect class="still" x="120" y="70" width="46" height="46" rx="3"/>
+  <text class="mid" x="143" y="97">larder</text>
+  <rect class="still" x="170" y="70" width="46" height="46" rx="3"/>
+  <text class="mid" x="193" y="97">pastry</text>
+  <rect class="still" x="220" y="70" width="316" height="46" rx="3"/>
+  <text class="mid strong" x="378" y="89">ticket 1</text>
+  <text class="code mid muted" x="378" y="105">Ticket(1)</text>
+  <rect class="still" x="540" y="70" width="98" height="46" rx="3"/>
+  <text class="mid" x="589" y="89">ticket 4</text>
+  <text class="code mid muted" x="589" y="105">Ticket(4)</text>
+  <rect class="still" x="642" y="70" width="98" height="46" rx="3"/>
+  <text class="mid" x="691" y="89">ticket 10</text>
+  <text class="code mid muted" x="691" y="105">Ticket(10)</text>
+  <!-- What is in the first ticket -->
+  <rect class="still" x="220" y="120" width="76" height="46" rx="3"/>
+  <text class="mid" x="258" y="139">waited</text>
+  <text class="code mid muted" x="258" y="155">every 20 s</text>
+  <rect class="hit" x="300" y="120" width="76" height="46" rx="3"/>
+  <text class="mid strong accent" x="338" y="139">dish 2</text>
+  <text class="code mid accent" x="338" y="155">Dish(2)</text>
+  <rect class="still" x="380" y="120" width="76" height="46" rx="3"/>
+  <text class="mid" x="418" y="139">dish 3</text>
+  <text class="code mid muted" x="418" y="155">Dish(3)</text>
+  <rect class="still" x="460" y="120" width="76" height="46" rx="3"/>
+  <text class="mid" x="498" y="139">tally</text>
+  <text class="code mid muted" x="498" y="155">Tally(1)</text>
+  <!-- What is in the others -->
+  <rect class="still" x="540" y="120" width="11.4" height="46" rx="2"/>
+  <rect class="still" x="554.4" y="120" width="11.4" height="46" rx="2"/>
+  <rect class="still" x="568.9" y="120" width="11.4" height="46" rx="2"/>
+  <rect class="still" x="583.3" y="120" width="11.4" height="46" rx="2"/>
+  <rect class="still" x="597.7" y="120" width="11.4" height="46" rx="2"/>
+  <rect class="still" x="612.1" y="120" width="11.4" height="46" rx="2"/>
+  <rect class="still" x="626.6" y="120" width="11.4" height="46" rx="2"/>
+  <rect class="still" x="642" y="120" width="13.8" height="46" rx="2"/>
+  <rect class="still" x="658.8" y="120" width="13.8" height="46" rx="2"/>
+  <rect class="still" x="675.7" y="120" width="13.8" height="46" rx="2"/>
+  <rect class="still" x="692.5" y="120" width="13.8" height="46" rx="2"/>
+  <rect class="still" x="709.3" y="120" width="13.8" height="46" rx="2"/>
+  <rect class="still" x="726.2" y="120" width="13.8" height="46" rx="2"/>
+  <!-- The same as text -->
+  <path class="go" d="M299 168V184L196 212V228"/>
+  <path class="go" d="M374 168V184L564 212V228"/>
+  <text x="20" y="202">The page's markup</text>
+  <rect class="still" x="20" y="232" width="720" height="32" rx="3"/>
+  <rect class="hit" x="196" y="232" width="368" height="32" rx="0"/>
+  <text class="code muted end" x="190" y="252">…&lt;/time&gt;&lt;/h2&gt;&lt;ul&gt;&lt;li&gt;</text>
+  <text class="code mid accent" x="380" y="252">&lt;div id="dish-2" class="waiting"&gt;…&lt;/div&gt;</text>
+  <text class="code muted" x="570" y="252">&lt;/li&gt;&lt;li&gt;&lt;div id=…</text>
+  <path class="go" d="M380 306V275"/>
+  <path class="head" d="M380 270l-4 8h8z"/>
+  <rect class="hit" x="196" y="310" width="368" height="32" rx="0"/>
+  <text class="code mid accent" x="380" y="330">&lt;div id="dish-2" class="cooking"&gt;…&lt;/div&gt;</text>
+  <text class="end" x="190" y="330">Dish 2, drawn again</text>
+</svg>

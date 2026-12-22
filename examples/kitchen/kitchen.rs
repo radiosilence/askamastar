@@ -1,5 +1,5 @@
 //! What has been ordered and how far it is. The kitchen is pretend, and so is the database it is kept in, which takes its
-//! time over each query and remembers what it was asked.
+//! time over each query, prints it and remembers it.
 
 use std::fmt::{self, Display};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -180,6 +180,7 @@ impl Kitchen {
     }
 
     async fn ask<T>(&self, query: impl Display, read: impl FnOnce(&Data) -> T) -> T {
+        println!("{query}");
         sleep(QUERY).await;
         let answer = {
             let mut data = self.data();

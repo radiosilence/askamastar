@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 404" width="760" height="404" role="img">
+  <title>From a press to every window that shows it</title>
+  <desc>A sequence. The window on the pass posts that dish 2 is cooking. The server writes it to the database and says that the topic Dish(2) changed. Two open pages show dish 2, so each reads that dish, draws it and compares it with what its page has. Each window is sent the dish&#x27;s element and nothing else.</desc>
+  <style>
+    svg { --ground: #fff; --ink: #161616; --muted: #5f5f5f; --rule: #c4c4c4; --soft: #f0f0f0; --accent: #b3400b; --wash: #fbe7dd }
+    @media (prefers-color-scheme: dark) {
+      svg { --ground: #161616; --ink: #ededed; --muted: #a3a3a3; --rule: #4a4a4a; --soft: #2e2e2e; --accent: #ff9a62; --wash: #43291b }
+    }
+    .ground { fill: var(--ground) }
+    text { font: 13px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: var(--ink) }
+    .code { font: 12px ui-monospace, "SF Mono", Menlo, Consolas, monospace }
+    .muted { fill: var(--muted) }
+    .accent { fill: var(--accent) }
+    .strong { font-weight: 600 }
+    .mid { text-anchor: middle }
+    .end { text-anchor: end }
+    .box { fill: var(--ground); stroke: var(--rule) }
+    .still { fill: var(--soft) }
+    .hit { fill: var(--wash); stroke: var(--accent) }
+    .full { fill: var(--accent) }
+    .line { fill: none; stroke: var(--rule) }
+    .go { fill: none; stroke: var(--accent); stroke-width: 1.5 }
+    .way { fill: none; stroke: var(--muted) }
+    .head { fill: var(--accent) }
+    .tip { fill: var(--muted) }
+  </style>
+  <rect class="ground" width="760" height="404"/>
+  <!-- Who is involved -->
+  <text class="strong mid" x="90" y="30">A window on the pass</text>
+  <path class="line" d="M90 44V390"/>
+  <text class="strong mid" x="262" y="30">Another on the grill</text>
+  <path class="line" d="M262 44V390"/>
+  <text class="strong mid" x="470" y="30">The server</text>
+  <path class="line" d="M470 44V390"/>
+  <text class="strong mid" x="680" y="30">The database</text>
+  <path class="line" d="M680 44V390"/>
+  <path class="way" d="M90 76H461"/>
+  <path class="tip" d="M466 76l-8 -4v8z"/>
+  <text class="code mid" x="358" y="69">POST /dishes/2/stage</text>
+  <path class="way" d="M472 108H671"/>
+  <path class="tip" d="M676 108l-8 -4v8z"/>
+  <text class="code mid" x="574" y="101">write</text>
+  <rect class="box" x="342" y="126" width="256" height="48" rx="3"/>
+  <text class="mid code accent" x="470" y="146">changed([Dish(2)])</text>
+  <text class="mid muted" x="470" y="164">An index has the pages and parts it is for</text>
+  <path class="go" d="M472 204H671"/>
+  <path class="head" d="M676 204l-8 -4v8z"/>
+  <text class="code mid accent" x="574" y="197">dish 2, for the pass</text>
+  <path class="go" d="M472 232H671"/>
+  <path class="head" d="M676 232l-8 -4v8z"/>
+  <text class="code mid accent" x="574" y="225">dish 2, for the grill</text>
+  <rect class="box" x="342" y="250" width="256" height="48" rx="3"/>
+  <text class="mid " x="470" y="270">Each draws dish 2 and compares it</text>
+  <text class="mid " x="470" y="288">with what is on its page</text>
+  <path class="go" d="M468 328H99"/>
+  <path class="head" d="M94 328l8 -4v8z"/>
+  <text class="code mid accent" x="358" y="321">&lt;div id="dish-2"&gt;…&lt;/div&gt;</text>
+  <path class="go" d="M468 360H271"/>
+  <path class="head" d="M266 360l8 -4v8z"/>
+  <text class="code mid accent" x="367" y="353">&lt;div id="dish-2"&gt;…&lt;/div&gt;</text>
+</svg>

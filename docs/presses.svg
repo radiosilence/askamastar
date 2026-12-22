@@ -1,0 +1,194 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 450" width="760" height="450" role="img">
+  <title>What each press loads</title>
+  <desc>Five presses on the kitchen&#x27;s pass, each with the page&#x27;s parts as nested bars and the queries that were made. Start loads the dish. Ready loads the dish, the ticket&#x27;s tally and the station&#x27;s count. Cancel loads the ticket and the station&#x27;s count. Serve loads the list of tickets. Taking another order loads that list, the new ticket and the counts of three stations. Every other part is left as it was.</desc>
+  <style>
+    svg { --ground: #fff; --ink: #161616; --muted: #5f5f5f; --rule: #c4c4c4; --soft: #f0f0f0; --accent: #b3400b; --wash: #fbe7dd }
+    @media (prefers-color-scheme: dark) {
+      svg { --ground: #161616; --ink: #ededed; --muted: #a3a3a3; --rule: #4a4a4a; --soft: #2e2e2e; --accent: #ff9a62; --wash: #43291b }
+    }
+    .ground { fill: var(--ground) }
+    text { font: 13px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: var(--ink) }
+    .code { font: 12px ui-monospace, "SF Mono", Menlo, Consolas, monospace }
+    .muted { fill: var(--muted) }
+    .accent { fill: var(--accent) }
+    .strong { font-weight: 600 }
+    .mid { text-anchor: middle }
+    .end { text-anchor: end }
+    .box { fill: var(--ground); stroke: var(--rule) }
+    .still { fill: var(--soft) }
+    .hit { fill: var(--wash); stroke: var(--accent) }
+    .full { fill: var(--accent) }
+    .line { fill: none; stroke: var(--rule) }
+    .go { fill: none; stroke: var(--accent); stroke-width: 1.5 }
+    .way { fill: none; stroke: var(--muted) }
+    .head { fill: var(--accent) }
+    .tip { fill: var(--muted) }
+  </style>
+  <rect class="ground" width="760" height="450"/>
+  <text class="muted" x="20" y="32">Pressed</text>
+  <text class="muted" x="180" y="32">The page's parts</text>
+  <text class="muted" x="540" y="32">Queries</text>
+  <!-- Start -->
+  <text class="strong" x="20" y="60">Start</text>
+  <text class="muted" x="20" y="78">dish 2</text>
+  <rect class="still" x="180" y="48" width="330" height="14" rx="2"/>
+  <rect class="still" x="180" y="64" width="17" height="14" rx="2"/>
+  <rect class="still" x="199" y="64" width="17" height="14" rx="2"/>
+  <rect class="still" x="218" y="64" width="17" height="14" rx="2"/>
+  <rect class="still" x="237" y="64" width="17" height="14" rx="2"/>
+  <rect class="still" x="256" y="64" width="45.1" height="14" rx="2"/>
+  <rect class="still" x="256" y="80" width="9.8" height="14" rx="2"/>
+  <rect class="full" x="267.8" y="80" width="9.8" height="14" rx="2"/>
+  <rect class="still" x="279.5" y="80" width="9.8" height="14" rx="2"/>
+  <rect class="still" x="291.3" y="80" width="9.8" height="14" rx="2"/>
+  <rect class="still" x="303.1" y="64" width="78.9" height="14" rx="2"/>
+  <rect class="still" x="303.1" y="80" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="314.6" y="80" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="326.2" y="80" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="337.8" y="80" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="349.3" y="80" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="360.9" y="80" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="372.4" y="80" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="384" y="64" width="67.6" height="14" rx="2"/>
+  <rect class="still" x="384" y="80" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="395.6" y="80" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="407.2" y="80" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="418.8" y="80" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="430.4" y="80" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="442" y="80" width="9.6" height="14" rx="2"/>
+  <text class="code" x="540" y="59">dish 2</text>
+  <path class="line" d="M20 103H740"/>
+  <!-- Ready -->
+  <text class="strong" x="20" y="124">Ready</text>
+  <text class="muted" x="20" y="142">dish 2</text>
+  <rect class="still" x="180" y="112" width="330" height="14" rx="2"/>
+  <rect class="full" x="180" y="128" width="17" height="14" rx="2"/>
+  <rect class="still" x="199" y="128" width="17" height="14" rx="2"/>
+  <rect class="still" x="218" y="128" width="17" height="14" rx="2"/>
+  <rect class="still" x="237" y="128" width="17" height="14" rx="2"/>
+  <rect class="still" x="256" y="128" width="45.1" height="14" rx="2"/>
+  <rect class="still" x="256" y="144" width="9.8" height="14" rx="2"/>
+  <rect class="full" x="267.8" y="144" width="9.8" height="14" rx="2"/>
+  <rect class="still" x="279.5" y="144" width="9.8" height="14" rx="2"/>
+  <rect class="full" x="291.3" y="144" width="9.8" height="14" rx="2"/>
+  <rect class="still" x="303.1" y="128" width="78.9" height="14" rx="2"/>
+  <rect class="still" x="303.1" y="144" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="314.6" y="144" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="326.2" y="144" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="337.8" y="144" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="349.3" y="144" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="360.9" y="144" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="372.4" y="144" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="384" y="128" width="67.6" height="14" rx="2"/>
+  <rect class="still" x="384" y="144" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="395.6" y="144" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="407.2" y="144" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="418.8" y="144" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="430.4" y="144" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="442" y="144" width="9.6" height="14" rx="2"/>
+  <text class="code" x="540" y="123">dish 2</text>
+  <text class="code" x="540" y="140">the tally of ticket 1</text>
+  <text class="code" x="540" y="157">how many are at the grill</text>
+  <path class="line" d="M20 171H740"/>
+  <!-- Cancel -->
+  <text class="strong" x="20" y="192">Cancel</text>
+  <text class="muted" x="20" y="210">dish 3</text>
+  <rect class="still" x="180" y="180" width="330" height="14" rx="2"/>
+  <rect class="still" x="180" y="196" width="17" height="14" rx="2"/>
+  <rect class="still" x="199" y="196" width="17" height="14" rx="2"/>
+  <rect class="still" x="218" y="196" width="17" height="14" rx="2"/>
+  <rect class="full" x="237" y="196" width="17" height="14" rx="2"/>
+  <rect class="full" x="256" y="196" width="45.1" height="14" rx="2"/>
+  <rect class="hit" x="256" y="212" width="9.8" height="14" rx="2"/>
+  <rect class="hit" x="267.8" y="212" width="9.8" height="14" rx="2"/>
+  <rect class="hit" x="291.3" y="212" width="9.8" height="14" rx="2"/>
+  <rect class="still" x="303.1" y="196" width="78.9" height="14" rx="2"/>
+  <rect class="still" x="303.1" y="212" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="314.6" y="212" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="326.2" y="212" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="337.8" y="212" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="349.3" y="212" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="360.9" y="212" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="372.4" y="212" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="384" y="196" width="67.6" height="14" rx="2"/>
+  <rect class="still" x="384" y="212" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="395.6" y="212" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="407.2" y="212" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="418.8" y="212" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="430.4" y="212" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="442" y="212" width="9.6" height="14" rx="2"/>
+  <text class="code" x="540" y="191">ticket 1</text>
+  <text class="code" x="540" y="208">how many are at the pastry</text>
+  <path class="line" d="M20 235H740"/>
+  <!-- Serve -->
+  <text class="strong" x="20" y="256">Serve</text>
+  <text class="muted" x="20" y="274">ticket 1</text>
+  <rect class="full" x="180" y="244" width="330" height="14" rx="2"/>
+  <rect class="still" x="180" y="260" width="17" height="14" rx="2"/>
+  <rect class="still" x="199" y="260" width="17" height="14" rx="2"/>
+  <rect class="still" x="218" y="260" width="17" height="14" rx="2"/>
+  <rect class="still" x="237" y="260" width="17" height="14" rx="2"/>
+  <rect class="still" x="303.1" y="260" width="78.9" height="14" rx="2"/>
+  <rect class="still" x="303.1" y="276" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="314.6" y="276" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="326.2" y="276" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="337.8" y="276" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="349.3" y="276" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="360.9" y="276" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="372.4" y="276" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="384" y="260" width="67.6" height="14" rx="2"/>
+  <rect class="still" x="384" y="276" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="395.6" y="276" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="407.2" y="276" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="418.8" y="276" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="430.4" y="276" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="442" y="276" width="9.6" height="14" rx="2"/>
+  <text class="code" x="540" y="255">the open tickets</text>
+  <path class="line" d="M20 299H740"/>
+  <!-- Take another order -->
+  <text class="strong" x="20" y="320">Take another order</text>
+  <rect class="full" x="180" y="308" width="330" height="14" rx="2"/>
+  <rect class="still" x="180" y="324" width="17" height="14" rx="2"/>
+  <rect class="full" x="199" y="324" width="17" height="14" rx="2"/>
+  <rect class="full" x="218" y="324" width="17" height="14" rx="2"/>
+  <rect class="full" x="237" y="324" width="17" height="14" rx="2"/>
+  <rect class="still" x="256" y="324" width="45.1" height="14" rx="2"/>
+  <rect class="still" x="256" y="340" width="9.8" height="14" rx="2"/>
+  <rect class="still" x="267.8" y="340" width="9.8" height="14" rx="2"/>
+  <rect class="still" x="279.5" y="340" width="9.8" height="14" rx="2"/>
+  <rect class="still" x="291.3" y="340" width="9.8" height="14" rx="2"/>
+  <rect class="still" x="303.1" y="324" width="78.9" height="14" rx="2"/>
+  <rect class="still" x="303.1" y="340" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="314.6" y="340" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="326.2" y="340" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="337.8" y="340" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="349.3" y="340" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="360.9" y="340" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="372.4" y="340" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="384" y="324" width="67.6" height="14" rx="2"/>
+  <rect class="still" x="384" y="340" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="395.6" y="340" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="407.2" y="340" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="418.8" y="340" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="430.4" y="340" width="9.6" height="14" rx="2"/>
+  <rect class="still" x="442" y="340" width="9.6" height="14" rx="2"/>
+  <rect class="full" x="453.6" y="324" width="56.4" height="14" rx="2"/>
+  <rect class="hit" x="453.6" y="340" width="9.7" height="14" rx="2"/>
+  <rect class="hit" x="465.3" y="340" width="9.7" height="14" rx="2"/>
+  <rect class="hit" x="477" y="340" width="9.7" height="14" rx="2"/>
+  <rect class="hit" x="488.7" y="340" width="9.7" height="14" rx="2"/>
+  <rect class="hit" x="500.3" y="340" width="9.7" height="14" rx="2"/>
+  <text class="code" x="540" y="319">the open tickets</text>
+  <text class="code" x="540" y="336">ticket 15</text>
+  <text class="code" x="540" y="353">how many are at the fryer</text>
+  <text class="code" x="540" y="370">how many are at the larder</text>
+  <text class="code" x="540" y="387">how many are at the pastry</text>
+  <path class="line" d="M20 401H740"/>
+  <!-- What the bars say -->
+  <rect class="full" x="20" y="416" width="14" height="14" rx="2"/>
+  <text x="41" y="427.5">loaded</text>
+  <rect class="hit" x="110" y="416" width="14" height="14" rx="2"/>
+  <text x="131" y="427.5">drawn again from what was read with it</text>
+  <rect class="still" x="384" y="416" width="14" height="14" rx="2"/>
+  <text x="405" y="427.5">as it was: neither loaded nor drawn</text>
+</svg>
