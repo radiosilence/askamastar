@@ -1048,10 +1048,13 @@ async fn a_press_asks_for_what_it_changed_and_leaves_the_rest_of_every_page_alon
     let (at, running) = app::serve(any, |_| example::app(kitchen.clone()));
     let mut pass = Chrome::open(&format!("http://{at}/")).await;
     let mut grill = Chrome::open(&format!("http://{at}/stations/grill")).await;
+    let opening = 2 * (6 + 5);
     for page in [&mut pass, &mut grill] {
-        // Until what the pages asked for as they opened has been shown on both.
-        page.settles("document.querySelector('#queries ol').start == 24")
-            .await;
+        // What the two asked for as they opened is on both of them.
+        page.settles(&format!(
+            "document.querySelector('#queries ol').start == {opening}"
+        ))
+        .await;
         page.read("window.was = [...document.querySelectorAll('main *')]")
             .await;
     }
@@ -1062,7 +1065,7 @@ async fn a_press_asks_for_what_it_changed_and_leaves_the_rest_of_every_page_alon
         "{is_cooking} && document.activeElement == document.querySelector('#step-2 button')"
     ))
     .await;
-    assert_eq!(kitchen.queries()[24..], ["dish 2", "dish 2"]);
+    assert_eq!(kitchen.queries()[opening..], ["dish 2", "dish 2"]);
     for mut page in [pass, grill] {
         let left = "window.was.filter(el => !el.closest('#dish-2')).every(el => el.isConnected)";
         assert_eq!(page.read(left).await, json!(true));
