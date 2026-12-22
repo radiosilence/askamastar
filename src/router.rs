@@ -82,6 +82,34 @@ impl<S: Clone + Send + Sync + 'static> RouterExt<S> for Router<S> {
     }
 }
 
+#[derive(Clone)]
+struct Afresh;
+
+/// The answer of an action after which nothing of the page it was sent from should be left: who is signed in has
+/// changed. The browser loads the page the answer leads to, where it would have been read in place, so what was typed,
+/// what is in signals and what is [kept](crate::keep()) are gone with the page they were on.
+///
+/// ```
+/// use askamastar::{afresh, post};
+/// use axum::response::{IntoResponse, Redirect};
+///
+/// #[post("/sign-out")]
+/// struct SignOut {}
+///
+/// async fn sign_out(SignOut {}: SignOut) -> impl IntoResponse {
+///     // The session ends here.
+///     afresh(Redirect::to("/"))
+/// }
+/// ```
+///
+/// An answer that sets a cookie is one already. This is for an application whose sessions are a layer around its router,
+/// which sets the cookie after the action has answered.
+pub fn afresh(answer: impl IntoResponse) -> Response {
+    let mut answer = answer.into_response();
+    answer.extensions_mut().insert(Afresh);
+    answer
+}
+
 /// What every action goes through. One that another site's page asked for is refused.
 async fn act(request: Request, next: Next) -> Response {
     if request.method() != Method::POST {
@@ -115,12 +143,9 @@ fn told(mut response: Response) -> Response {
         return response;
     };
     // A page's stream was opened with the cookies there were, and goes on drawing by those.
-    let sets_cookie = response.headers().contains_key(header::SET_COOKIE);
-    let afresh = if sets_cookie {
-        "data: afresh true\n"
-    } else {
-        ""
-    };
+    let is_afresh = response.extensions().get::<Afresh>().is_some()
+        || response.headers().contains_key(header::SET_COOKIE);
+    let afresh = if is_afresh { "data: afresh true\n" } else { "" };
     let event = format!("event: datastar-go\ndata: to {to}\n{afresh}\n");
     // The rest of the answer stands, a cookie it sets above all.
     *response.status_mut() = StatusCode::OK;

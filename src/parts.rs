@@ -116,14 +116,20 @@ pub struct Same {
 }
 
 impl Parts {
-    pub fn of(html: &str) -> Self {
+    /// None that has an `id` in `taken`.
+    pub fn of(html: &str, taken: &[String]) -> Self {
         let (mut all, _) = read(html, 0);
         let mut times: HashMap<&str, u32, FixedState> = HashMap::default();
         times.reserve(all.len());
         for part in &all {
             *times.entry(&html[part.id.clone()]).or_default() += 1;
         }
-        let doubled = times.len() < all.len();
+        for id in taken {
+            if let Some(times) = times.get_mut(&**id) {
+                *times += 1;
+            }
+        }
+        let doubled = times.values().any(|&times| times > 1);
         all.retain(|part| part.at.end != usize::MAX && times[&html[part.id.clone()]] == 1);
         nest(&mut all);
         Self { all, doubled }
@@ -131,12 +137,13 @@ impl Parts {
 
     /// The parts of `is`, given that these are the parts of `was`. Only what is between the parts that are the same is
     /// read, so that a row is not looked for among ten thousand others.
-    pub fn next(&self, was: &str, is: &str, same: Same) -> Self {
-        self.reread(was, is, same).unwrap_or_else(|| Self::of(is))
+    pub fn next(&self, was: &str, is: &str, same: Same, taken: &[String]) -> Self {
+        self.reread(was, is, same, taken)
+            .unwrap_or_else(|| Self::of(is, taken))
     }
 
     /// `None` if what changed could not be read without what is around it.
-    fn reread(&self, was: &str, is: &str, same: Same) -> Option<Self> {
+    fn reread(&self, was: &str, is: &str, same: Same, taken: &[String]) -> Option<Self> {
         if self.doubled {
             return None;
         }
@@ -174,7 +181,7 @@ impl Parts {
         }
         let gone = ids(was, &self.all[from..to]);
         let mut new = ids(is, &read);
-        if new.len() < read.len() {
+        if new.len() < read.len() || taken.iter().any(|id| new.contains(&**id)) {
             return None;
         }
         new.retain(|id| !gone.contains(id));
@@ -306,7 +313,28 @@ fn text_end(html: &str, start: usize, name: &str) -> usize {
     bytes.len()
 }
 
-/// What is between the tags of the element whose own starts at `start`. `None` if it has no end.
+/// Where the tag starts whose attributes `at` is among.
+pub fn tag_around(html: &str, at: usize) -> Option<usize> {
+    // A `<` in a value is followed by an odd number of quotes, the last of which ends it.
+    let is_tag = |start: usize| {
+        let mut quote = None;
+        for &b in &html.as_bytes()[start..at] {
+            match quote {
+                Some(open) if b == open => quote = None,
+                None if matches!(b, b'"' | b'\'') => quote = Some(b),
+                None if b == b'>' => return false,
+                _ => {}
+            }
+        }
+        quote.is_none() && html.as_bytes()[start + 1].is_ascii_alphabetic()
+    };
+    let starts = html[..at].rmatch_indices('<').map(|(start, _)| start);
+    starts
+        .filter(|start| start + 1 < at)
+        .find(|&start| is_tag(start))
+}
+
+/// What is between the tags of the element whose own starts at `start`. `None` if where it ends is not written.
 pub fn inside(html: &str, start: usize) -> Option<Range<usize>> {
     let bytes = html.as_bytes();
     let element = tag(html, start + 1)?;
@@ -320,9 +348,9 @@ pub fn inside(html: &str, start: usize) -> Option<Range<usize>> {
             tag.end
         }
     };
+    let is_drawing = |name: &str| one_of(&["svg", "math"], name);
     let mut at = after(&element);
-    // How many of its name are open.
-    let mut open = 1;
+    let mut open = vec![element.name];
     loop {
         let start = at + memchr(b'<', &bytes[at..])?;
         at = start + 1;
@@ -333,20 +361,47 @@ pub fn inside(html: &str, start: usize) -> Option<Range<usize>> {
             b'/' => {
                 let end = at + memchr(b'>', &bytes[at..])?;
                 let name = html[at + 1..end].trim_ascii();
-                open -= i32::from(name.eq_ignore_ascii_case(element.name));
-                if open == 0 {
-                    return Some(element.end..start);
+                match open
+                    .iter()
+                    .rposition(|open| open.eq_ignore_ascii_case(name))
+                {
+                    Some(0) => return Some(element.end..start),
+                    Some(ended) => open.truncate(ended),
+                    // Something around it has ended.
+                    None => return None,
                 }
                 at = end + 1;
             }
             b if b.is_ascii_alphabetic() => {
                 let tag = tag(html, at)?;
-                open += i32::from(tag.name.eq_ignore_ascii_case(element.name));
                 at = after(&tag);
+                if one_of(&VOID, tag.name) {
+                    continue;
+                }
+                if tag.closed {
+                    if is_drawing(tag.name) || open.iter().any(|open| is_drawing(open)) {
+                        continue;
+                    }
+                    // That is an end in a drawing and not in HTML, and this may be either. It matters only to an
+                    // element of the same name.
+                    if tag.name.eq_ignore_ascii_case(element.name) {
+                        return None;
+                    }
+                }
+                open.push(tag.name);
             }
             _ => {}
         }
     }
+}
+
+/// Every `id` in `html`.
+pub fn written_ids(html: &str) -> impl Iterator<Item = &str> {
+    let tags = html.match_indices('<').filter_map(|(start, _)| {
+        let is_tag = html.as_bytes().get(start + 1)?.is_ascii_alphabetic();
+        is_tag.then(|| tag(html, start + 1))?
+    });
+    tags.filter_map(|tag| Some(&html[tag.id?]))
 }
 
 fn ids<'a>(html: &'a str, parts: &[Part]) -> HashSet<&'a str, FixedState> {
@@ -401,7 +456,7 @@ mod tests {
             }
             out.join(" ")
         }
-        let parts = Parts::of(html).all;
+        let parts = Parts::of(html, &[]).all;
         list(html, &parts, 0, parts.len())
     }
 

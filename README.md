@@ -104,11 +104,15 @@ Whatever is sent, the page is made what the server drew. What only the browser k
 was read into it, or a message a script raised, goes in an element that is kept:
 
 ```html
-<div id="sheets"{{ askamastar::keep() }}><dialog id="add">…</dialog></div>
+<div{{ askamastar::keep("sheets") }}><dialog id="add">…</dialog></div>
 ```
 
-It is left alone for as long as its page is open, and is not compared, so the time goes in one too. A patch to something
-inside it still applies.
+`sheets` becomes its `id`. It is left alone for as long as its page is open, and is not compared, so the time goes in one
+too. A patch to something inside it still applies. Another page has its own.
+
+After an action that sets a cookie, such as signing in or out, the browser loads the next page whole, so nothing typed,
+opened or kept by one person is there for the next. If a session layer around the router sets the cookie, the action
+cannot be seen to: answer with `askamastar::afresh(Redirect::to("/"))`.
 
 ## Actions
 
