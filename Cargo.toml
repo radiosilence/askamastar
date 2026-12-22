@@ -18,7 +18,7 @@ keywords = ["askama", "datastar", "axum", "router", "hypermedia"]
 categories = ["web-programming", "template-engine"]
 documentation = "https://docs.rs/askamastar"
 readme = "README.md"
-include = ["src/", "README.md", "CHANGELOG.md", "LICENSE-MIT", "LICENSE-APACHE"]
+include = ["src/", "docs/", "README.md", "CHANGELOG.md", "LICENSE-MIT", "LICENSE-APACHE"]
 
 [dependencies]
 askama = { version = "0.16.1", default-features = false, features = ["derive", "std"] }

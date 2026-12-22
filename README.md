@@ -159,7 +159,9 @@ Each on the left can be put right by hand, in every page and every action. Here 
 application grows by adding addresses and pages without another way to update one.
 
 [séanced](https://github.com/radiosilence/seanced), a Soulseek client, was moved to it from the arrangement on the left.
-Its eleven stream modules went, and 88 hand-written routes became 8.
+Its eleven stream modules went, and 88 hand-written routes became 8. The
+[guide](https://github.com/radiosilence/askamastar/blob/main/docs/guide.md) sets its code beside the same written here,
+for somebody moving an application of their own.
 
 What it asks for in return is server time and a larger first load, both measured under
 [What it costs](#what-it-costs), and that a row which changes has an `id`. For a page with one region to update and
@@ -333,6 +335,7 @@ show it:
 ```css
 [aria-busy="true"] { opacity: 0.6 }
 form[data-failed]::after { content: "That did not work. Try again." }
+form[data-failed]:not([data-failed=""])::after { content: attr(data-failed) }
 ```
 
 ## The router
@@ -412,8 +415,8 @@ needs a button to be sent by, which can go in a `<noscript>`.
 - What is typed in a form stays there while the page changes around it, unless the form comes to post something else: when
   its action, a hidden field or a button's value differs, it is taken for another row's and is as the server wrote it. A hidden field
   that differs at every drawing, such as the time, would empty it each time.
-- An action that answers with an error leaves the page as it is, and marks its form with `data-failed`. A form with
-  mistakes worth explaining redirects to a page that explains them, with what was typed in its address.
+- An action that answers with an error leaves the page as it is, and marks its form with `data-failed`, which holds
+  what the handler said if that was plain text of up to 4 kB. A form with several mistakes to explain redirects to a page that explains them, with what was typed in its address.
 - A link or a redirect to something that is not a page, such as a file, or that leads back to the page shown, is asked
   for twice: by the page, which reads its headers and no more, and then by the browser. A link that should be asked for
   once, such as one that signs somebody in, has `rel="external"`.
