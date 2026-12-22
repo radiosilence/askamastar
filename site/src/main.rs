@@ -8,6 +8,8 @@ mod docs;
 mod pages;
 mod pass;
 mod search;
+#[cfg(test)]
+mod tests;
 
 use std::time::Duration;
 

@@ -10,6 +10,8 @@ publish = false
 [workspace]
 
 [dependencies]
+# For its `config`, by which the templates are the example's as well as the site's.
+askama = { version = "0.16.1", default-features = false, features = ["config"] }
 askama_datastar = "0.3.3"
 askamastar = { path = ".." }
 axum = "0.8.9"
@@ -36,6 +38,5 @@ kurbo = "0.13.2"
 write-fonts = "0.56.0"
 
 [dev-dependencies]
-http-body-util = "0.1.5"
 tokio = { version = "1.55.0", features = ["test-util"] }
 tower = { version = "0.5.3", features = ["util"] }
