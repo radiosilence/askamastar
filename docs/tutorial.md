@@ -153,8 +153,6 @@ pub enum Topic {
     Dish(u32),
     /// Which dishes a station has to cook.
     Station(Station),
-    /// What the database was asked.
-    Queries,
 }
 ```
 

@@ -168,12 +168,12 @@ impl Part for Queries {
 
     async fn load((): (), kitchen: &Kitchen) -> Result<Self> {
         Ok(Self {
-            count: kitchen.asked(),
-            last: kitchen.queries(16),
+            count: kitchen.log.count(),
+            last: kitchen.log.last(16),
         })
     }
 
     fn changes((): (), kitchen: &Kitchen) -> Changes {
-        kitchen.topics.follow([Topic::Queries])
+        kitchen.log.changes()
     }
 }

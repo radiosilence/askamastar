@@ -57,7 +57,7 @@ impl Open {
 
     /// What comes of whatever has just been done, until nothing more does for a second.
     pub async fn comes(&mut self) -> Came {
-        let before = self.kitchen.asked();
+        let before = self.kitchen.log.count();
         let (began, mut after) = (Instant::now(), None);
         let mut sent = Vec::new();
         while let Some(said) = self.page.next().await {
@@ -67,7 +67,7 @@ impl Open {
                 after.get_or_insert(began.elapsed());
             }
         }
-        let mut asked = self.kitchen.queries(self.kitchen.asked() - before);
+        let mut asked = self.kitchen.log.last(self.kitchen.log.count() - before);
         asked.sort();
         sent.sort();
         Came {

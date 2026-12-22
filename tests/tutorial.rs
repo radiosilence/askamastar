@@ -21,11 +21,11 @@ async fn the_page_it_starts_from_asks_for_everything_and_sends_what_differs() {
     let mut page = Following::of(&router, "/", version(&shown)).await;
     assert!(page.next().await.is_none());
 
-    let (asked, began) = (app.kitchen.asked(), Instant::now());
+    let (asked, began) = (app.kitchen.log.count(), Instant::now());
     send(&router, "/dishes/2/stage", "stage=cooking", &[]).await;
     let sent = page.next().await.unwrap();
     assert_eq!(began.elapsed(), 4 * QUERY);
-    let mut asked = app.kitchen.queries(app.kitchen.asked() - asked);
+    let mut asked = app.kitchen.log.last(app.kitchen.log.count() - asked);
     asked.reverse();
     assert_eq!(asked, ["open tickets", "ticket 1", "ticket 4", "ticket 8"]);
     assert_eq!(sent.matches("<li").count(), 0, "{sent}");

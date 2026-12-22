@@ -1065,8 +1065,8 @@ async fn a_press_asks_for_what_it_changed_and_leaves_the_rest_of_every_page_alon
         "{is_cooking} && document.activeElement == document.querySelector('#step-2 button')"
     ))
     .await;
-    assert_eq!(kitchen.asked(), opening + 2);
-    assert_eq!(kitchen.queries(2), ["dish 2", "dish 2"]);
+    assert_eq!(kitchen.log.count(), opening + 2);
+    assert_eq!(kitchen.log.last(2), ["dish 2", "dish 2"]);
     for mut page in [pass, grill] {
         let are_left = "window.others.every(el => el.isConnected)";
         assert_eq!(page.read(are_left).await, json!(true));

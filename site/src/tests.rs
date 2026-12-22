@@ -91,7 +91,7 @@ async fn a_press_shows_on_every_page_that_has_the_kitchen() {
     for (address, id) in [("/tutorial", 2), ("/how-it-works", 5), ("/kitchen", 9)] {
         let page = text(ask(&app, address, &[]).await).await;
         let mut open = Following::of(&app, address, version(&page)).await;
-        while open.next().await.is_some() {}
+        assert_eq!(open.next().await, None, "{address} was sent again");
         let from = [
             ("host", "here"),
             ("referer", &*format!("http://here{address}")),

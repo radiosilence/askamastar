@@ -6,18 +6,22 @@ pub mod kitchen;
 #[path = "../../../examples/kitchen/parts.rs"]
 mod parts;
 
+use std::convert::Infallible;
+use std::ops::Deref;
+
 use askamastar::{
     Address as _, Back, Changes, Live, Page, Part as _, RouterExt as _, get, post, view,
 };
 use axum::Router;
-use axum::extract::{Request, State};
+use axum::extract::{FromRequestParts, Request, State};
 use axum::http::Method;
+use axum::http::request::Parts;
 use axum::middleware::{Next, from_fn};
 use axum::response::{Redirect, Result};
 use futures_util::future::{join_all, try_join_all};
 use tokio::sync::watch;
 
-use kitchen::{Kitchen, RAIL, Stage, Station, Topic};
+use kitchen::{Kitchen, Log, RAIL, Stage, Station, Topic};
 use parts::{DishRow, Queries, StationLink, TicketCard};
 
 /// The open tickets, with a page to themselves.
@@ -50,6 +54,27 @@ struct Step {
 #[post("/kitchen/dishes/{id}/cancel")]
 struct Cancel {
     id: u32,
+}
+
+/// The kitchen as one window has it, which is told what it asked of the database itself and not what everybody did.
+pub struct Window(Kitchen);
+
+impl FromRequestParts<Kitchen> for Window {
+    type Rejection = Infallible;
+
+    async fn from_request_parts(_: &mut Parts, kitchen: &Kitchen) -> Result<Self, Infallible> {
+        let mut own = kitchen.clone();
+        own.log = Log::default();
+        Ok(Self(own))
+    }
+}
+
+impl Deref for Window {
+    type Target = Kitchen;
+
+    fn deref(&self) -> &Kitchen {
+        &self.0
+    }
 }
 
 /// The tickets, the stations and what the database was asked, on whichever page they are.
@@ -105,16 +130,16 @@ pub struct PassView {
 }
 
 impl Page for Pass {
-    type Cx = State<Kitchen>;
+    type Cx = Window;
     type View = PassView;
 
-    async fn load(&self, kitchen: &State<Kitchen>) -> Result<PassView> {
+    async fn load(&self, kitchen: &Window) -> Result<PassView> {
         Ok(PassView {
             kit: Kit::load(kitchen).await?,
         })
     }
 
-    fn changes(&self, kitchen: &State<Kitchen>) -> Option<Changes> {
+    fn changes(&self, kitchen: &Window) -> Option<Changes> {
         Some(Kit::changes(kitchen))
     }
 }
@@ -128,10 +153,10 @@ struct LineView {
 }
 
 impl Page for Line {
-    type Cx = State<Kitchen>;
+    type Cx = Window;
     type View = LineView;
 
-    async fn load(&self, kitchen: &State<Kitchen>) -> Result<LineView> {
+    async fn load(&self, kitchen: &Window) -> Result<LineView> {
         let (around, dishes) = tokio::join!(Around::load(kitchen), kitchen.dishes_at(self.station));
         let dishes = dishes.into_iter();
         Ok(LineView {
@@ -143,7 +168,7 @@ impl Page for Line {
         })
     }
 
-    fn changes(&self, kitchen: &State<Kitchen>) -> Option<Changes> {
+    fn changes(&self, kitchen: &Window) -> Option<Changes> {
         Some(kitchen.topics.follow([Topic::Station(self.station)]))
     }
 }

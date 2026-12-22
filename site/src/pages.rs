@@ -2,13 +2,12 @@
 
 use askamastar::{Address as _, Changes, Page, RouterExt as _, get, instead, view};
 use axum::Router;
-use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Result};
 
 use crate::docs::{self, Doc};
-use crate::pass::Kit;
 use crate::pass::kitchen::Kitchen;
+use crate::pass::{Kit, Window};
 use crate::search::{Found, find};
 
 /// The README.
@@ -43,10 +42,10 @@ pub struct SearchView {
 struct Missing {}
 
 impl Page for Story {
-    type Cx = State<Kitchen>;
+    type Cx = ();
     type View = ChapterView;
 
-    async fn load(&self, _: &State<Kitchen>) -> Result<ChapterView> {
+    async fn load(&self, _: &()) -> Result<ChapterView> {
         Ok(ChapterView {
             doc: docs::named("").expect("the README is always there"),
             kit: None,
@@ -55,10 +54,10 @@ impl Page for Story {
 }
 
 impl Page for Chapter {
-    type Cx = State<Kitchen>;
+    type Cx = Window;
     type View = ChapterView;
 
-    async fn load(&self, kitchen: &State<Kitchen>) -> Result<ChapterView> {
+    async fn load(&self, kitchen: &Window) -> Result<ChapterView> {
         let doc = docs::named(&self.name);
         let doc = doc.ok_or_else(|| instead(StatusCode::NOT_FOUND, Missing {}))?;
         let kit = if doc.has_kitchen {
@@ -69,17 +68,17 @@ impl Page for Chapter {
         Ok(ChapterView { doc, kit })
     }
 
-    fn changes(&self, kitchen: &State<Kitchen>) -> Option<Changes> {
+    fn changes(&self, kitchen: &Window) -> Option<Changes> {
         let doc = docs::named(&self.name)?;
         doc.has_kitchen.then(|| Kit::changes(kitchen))
     }
 }
 
 impl Page for Search {
-    type Cx = State<Kitchen>;
+    type Cx = ();
     type View = SearchView;
 
-    async fn load(&self, _: &State<Kitchen>) -> Result<SearchView> {
+    async fn load(&self, _: &()) -> Result<SearchView> {
         Ok(SearchView {
             found: find(&self.q),
             at: self.clone(),

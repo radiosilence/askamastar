@@ -245,7 +245,7 @@ fn page(source: &Source, syntaxes: &SyntaxSet) -> Result<Doc, String> {
     let mut body = String::new();
     format_html(root, &options, &mut body).map_err(|e| e.to_string())?;
     let body = body
-        .replace("<table>", "<div class=\"table\" tabindex=\"0\"><table>")
+        .replace("<table>", "<div class=\"table\"><table>")
         .replace("</table>", "</table></div>");
     Ok(Doc {
         name: source.name,
@@ -308,12 +308,15 @@ fn figure(html: &str) -> Result<String, String> {
         return Err(format!("{name} has no size"));
     };
     let url = assets::find(name).ok_or("it is an asset as well")?;
-    // The cover is at the top of the first page. The others are asked for, and begin to move, as they come into sight.
-    let when = if name == "cover.svg" { "eager" } else { "lazy" };
-    Ok(format!(
-        "{before}{url}\" width=\"{width}\" height=\"{height}\" loading=\"{when}{}",
-        format_args!("\"{after}")
-    ))
+    let sized = |when| {
+        format!("{before}{url}\" width=\"{width}\" height=\"{height}\" loading=\"{when}\"{after}")
+    };
+    // The cover is at the top of the first page. The others are asked for, and begin to move, as they come into sight, and
+    // where they do not fit they are moved along and stay large enough to read.
+    Ok(match name {
+        "cover.svg" => sized("eager"),
+        _ => format!("<div class=\"figure\">{}</div>\n", sized("lazy").trim_end()),
+    })
 }
 
 /// Code with its words marked by what they are, and where in the examples it is from.
@@ -332,7 +335,7 @@ fn highlighted(syntaxes: &SyntaxSet, info: &str, code: &str) -> Result<String, S
         html.parse_html_for_line_which_includes_newline(line)
             .map_err(|e| e.to_string())?;
     }
-    let mut block = format!("<pre tabindex=\"0\"><code>{}</code></pre>", html.finalize());
+    let mut block = format!("<pre><code>{}</code></pre>", html.finalize());
     if let Some((path, line)) = whence(code) {
         write!(
             block,
