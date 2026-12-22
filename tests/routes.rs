@@ -306,7 +306,8 @@ async fn an_error_in_place_says_what_the_handler_said() {
         how: String,
         n: u8,
     }
-    async fn fail(Fail { how, n: _ }: Fail) -> axum::response::Response {
+    async fn fail(Fail { how, n }: Fail) -> axum::response::Response {
+        assert_eq!(n, 1);
         let long = "a".repeat(5000);
         match how.as_str() {
             "words" => (
