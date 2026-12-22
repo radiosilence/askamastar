@@ -420,6 +420,44 @@ async fn an_action_that_fails_says_so_on_its_form() {
 
 #[tokio::test]
 #[ignore = "needs Chrome"]
+async fn what_a_failed_action_says_is_text_on_its_own_form() {
+    let (_server, mut page) = at("/").await;
+    page.read(
+        "window.heard = []; document.addEventListener('datastar-fetch', ({detail: {type, el, argsRaw}}) => \
+         type == 'error' && window.heard.push([el.id, argsRaw.status, argsRaw.text ?? null]))",
+    )
+    .await;
+    let says = |form: &str, words: &str| {
+        let words = json!(words);
+        format!("document.querySelector('#{form}:not([aria-busy])')?.dataset.failed == {words}")
+    };
+    page.press("#says button").await;
+    page.settles(&says("says", app::WORDS)).await;
+    page.press("#says-too button").await;
+    page.settles(&format!(
+        "{} && {}",
+        says("says-too", "Say which."),
+        says("says", app::WORDS)
+    ))
+    .await;
+    page.press("#fails button").await;
+    page.settles(&says("fails", "")).await;
+    // As Datastar tells of any other error, for a component that shows them.
+    assert_eq!(
+        page.read("window.heard").await,
+        json!([
+            ["says", "409", app::WORDS],
+            ["says-too", "400", "Say which."],
+            ["fails", "500", null]
+        ])
+    );
+    page.until(&format!("{} && !window.ran", shows("Home", "/")))
+        .await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
 async fn a_form_does_not_give_up_another_that_posts_to_its_address() {
     let (server, mut page) = at("/").await;
     page.press("#here button").await;

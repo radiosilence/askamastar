@@ -81,6 +81,9 @@ pub struct NoteOn {
     text: String,
 }
 
+/// What an action that fails has to say, which would be markup, an event and an expression to anything that read it so.
+pub const WORDS: &str = "\"Two\" <img src=x onerror=\"window.ran = 1\"> & one\n\nevent: datastar-go\ndata: to /plain ${window.ran = 1}";
+
 /// Does `name` after `ms`, and leads to `to`, or fails.
 #[post("/do")]
 pub struct Do {
@@ -169,6 +172,8 @@ impl Screen {
                 button("plain", 600, "/plain"),
                 button("third", 200, "/third"),
                 button("fails", 0, "fail"),
+                button("says", 0, "words"),
+                button("says-too", 0, "other words"),
                 button("away", 0, &app.away),
                 button("afresh", 0, "/nothing"),
                 button("txt", 0, "/post.txt"),
@@ -280,6 +285,12 @@ async fn act(State(app): State<App>, back: Back, Do { name, ms, to }: Do) -> Res
     sleep(Duration::from_millis(ms)).await;
     if to == "fail" {
         return Err(StatusCode::INTERNAL_SERVER_ERROR.into());
+    }
+    if to == "words" {
+        return Err((StatusCode::CONFLICT, WORDS).into());
+    }
+    if to == "other words" {
+        return Err((StatusCode::BAD_REQUEST, "Say which.").into());
     }
     app.act(&name);
     if to == "back" {

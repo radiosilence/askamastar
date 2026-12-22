@@ -80,10 +80,11 @@ const SEEN: &str = "data-seen=\"\"";
 ///   its search is sent, and a visit anywhere else forgets it.
 /// - Going back shows the page as it was left, `y` down it, which is kept in the history as the page scrolls. Going
 ///   back and forward again before the page came is staying. A page that is `gone` is not shown as it was left.
-/// - Before Datastar acts on an answer: what one to a form says is noted for `send`, a whole page being what a login in
-///   front of the action answers with, which the page's own address leads to as well. Where an action posted by an
-///   attribute of the application's own says to go, the page goes at once. A visit's page that is not one of
-///   these is dropped, for the browser to load.
+/// - Before Datastar acts on an answer: an error that came in an event, for the `text` it has to say, is made the one
+///   Datastar would have told of, so that whatever listens for those hears both. What an answer to a form says is noted
+///   for `send`, a whole page being what a login in front of the action answers with, which the page's own address
+///   leads to as well. Where an action posted by an attribute of the application's own says to go, the page goes at
+///   once. A visit's page that is not one of these is dropped, for the browser to load.
 /// - After it has: a whole page brings its address in `data-at`. If that is another, the history and the scroll go
 ///   there, no popover is open, and every form is as the server wrote it, not as the page before left the same element,
 ///   unless the visit `stays`: it was typed, or is `near`, to the same path with something else searched for. One still
@@ -143,11 +144,11 @@ const ATTRIBUTES: &str = concat!(
     r#" el.send = (form, post) => form.ariaBusy == 'true' || ((sent, checks) => (el.visiting?.abort(), el.waiting++,"#,
     r#" el.sent.set(form, sent), el.touched.add(form), form.ariaBusy = true, form.removeAttribute('data-failed'),"#,
     r#" form.noValidate = true, post({contentType: 'form', retry: 'never', requestCancellation: 'disabled'})"#,
-    r#".catch(() => sent.failed = true)"#,
+    r#".catch(() => sent.failed ??= '')"#,
     r#".then(() => sent.to && (sent.moves == el.moves ? el.leave(new URL(sent.to, sent.from), sent.afresh)"#,
     r#" : sent.afresh && el.leave(new URL(location), true)))"#,
     r#".then(() => (el.sent.get(form) == sent && (el.sent.delete(form), form.ariaBusy = null,"#,
-    r#" sent.failed ? form.setAttribute('data-failed', '') : sent.to && (el.reset(form), el.touched.delete(form))), --el.waiting || el.look())),"#,
+    r#" sent.failed != null ? form.setAttribute('data-failed', sent.failed) : sent.to && (el.reset(form), el.touched.delete(form))), --el.waiting || el.look())),"#,
     r#" form.noValidate = checks))"#,
     r#"({moves: el.moves, from: new URL(form.getAttribute('action'), location)}, form.noValidate);"#,
     r#" history.replaceState(history.state, '', el.dataset.at + location.hash); el.follow()""#,
@@ -167,9 +168,9 @@ const ATTRIBUTES: &str = concat!(
     r#" : (el.y = evt.state?.y, el.visit(el.here(), 'back'))""#,
     r#" data-on:pageshow__window="evt.persisted && el.gone && location.reload()""#,
     r#" data-on:scroll__window__debounce.200ms="el.keep()""#,
-    r#" data-on:datastar-fetch__capture="(({type, argsRaw}, sent, page) => (type == 'datastar-patch-elements'"#,
+    r#" data-on:datastar-fetch__capture="evt.detail.type == 'datastar-failed' && (evt.detail.type = 'error'), (({type, argsRaw}, sent, page) => (type == 'datastar-patch-elements'"#,
     r#" && (el.touched.forEach(form => el.contains(form) || el.touched.delete(form)), el.forms = Array.from(el.touched, form => [form, el.posts(form)])), sent)"#,
-    r#" ? type == 'error' ? sent.failed = true : type == 'datastar-go' ? (sent.to = argsRaw.to, sent.afresh = argsRaw.afresh)"#,
+    r#" ? type == 'error' ? sent.failed = argsRaw.text ?? '' : type == 'datastar-go' ? (sent.to = argsRaw.to, sent.afresh = argsRaw.afresh)"#,
     r#" : page ? (sent.to = el.dataset.at, sent.afresh = true, evt.stopImmediatePropagation()) : el.guard(argsRaw.elements)"#,
     r#" : type == 'datastar-go' ? el.leave(new URL(argsRaw.to, location), argsRaw.afresh)"#,
     r#" : page && !argsRaw.elements.includes(' data-at=') ? evt.stopImmediatePropagation()"#,

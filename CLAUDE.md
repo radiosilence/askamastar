@@ -17,6 +17,7 @@ A typed router for axum, Askama and Datastar, published to crates.io as `askamas
 - **No address and no text reaches an expression.** The attributes in `src/body.rs` are constant, and read `data-at`, `action` and `href`; tested in `tests/notes.rs`.
 - **What is kept is the browser's.** An element under `keep()` is not compared, and is not touched while its page is open; tested in `src/keep.rs` and `tests/browser/`.
 - **A visit reads only a page.** What comes back from an address is given to Datastar only if `serve` marked it as a page of this site, since Datastar acts on whatever it is given; tested in `tests/browser/`.
+- **What an action's error says is text.** It reaches the page as `data-failed` and in the `error` event's `argsRaw.text`, and is never markup or an expression; tested in `tests/browser/`.
 - **It works without scripts.** Every link has an `href` and every form an `action`; tested in `tests/notes.rs`.
 - **The page goes where an action's answer says as it goes anywhere else.** An action sent in place is told its redirect in an event, not redirected, since `fetch` would hide where it ended and could not leave the site; tested in `tests/routes.rs`.
 - **The browser is sent no script but Datastar.** Behaviour is attributes on `<body>` and on forms.
@@ -30,7 +31,7 @@ change. Each test in `tests/browser/main.rs` is something that has been wrong or
 Use its `press`, `write` and `go`, not a script's `.click()` or `history.back()`: Chrome skips history entries made
 without a real click.
 
-The attributes depend on the `evt.detail` of `datastar-fetch` events, on Datastar passing on events of its own prefix that it does not know (`datastar-go`), on it patching from a `datastar-fetch` event it did not send itself, with `{type: 'datastar-patch-elements', el, argsRaw: {elements}}` as its `detail`, and on its `retry` and `requestCancellation` options. Check those against the release notes when `askama_datastar` moves to a new Datastar.
+The attributes depend on the `evt.detail` of `datastar-fetch` events, on Datastar passing on events of its own prefix that it does not know (`datastar-go`, `datastar-failed`), on it patching from a `datastar-fetch` event it did not send itself, with `{type: 'datastar-patch-elements', el, argsRaw: {elements}}` as its `detail`, and on its `retry` and `requestCancellation` options. Check those against the release notes when `askama_datastar` moves to a new Datastar.
 
 ## Macros
 

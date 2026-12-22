@@ -299,6 +299,70 @@ async fn an_answer_in_place_leads_wherever_a_browser_would_go() {
     }
 }
 
+#[tokio::test]
+async fn an_error_in_place_says_what_the_handler_said() {
+    #[post("/fail/{how}")]
+    struct Fail {
+        how: String,
+        n: u8,
+    }
+    async fn fail(Fail { how, n }: Fail) -> axum::response::Response {
+        assert_eq!(n, 1);
+        let long = "a".repeat(5000);
+        match how.as_str() {
+            "words" => (
+                StatusCode::CONFLICT,
+                [("set-cookie", "a=b")],
+                "One.\r\n\nTwo.",
+            )
+                .into_response(),
+            "server" => (StatusCode::INTERNAL_SERVER_ERROR, "Try later.").into_response(),
+            "html" => (StatusCode::CONFLICT, axum::response::Html("<p>No.")).into_response(),
+            "blank" => (StatusCode::CONFLICT, " \n").into_response(),
+            "long" => (StatusCode::CONFLICT, long).into_response(),
+            "fine" => "Done.".into_response(),
+            _ => StatusCode::CONFLICT.into_response(),
+        }
+    }
+    let app: Router = Router::new().handle(fail);
+    let ask = async |how: &str, form: &'static str, in_place: bool| {
+        let mut request = Request::post(format!("/fail/{how}"))
+            .header("content-type", "application/x-www-form-urlencoded");
+        if in_place {
+            request = request.header("datastar-request", "true");
+        }
+        let request = request.body(Body::from(form)).unwrap();
+        let response = app.clone().oneshot(request).await.unwrap();
+        let (parts, body) = response.into_parts();
+        let body = to_bytes(body, 1 << 20).await.unwrap();
+        let body = String::from_utf8(body.to_vec()).unwrap();
+        (parts.status.as_u16(), parts.headers, body)
+    };
+    let (status, headers, body) = ask("words", "n=1", true).await;
+    assert_eq!(
+        (status, &headers["set-cookie"]),
+        (200, &"a=b".parse().unwrap())
+    );
+    assert_eq!(headers["content-type"], "text/event-stream");
+    assert_eq!(
+        body,
+        "event: datastar-failed\ndata: status 409\ndata: text One.\ndata: text \ndata: text Two.\n\n"
+    );
+    let (_, _, body) = ask("server", "n=1", true).await;
+    assert_eq!(
+        body,
+        "event: datastar-failed\ndata: status 500\ndata: text Try later.\n\n"
+    );
+    for how in ["html", "blank", "long", "none"] {
+        assert_eq!(ask(how, "n=1", true).await.0, 409, "{how}");
+    }
+    assert_eq!(ask("fine", "n=1", true).await.2, "Done.");
+    // What the route says of a form it cannot read is for whoever wrote the form.
+    assert_eq!(ask("words", "n=many", true).await.0, 422);
+    let (status, _, body) = ask("words", "n=1", false).await;
+    assert_eq!((status, body.as_str()), (409, "One.\r\n\nTwo."));
+}
+
 /// Each of these is a name the generated code might have used for itself.
 #[test]
 fn a_route_can_have_fields_and_types_of_any_name() {
