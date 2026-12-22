@@ -18,7 +18,7 @@ pub struct Elements {
     pub all: Vec<Element>,
     /// Every `id` on the page that is none of theirs: it is of what cannot be sent alone, or several have it. One that has
     /// gone since may still be here.
-    taken: Ids<String>,
+    pub taken: Ids<String>,
     /// Whether another could be sent alone if it were the only one with its `id`.
     is_doubled: bool,
 }
