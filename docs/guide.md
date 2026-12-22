@@ -72,7 +72,7 @@ pub(in crate::web) struct AddForm {
     q: String,
     #[serde(default)]
     lossless: bool,
-    …
+    // …
 }
 ```
 
