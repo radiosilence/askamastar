@@ -1,0 +1,1 @@
+- **A page for what is not there.** `load` can fail with `instead(StatusCode::NOT_FOUND, view)`, and that view is drawn in place of the page, in the site's layout and at its own address. A link that leads there shows it in place, and an open page whose subject is deleted ends on it. Such an address used to answer with the browser's empty page, or with a 200.

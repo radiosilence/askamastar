@@ -207,6 +207,29 @@ async fn a_list_that_fails_to_grow_waits_to_be_pressed() {
 
 #[tokio::test]
 #[ignore = "needs Chrome"]
+async fn a_list_that_grows_does_not_become_the_page_that_says_it_is_gone() {
+    let (server, mut page) = at("/feed?gone_at=10").await;
+    page.read("window.loaded = 'once'").await;
+    page.until("!document.body.ariaBusy").await;
+    sleep(Duration::from_secs(1)).await;
+    assert_eq!(server.app.loads(), 2, "the page, and one try");
+    page.settles(&format!(
+        "{} && {ROWS} == 5",
+        shows("Feed", "/feed?gone_at=10")
+    ))
+    .await;
+    // Whoever asks for more is told.
+    page.press("#more").await;
+    page.settles(&format!(
+        "{} && window.loaded == 'once'",
+        shows("Gone", "/feed?shown=10&gone_at=10")
+    ))
+    .await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
 async fn two_lists_that_fail_to_grow_are_each_tried_once() {
     let (server, mut page) = at("/feed?fails_at=10&is_double=true").await;
     page.until("!document.body.ariaBusy").await;
@@ -543,6 +566,45 @@ async fn a_link_to_something_that_is_not_a_page_is_left_to_the_browser() {
     let (_server, mut page) = at("/plain").await;
     page.press("#to-away").await;
     page.until("document.title == 'Away'").await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_link_to_something_that_is_not_there_shows_the_page_that_says_so() {
+    let (server, mut page) = at("/plain").await;
+    page.read("window.loaded = 'once'").await;
+    page.press("#to-gone").await;
+    let gone = format!(
+        "{} && {IDLE} && window.loaded == 'once'",
+        shows("Gone", "/feed?gone_at=5")
+    );
+    page.settles(&gone).await;
+    assert_eq!(server.app.loads(), 2, "each page was asked for once");
+    page.go(-1).await;
+    page.settles(&format!(
+        "{} && window.loaded == 'once'",
+        shows("Plain", "/plain")
+    ))
+    .await;
+    page.go(1).await;
+    page.settles(&gone).await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn an_open_page_of_something_deleted_ends_on_the_page_that_says_so() {
+    let (server, mut page) = at("/feed?shown=60&is_live=true").await;
+    server.app.act("something");
+    page.until("document.querySelector('.by-path').ariaLabel == 'Note on 1'")
+        .await;
+    server.app.act("gone");
+    let gone = shows("Gone", "/feed?shown=60&is_live=true");
+    page.settles(&gone).await;
+    let loads = server.app.loads();
+    page.settles(&gone).await;
+    assert_eq!(server.app.loads(), loads, "it has nothing to follow");
     page.close().await;
 }
 
