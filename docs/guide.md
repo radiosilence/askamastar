@@ -117,7 +117,7 @@ After, it leads to the page that shows what it did, and the form is emptied by t
 
 ```rust,ignore
 async fn add(State(app): State<App>, Add { title, lossless }: Add) -> Result<Redirect, Refusal> {
-    app.wish(title.trim(), lossless)?;
+    app.wish(title.trim(), lossless).await?;
     Ok(Wishlist::at().redirect())
 }
 ```

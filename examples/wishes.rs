@@ -3,14 +3,14 @@
 //!
 //! `cargo run --example wishes`, then open <http://127.0.0.1:3000>.
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use askamastar::{Address, Changes, Page, RouterExt, get, post, view, watch};
 use axum::Router;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response, Result};
-use tokio::sync::watch::Sender;
+use tokio::sync::{RwLock, watch::Sender};
 
 #[get("/")]
 struct Wishlist {
@@ -44,7 +44,7 @@ impl Page for Wishlist {
     type View = WishlistView;
 
     async fn load(&self, app: &State<App>) -> Result<WishlistView> {
-        let mut wishes = app.matching(&self.q);
+        let mut wishes = app.matching(&self.q).await;
         let more = wishes.len() > self.shown;
         wishes.truncate(self.shown);
         Ok(WishlistView {
@@ -60,12 +60,12 @@ impl Page for Wishlist {
 }
 
 async fn add(State(app): State<App>, Add { title, lossless }: Add) -> Result<Redirect, Refusal> {
-    app.wish(title.trim(), lossless)?;
+    app.wish(title.trim(), lossless).await?;
     Ok(Wishlist::at().redirect())
 }
 
 async fn remove(State(app): State<App>, Remove { id }: Remove) -> Redirect {
-    app.forget(id);
+    app.forget(id).await;
     Wishlist::at().redirect()
 }
 
@@ -111,22 +111,22 @@ struct Wish {
 /// The wishes, newest last, and word of every change to them.
 #[derive(Clone, Default)]
 pub(crate) struct App {
-    wishes: Arc<Mutex<(usize, Vec<Wish>)>>,
+    wishes: Arc<RwLock<(usize, Vec<Wish>)>>,
     changed: Sender<()>,
 }
 
 impl App {
-    fn matching(&self, q: &str) -> Vec<Wish> {
-        let (_, wishes) = &*self.wishes.lock().unwrap();
+    async fn matching(&self, q: &str) -> Vec<Wish> {
+        let (_, wishes) = &*self.wishes.read().await;
         let found = wishes.iter().filter(|wish| wish.title.contains(q));
         found.cloned().collect()
     }
 
-    fn wish(&self, title: &str, lossless: bool) -> Result<(), Refusal> {
+    async fn wish(&self, title: &str, lossless: bool) -> Result<(), Refusal> {
         if title.is_empty() {
             return Err(Refusal::Empty);
         }
-        let (next, wishes) = &mut *self.wishes.lock().unwrap();
+        let (next, wishes) = &mut *self.wishes.write().await;
         if wishes.iter().any(|wish| wish.title == title) {
             return Err(Refusal::Known(title.to_owned()));
         }
@@ -140,8 +140,8 @@ impl App {
         Ok(())
     }
 
-    fn forget(&self, id: usize) {
-        self.wishes.lock().unwrap().1.retain(|wish| wish.id != id);
+    async fn forget(&self, id: usize) {
+        self.wishes.write().await.1.retain(|wish| wish.id != id);
         self.changed.send_replace(());
     }
 }
