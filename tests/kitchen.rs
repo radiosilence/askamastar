@@ -26,22 +26,22 @@ async fn whatever_is_done_asks_for_what_it_changed_and_sends_that() {
     assert_eq!(start.after, QUERY);
 
     let cancel = pass.post("/dishes/3/cancel", "").await;
-    assert_eq!(cancel.asked, ["the pastry count", "ticket 1"]);
+    assert_eq!(cancel.asked, ["pastry count", "ticket 1"]);
     assert_eq!(cancel.sent, ["station-pastry", "ticket-1"]);
 
     let ready = pass.post("/dishes/2/stage", "stage=ready").await;
-    let asked = ["dish 2", "the grill count", "ticket 1's tally"];
+    let asked = ["dish 2", "grill count", "tally 1"];
     assert_eq!(ready.asked, asked);
     assert_eq!(ready.sent, ["dish-2", "station-grill", "tally-1"]);
     // They are asked for at once.
     assert_eq!(ready.after, QUERY);
 
     let serve = pass.post("/tickets/1/serve", "").await;
-    assert_eq!(serve.asked, ["the open tickets"]);
+    assert_eq!(serve.asked, ["open tickets"]);
     assert_eq!(serve.sent, ["no ticket-1"]);
 
     let order = pass.post("/tickets", "").await;
-    let asked = ["the open tickets", "the pastry count", "ticket 22"];
+    let asked = ["open tickets", "pastry count", "ticket 22"];
     assert_eq!(order.asked, asked);
     assert_eq!(order.sent, ["station-pastry", "ticket-22"]);
     // Which tickets there are, and then the new one.
@@ -57,7 +57,7 @@ async fn the_same_dish_is_sent_to_the_page_of_its_station_and_to_no_other() {
     assert_eq!(start.sent, ["dish-2"]);
 
     let ready = grill.post("/dishes/2/stage", "stage=ready").await;
-    assert_eq!(ready.asked, ["the grill count", "the grill dishes"]);
+    assert_eq!(ready.asked, ["grill count", "grill dishes"]);
     assert_eq!(ready.sent, ["dishes", "station-grill"]);
 
     let elsewhere = grill.post("/dishes/3/stage", "stage=cooking").await;

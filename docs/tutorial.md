@@ -126,7 +126,7 @@ them and compared with what that window has. One dish differs, so one dish is se
 The terminal has what the database was asked for the press, once for each window:
 
 ```text
-the open tickets
+open tickets
 ticket 1
 ticket 4
 ticket 8

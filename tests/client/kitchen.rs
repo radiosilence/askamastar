@@ -34,6 +34,11 @@ impl Open {
         for _ in 0..orders {
             kitchen.order();
         }
+        Self::of(kitchen, address).await
+    }
+
+    /// The page at `address` of a kitchen that others may have open too.
+    pub async fn of(kitchen: Kitchen, address: &'static str) -> Self {
         let app = example::app(kitchen.clone());
         let page = follow(&app, address).await;
         Self {

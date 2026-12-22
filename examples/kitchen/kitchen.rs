@@ -90,14 +90,14 @@ pub struct Tally {
 const ORDERS: [(usize, &[(&str, Station)]); 10] = [
     (9, &[RIBEYE, APPLE_TART]),
     (4, &[HADDOCK, CHIPS, BURGER]),
-    (12, &[OYSTERS, WHOLE_BREAM]),
+    (6, &[OYSTERS, WHOLE_BREAM]),
     (2, &[PORK_TERRINE, CAESAR_SALAD, ONION_RINGS]),
-    (15, &[CHEESECAKE, RICE_PUDDING]),
+    (15, &[CHEESECAKE, TRIFLE]),
     (7, &[WHOLE_BREAM, CHIPS, CAESAR_SALAD]),
     (9, &[APPLE_TART]),
     (11, &[BURGER, BURGER, CHIPS]),
     (3, &[OYSTERS, RIBEYE, ONION_RINGS]),
-    (6, &[HADDOCK, CHEESECAKE]),
+    (12, &[HADDOCK, CHEESECAKE]),
 ];
 
 const RIBEYE: (&str, Station) = ("Ribeye", Station::Grill);
@@ -111,7 +111,7 @@ const PORK_TERRINE: (&str, Station) = ("Pork terrine", Station::Larder);
 const CAESAR_SALAD: (&str, Station) = ("Caesar salad", Station::Larder);
 const APPLE_TART: (&str, Station) = ("Apple tart", Station::Pastry);
 const CHEESECAKE: (&str, Station) = ("Cheesecake", Station::Pastry);
-const RICE_PUDDING: (&str, Station) = ("Rice pudding", Station::Pastry);
+const TRIFLE: (&str, Station) = ("Trifle", Station::Pastry);
 
 impl Station {
     pub const ALL: [Self; 4] = [Self::Grill, Self::Fryer, Self::Larder, Self::Pastry];
@@ -154,7 +154,7 @@ impl Kitchen {
     /// Which tickets are open.
     pub async fn tickets(&self) -> Vec<u32> {
         let ids = |data: &Data| data.tickets.iter().map(|ticket| ticket.id).collect();
-        self.ask("the open tickets", ids).await
+        self.ask("open tickets", ids).await
     }
 
     /// A ticket and its dishes, unless it has gone.
@@ -173,19 +173,19 @@ impl Kitchen {
 
     pub async fn tally(&self, ticket: u32) -> Tally {
         let tally = |data: &Data| data.dishes_of(ticket).collect();
-        self.ask(format!("ticket {ticket}'s tally"), tally).await
+        self.ask(format!("tally {ticket}"), tally).await
     }
 
     /// How many dishes a station has to cook.
     pub async fn count_at(&self, station: Station) -> usize {
         let count = |data: &Data| data.dishes_at(station).count();
-        self.ask(format!("the {station} count"), count).await
+        self.ask(format!("{station} count"), count).await
     }
 
     /// What they are.
     pub async fn dishes_at(&self, station: Station) -> Vec<Dish> {
         let dishes = |data: &Data| data.dishes_at(station).cloned().collect();
-        self.ask(format!("the {station} dishes"), dishes).await
+        self.ask(format!("{station} dishes"), dishes).await
     }
 
     async fn ask<T>(&self, query: impl Display, read: impl FnOnce(&Data) -> T) -> T {
