@@ -10,7 +10,7 @@ open page whose data has changed. The browser is sent HTML and Datastar, and no 
 
 ```toml
 [dependencies]
-askamastar = "0.1"
+askamastar = "0.2"
 axum = "0.8"
 serde = { version = "1", features = ["derive"] }
 ```

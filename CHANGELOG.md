@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.0
+
+### Added
+
+- **Tabs and lists that go on.** `at.days(30).stay()` writes a link that changes part of the page being read: the page stays where it is scrolled to, keeps what was typed, and Back undoes it. `at.shown(at.shown + 50).more()` writes one at the end of a list, which is followed as it comes into view and takes the place of the address in the history. A component that writes its own `href` passes on `data-visit="stay"` or `data-visit="more"`. `stay` can also be on an element around the links. `stay` and `more` can no longer be fields of a search.
+- **An action can tell which page it was asked for on.** `back.at::<Album>()` is that page as an address, if it is one of those, so an action that deletes what is shown can lead to something else, and leave any other page where it is.
+
+### Changed
+
+- **Every link to the site is followed in place.** A plain `<a href>` or a form that searches, such as one a component library writes, no longer needs `data-visit`, which `link` and `form` have stopped writing. Links with a `target`, a `download`, a fragment or `rel="external"` are left to the browser. A link that was left out on purpose, such as one that signs somebody in, needs `rel="external"` now.
+
+### Fixed
+
+- **What was typed on one row is no longer posted for another.** A form without an `id` is matched by where it is on the page, so when a row above it went, or a link changed the rows, the text typed in it stayed there while its action became the next row's. A form whose action, hidden fields or buttons change is now as the server wrote it.
+
 ## 0.1.1
 
 ### Added
