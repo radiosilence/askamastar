@@ -1,11 +1,15 @@
 //! Addresses and forms, written and read back through axum's router.
 
-use askamastar::{Back, DrawError, Page, RouterExt, View, get, post};
+use std::sync::Arc;
+
+use askamastar::{Address, Back, DrawError, Page, RouterExt, View, get, post};
 use axum::Router;
 use axum::body::{Body, to_bytes};
+use axum::extract::State;
 use axum::http::{Request, StatusCode};
 use axum::response::{IntoResponse, Redirect};
 use serde::{Deserialize, Serialize};
+use tokio::sync::Barrier;
 use tower::ServiceExt as _;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -422,6 +426,116 @@ async fn why_a_page_could_not_be_drawn_is_for_the_application() {
 fn a_form_drawn_outside_a_page_is_an_ordinary_one() {
     let form = Rename::at(7, Tab::Notes).form();
     assert_eq!(form.as_str(), r#" method="post" action="/albums/7/notes""#);
+}
+
+/// A page with a part drawn as it is loaded, once each side of a wait that another page's load is polled in.
+#[get("/parts/{name}")]
+struct Parts {
+    name: String,
+}
+
+struct Drawn(String);
+
+impl View for Drawn {
+    fn draw(&self) -> askama::Result<String> {
+        Ok(self.0.clone())
+    }
+}
+
+/// What a part would have in it: a link to each of two pages, and a form.
+fn drawn() -> String {
+    let form = Rename::at(7, Tab::Notes).form();
+    format!(
+        "<a{}><a{}><form{form}><body{}>",
+        Parts::at("a").link(),
+        Parts::at("b").link(),
+        askamastar::body()
+    )
+}
+
+/// The same as it is on page `name`, or on none.
+fn drawn_on(name: Option<&str>) -> String {
+    let link = |to: &str| {
+        let current = if name == Some(to) {
+            r#" aria-current="page""#
+        } else {
+            ""
+        };
+        format!(r#"<a href="/parts/{to}"{current}>"#)
+    };
+    let in_place = if name.is_some() {
+        r#" data-on:submit="document.body.send(el, how => @post(el.getAttribute('action'), how))" data-preserve-attr="aria-busy data-failed""#
+    } else {
+        ""
+    };
+    let (a, b) = (link("a"), link("b"));
+    format!(r#"{a}{b}<form method="post" action="/albums/7/notes"{in_place}><body>"#)
+}
+
+impl Page for Parts {
+    type Cx = State<Arc<Barrier>>;
+    type View = Drawn;
+
+    async fn load(&self, State(both): &Self::Cx) -> axum::response::Result<Drawn> {
+        let before = drawn();
+        both.wait().await;
+        Ok(Drawn([before, drawn()].join("\n")))
+    }
+}
+
+#[tokio::test]
+async fn a_part_drawn_as_its_page_is_loaded_is_drawn_for_that_page() {
+    let app = Router::new().page::<Parts>();
+    let app: Router = app.with_state(Arc::new(Barrier::new(2)));
+    let load = async |name: &str| {
+        let request = Request::get(format!("/parts/{name}")).body(Body::empty());
+        let response = app.clone().oneshot(request.unwrap()).await.unwrap();
+        let body = to_bytes(response.into_body(), 1 << 20).await.unwrap();
+        String::from_utf8(body.to_vec()).unwrap()
+    };
+    // On one thread, so each is waiting while the other draws.
+    let pages = tokio::join!(load("a"), load("b"));
+    for (page, name) in [(pages.0, "a"), (pages.1, "b")] {
+        let part = drawn_on(Some(name));
+        assert_eq!(page, format!("{part}\n{part}"), "{name}");
+    }
+    assert_eq!(drawn(), drawn_on(None), "nothing is left of either");
+}
+
+#[tokio::test]
+async fn a_part_a_handler_draws_is_drawn_for_the_page_that_asked() {
+    #[get("/part")]
+    struct Part;
+    #[post("/part")]
+    struct Act;
+    async fn part(_: Part) -> String {
+        tokio::task::yield_now().await;
+        drawn()
+    }
+    async fn act(_: Act) -> String {
+        drawn()
+    }
+    let app: Router = Router::new().handle(part).handle(act);
+    for method in ["GET", "POST"] {
+        for (in_place, from, on) in [
+            (true, Some("/parts/b"), drawn_on(Some("b"))),
+            (true, Some("/parts/c"), drawn_on(Some("c"))),
+            (true, None, drawn_on(Some(""))),
+            (false, Some("/parts/b"), drawn_on(None)),
+        ] {
+            let mut request = Request::builder().method(method).uri("/part");
+            if in_place {
+                request = request.header("datastar-request", "true");
+            }
+            if let Some(from) = from {
+                request = request.header("referer", format!("https://example.org{from}"));
+            }
+            let request = request.body(Body::empty()).unwrap();
+            let response = app.clone().oneshot(request).await.unwrap();
+            let body = to_bytes(response.into_body(), 1 << 20).await.unwrap();
+            assert_eq!(body, on, "{method} from {from:?}, in place: {in_place}");
+        }
+    }
 }
 
 #[tokio::test]

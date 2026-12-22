@@ -6,7 +6,7 @@ use std::future::{Future, ready};
 use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 use axum::http::uri::PathAndQuery;
-use axum::http::{Uri, header};
+use axum::http::{HeaderMap, Uri, header};
 use axum::response::Redirect;
 
 use crate::Address;
@@ -80,6 +80,23 @@ impl Back {
         from_text(path, query)
     }
 
+    pub(crate) fn of(headers: &HeaderMap) -> Self {
+        let from = headers.get(header::REFERER);
+        let from = from.and_then(|from| Uri::try_from(from.as_bytes()).ok());
+        let at = from.as_ref().and_then(Uri::path_and_query);
+        let at = at.map(PathAndQuery::as_str).filter(|at| {
+            // `//host` and `/\host` are addresses on another site.
+            let rest = at.strip_prefix('/');
+            rest.is_some_and(|rest| !rest.starts_with(['/', '\\']))
+        });
+        Self(at.map(str::to_owned))
+    }
+
+    /// That page's address, as a link to it is written.
+    pub(crate) fn address(self) -> Option<String> {
+        self.0
+    }
+
     /// Back to that page, or to `other` if the browser did not say.
     pub fn or(self, other: &impl Address) -> Redirect {
         self.0
@@ -94,14 +111,6 @@ impl<S: Sync> FromRequestParts<S> for Back {
         parts: &mut Parts,
         _: &S,
     ) -> impl Future<Output = Result<Self, Infallible>> + Send {
-        let from = parts.headers.get(header::REFERER);
-        let from = from.and_then(|from| Uri::try_from(from.as_bytes()).ok());
-        let at = from.as_ref().and_then(Uri::path_and_query);
-        let at = at.map(PathAndQuery::as_str).filter(|at| {
-            // `//host` and `/\host` are addresses on another site.
-            let rest = at.strip_prefix('/');
-            rest.is_some_and(|rest| !rest.starts_with(['/', '\\']))
-        });
-        ready(Ok(Self(at.map(str::to_owned))))
+        ready(Ok(Self::of(&parts.headers)))
     }
 }

@@ -3,8 +3,13 @@
 //! A link says whether it leads to the page it is on, which may be any that shares the layout. Askama draws in one call
 //! on one thread, so the page is kept beside that call for as long as it lasts, rather than handed through every
 //! template.
+//!
+//! Part of a page can be drawn before the page is, as it is loaded, or by a handler that answers with that part alone.
+//! It is no different for that, so the page is kept beside each poll of those as well.
 
 use std::cell::RefCell;
+use std::future::{Future, poll_fn};
+use std::pin::pin;
 
 /// The page being drawn.
 #[derive(Clone)]
@@ -12,6 +17,8 @@ pub struct Here {
     pub address: String,
     /// Whether it has changes to follow.
     pub live: bool,
+    /// Whether it is the page itself that is drawn, not something to put on it.
+    pub is_whole: bool,
 }
 
 /// Where an address is from the page being drawn.
@@ -38,6 +45,12 @@ pub fn within<T>(here: Here, draw: impl FnOnce() -> T) -> T {
     }
     let _restore = Restore(HERE.replace(Some(here)));
     draw()
+}
+
+/// Runs `future` with `here` as the page being drawn, whichever thread it is on.
+pub async fn during<F: Future>(here: Here, future: F) -> F::Output {
+    let mut future = pin!(future);
+    poll_fn(|cx| within(here.clone(), || future.as_mut().poll(cx))).await
 }
 
 pub fn here() -> Option<Here> {
@@ -82,6 +95,7 @@ mod tests {
             let here = Here {
                 address: address.into(),
                 live: false,
+                is_whole: true,
             };
             within(here, || relation(to))
         };
