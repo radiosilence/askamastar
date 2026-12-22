@@ -43,6 +43,18 @@ fn examples() -> String {
     all
 }
 
+/// Whether `code` is in `examples`, however far in it is there.
+fn is_in(examples: &str, code: &str) -> bool {
+    (0..8).any(|steps| {
+        let indent = "  ".repeat(steps);
+        let lines = code.lines().map(|line| match line {
+            "" => "\n".to_owned(),
+            line => format!("{indent}{line}\n"),
+        });
+        examples.contains(&lines.collect::<String>())
+    })
+}
+
 /// What `rustdoc` does not compile has to be in an example, which is compiled and has tests.
 #[test]
 fn the_code_shown_is_what_the_examples_run() {

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>{% block title %}Albums{% endblock %}</title>
+  <style>
+    :root { color-scheme: light dark; --rule: light-dark(#d9d9d9, #383838) }
+    body { max-width: 40rem; margin: 0 auto; padding: 1rem 1.25rem 4rem; font: 1rem/1.5 system-ui, sans-serif }
+    a { color: inherit; text-underline-offset: .2em }
+    nav, form { display: flex; gap: .5rem; align-items: center }
+    ul { list-style: none; margin: 1rem 0; padding: 0 }
+    li { display: flex; gap: 1rem; justify-content: space-between; padding: .5rem 0; border-top: 1px solid var(--rule) }
+    input, button { font: inherit; min-width: 0; padding: .3rem .6rem; border: 1px solid var(--rule); border-radius: 4px }
+    [aria-busy="true"] { opacity: 0.6 }
+    form[data-failed]::after { content: "That did not work. Try again." }
+    form[data-failed]:not([data-failed=""])::after { content: attr(data-failed) }
+  </style>
+  {{ askamastar::head() }}
+</head>
+<body{{ askamastar::body() }}>
+  <nav>
+    <a{{ All::at().link() }}>Albums</a>
+    <button type="button" data-on:click="document.querySelector('#about').showModal()">About</button>
+    <form{{ SignOut::at().form() }}><button>Sign out</button></form>
+  </nav>
+  <main>{% block main %}{% endblock %}</main>
+  <output data-on:datastar-fetch="evt.detail.type == 'datastar-said' && (el.textContent = evt.detail.argsRaw.text)"></output>
+  <div{{ keep("sheets") }}><dialog id="about">Nothing here outlives the process.</dialog></div>
+</body>
+</html>

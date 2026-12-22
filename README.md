@@ -1,6 +1,6 @@
 # askamastar
 
-<img alt="" src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/cover.svg">
+<img alt="askamastar, a letter on each of ten kitchen tickets that hang from a steel rail. One of them is printed in red." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/cover.svg">
 
 A typed router for server-rendered applications on [axum](https://docs.rs/axum), [Askama](https://docs.rs/askama) and
 [Datastar](https://data-star.dev). A page that somebody has open is sent what changes on it, when it changes.
@@ -15,7 +15,7 @@ The printer went. Table nine, a ribeye and an apple tart, wanted together. It wa
 off, read it out once from top to bottom, and hung it at the left of the rail. The grill said yes, and the pastry said
 yes.
 
-<img alt="" src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-1.svg">
+<img alt="An empty rail with one ticket on it, all in red: table 9, a ribeye and an apple tart, 0 of 2 ready. Under it the grill has the ribeye on its list and the pastry the tart, and beside them is a spike with nothing on it. In the margin, asked: grill count, open tickets, pastry count and ticket 1. Sent: station-grill, station-pastry and tickets." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-1.svg">
 
 The paper at the right of each picture has what the page asked its database, and what the window that it is open in was
 sent. A page has an address, which is a struct, and a way to read what is at it:
@@ -27,13 +27,13 @@ struct Pass {}
 ```
 
 ```rust,ignore
-    async fn load(&self, app: &State<App>) -> Result<PassView> {
-        let mut tickets = Vec::new();
-        for id in app.kitchen.tickets().await {
-            tickets.extend(app.kitchen.ticket(id).await);
-        }
-        Ok(PassView { tickets })
+async fn load(&self, app: &State<App>) -> Result<PassView> {
+    let mut tickets = Vec::new();
+    for id in app.kitchen.tickets().await {
+        tickets.extend(app.kitchen.ticket(id).await);
     }
+    Ok(PassView { tickets })
+}
 ```
 
 `PassView` is a template. Whoever asks, the page is read and drawn this one way: for a browser that loads it, for a link
@@ -45,19 +45,19 @@ By then there were five more beside it. The grill put the ribeye on and called i
 The grill had the same dish on a list of their own, and marked it there. The fryer and the larder had nothing for nine
 and did not look up.
 
-<img alt="" src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-2.svg">
+<img alt="Six tickets on the rail. On table nine's, and on the grill's list, the word cooking is in red under the ribeye. All the rest is in black. In the margin, asked: dish 2. Sent: dish-2." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-2.svg">
 
 A dish is a part of the page. It has its own way to be read, and says what it listens for:
 
 ```rust,ignore
-    async fn load(id: u32, kitchen: &Kitchen) -> Result<Self> {
-        let dish = kitchen.dish(id).await.ok_or(StatusCode::NOT_FOUND)?;
-        Ok(Self { dish })
-    }
+async fn load(id: u32, kitchen: &Kitchen) -> Result<Self> {
+    let dish = kitchen.dish(id).await.ok_or(StatusCode::NOT_FOUND)?;
+    Ok(Self { dish })
+}
 
-    fn changes(id: u32, kitchen: &Kitchen) -> Changes {
-        kitchen.topics.follow([Topic::Dish(id)])
-    }
+fn changes(id: u32, kitchen: &Kitchen) -> Changes {
+    kitchen.topics.follow([Topic::Dish(id)])
+}
 ```
 
 When dish 2 is called, each window that has it reads that dish, draws it and is sent it. The rest of the rail is not read
@@ -72,7 +72,7 @@ her twice in the eleven years, and both nights they had gone on in pencil.
 A waiter came to the pass. Table nine did not want the tart after all. The pastry had not started it. Pauline put a line through it
 and said so, and the pastry said yes.
 
-<img alt="" src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-3.svg">
+<img alt="The same rail. The apple tart is struck out in red on table nine's ticket and on the pastry's list, and the ticket says 0 of 1 ready. In the margin, asked: pastry count and ticket 1. Sent: station-pastry and ticket-1." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-3.svg">
 
 A ticket is a part with others in it:
 
@@ -95,26 +95,26 @@ scripts turned off all of this still works, a page at a time.
 The ribeye was ready. The grill called it once and slid it across. Pauline turned the plate, wiped the edge of it and
 looked at the ticket. One of one.
 
-<img alt="" src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-4.svg">
+<img alt="The same rail. Table nine's ticket has only the ribeye, and under it, in red, ready, and 1 of 1 ready. It is struck out on the grill's list. In the margin, asked: dish 2, grill count and tally 1. Sent: dish-2, station-grill and tally-1." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-4.svg">
 
 Whatever changes something calls it, once it is done:
 
 ```rust,ignore
-        let mut changed = vec![Topic::Dish(id)];
-        if stage == Stage::Ready {
-            changed.extend([Topic::Tally(dish.ticket), Topic::Station(dish.station)]);
-        }
-        self.topics.changed(changed);
+let mut changed = vec![Topic::Dish(id)];
+if stage == Stage::Ready {
+    changed.extend([Topic::Tally(dish.ticket), Topic::Station(dish.station)]);
+}
+self.topics.changed(changed);
 ```
 
-The dish, the tally under it and the number the grill has on are three parts of the page. They are read at the same time,
-and are what is sent.
+The dish, the tally under it and the number that the grill has on are three parts of the page. They are read at the same
+time and sent together.
 
 ## 19:56
 
 One plate went out. Pauline took the ticket down and put it on the spike. The other five hung where they were.
 
-<img alt="" src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-5.svg">
+<img alt="The same rail. Where table nine's ticket hung there is only its shape, in red. The ticket is on the spike. The other five have not moved. In the margin, asked: open tickets. Sent: no ticket-1." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-5.svg">
 
 A button is a form, and what it posts to is a struct as well:
 
@@ -132,7 +132,7 @@ async fn serve(State(kitchen): State<Kitchen>, back: Back, Serve { id }: Serve) 
 }
 ```
 
-Which tickets are open is read again. The five that still are have not changed, so they are neither read nor drawn, and
+The list of open tickets is read again. The five still on it have not changed, so they are neither read nor drawn, and
 the window is told to take down the first.
 
 ## 20:09
@@ -141,7 +141,7 @@ The printer went. Table nine, one apple tart.
 
 She tore it off, read it out once from top to bottom, and hung it at the right of the rail. The pastry said yes.
 
-<img alt="" src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-6.svg">
+<img alt="The same rail, empty where the first ticket hung. At the other end is a new one in red: table 9, an apple tart, 0 of 1 ready. The old one is still on the spike. In the margin, asked: open tickets, pastry count and ticket 22. Sent: station-pastry and ticket-22." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-6.svg">
 
 ---
 

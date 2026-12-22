@@ -257,7 +257,7 @@ pub fn cover(orders: &[(usize, Vec<String>)]) -> Sheet {
     {
         let ink = ink(Some(nth) != last);
         let paper = Paper {
-            at: (9.0 + count(nth) * 82.6 + off, 34.0),
+            at: (16.0 + count(nth) * 80.9 + off, 34.0),
             size: (79.0, 150.0 + count(dishes.len()) * 12.0 + more),
             tilt,
             ink: Ink::White,

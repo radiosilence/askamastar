@@ -53,7 +53,7 @@ window](#every-window), below. The view is an Askama template with two calls in 
 `<body>`, which bring the behaviour of everything that follows:
 
 ```html
-  {{ askamastar::head() }}
+{{ askamastar::head() }}
 ```
 
 ```html
@@ -83,23 +83,23 @@ async fn step(State(app): State<App>, back: Back, Step { id, stage }: Step) -> R
 The form in the template is written by that address, with names that the compiler checks:
 
 ```html
-            <form{{ Step::at(dish.id).form() }}>
+<form{{ Step::at(dish.id).form() }}>
 ```
 
 ```html
-              {% when Stage::Waiting %}<button name="{{ Step::STAGE }}" value="{{ Stage::Cooking }}">Start</button>
+{% when Stage::Waiting %}<button name="{{ Step::STAGE }}" value="{{ Stage::Cooking }}">Start</button>
 ```
 
 The router takes a page by its type and an action by its handler, and finds the paths on them. `datastar` is the route
 that the browser gets Datastar from:
 
 ```rust,ignore
-    Router::new()
-        .page::<Pass>()
-        .handle(step)
-        .datastar()
-        .route("/style.css", axum::routing::get(style))
-        .with_state(app)
+Router::new()
+    .page::<Pass>()
+    .handle(step)
+    .datastar()
+    .route("/style.css", axum::routing::get(style))
+    .with_state(app)
 ```
 
 The answer to an action says where to go next, which is [`Back`](crate::Back) to the page that the button was on. That
@@ -161,11 +161,11 @@ pub enum Topic {
 [`Topics`](crate::Topics) of those go beside the data. Whatever is done says what it changed, once that is there to be read:
 
 ```rust,ignore
-        let mut changed = vec![Topic::Dish(id)];
-        if stage == Stage::Ready {
-            changed.extend([Topic::Tally(dish.ticket), Topic::Station(dish.station)]);
-        }
-        self.topics.changed(changed);
+let mut changed = vec![Topic::Dish(id)];
+if stage == Stage::Ready {
+    changed.extend([Topic::Tally(dish.ticket), Topic::Station(dish.station)]);
+}
+self.topics.changed(changed);
 ```
 
 # A dish by itself
@@ -253,7 +253,7 @@ impl Part for TicketCard {
 The template writes each like any other value:
 
 ```html
-  <ul>{% for dish in dishes %}<li>{{ dish }}</li>{% endfor %}</ul>
+<ul>{% for dish in dishes %}<li>{{ dish }}</li>{% endfor %}</ul>
 ```
 
 That is all there is to say about what is in what. Where each part is written is noted as the page is drawn, so when dish 2

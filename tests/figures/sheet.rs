@@ -231,6 +231,8 @@ impl Sheet {
             write!(letters, "<path id=\"l{id}\" d=\"{}\"/>", dots(letter)).unwrap();
         }
         let (style, body) = (&self.style, &self.body);
+        // What hangs out of the picture stops short of its edge, whatever colour the page around it is.
+        let (across, down) = (n(self.width - 16.0), n(self.height - 16.0));
         let says = escaped(says);
         format!(
             r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img">
@@ -245,7 +247,8 @@ impl Sheet {
 {style}</style>
 <defs>{letters}</defs>
 <path d="M0 0h{w}v{h}H0z"/>
-{body}</svg>
+{body}<path fill-rule="evenodd" d="M0 0h{w}v{h}H0zM8 8v{down}h{across}V8z"/>
+</svg>
 "#
         )
     }

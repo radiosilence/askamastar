@@ -1,5 +1,10 @@
 All that an address, a page, a part and an action can do, and where the limits are. The [tutorial](crate::tutorial) is the
-place to begin, and [how it works](crate::how_it_works) says why a page is sent what it is.
+place to begin, and [how it works](crate::how_it_works) says why a page is sent what it is. The code is cut from
+[`examples/albums`](https://github.com/radiosilence/askamastar/tree/main/examples/albums), which runs:
+
+```sh
+cargo run --example albums
+```
 
 A page's address is a struct. Its fields are the path's parameters and the search, so what a page shows is kept in one
 place, the address, and handlers, links and forms are all checked against it when the application is compiled. The
@@ -63,19 +68,20 @@ that page is inside.
 A page is an address, what it loads, and the view it draws.
 
 ```rust,ignore
-#[view("albums.html")]
+#[view("albums/artist.html")]
 struct AlbumsView {
     at: Albums,
-    albums: Vec<Album>,
+    albums: Vec<Record>,
 }
 
 impl Page for Albums {
     type Cx = State<App>;
     type View = AlbumsView;
 
-    async fn load(&self, app: &State<App>) -> axum::response::Result<AlbumsView> {
-        let albums = app.albums(&self.artist, &self.q, self.page).await?;
-        Ok(AlbumsView { at: self.clone(), albums })
+    async fn load(&self, app: &State<App>) -> Result<AlbumsView> {
+        let albums = app.albums(&self.artist, &self.q, self.page).await;
+        let at = self.clone();
+        Ok(AlbumsView { at, albums })
     }
 
     fn changes(&self, app: &State<App>) -> Option<Changes> {
@@ -88,8 +94,9 @@ impl Page for Albums {
 Askama's `{% extends %}`. The layout loads Datastar in its `<head>` and turns the behaviour on at its `<body>`:
 
 ```html
-<head>{{ askamastar::head() }}</head>
-<body{{ askamastar::body() }}>{% block main %}{% endblock %}</body>
+  {{ askamastar::head() }}
+</head>
+<body{{ askamastar::body() }}>
 ```
 
 `load` can fail with a status, a redirect or the application's own error. For something that is not there it can fail
@@ -97,7 +104,7 @@ with a page to draw instead, in the same layout and at the same address:
 
 ```rust,ignore
 let Some(album) = app.album(self.id).await else {
-    return Err(instead(StatusCode::NOT_FOUND, Missing { layout }).into());
+    return Err(instead(StatusCode::NOT_FOUND, Missing { id: self.id }).into());
 };
 ```
 
@@ -106,10 +113,9 @@ A link that leads there shows that page in place, and an open page whose album i
 A part of a page that has a template of its own is a view as well. Written in another, it is markup:
 
 ```rust,ignore
-#[view("album-card.html")]
+#[view("albums/card.html")]
 struct Card {
-    album: Album,
-    stars: u32,
+    album: Record,
 }
 ```
 
@@ -125,7 +131,10 @@ what differs. The two drawings are compared as trees, on the server, by the elem
 
 ```html
 <ul id="albums">
-  {% for album in albums %}<li id="album-{{ album.id }}">{{ album.title }}</li>{% endfor %}
+  {% for album in albums %}
+  <li id="album-{{ album.id }}">{{ album.title }}
+    <form{{ Star::at(album.id).form() }}><button>★ {{ album.stars }}</button></form></li>
+  {% endfor %}
 </ul>
 ```
 
@@ -140,7 +149,7 @@ Whatever is sent, the page is made what the server drew. What only the browser k
 was read into it, or a message a script raised, goes in an element that is kept:
 
 ```html
-<div{{ askamastar::keep("sheets") }}><dialog id="add">…</dialog></div>
+<div{{ keep("sheets") }}><dialog id="about">Nothing here outlives the process.</dialog></div>
 ```
 
 `sheets` becomes its `id`. It is left alone until the address changes, other than by a search being typed, a `stay` or a
@@ -156,7 +165,7 @@ cookie too late for askamastar to see, so an action there answers with `afresh`:
 
 ```rust,ignore
 async fn sign_out(session: Session, SignOut {}: SignOut) -> impl IntoResponse {
-    session.clear().await;
+    session.clear();
     askamastar::afresh(Redirect::to("/"))
 }
 ```
@@ -175,9 +184,9 @@ impl Part for Card {
         self.album.id
     }
 
-    async fn load(id: u32, app: &App) -> axum::response::Result<Self> {
-        let (album, stars) = app.album(id).await.ok_or(StatusCode::NOT_FOUND)?;
-        Ok(Self { album, stars })
+    async fn load(id: u32, app: &App) -> Result<Self> {
+        let album = app.album(id).await.ok_or(StatusCode::NOT_FOUND)?;
+        Ok(Self { album })
     }
 
     fn changes(id: u32, app: &App) -> Changes {
@@ -189,17 +198,26 @@ impl Part for Card {
 The page makes its cards parts from what it has read, and the template writes them as before, `{{ card }}`:
 
 ```rust,ignore
-let albums = app.albums(&self.artist, &self.q, self.page).await;
-let cards = albums.into_iter().map(|(album, stars)| Card { album, stars }.into_live(app));
-Ok(AlbumsView { at: self.clone(), cards: cards.collect() })
+let (albums, more) = app.all(self.sort, self.shown).await;
+let cards = albums.into_iter();
+let cards = cards.map(|album| Card { album }.into_live(app)).collect();
 ```
 
 `topics` is a `Topics<Topic>` beside the data, with a type of the application's own for what there is to say. Whatever
 stars an album says that it did:
 
 ```rust,ignore
-app.topics.changed([Topic::Album(id)]);
+self.tell([Topic::Album(id)]);
 ```
+
+```rust,ignore
+fn tell(&self, topics: impl IntoIterator<Item = Topic>) {
+    self.topics.changed(topics);
+    self.changed.send_replace(());
+}
+```
+
+`changed` is the channel that the page of an artist follows, which is for whatever has no parts.
 
 Each open page that has that album loads the one, draws its card and sends it, wherever on the page it is. The page itself
 follows what decides which albums there are.
@@ -207,7 +225,7 @@ follows what decides which albums there are.
 A part can have parts in it. What is inside what is found as the page is drawn, from where each is written, and is declared
 nowhere:
 
-<img alt="A page of a kitchen's tickets as nested bars. The page is the widest. In it are four stations and three tickets, and in the first ticket are how long it has waited, two dishes and a tally, each with the topic it follows. Below is the page's markup as one line of text, where dish 2 is a stretch of it, and new markup for that dish takes the stretch's place." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/tree.svg">
+<img alt="The kitchen's pass as papers inside one another. The page is the widest. In it are four stations and six tickets, and in the first ticket are how long it has waited, two dishes and a tally, each with what it follows. Below is the page's markup as one line of text, where dish 2 is a stretch of it, and new markup for that dish takes the stretch's place." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/tree.svg">
 
 `into_live` is for what has been read already, as by one query for a whole list. A part that reads for itself is made with
 `Card::live(id, app).await?`, and when what is around it is loaded, it is neither loaded nor drawn unless it has changed.
@@ -225,7 +243,10 @@ struct Rename {
     title: String,
 }
 
-async fn rename(State(app): State<App>, Rename { id, title }: Rename) -> Result<Redirect> {
+async fn rename(
+    State(app): State<App>,
+    Rename { id, title }: Rename,
+) -> Result<Redirect, AppError> {
     app.rename(id, &title).await?;
     Ok(Album::at(id).redirect())
 }
@@ -248,11 +269,21 @@ async fn star(State(app): State<App>, back: Back, Star { id }: Star) -> Back {
 }
 ```
 
-A browser that does not say which page that was is answered with a 204 and stays on it, and `back.or(&Albums::at("Burial"))`
+A browser that does not say which page that was is answered with a 204 and stays on it, and `back.or(&All::at())`
 leads to another page in that case.
 
 `back.at::<Album>()` is that page as an address, if it is an `Album`: an action that deletes one asks whether it is the
 one being shown, and leads somewhere else if so.
+
+```rust,ignore
+async fn remove(State(app): State<App>, back: Back, Remove { id }: Remove) -> Redirect {
+    app.remove(id).await;
+    match back.at::<Album>() {
+        Some(shown) if shown.id == id => All::at().redirect(),
+        _ => back.or(&All::at()),
+    }
+}
+```
 
 A form is `aria-busy` while it is being answered, and so is the `<body>` while a page is on its way, so a stylesheet can
 show it:
@@ -266,7 +297,11 @@ form[data-failed]:not([data-failed=""])::after { content: attr(data-failed) }
 An action that did something no page shows says so with its answer:
 
 ```rust,ignore
-async fn ban(State(app): State<App>, back: Back, Ban { user }: Ban) -> Result<(Said, Back), AppError> {
+async fn ban(
+    State(app): State<App>,
+    back: Back,
+    Ban { user }: Ban,
+) -> Result<(Said, Back), AppError> {
     app.ban(&user).await?;
     Ok((askamastar::said(format!("Banned {user}")), back))
 }
@@ -286,12 +321,17 @@ comes. They are never the only place that says something that matters.
 # The router
 
 ```rust,ignore
-let app = Router::new()
+Router::new()
+    .page::<All>()
     .page::<Albums>()
     .page::<Album>()
+    .handle(star)
     .handle(rename)
+    .handle(remove)
+    .handle(ban)
+    .handle(sign_out)
     .datastar()
-    .with_state(app);
+    .with_state(app)
 ```
 
 `handle` reads the route off the handler's own arguments, so a path is written once. These are methods on axum's
@@ -301,14 +341,14 @@ let app = Router::new()
 
 A page is loaded and drawn one way, whatever asked for it:
 
-<img alt="A browser asking for an address, a link that is followed and a change to what the page shows all lead to load, which reads what the page shows, and then to the view, which draws it. The first is answered with the page, the second with the page in place of the one shown, and the third with the elements that changed." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/one-drawing.svg">
+<img alt="A browser asking for an address, a link that is pressed and a change to what the page shows all lead to load, which reads what is shown, and then to the view, which draws it. The first is answered with the page, the second with the page in place of the one shown, and the third with what differs." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/one-drawing.svg">
 
 A change finds the parts that follow it in the windows that are open, and those are all that is loaded, drawn, compared and
 sent:
 
-<img alt="A window on the pass posts that dish 2 is cooking. The server writes that to the database and says that the topic Dish(2) changed. An index has the pages and the parts that it is for: two windows, one on the pass and one on the grill. For each, the server reads dish 2, draws it and compares it with what is on the page, and sends the one element." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/round.svg">
+<img alt="A window on the pass posts that dish 2 is cooking. The server writes that to the database, says that Dish(2) changed and finds who follows it: two windows, one on the pass and one on the grill. For each it reads dish 2, draws it, compares it with what is on the page and sends the one element." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/round.svg">
 
-[How it works](https://github.com/radiosilence/askamastar/blob/main/docs/how-it-works.md) has the rest, with a figure for
+[How it works](crate::how_it_works) has the rest, with a figure for
 each: how it is known what is inside what, what each kind of change loads, how none is missed, and how what to send is
 decided.
 
