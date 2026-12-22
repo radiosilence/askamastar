@@ -91,7 +91,7 @@ const SEEN: &str = "data-seen=\"\"";
 ///   page leaves it at no version `data-seen` can name. Datastar knows the version for the stream it has open; one opened
 ///   afresh asks for the whole page.
 /// - Whatever is put on the page, a form that `posts` something else than before, by its action, a hidden field or a
-///   button, is as the server wrote it. Datastar matches what has no `id` by where it is, so the form of one row can
+///   button of its own that has a name, is as the server wrote it. Datastar matches what has no `id` by where it is, so the form of one row can
 ///   become the form of another, and what was typed for the first would be sent for the second. Only those `touched`
 ///   have anything to lose: typed in, sent, or failed. A page may have a form in each of thousands of rows.
 /// - A stream that has said nothing for 40 seconds, against a heartbeat every 15, is taken for lost.
@@ -103,7 +103,7 @@ const ATTRIBUTES: &str = concat!(
     r#" el.reset = form => HTMLFormElement.prototype.reset.call(form);"#,
     r#" el.renew = form => (el.reset(form), el.touched.delete(form), form.ariaBusy = null, form.removeAttribute('data-failed'),"#,
     r#" el.sent.has(form) && form.replaceWith(form.cloneNode(true)));"#,
-    r#" el.posts = form => [form.getAttribute('action'), ...Array.from(form.querySelectorAll('[type=hidden], button, [type=submit]'), field => [field.name, field.value])].join('\n');"#,
+    r#" el.posts = form => [form.getAttribute('action'), ...Array.from(form.querySelectorAll('[type=hidden], button, [type=submit]')).filter(field => field.name && field.form == form).map(field => [field.name, field.value])].join('\n');"#,
     r#" el.hold = elements => document.querySelectorAll('[data-keep]').forEach(kept => kept.toggleAttribute('data-ignore-morph',"#,
     r#" !!elements?.includes(' id=&quot;' + kept.getAttribute('id').replaceAll('&amp;', '&amp;' + '#38;')"#,
     r#".replaceAll('&quot;', '&amp;' + '#34;') + '&quot; data-keep=')));"#,
