@@ -53,8 +53,8 @@ fn ids(said: &str) -> Vec<String> {
         .split("\n\n")
         .filter(|event| event.contains("mode remove"))
     {
-        let (_, id) = event.split_once("selector #").unwrap();
-        ids.push(format!("no {}", id.lines().next().unwrap()));
+        let (_, id) = event.split_once("selector [id=\"").unwrap();
+        ids.push(format!("no {}", id.split_once('"').unwrap().0));
     }
     for tag in said.split('<').skip(1) {
         if tag.starts_with('/') {
@@ -126,5 +126,41 @@ async fn whatever_is_done_asks_for_what_it_changed_and_sends_that() {
     assert_eq!(serve.sent, ["no ticket-1"]);
 
     let order = pass.post("/tickets", "").await;
-    println!("{:?}\n{:?}", order.asked, order.sent);
+    let (fryer, larder) = ("how many are at the fryer", "how many are at the larder");
+    let pastry = "how many are at the pastry";
+    let new = "ticket 13";
+    assert_eq!(
+        order.asked,
+        [fryer, larder, pastry, "the open tickets", new]
+    );
+    let stations = ["station-fryer", "station-larder", "station-pastry"];
+    assert_eq!(order.sent, [&stations[..], &["ticket-13"]].concat());
+    // Which tickets there are, and then the new one.
+    assert_eq!(order.after, 2 * QUERY);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_same_dish_is_sent_to_the_page_of_its_station_and_to_no_other() {
+    let mut grill = open("/stations/grill", Duration::ZERO).await;
+
+    let start = grill.post("/dishes/6/stage", "stage=cooking").await;
+    assert_eq!(start.asked, ["dish 6"]);
+    assert_eq!(start.sent, ["dish-6"]);
+
+    let ready = grill.post("/dishes/6/stage", "stage=ready").await;
+    let count = "how many are at the grill";
+    assert_eq!(ready.asked, [count, "the dishes at the grill"]);
+    assert_eq!(ready.sent, ["dishes", "station-grill"]);
+
+    let elsewhere = grill.post("/dishes/5/stage", "stage=cooking").await;
+    assert!(elsewhere.asked.is_empty() && elsewhere.sent.is_empty());
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_time_goes_by_without_asking_anything() {
+    let mut pass = open("/", Duration::from_secs(45)).await;
+    advance(Duration::from_secs(20)).await;
+    let minute = pass.comes().await;
+    assert_eq!(minute.asked, [""; 0]);
+    assert_eq!(minute.sent, ["waited-1", "waited-4", "waited-8"]);
 }
