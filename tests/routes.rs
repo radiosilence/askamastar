@@ -645,6 +645,28 @@ async fn a_page_drawn_instead_is_a_page_at_the_address_that_was_asked_for() {
     }
 }
 
+/// A stream is of changes to the page that asked, so the page drawn instead is not sent in one: the browser is sent to it.
+#[tokio::test]
+async fn what_follows_a_page_that_is_gone_is_sent_to_its_address() {
+    let app: Router = Router::new().page::<Job>();
+    for name in ["gone", "forgotten"] {
+        let request = Request::get(format!("/jobs/{name}"))
+            .header("datastar-request", "true")
+            .header("last-event-id", "an earlier version");
+        let request = request.body(Body::empty()).unwrap();
+        let response = app.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()["content-type"], "text/event-stream");
+        assert!(!response.headers().contains_key("askamastar-page"));
+        let sent = text(response).await;
+        assert!(
+            sent.contains(&format!(r#"data-go="/jobs/{name}""#)),
+            "{sent}"
+        );
+        assert!(!sent.contains("<body"), "{sent}");
+    }
+}
+
 #[tokio::test]
 async fn a_view_is_only_a_page_instead_of_one() {
     #[get("/part")]
