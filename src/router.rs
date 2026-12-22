@@ -2,7 +2,7 @@
 
 use askama_datastar::{is_datastar, script};
 use axum::Router;
-use axum::body::Body;
+use axum::body::{Body, to_bytes};
 use axum::extract::{FromRequestParts, Request};
 use axum::handler::Handler;
 use axum::http::uri::Authority;
@@ -12,6 +12,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, on};
 
 use crate::body::SCRIPT;
+use crate::route::Unread;
 use crate::{Page, Route, page};
 
 /// What askamastar adds to axum's [`Router`]. The routes are axum's own, so they merge, take layers and share state
@@ -124,7 +125,60 @@ async fn act(request: Request, next: Next) -> Response {
     }
     let in_place = is_datastar(request.headers());
     let response = next.run(request).await;
-    if in_place { told(response) } else { response }
+    if !in_place {
+        return response;
+    }
+    if response.status().is_client_error() || response.status().is_server_error() {
+        failed(response).await
+    } else {
+        told(response)
+    }
+}
+
+/// The most that is read of what an error says: some sentences, for a person.
+const WORDS: usize = 4096;
+
+/// An error as the page that asked is told of it, with what the handler said if that is plain text. Datastar drops the
+/// body of an error, and says only its status, so it is told in an event that `body` makes that error of.
+///
+/// The words are lines of the event's data, whatever is in them, and the page only ever sets them as text.
+async fn failed(response: Response) -> Response {
+    let kind = response.headers().get(header::CONTENT_TYPE);
+    let is_text = kind.is_some_and(|kind| kind.as_bytes().starts_with(b"text/plain"));
+    if !is_text || response.extensions().get::<Unread>().is_some() {
+        return response;
+    }
+    let (parts, body) = response.into_parts();
+    let status = parts.status.as_u16();
+    // One too long to be for a person is an error like any other, with nothing to say.
+    let said = to_bytes(body, WORDS).await.unwrap_or_default();
+    let said = std::str::from_utf8(&said).unwrap_or_default().trim();
+    let mut response = Response::from_parts(parts, Body::empty());
+    response.headers_mut().remove(header::CONTENT_LENGTH);
+    if said.is_empty() {
+        return response;
+    }
+    let mut event = format!("event: datastar-failed\ndata: status {status}\n");
+    // A carriage return ends a line of an event too.
+    for line in said.replace("\r\n", "\n").split(['\n', '\r']) {
+        event.push_str("data: text ");
+        event.push_str(line);
+        event.push('\n');
+    }
+    event.push('\n');
+    in_event(response, event)
+}
+
+/// `response` answering with `event`. The rest of it stands, a cookie it sets above all.
+fn in_event(mut response: Response, event: String) -> Response {
+    *response.status_mut() = StatusCode::OK;
+    *response.body_mut() = Body::from(event);
+    let headers = response.headers_mut();
+    headers.remove(header::LOCATION);
+    headers.remove(header::CONTENT_LENGTH);
+    let stream = HeaderValue::from_static("text/event-stream");
+    headers.insert(header::CONTENT_TYPE, stream);
+    response
 }
 
 /// A redirect as the page that asked is told of it, for its `<body>` to go there as it would to a link. The browser's
@@ -134,7 +188,7 @@ async fn act(request: Request, next: Next) -> Response {
 /// A 307 or a 308 asks for the form to be posted again, which `fetch` does and a visit would not.
 ///
 /// Datastar passes on any event whose name starts with its own, and does nothing with those it does not know.
-fn told(mut response: Response) -> Response {
+fn told(response: Response) -> Response {
     let is_redirect = matches!(
         response.status(),
         StatusCode::SEE_OTHER | StatusCode::FOUND | StatusCode::MOVED_PERMANENTLY
@@ -151,15 +205,7 @@ fn told(mut response: Response) -> Response {
         || response.headers().contains_key(header::SET_COOKIE);
     let afresh = if is_afresh { "data: afresh true\n" } else { "" };
     let event = format!("event: datastar-go\ndata: to {to}\n{afresh}\n");
-    // The rest of the answer stands, a cookie it sets above all.
-    *response.status_mut() = StatusCode::OK;
-    *response.body_mut() = Body::from(event);
-    let headers = response.headers_mut();
-    headers.remove(header::LOCATION);
-    headers.remove(header::CONTENT_LENGTH);
-    let stream = HeaderValue::from_static("text/event-stream");
-    headers.insert(header::CONTENT_TYPE, stream);
-    response
+    in_event(response, event)
 }
 
 /// Whether one of this site's own pages sent it. A browser says where a request comes from in `Sec-Fetch-Site`, and an

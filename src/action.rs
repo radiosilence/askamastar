@@ -21,6 +21,13 @@ impl Action {
     ///
     /// The form is `aria-busy` until it is answered, which stops a second press. It has `data-failed` after an answer
     /// that is an error, or none, until it is sent again. Both are there for a stylesheet to show.
+    ///
+    /// Its value is what the handler said, if it answered with a line or two of plain text, as
+    /// `(StatusCode::CONFLICT, "That name is taken.")` does: `content: attr(data-failed)` shows it. It is only ever text.
+    /// What the route itself says of a form it could not read is left out, as is anything over 4 kB.
+    ///
+    /// A component that shows messages finds the same in the `datastar-fetch` event that Datastar sends for an error, of
+    /// the type `error`, as `evt.detail.argsRaw.text` beside `status`. It is there for whatever posts the action.
     #[must_use]
     pub fn form(&self) -> Html {
         let path = &self.path;

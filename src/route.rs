@@ -123,6 +123,11 @@ fn link_to(to: &str, rest: &str) -> Html {
     Html::trusted(format!(" href=\"{}\"{rest}", to.replace('&', "&#38;")))
 }
 
+/// On the answer to a request a route could not be read from. It says what is wrong with the request, which is for
+/// whoever wrote the form and not for whoever filled it in.
+#[derive(Clone)]
+pub struct Unread;
+
 /// A request a route could not be read from.
 #[derive(Debug)]
 pub struct Refused(StatusCode, Cow<'static, str>);
@@ -135,7 +140,9 @@ impl Refused {
 
 impl IntoResponse for Refused {
     fn into_response(self) -> Response {
-        (self.0, self.1).into_response()
+        let mut response = (self.0, self.1).into_response();
+        response.extensions_mut().insert(Unread);
+        response
     }
 }
 
