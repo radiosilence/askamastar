@@ -21,6 +21,9 @@ pub(crate) const KEEP: &str = " data-keep=\"\" data-ignore-morph=\"\"";
 /// drawn from the address, such as a link that exports what was searched for. An element that moves from one list to
 /// another is put there as the server drew it.
 ///
+/// What is inside stays, so an `id` in there belongs to nothing outside, then or later: what is sent for that would be put
+/// in here if this comes first.
+///
 /// It is not compared, so what is different each time it is drawn, such as the time, belongs in one too. The same goes
 /// for the attributes written after these. For that its end tag has to be written, not left to be implied as a `<li>`'s
 /// can be.

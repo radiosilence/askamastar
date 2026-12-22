@@ -10,10 +10,10 @@ use futures_util::future::join_all;
 use smallvec::SmallVec;
 use tracing::debug;
 
-use super::follows::{Followed, Moments, PAGE};
+use super::follows::{Moments, PAGE};
 use crate::Changes;
 use crate::drawn::nested::Place;
-use crate::drawn::{Drawn, Found, Hold, Loaded, Node, Written};
+use crate::drawn::{Drawn, Followed, Found, Hold, Loaded, Node, Written};
 use crate::here::{Here, during, here};
 use crate::part::AnyPart;
 

@@ -141,7 +141,7 @@ pub trait Part: View + Send + Sized + 'static {
     /// loaded once more.
     fn into_live(self, cx: &Self::Cx) -> Live<Self> {
         Live {
-            part: Of::<Self>::new(self.key(), cx),
+            part: Of::<Self>::part(self.key(), cx),
             what: What::View(self),
         }
     }
@@ -150,7 +150,7 @@ pub trait Part: View + Send + Sized + 'static {
     ///
     /// Several are loaded at once if they are waited for at once, as `try_join_all` does.
     fn live(key: Self::Key, cx: &Self::Cx) -> impl Future<Output = Result<Live<Self>>> + Send {
-        let part = Of::<Self>::new(key, cx);
+        let part = Of::<Self>::part(key, cx);
         async move {
             let drawn = open::load(&part).await?;
             Ok(Live {
@@ -218,7 +218,7 @@ struct Of<P: Part> {
 }
 
 impl<P: Part> Of<P> {
-    fn new(key: P::Key, cx: &P::Cx) -> Arc<dyn AnyPart> {
+    fn part(key: P::Key, cx: &P::Cx) -> Arc<dyn AnyPart> {
         Arc::new(Self {
             key,
             cx: cx.clone(),

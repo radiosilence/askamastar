@@ -78,6 +78,9 @@ struct Item {
     inside: Vec<usize>,
 }
 
+/// A block by its number, and whether it is inside something that is kept. What is in there has names of its own.
+type Key = (usize, bool);
+
 /// Blocks, the first of which is the page. Every one follows itself and nothing else.
 #[derive(Clone)]
 pub struct App {
@@ -94,8 +97,8 @@ pub struct App {
 }
 
 pub struct Block {
-    id: usize,
-    name: usize,
+    key: Key,
+    name: String,
     item: Item,
     inside: Vec<Live<Self>>,
     early: String,
@@ -131,15 +134,16 @@ impl App {
         self.items.lock().unwrap()[id].clone()
     }
 
-    fn block(&self, id: usize) -> BoxFuture<'_, Result<Block>> {
+    fn block(&self, (id, is_kept): Key) -> BoxFuture<'_, Result<Block>> {
         async move {
             let item = self.read(id).await.ok_or(StatusCode::NOT_FOUND)?;
             let mut inside = Vec::new();
             for &id in &item.inside {
+                let key = (id, is_kept || item.style == Style::Kept);
                 inside.push(if id % 2 == 0 {
-                    Block::live(id, self).await?
+                    Block::live(key, self).await?
                 } else {
-                    self.block(id).await?.into_live(self)
+                    self.block(key).await?.into_live(self)
                 });
             }
             let mut early = String::new();
@@ -147,8 +151,8 @@ impl App {
                 early.extend(inside.drain(..).map(|part| format!("\n {part}")));
             }
             Ok(Block {
-                id,
-                name: id % self.names,
+                key: (id, is_kept),
+                name: format!("{}{}", if is_kept { "k" } else { "b" }, id % self.names),
                 item,
                 inside,
                 early,
@@ -208,18 +212,18 @@ impl App {
 }
 
 impl Part for Block {
-    type Key = usize;
+    type Key = Key;
     type Cx = App;
 
-    fn key(&self) -> usize {
-        self.id
+    fn key(&self) -> Key {
+        self.key
     }
 
-    async fn load(id: usize, app: &App) -> Result<Self> {
-        app.block(id).await
+    async fn load(key: Key, app: &App) -> Result<Self> {
+        app.block(key).await
     }
 
-    fn changes(id: usize, app: &App) -> Changes {
+    fn changes((id, _): Key, app: &App) -> Changes {
         let own = app.topics.follow([id]);
         match id {
             3 | 8 => watch(app.any.subscribe()),
@@ -237,8 +241,8 @@ impl View for Block {
     }
 
     fn write(&self, page: &mut dyn fmt::Write, values: &dyn Values) -> askama::Result<()> {
-        let (id, text) = (self.name, self.item.text);
-        let tag = |name: &str| (format!("<{name} id=\"b{id}\">{text}"), format!("</{name}>"));
+        let (id, text) = (&self.name, self.item.text);
+        let tag = |name: &str| (format!("<{name} id=\"{id}\">{text}"), format!("</{name}>"));
         let (start, end) = match self.item.style {
             Style::Plain => tag("div"),
             Style::Fields => tag("form"),
@@ -252,15 +256,12 @@ impl View for Block {
             Style::Nothing => return Ok(()),
             Style::Bare => (format!("<div>{text}"), "</div>".into()),
             Style::Two => (
-                format!("<i id=\"b{id}\">{text}</i><b id=\"c{id}\">"),
+                format!("<i id=\"{id}\">{text}</i><b id=\"{id}-2\">"),
                 "</b>".into(),
             ),
-            Style::Beside => (format!("{text} <div id=\"b{id}\">"), "</div> after".into()),
-            Style::Kept => (
-                format!("<div{}>{text}", keep(format!("b{id}"))),
-                "</div>".into(),
-            ),
-            Style::Open => (format!("<div><p id=\"b{id}\">{text}"), "</div>".into()),
+            Style::Beside => (format!("{text} <div id=\"{id}\">"), "</div> after".into()),
+            Style::Kept => (format!("<div{}>{text}", keep(id)), "</div>".into()),
+            Style::Open => (format!("<div><p id=\"{id}\">{text}"), "</div>".into()),
         };
         page.write_str(&start)?;
         let inside = || self.inside.iter().map(|part| format!("\n {part}"));
@@ -281,7 +282,7 @@ impl View for Block {
             }
             Style::Early => page.write_str(&self.early)?,
             Style::Fields => {
-                let field = |nth: usize| format!("<input{}>", keep(format!("f{id}-{nth}")));
+                let field = |nth: usize| format!("<input{}>", keep(format!("{id}-field-{nth}")));
                 for (nth, part) in self.inside.iter().enumerate() {
                     page.write_str(&field(nth))?;
                     part.write_into(page, values)?;
@@ -323,7 +324,7 @@ impl Page for Blocks {
     type View = BlocksView;
 
     async fn load(&self, app: &State<App>) -> Result<BlocksView> {
-        app.block(0).await.map(BlocksView)
+        app.block((0, false)).await.map(BlocksView)
     }
 
     fn changes(&self, app: &State<App>) -> Option<Changes> {

@@ -64,12 +64,12 @@ impl<'a> Tokens<'a> {
 
     fn start(&mut self, start: usize) -> Option<Token<'a>> {
         let mut tag = tag(self.html, start)?;
-        let is_drawing = one_of(&DRAWING, tag.name);
-        let in_drawing = is_drawing || self.drawings > 0;
-        tag.is_whole = one_of(&VOID, tag.name) || (tag.is_closed && in_drawing);
+        let starts_drawing = one_of(&DRAWING, tag.name);
+        let is_drawing = starts_drawing || self.drawings > 0;
+        tag.is_whole = one_of(&VOID, tag.name) || (tag.is_closed && is_drawing);
         self.at = tag.at.end;
         if !tag.is_whole {
-            self.drawings += usize::from(is_drawing);
+            self.drawings += usize::from(starts_drawing);
             if one_of(&TEXT, tag.name) {
                 self.at = text_end(self.html, self.at, tag.name);
             }

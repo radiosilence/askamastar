@@ -16,17 +16,8 @@ use tokio::time::{self, Sleep, sleep_until};
 
 use crate::Changes;
 use crate::changes::Source;
-use crate::drawn::New;
+use crate::drawn::{Followed, New};
 use crate::topics::Subscription;
-
-/// How a page is followed, or a part of one.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Followed {
-    /// The number it is told by.
-    pub id: usize,
-    /// Whether what it follows can be asked if it has changed since a moment, so that what has not can be taken as it is.
-    pub can_be_asked: bool,
-}
 
 /// The number of the page itself.
 pub const PAGE: usize = 0;
@@ -74,7 +65,8 @@ impl Follows {
         let can_be_asked = changes.can_be_asked();
         if is_late && !can_be_asked {
             // It was read with what is around it, and may have changed since. One load of that is enough for any number.
-            self.told.tell([new.around], Instant::now());
+            let around = new.around.unwrap_or(PAGE);
+            self.told.tell([around], Instant::now());
         }
         self.follow(self.last, changes, new.began);
         Followed {

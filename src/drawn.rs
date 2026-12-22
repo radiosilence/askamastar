@@ -9,7 +9,6 @@ use tracing::debug;
 
 use crate::Changes;
 use crate::body::{Stream, versioned};
-use crate::open::{Followed, PAGE};
 use crate::part::AnyPart;
 
 #[cfg(test)]
@@ -61,6 +60,15 @@ pub struct Node {
     digest: u64,
 }
 
+/// How a part is followed.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Followed {
+    /// The number that it is told of a change by.
+    pub id: usize,
+    /// Whether what it follows can be asked if it has changed since a moment, so that what has not can be taken as it is.
+    pub can_be_asked: bool,
+}
+
 impl Nested for Node {
     fn place(&self) -> &Place {
         &self.place
@@ -78,8 +86,8 @@ pub struct New<'a> {
     pub began: Instant,
     /// What it follows, if that was asked for before it was loaded.
     pub changes: Option<Changes>,
-    /// What it is directly inside of, by the number that is told by.
-    pub around: usize,
+    /// The number of the part that it is directly inside of.
+    pub around: Option<usize>,
 }
 
 impl Drawn {
@@ -103,7 +111,7 @@ impl Drawn {
                 part: &*found.part,
                 began,
                 changes,
-                around: around.map_or(PAGE, |around| around.followed.id),
+                around: around.map(|around| around.followed.id),
             });
             nodes.push(Node {
                 part: found.part,
@@ -166,10 +174,10 @@ impl Drawn {
             .take()
             .unwrap_or_else(|| elements(&self.markup));
         if parts.len() <= FEW
-            && let Some((swaps, patches)) = self.alone(&parts, &read)
+            && let Some((rereads, patches)) = self.alone(&parts, &read)
         {
             self.put(parts);
-            read.swap(swaps);
+            read.swap(rereads);
             self.elements = Some(read);
             return patches.events(self.version());
         }
@@ -204,61 +212,40 @@ impl Drawn {
         sent
     }
 
-    /// What is sent for each of `parts` alone, and the elements to take the place of those in it. `None` if one of them
+    /// The elements to take the place of those in each of `parts`, and what is sent for them alone. `None` if one of them
     /// takes looking at what is around it.
-    fn alone(&self, parts: &[(usize, Self)], read: &Elements) -> Option<Alone> {
-        let mut added = Ids::default();
-        let mut patches = Patches::default();
-        let mut swaps = Vec::with_capacity(parts.len());
+    fn alone(&self, parts: &[(usize, Self)], read: &Elements) -> Option<(Vec<Reread>, Patches)> {
+        let (mut added, mut patches) = (Ids::default(), Patches::default());
+        let mut rereads = Vec::with_capacity(parts.len());
         for (node, now) in parts {
             let Node { place, part, .. } = &self.nodes[*node];
-            let (was, is) = (&self.markup.html[place.at.clone()], &now.markup);
-            let Some(same) = Same::of(was, &is.html) else {
-                if self.markup.keeps_as(&place.at, is) {
+            let (at, was, is) = (&place.at, &self.markup, &now.markup);
+            let Some(same) = Same::of(&was.html[at.clone()], &is.html) else {
+                if was.keeps_as(at, is) {
                     continue;
                 }
                 return None;
             };
-            let swap = self.one(&place.at, is, same, read, &mut added, &mut patches);
-            if swap.is_none() {
+            let reread = read.part(was, at, is, &mut added).and_then(|reread| {
+                let old = Inside::new(Text::of(was, read), at.clone(), reread.swap.old.clone());
+                let new = Inside::all(Text {
+                    html: &is.html,
+                    elements: &reread.swap.new,
+                });
+                patches.add(&was.html, is, &changes(&old, &new, same.further(at.start))?);
+                Some(reread)
+            });
+            let Some(reread) = reread else {
                 debug!(
                     part = part.name(),
                     "sent with what is around it: it takes one element around a part, with an `id` that is on the page \
                      once, for it to be sent alone"
                 );
-            }
-            swaps.push(swap?);
+                return None;
+            };
+            rereads.push(reread);
         }
-        Some((swaps, patches))
-    }
-
-    /// The same for one, which is `at` this place and `is` now this.
-    fn one(
-        &self,
-        at: &Range<usize>,
-        is: &Markup,
-        same: Same,
-        read: &Elements,
-        added: &mut Ids<String>,
-        patches: &mut Patches,
-    ) -> Option<Reread> {
-        let was = &self.markup;
-        let reread = read.part(was, at, is, added)?;
-        let new = Text {
-            html: &is.html,
-            elements: &reread.swap.new,
-        };
-        let changes = changes(
-            &Inside::new(Text::of(was, read), at.clone(), reread.swap.old.clone()),
-            &Inside::all(new),
-            Same {
-                before: same.before + at.start,
-                was_after: same.was_after + at.start,
-                ..same
-            },
-        )?;
-        patches.add(&was.html, is, &changes);
-        Some(reread)
+        Some((rereads, patches))
     }
 
     /// Puts each of `parts` in its place, in the text and among the parts.
@@ -282,9 +269,6 @@ impl Drawn {
         nested::swap(&mut self.nodes, swaps);
     }
 }
-
-/// The elements to take the place of those in each of some parts, and what is sent for them.
-type Alone = (Vec<Reread>, Patches);
 
 fn elements(markup: &Markup) -> Elements {
     Elements::of(&markup.html, markup.ids_kept())

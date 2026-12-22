@@ -42,4 +42,13 @@ impl Same {
             is_after: is.len() - after,
         })
     }
+
+    /// The same, of a text that has this much before what the old one was of.
+    pub fn further(self, by: usize) -> Self {
+        Self {
+            before: self.before + by,
+            was_after: self.was_after + by,
+            ..self
+        }
+    }
 }

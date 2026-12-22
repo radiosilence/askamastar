@@ -19,7 +19,7 @@ mod shown;
 #[cfg(test)]
 mod tests;
 
-pub use follows::{Followed, PAGE, Told, lock};
+pub use follows::{Told, lock};
 pub use shown::{Loading, Shown, load};
 
 use follows::Follows;
