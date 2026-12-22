@@ -15,6 +15,156 @@ axum = "0.8"
 serde = { version = "1", features = ["derive"] }
 ```
 
+## Why
+
+Datastar on its own leaves an application to keep several things in step: the route and every address written to it, the
+page and the stream that updates it, and what a change touched with what is drawn again. Nothing checks that they agree.
+Here is a page of an artist's albums, searched, paged and live, with a button that stars one.
+
+By hand, with axum, Askama and `askama_datastar`:
+
+```rust,ignore
+#[derive(Clone, Deserialize)]
+struct Search {
+    #[serde(default)]
+    q: String,
+    #[serde(default = "first")]
+    page: u32,
+}
+
+fn first() -> u32 {
+    1
+}
+
+#[derive(Template)]
+#[template(path = "albums.html", blocks = ["list"])]
+struct AlbumsPage {
+    artist: String,
+    search: Search,
+    albums: Vec<Album>,
+}
+
+async fn albums(
+    State(app): State<App>,
+    Path(artist): Path<String>,
+    Query(search): Query<Search>,
+) -> impl IntoResponse {
+    Html::render(&AlbumsPage::load(&app, artist, search).await)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+}
+
+async fn albums_stream(
+    State(app): State<App>,
+    Path(artist): Path<String>,
+    Query(search): Query<Search>,
+) -> impl IntoResponse {
+    let changes = WatchStream::from_changes(app.changed.subscribe());
+    stream(paced(changes, Pace::default()).filter_map(move |()| {
+        let (app, artist, search) = (app.clone(), artist.clone(), search.clone());
+        async move {
+            let page = AlbumsPage::load(&app, artist, search).await;
+            Some(Html::render(&page.as_list()).ok()?.patch())
+        }
+    }))
+}
+
+async fn star(State(app): State<App>, Path(id): Path<u32>) -> StatusCode {
+    app.star(id).await;
+    StatusCode::NO_CONTENT
+}
+
+Router::new()
+    .route("/artists/{artist}", get(albums))
+    .route("/artists/{artist}/stream", get(albums_stream))
+    .route("/albums/{id}/star", post(star))
+```
+
+```html
+<ul id="albums" data-init="@get('/artists/{{ artist|urlencode_strict }}/stream?q={{ search.q|urlencode_strict }}&page={{ search.page }}')">
+  {% for album in albums %}
+  <li>{{ album.title }} <button data-on:click="@post('/albums/{{ album.id }}/star')">★ {{ album.stars }}</button></li>
+  {% endfor %}
+</ul>
+<a href="/artists/{{ artist|urlencode_strict }}?q={{ search.q|urlencode_strict }}&page={{ search.page + 1 }}">More</a>
+```
+
+With askamastar:
+
+```rust,ignore
+#[get("/artists/{artist}")]
+struct Albums {
+    artist: String,
+    q: String,
+    #[default(1)]
+    page: u32,
+}
+
+#[post("/albums/{id}/star")]
+struct Star {
+    id: u32,
+}
+
+#[view("albums.html")]
+struct AlbumsView {
+    at: Albums,
+    albums: Vec<Album>,
+}
+
+impl Page for Albums {
+    type Cx = State<App>;
+    type View = AlbumsView;
+
+    async fn load(&self, app: &State<App>) -> axum::response::Result<AlbumsView> {
+        let albums = app.albums(&self.artist, &self.q, self.page).await;
+        Ok(AlbumsView { at: self.clone(), albums })
+    }
+
+    fn changes(&self, app: &State<App>) -> Option<Changes> {
+        Some(watch(app.changed.subscribe()))
+    }
+}
+
+async fn star(State(app): State<App>, back: Back, Star { id }: Star) -> Redirect {
+    app.star(id).await;
+    back.or(&Albums::at("Burial"))
+}
+
+Router::new().page::<Albums>().handle(star).datastar()
+```
+
+```html
+<ul id="albums">
+  {% for album in albums %}
+  <li id="album-{{ album.id }}">{{ album.title }}
+    <form{{ Star::at(album.id).form() }}><button>★ {{ album.stars }}</button></form></li>
+  {% endfor %}
+</ul>
+<a{{ at.page(at.page + 1).link() }}>More</a>
+```
+
+There is no stream to write and no address in the template. The rest of the difference is in what happens next:
+
+| | By hand | askamastar |
+|---|---|---|
+| The action's path or a field of the search is renamed | It compiles, and the buttons and links lead nowhere | The links and forms follow, or it does not compile |
+| `?page=x` | 400 | The first page |
+| One album of twenty is starred | The list is sent, 5.3 kB | Its `<li>` is sent, 0.3 kB |
+| Something else on the page comes to depend on the stars | It is stale until somebody adds it to the stream | It is sent |
+| "More" is pressed | The browser loads a page | The page changes in place, and Back works |
+| The connection drops and a change is missed | The page is stale until the next change | It is sent the current page when it reconnects |
+| Datastar has not loaded, or scripts are off | The button does nothing | It posts, and leads back to the page |
+| Another site posts to `/albums/3/star` | It is starred | 403 |
+
+Each on the left can be put right by hand, in every page and every action. Here they are how a page works, and an
+application grows by adding addresses and pages without another way to update one.
+
+[séanced](https://github.com/radiosilence/seanced), a Soulseek client, was moved to it from the arrangement on the left.
+Its eleven stream modules went, and 88 hand-written routes became 8.
+
+What it asks for in return is server time and a larger first load, both measured under
+[What it costs](#what-it-costs), and that a row which changes has an `id`. For a page with one region to update and
+nothing to navigate, `askama_datastar` by itself is less.
+
 ## Addresses
 
 ```rust
@@ -127,6 +277,9 @@ was read into it, or a message a script raised, goes in an element that is kept:
 `sheets` becomes its `id`. It is left alone until the address changes, other than by a search being typed, a `stay` or a
 `more` on the same path. It is not compared, so the time goes in one too, and what is drawn from the address does not. A
 patch to something inside it still applies.
+
+A page that reconnects after a change is sent whole, so a part whose rows or open state only the browser knows is lost
+then if it is not kept, even where no update has touched it before.
 
 After an action that sets a cookie, such as signing in or out, the browser loads the page the answer leads to, from its
 top. Nothing typed, opened or kept on the page it was sent from is left. A session layer around the router sets its
