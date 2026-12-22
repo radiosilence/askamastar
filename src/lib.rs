@@ -4,6 +4,7 @@
 extern crate self as askamastar;
 
 mod action;
+mod answer;
 mod arg;
 mod back;
 mod body;
@@ -24,6 +25,7 @@ pub mod tutorial;
 mod view;
 
 pub use action::Action;
+pub use answer::{Said, afresh, said};
 pub use arg::Arg;
 pub use back::Back;
 pub use body::{body, head};
@@ -33,7 +35,7 @@ pub use keep::keep;
 pub use page::{DrawError, Page};
 pub use part::{Live, Part};
 pub use route::{Address, Refused, Route};
-pub use router::{Handles, RouterExt, Said, afresh, said};
+pub use router::{Handles, RouterExt};
 pub use topics::Topics;
 pub use view::View;
 
