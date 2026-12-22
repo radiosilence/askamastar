@@ -659,7 +659,7 @@ async fn a_restart_behind_a_proxy_is_not_told_of_as_something_that_failed() {
     page.until(&did("while away")).await;
 
     page.press("#fails button").await;
-    page.until("document.querySelector('#fails[data-failed]')")
+    page.until("document.querySelector('#fails').hasAttribute('data-failed')")
         .await;
     assert_eq!(page.read("failed.at(-1)[2]").await, json!(true));
     page.close().await;
