@@ -1,0 +1,5 @@
+<article id="ticket-{{ ticket.id }}">
+  <h2>Table {{ ticket.table }} {{ waited }}</h2>
+  <ul>{% for dish in dishes %}<li>{{ dish }}</li>{% endfor %}</ul>
+  {{ tally }}
+</article>

@@ -1,0 +1,5 @@
+<div id="dish-{{ dish.id }}" class="{{ dish.stage }}">
+  <p>{{ dish.name }}</p>
+  {% if dish.stage == Stage::Waiting %}<form{{ Cancel::at(dish.id).form() }}><button class="quiet">Cancel</button></form>{% endif %}
+  {% if let Some(next) = dish.stage.next() %}<form{{ Step::at(dish.id).form() }}><button name="{{ Step::STAGE }}" value="{{ next }}">{% if next == Stage::Ready %}Ready{% else %}Start{% endif %}</button></form>{% endif %}
+</div>
