@@ -141,7 +141,7 @@ mod filters {
         }
     }
 
-    impl<T> HtmlSafe for Boxed<T> {}
+    impl<T: Display> HtmlSafe for Boxed<T> {}
 
     #[askama::filter_fn]
     pub fn boxed<T: Display + Copy>(
