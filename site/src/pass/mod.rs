@@ -17,7 +17,7 @@ use axum::response::{Redirect, Result};
 use futures_util::future::{join_all, try_join_all};
 use tokio::sync::watch;
 
-use crate::pages::{Layout, url};
+use crate::pages::Layout;
 use kitchen::{Kitchen, RAIL, Stage, Station, Topic};
 use parts::{DishRow, Queries, StationLink, TicketCard};
 

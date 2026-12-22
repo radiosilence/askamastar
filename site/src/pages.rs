@@ -6,10 +6,9 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Result};
 
-pub use crate::assets::url;
 use crate::docs::{self, Doc};
+use crate::pass::Kit;
 use crate::pass::kitchen::Kitchen;
-use crate::pass::{Begin, Kit, Order, Pass};
 use crate::search::{Found, find};
 
 /// The README.
@@ -31,7 +30,7 @@ pub struct Search {
 pub struct Layout;
 
 impl Layout {
-    fn chapters() -> impl Iterator<Item = &'static Doc> {
+    pub fn chapters() -> impl Iterator<Item = &'static Doc> {
         docs::all().iter().filter(|doc| !doc.name.is_empty())
     }
 }
