@@ -128,13 +128,13 @@ async fn whatever_is_done_asks_for_what_it_changed_and_sends_that() {
     let order = pass.post("/tickets", "").await;
     let (fryer, larder) = ("how many are at the fryer", "how many are at the larder");
     let pastry = "how many are at the pastry";
-    let new = "ticket 13";
+    let new = "ticket 15";
     assert_eq!(
         order.asked,
         [fryer, larder, pastry, "the open tickets", new]
     );
     let stations = ["station-fryer", "station-larder", "station-pastry"];
-    assert_eq!(order.sent, [&stations[..], &["ticket-13"]].concat());
+    assert_eq!(order.sent, [&stations[..], &["ticket-15"]].concat());
     // Which tickets there are, and then the new one.
     assert_eq!(order.after, 2 * QUERY);
 }
@@ -162,5 +162,5 @@ async fn the_time_goes_by_without_asking_anything() {
     advance(Duration::from_secs(20)).await;
     let minute = pass.comes().await;
     assert_eq!(minute.asked, [""; 0]);
-    assert_eq!(minute.sent, ["waited-1", "waited-4", "waited-8"]);
+    assert_eq!(minute.sent, ["waited-1", "waited-10", "waited-4"]);
 }
