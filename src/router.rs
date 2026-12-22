@@ -183,11 +183,7 @@ async fn act(request: Request, next: Next) -> Response {
         return next.run(request).await;
     }
     let from = Back::of(request.headers()).address();
-    let here = Here {
-        address: from.unwrap_or_default().into(),
-        drawing: Drawing::Part,
-        shown: None,
-    };
+    let here = Here::new(from.unwrap_or_default(), Drawing::Part);
     let response = during(here, next.run(request)).await;
     if !is_action {
         return response;

@@ -250,7 +250,7 @@ impl Elements {
             return None;
         }
         let (mut new, closed) = read(&is.html, 0);
-        if !closed || !was.ids_kept_in(at.clone()).eq(is.ids_kept()) {
+        if !closed || !was.keeps_as(at, is) {
             return None;
         }
         let ids = self.added(&was.html, old.clone(), &is.html, &new, was.ids_kept())?;

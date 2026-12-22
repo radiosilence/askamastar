@@ -6,21 +6,23 @@
 //! [`here`](crate::here).
 
 use std::cell::{Cell, RefCell};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::fmt;
+use std::mem;
 use std::ops::Range;
 use std::rc::Rc;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
 use askama::NO_VALUES;
 use foldhash::fast::FixedState;
+use futures_util::future::join_all;
 use smallvec::SmallVec;
 
-use crate::changes::{Told, lock};
-use crate::here::{Here, within};
+use crate::changes::{Moments, PAGE, Told, is_since};
+use crate::here::{Drawing, Here, Loading, during, within};
 use crate::part::{AnyPart, Of, key, same};
-use crate::view::Drawn;
+use crate::view::{Drawn, Node};
 use crate::{Changes, Part, View};
 
 /// A view as it was drawn.
@@ -36,27 +38,29 @@ pub struct Found {
     pub at: Option<Range<usize>>,
     /// The one after this and all those inside it.
     pub next: usize,
-    /// How it was loaded, unless that was with what is around it.
-    pub loaded: Option<Loaded>,
-    /// Which part of the open page it is, if it is as that has it.
-    pub same: Option<usize>,
+    pub loaded: Loaded,
 }
 
-impl Found {
-    /// What it follows. This takes it, if it was asked for as the part was loaded.
-    pub fn changes(&mut self) -> Option<Changes> {
-        let asked = self.loaded.as_mut();
-        asked
-            .and_then(|loaded| loaded.changes.take())
-            .or_else(|| self.part.changes())
+/// How a part was loaded.
+pub enum Loaded {
+    /// With what is around it.
+    Around,
+    /// By itself, since this moment. It has what it follows, if that was asked for before it was loaded, until that is
+    /// taken.
+    Alone(Instant, Option<Changes>),
+    /// Not at all: the open page has it, at this place among the parts of that.
+    Same(usize),
+}
+
+impl Loaded {
+    /// The same, with all there is to take.
+    pub fn take(&mut self) -> Self {
+        match self {
+            Self::Around => Self::Around,
+            Self::Alone(began, changes) => Self::Alone(*began, changes.take()),
+            Self::Same(node) => Self::Same(*node),
+        }
     }
-}
-
-/// How a part was loaded by itself.
-pub struct Loaded {
-    pub began: Instant,
-    /// What it follows, asked for before it was loaded. `None` if the page has it, and follows that already.
-    pub changes: Option<Changes>,
 }
 
 /// Something to be drawn into.
@@ -124,7 +128,7 @@ impl Noted {
 pub fn place(
     dest: &mut dyn fmt::Write,
     part: Arc<dyn AnyPart>,
-    loaded: Option<Loaded>,
+    loaded: Loaded,
     write: impl FnOnce(&mut dyn fmt::Write) -> askama::Result<()>,
 ) -> askama::Result<()> {
     let Some(noted) = NOTED.with_borrow(Clone::clone) else {
@@ -137,7 +141,6 @@ pub fn place(
         at: None,
         next: 0,
         loaded,
-        same: None,
     });
     write(dest)?;
     let mut found = noted.found.borrow_mut();
@@ -147,20 +150,55 @@ pub fn place(
     Ok(())
 }
 
+/// Writes what was drawn on its own, noting where the parts in it are.
+fn copy(
+    dest: &mut dyn fmt::Write,
+    html: &str,
+    inside: impl Iterator<Item = Found>,
+) -> askama::Result<()> {
+    let noted = NOTED.with_borrow(Clone::clone);
+    let start = noted.as_ref().and_then(|noted| noted.start(dest));
+    dest.write_str(html)?;
+    if let Some(noted) = noted {
+        let mut found = noted.found.borrow_mut();
+        let first = found.len();
+        found.extend(inside.map(|part| Found {
+            at: start.and_then(|start| {
+                let at = part.at?;
+                Some(start + at.start..start + at.end)
+            }),
+            next: first + part.next,
+            ..part
+        }));
+    }
+    Ok(())
+}
+
 /// What an open page shows while it, or some of it, is loaded again.
 pub struct Shown {
     pub drawn: Arc<Drawn>,
-    /// Those that this is the load for, or that have been told of a change since it began and are loaded in it.
-    due: Mutex<HashSet<u64, FixedState>>,
+    /// When it began to be loaded, but for the parts of it that have been since.
+    began: Instant,
+    /// Who was told of a change before this load of it, and who has been since.
+    due: Moments,
     told: Arc<Told>,
     by_key: OnceLock<HashMap<u64, SmallVec<[usize; 1]>, FixedState>>,
 }
 
+/// A part of it that has been loaded and drawn again by itself.
+pub struct Fresh {
+    /// Its place among those of the page.
+    pub node: usize,
+    pub began: Instant,
+    pub written: Written,
+}
+
 impl Shown {
-    pub fn new(drawn: Arc<Drawn>, due: HashSet<u64, FixedState>, told: Arc<Told>) -> Self {
+    pub fn new(drawn: Arc<Drawn>, began: Instant, due: Moments, told: Arc<Told>) -> Self {
         Self {
             drawn,
-            due: Mutex::new(due),
+            began,
+            due,
             told,
             by_key: OnceLock::new(),
         }
@@ -195,34 +233,100 @@ impl Shown {
         nodes.find(|&&node| is(node)).copied()
     }
 
-    /// Whether the page has this part as it would be loaded now, by all that it follows.
-    pub fn is_unchanged(&self, node: usize) -> bool {
+    /// Whether the page itself has changed since it was loaded.
+    pub fn is_changed(&self) -> bool {
+        self.has_changed(PAGE, self.began)
+    }
+
+    fn has_changed(&self, id: usize, began: Instant) -> bool {
+        is_since(&self.due, id, began) || self.told.since(id, began)
+    }
+
+    /// Whether this part can be taken as the page has it, by all that it follows itself.
+    pub fn is_known(&self, node: usize) -> bool {
         let node = &self.drawn.nodes[node];
-        let mut due = lock(&self.due);
-        if self.told.take_one(node.id) {
-            due.insert(node.id);
+        node.is_known && !node.is_loose && !self.has_changed(node.id, node.began)
+    }
+
+    /// The parts inside that one, or on the page, that have changed since they were loaded and are in no other that has,
+    /// in order. For one that cannot be found by itself, this has what that was written into. `None` if any is in
+    /// nothing smaller than what they are all in.
+    fn changed_in(&self, around: Option<usize>) -> Option<Vec<usize>> {
+        let nodes = &self.drawn.nodes;
+        let mut changed = Vec::new();
+        for mut node in inside(nodes, around) {
+            if !self.has_changed(nodes[node].id, nodes[node].began) {
+                continue;
+            }
+            while nodes[node].is_loose {
+                node = nodes[node]
+                    .place
+                    .around
+                    .filter(|outer| Some(*outer) != around)?;
+            }
+            changed.push(node);
         }
-        node.is_known && !node.is_loose && !due.contains(&node.id)
+        Some(outermost(nodes, changed))
     }
 
-    pub fn is_due(&self, id: u64) -> bool {
-        lock(&self.due).contains(&id)
-    }
-
-    /// The parts that are due, or what a part that is due is written into where it cannot be found by itself. `None` if
-    /// that is the page.
-    pub fn due(&self) -> Option<Vec<usize>> {
-        let (nodes, due) = (&self.drawn.nodes, lock(&self.due));
-        let all = nodes.iter().enumerate();
-        let are_due = all.filter(|(_, node)| due.contains(&node.id));
-        are_due
-            .map(|(mut i, _)| {
-                while nodes[i].is_loose {
-                    i = nodes[i].place.around?;
+    /// Loads and draws those of the parts inside that one, or on the page, that have changed since they were loaded, all
+    /// at once and nothing else. One that cannot be is left to what it is in, and `None` if what they are all in has to be
+    /// loaded for that.
+    pub async fn fresh(&self, here: &Here, around: Option<usize>) -> Option<Vec<Fresh>> {
+        let nodes = &self.drawn.nodes;
+        let mut fresh: Vec<Fresh> = Vec::new();
+        let mut due = self.changed_in(around)?;
+        while !due.is_empty() {
+            let loads = due.iter().map(|&node| {
+                let here = Here {
+                    loading: Some(Arc::new(Loading {
+                        node,
+                        within: here.loading.clone(),
+                    })),
+                    ..here.clone()
+                };
+                let load = Arc::clone(&nodes[node].part).load();
+                async move { (node, Instant::now(), during(here, load).await) }
+            });
+            let mut failed = Vec::new();
+            for (node, began, view) in join_all(loads).await {
+                let here = Here {
+                    drawing: Drawing::Part,
+                    ..here.clone()
+                };
+                let room = nodes[node].place.at.len();
+                if let Ok(Ok(written)) = view.map(|view| draw(here, &*view, room)) {
+                    fresh.push(Fresh {
+                        node,
+                        began,
+                        written,
+                    });
+                } else {
+                    let outer = nodes[node].place.around;
+                    failed.push(outer.filter(|_| outer != around)?);
                 }
-                Some(i)
-            })
-            .collect()
+            }
+            due = outermost(nodes, failed);
+            fresh.retain(|part| !due.iter().any(|&outer| is_inside(nodes, part.node, outer)));
+        }
+        fresh.sort_unstable_by_key(|part| part.node);
+        Some(fresh)
+    }
+
+    /// Whether this part has one inside it that is being loaded now, for which it may be asked for itself.
+    pub fn is_loading(&self, node: usize, loading: Option<&Loading>) -> bool {
+        let mut of = loading;
+        while let Some(Loading {
+            node: inner,
+            within,
+        }) = of
+        {
+            if is_inside(&self.drawn.nodes, *inner, node) {
+                return true;
+            }
+            of = within.as_deref();
+        }
+        false
     }
 
     pub fn has(&self, node: usize, part: &Arc<dyn AnyPart>) -> bool {
@@ -230,32 +334,100 @@ impl Shown {
         node.is_some_and(|node| Arc::ptr_eq(&node.part, part))
     }
 
-    /// Writes a part as the page has it, with all that is inside it.
-    pub fn write(&self, node: usize, dest: &mut dyn fmt::Write) -> askama::Result<()> {
+    /// Writes a part as the page has it, with all that is inside it, but for those that are `fresh`.
+    pub fn write(
+        &self,
+        node: usize,
+        fresh: &mut [Fresh],
+        dest: &mut dyn fmt::Write,
+    ) -> askama::Result<()> {
+        let nodes = &self.drawn.nodes;
+        let Node {
+            part, place: all, ..
+        } = &nodes[node];
+        match fresh {
+            [] => return self.write_as_is(all.at.clone(), node..all.next, dest),
+            [this] if this.node == node => return this.write(Arc::clone(part), dest),
+            _ => {}
+        }
+        place(dest, Arc::clone(part), Loaded::Same(node), |dest| {
+            let (mut at, mut next, mut left) = (all.at.start, node + 1, fresh);
+            while let Some(first) = left.first() {
+                let mut child = next;
+                while nodes[child].place.next <= first.node {
+                    child = nodes[child].place.next;
+                }
+                let place = &nodes[child].place;
+                self.write_as_is(at..place.at.start, next..child, dest)?;
+                let inside = left.partition_point(|part| part.node < place.next);
+                let (inside, after) = mem::take(&mut left).split_at_mut(inside);
+                self.write(child, inside, dest)?;
+                (at, next, left) = (place.at.end, place.next, after);
+            }
+            self.write_as_is(at..all.at.end, next..all.next, dest)
+        })
+    }
+
+    /// Writes some of the page as it is, with these parts in it.
+    fn write_as_is(
+        &self,
+        at: Range<usize>,
+        parts: Range<usize>,
+        dest: &mut dyn fmt::Write,
+    ) -> askama::Result<()> {
         let (markup, nodes) = (&self.drawn.markup, &self.drawn.nodes);
-        let at = &nodes[node].place.at;
-        let noted = NOTED.with_borrow(Clone::clone);
-        let start = noted.as_ref().and_then(|noted| noted.start(dest));
-        markup.write(at.clone(), dest)?;
-        let Some(noted) = noted else {
-            return Ok(());
-        };
-        let mut found = noted.found.borrow_mut();
-        let first = found.len();
-        found.extend((node..nodes[node].place.next).map(|i| {
-            let place = &nodes[i].place;
-            let start = start.filter(|_| !nodes[i].is_loose);
+        let first = parts.start;
+        let inside = parts.map(|i| {
+            let Node { part, place, .. } = &nodes[i];
             Found {
-                part: Arc::clone(&nodes[i].part),
-                at: start.map(|start| {
-                    let from = start + markup.drawn_len(at.start..place.at.start);
+                part: Arc::clone(part),
+                at: (!nodes[i].is_loose).then(|| {
+                    let from = markup.drawn_len(at.start..place.at.start);
                     from..from + markup.drawn_len(place.at.clone())
                 }),
-                next: place.next - node + first,
-                loaded: None,
-                same: Some(i),
+                next: place.next - first,
+                loaded: Loaded::Same(i),
             }
-        }));
-        Ok(())
+        });
+        copy(dest, &markup.drawn(at.clone()), inside)
     }
+}
+
+impl Fresh {
+    /// Writes it. What there is to take of it goes with the first.
+    fn write(&mut self, part: Arc<dyn AnyPart>, dest: &mut dyn fmt::Write) -> askama::Result<()> {
+        let Written { html, found } = &mut self.written;
+        place(dest, part, Loaded::Alone(self.began, None), |dest| {
+            let inside = found.iter_mut().map(|found| Found {
+                part: Arc::clone(&found.part),
+                at: found.at.clone(),
+                next: found.next,
+                loaded: found.loaded.take(),
+            });
+            copy(dest, html, inside)
+        })
+    }
+}
+
+/// Those inside that one of `nodes`, or all of them.
+fn inside(nodes: &[Node], around: Option<usize>) -> Range<usize> {
+    around.map_or(0..nodes.len(), |node| node + 1..nodes[node].place.next)
+}
+
+fn is_inside(nodes: &[Node], node: usize, outer: usize) -> bool {
+    inside(nodes, Some(outer)).contains(&node)
+}
+
+/// Those of `some` of `nodes` that are in no other of them, in order.
+fn outermost(nodes: &[Node], mut some: Vec<usize>) -> Vec<usize> {
+    some.sort_unstable();
+    let mut next = 0;
+    some.retain(|&node| {
+        let is_outside = node >= next;
+        if is_outside {
+            next = nodes[node].place.next;
+        }
+        is_outside
+    });
+    some
 }

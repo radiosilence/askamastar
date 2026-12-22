@@ -21,6 +21,27 @@ pub struct Here {
     pub drawing: Drawing,
     /// What it shows already, if it is open and is loaded again.
     pub shown: Option<Arc<Shown>>,
+    /// Which part of that is being loaded, if it is by itself.
+    pub loading: Option<Arc<Loading>>,
+}
+
+/// A part of an open page that is being loaded, by its place among those of the page.
+pub struct Loading {
+    pub node: usize,
+    /// The one whose load this is for.
+    pub within: Option<Arc<Self>>,
+}
+
+impl Here {
+    /// The page at `address`, of which nothing is shown yet.
+    pub fn new(address: impl Into<Arc<str>>, drawing: Drawing) -> Self {
+        Self {
+            address: address.into(),
+            drawing,
+            shown: None,
+            loading: None,
+        }
+    }
 }
 
 /// What is drawn of a page.
@@ -104,14 +125,8 @@ mod tests {
 
     #[test]
     fn a_link_knows_where_the_page_is_from_it() {
-        let from = |address: &str, to: &str| {
-            let here = Here {
-                address: address.into(),
-                drawing: Drawing::Whole,
-                shown: None,
-            };
-            within(here, || relation(to))
-        };
+        let from =
+            |address: &str, to: &str| within(Here::new(address, Drawing::Whole), || relation(to));
         assert_eq!(from("/a?q=1", "/a?q=1"), Relation::Same);
         assert_eq!(from("/a?q=1", "/a"), Relation::Inside);
         assert_eq!(from("/a?q=1&page=2", "/a?q=1"), Relation::Inside);

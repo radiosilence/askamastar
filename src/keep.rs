@@ -55,10 +55,6 @@ struct Kept {
 }
 
 impl Markup {
-    pub fn new(html: String) -> Self {
-        Self::without(html, |_| {})
-    }
-
     /// `hole` is told where each thing is that is taken out.
     fn without(html: String, mut hole: impl FnMut(Range<usize>)) -> Self {
         let mut from = 0;
@@ -134,15 +130,17 @@ impl Markup {
         before(at.start)..before(at.end)
     }
 
-    /// Every `id` in what was taken out of part of it.
-    pub fn ids_kept_in(&self, at: Range<usize>) -> impl Iterator<Item = &str> {
-        let kept = self.kept[self.kept_in(&at)].iter();
-        kept.flat_map(|kept| &kept.ids).map(String::as_str)
-    }
-
     /// Every `id` in what was taken out.
     pub fn ids_kept(&self) -> impl Iterator<Item = &str> {
-        self.ids_kept_in(0..self.html.len())
+        let ids = self.kept.iter().flat_map(|kept| &kept.ids);
+        ids.map(String::as_str)
+    }
+
+    /// Whether each `id` in what was taken out of part of it is in what was taken out of `other`, and no more is.
+    pub fn keeps_as(&self, at: &Range<usize>, other: &Self) -> bool {
+        let kept = self.kept[self.kept_in(at)].iter();
+        kept.flat_map(|kept| &kept.ids)
+            .eq(other.kept.iter().flat_map(|kept| &kept.ids))
     }
 
     /// How long part of it was as it was drawn.
@@ -225,6 +223,10 @@ impl Markup {
 mod tests {
     use super::{Markup, keep};
 
+    fn markup(html: String) -> Markup {
+        Markup::without(html, |_| {})
+    }
+
     fn page(inside: &str) -> String {
         let keep = keep("k");
         format!("<body><p>a</p><div{keep}{inside}</div><p>b</p></body>")
@@ -241,7 +243,7 @@ mod tests {
             "><i class=\"a\"/><i class=\"b\"/><a href=/x/>c</a>",
         ] {
             let html = page(inside);
-            let markup = Markup::new(html.clone());
+            let markup = markup(html.clone());
             assert_eq!(markup.html, page(">"));
             assert_eq!(markup.drawn(0..markup.html.len()), html);
         }
@@ -250,7 +252,7 @@ mod tests {
     #[test]
     fn several_are_each_put_back_where_they_were() {
         let html = format!("{}{}", page(">one"), page(">two<i>three</i>"));
-        let markup = Markup::new(html.clone());
+        let markup = markup(html.clone());
         assert_eq!(markup.html, page(">").repeat(2));
         assert_eq!(markup.drawn(0..markup.html.len()), html);
         let second = markup.html.len() / 2;
@@ -264,7 +266,7 @@ mod tests {
     #[test]
     fn one_with_no_end_is_compared_like_anything_else() {
         let html = format!("<p{}>a", keep("k"));
-        assert_eq!(Markup::new(html.clone()).html, html);
+        assert_eq!(markup(html.clone()).html, html);
     }
 
     /// What comes after such an element would otherwise be taken for part of it, and never be sent again.
@@ -275,7 +277,7 @@ mod tests {
             format!("<ul><li>a<ul><li{keep}>12:00<li>b</li></ul></li></ul>"),
             format!("<svg><g><g{keep}><path/><g/></g></g></svg>"),
         ] {
-            assert_eq!(Markup::new(html.clone()).html, html);
+            assert_eq!(markup(html.clone()).html, html);
         }
     }
 
@@ -283,7 +285,7 @@ mod tests {
     fn one_without_an_end_leaves_the_next_kept() {
         let html = format!("<p{}>a{}", keep("p"), page(">one"));
         let without = format!("<p{}>a{}", keep("p"), page(">"));
-        assert_eq!(Markup::new(html).html, without);
+        assert_eq!(markup(html).html, without);
     }
 
     #[test]
@@ -295,7 +297,7 @@ mod tests {
             "title=\"<b>\"",
         ] {
             let page = |inside: &str| format!("<p>a</p><div {before}{}{inside}</div>", keep("k"));
-            assert_eq!(Markup::new(page(">12:00")).html, page(">"), "{before}");
+            assert_eq!(markup(page(">12:00")).html, page(">"), "{before}");
         }
     }
 
@@ -310,6 +312,6 @@ mod tests {
         let text = keep("k").to_string();
         let escaped = askama::filters::escape(&text, askama::filters::Html).unwrap();
         let html = format!("<p>{escaped}</p>");
-        assert_eq!(Markup::new(html.clone()).html, html);
+        assert_eq!(markup(html.clone()).html, html);
     }
 }

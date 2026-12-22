@@ -1,17 +1,22 @@
 //! When what is shown may have changed, and which part of an open page that is about.
 
 use std::any::Any;
-use std::collections::{HashMap, HashSet};
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, HashMap};
+use std::future::Future as _;
 use std::hash::Hash;
+use std::mem;
+use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 
 use foldhash::fast::{FixedState, RandomState};
-use futures_util::stream::{BoxStream, Stream, StreamExt as _, unfold};
+use futures_util::stream::{BoxStream, SelectAll, Stream, StreamExt as _, unfold};
 use futures_util::task::AtomicWaker;
 use smallvec::SmallVec;
 use tokio::sync::watch::Receiver;
+use tokio::time::{self, Sleep, sleep_until};
 
 /// When what a page shows, or a [`Part`](crate::Part) of one, may have changed, and so is to be loaded again.
 ///
@@ -37,6 +42,7 @@ pub struct Changes(Of);
 
 enum Of {
     Topics(Box<dyn Follow>),
+    Every(Duration),
     Stream(BoxStream<'static, ()>),
     Either(Box<(Changes, Changes)>),
 }
@@ -48,10 +54,10 @@ impl Changes {
         Self(Of::Either(Box::new((self, other.into()))))
     }
 
-    /// Whether they can be asked if any has come since a moment. Only topics can; a stream says so as it comes.
+    /// Whether they can be asked if any has come since a moment. A stream only says so as it comes.
     fn are_known(&self) -> bool {
         match &self.0 {
-            Of::Topics(_) => true,
+            Of::Topics(_) | Of::Every(_) => true,
             Of::Stream(_) => false,
             Of::Either(both) => both.0.are_known() && both.1.are_known(),
         }
@@ -76,10 +82,7 @@ pub fn watch<T: Send + Sync + 'static>(changed: Receiver<T>) -> Changes {
 /// how long ago something was.
 #[must_use]
 pub fn every(period: Duration) -> Changes {
-    Changes::from(unfold((), move |()| async move {
-        tokio::time::sleep(period).await;
-        Some(((), ()))
-    }))
+    Changes(Of::Every(period))
 }
 
 /// What an application's data is about, for telling a page of a change to what it shows and of no other.
@@ -130,7 +133,7 @@ const ROOM: usize = 1024;
 
 /// What an open page follows of the topics of one application.
 struct Index<T> {
-    who: Mutex<HashMap<T, SmallVec<[u64; 1]>, RandomState>>,
+    who: Mutex<HashMap<T, SmallVec<[usize; 1]>, RandomState>>,
     told: Arc<Told>,
 }
 
@@ -163,7 +166,8 @@ impl<T: Eq + Hash + Send + Sync + 'static> Topics<T> {
             let who = lock(&page.who);
             let mut following = topics.iter().filter_map(|topic| who.get(topic)).peekable();
             if following.peek().is_some() {
-                lock(&page.told.who).extend(following.flatten());
+                let following = following.flatten().map(|who| (*who, now));
+                lock(&page.told.who).extend(following);
                 told.push(Arc::clone(&page.told));
             }
         }
@@ -211,11 +215,11 @@ struct Following<T> {
 }
 
 trait Follow: Send {
-    fn join(self: Box<Self>, page: &mut Follows, who: u64, began: Instant);
+    fn join(self: Box<Self>, page: &mut Follows, who: usize, began: Instant);
 }
 
 impl<T: Eq + Hash + Send + Sync + 'static> Follow for Following<T> {
-    fn join(self: Box<Self>, page: &mut Follows, who: u64, began: Instant) {
+    fn join(self: Box<Self>, page: &mut Follows, who: usize, began: Instant) {
         let Self { bus, topics } = *self;
         let joined = page.joined.iter().find_map(|joined| {
             let joined = (&**joined as &dyn Any).downcast_ref::<Joined<T>>()?;
@@ -238,7 +242,7 @@ impl<T: Eq + Hash + Send + Sync + 'static> Follow for Following<T> {
         let mut following = lock(&index.who);
         for topic in topics {
             if bus.has_changed(&topic, began) {
-                lock(&page.told.who).insert(who);
+                page.told.tell(who);
             }
             let following = following.entry(topic).or_default();
             if !following.contains(&who) {
@@ -256,11 +260,11 @@ struct Joined<T> {
 
 trait Leave: Any + Send {
     /// Follows only what is for one of these.
-    fn retain(&self, is_there: &dyn Fn(u64) -> bool);
+    fn retain(&self, is_there: &dyn Fn(usize) -> bool);
 }
 
 impl<T: Eq + Hash + Send + Sync + 'static> Leave for Joined<T> {
-    fn retain(&self, is_there: &dyn Fn(u64) -> bool) {
+    fn retain(&self, is_there: &dyn Fn(usize) -> bool) {
         lock(&self.index.who).retain(|_, who| {
             who.retain(|who| is_there(*who));
             !who.is_empty()
@@ -275,18 +279,29 @@ impl<T> Drop for Joined<T> {
     }
 }
 
-/// Who has been told of a change, and is not loaded again yet.
+/// Who has been told of a change, and when they last were.
 #[derive(Default)]
 pub struct Told {
-    who: Mutex<HashSet<u64, FixedState>>,
+    who: Mutex<Moments>,
     waker: AtomicWaker,
 }
 
+pub type Moments = HashMap<usize, Instant, FixedState>;
+
 impl Told {
-    /// Whether `who` has been told of one. It is no longer among them.
-    pub fn take_one(&self, who: u64) -> bool {
-        lock(&self.who).remove(&who)
+    fn tell(&self, who: usize) {
+        lock(&self.who).insert(who, Instant::now());
     }
+
+    /// Whether `who` has been told of one since it `began` to be loaded.
+    pub fn since(&self, who: usize, began: Instant) -> bool {
+        is_since(&lock(&self.who), who, began)
+    }
+}
+
+/// Whether `who` is `told` of a change that what `began` to be loaded then may not have.
+pub fn is_since(told: &Moments, who: usize, began: Instant) -> bool {
+    told.get(&who).is_some_and(|at| *at >= began)
 }
 
 /// What an open page follows, for itself and for each part of it. Each has a number, by which it is told.
@@ -294,34 +309,50 @@ impl Told {
 pub struct Follows {
     told: Arc<Told>,
     joined: Vec<Box<dyn Leave>>,
-    streams: Vec<(u64, BoxStream<'static, ()>)>,
+    streams: SelectAll<Followed>,
+    ticks: Ticks,
 }
 
 /// The number of the page itself.
-pub const PAGE: u64 = 0;
+pub const PAGE: usize = 0;
 
-/// The most that is taken of a stream at once. One that is always ready would be asked for ever.
-const AT_ONCE: usize = 64;
+struct Followed {
+    who: usize,
+    changes: BoxStream<'static, ()>,
+}
+
+impl Stream for Followed {
+    type Item = usize;
+
+    fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<usize>> {
+        let next = self.changes.poll_next_unpin(cx);
+        next.map(|change| change.map(|()| self.who))
+    }
+}
+
+/// The most that is taken of the streams at once. One that is always ready would be asked for ever.
+const AT_ONCE: usize = 1024;
 
 impl Follows {
-    /// Has `who` told of `changes`, and of those there have been since it `began` to be loaded. `is_late` if it was loaded
-    /// before they were asked for.
+    /// Has `who` told of `changes`, and of those there have been since it `began` to be loaded. `is_late` if they were
+    /// asked for after that.
     ///
     /// Says whether they can be asked if any has come, so that what has none can be taken to be as it was loaded.
-    pub fn join(&mut self, who: u64, changes: Changes, began: Instant, is_late: bool) -> bool {
+    pub fn join(&mut self, who: usize, changes: Changes, began: Instant, is_late: bool) -> bool {
         let are_known = changes.are_known();
         // A stream may have started too late to say what changed meanwhile.
         if is_late && !are_known {
-            lock(&self.told.who).insert(who);
+            self.told.tell(who);
         }
         self.join_each(who, changes, began);
         are_known
     }
 
-    fn join_each(&mut self, who: u64, changes: Changes, began: Instant) {
+    fn join_each(&mut self, who: usize, changes: Changes, began: Instant) {
         match changes.0 {
             Of::Topics(topics) => topics.join(self, who, began),
-            Of::Stream(stream) => self.streams.push((who, stream)),
+            Of::Every(period) => self.ticks.add(who, period),
+            Of::Stream(changes) => self.streams.push(Followed { who, changes }),
             Of::Either(both) => {
                 self.join_each(who, both.0, began);
                 self.join_each(who, both.1, began);
@@ -331,26 +362,20 @@ impl Follows {
 
     /// Whether there is nothing that could tell of a change.
     pub fn is_empty(&self) -> bool {
-        self.joined.is_empty() && self.streams.is_empty()
+        self.joined.is_empty() && self.streams.is_empty() && self.ticks.next.is_empty()
     }
 
     /// Whether anybody has been told since this was [taken](Self::take). `None` once nobody can be.
     pub fn poll_told(&mut self, cx: &mut Context<'_>) -> Poll<Option<()>> {
         self.told.waker.register(cx.waker());
-        let told = &self.told.who;
-        self.streams.retain_mut(|(who, stream)| {
-            for _ in 0..AT_ONCE {
-                match stream.poll_next_unpin(cx) {
-                    Poll::Ready(Some(())) => {
-                        lock(told).insert(*who);
-                    }
-                    Poll::Ready(None) => return false,
-                    Poll::Pending => break,
-                }
+        for _ in 0..AT_ONCE {
+            match self.streams.poll_next_unpin(cx) {
+                Poll::Ready(Some(who)) => self.told.tell(who),
+                Poll::Ready(None) | Poll::Pending => break,
             }
-            true
-        });
-        if !lock(told).is_empty() {
+        }
+        self.ticks.poll(cx, &self.told);
+        if !lock(&self.told.who).is_empty() {
             Poll::Ready(Some(()))
         } else if self.is_empty() {
             Poll::Ready(None)
@@ -364,15 +389,63 @@ impl Follows {
     }
 
     /// Who has been told since this was last asked.
-    pub fn take(&self) -> HashSet<u64, FixedState> {
-        std::mem::take(&mut lock(&self.told.who))
+    pub fn take(&self) -> Moments {
+        mem::take(&mut lock(&self.told.who))
+    }
+
+    /// Forgets that these were told of a change, but for those that `have_not` got it.
+    pub fn settle(&self, have_not: impl FnOnce(&Moments) -> Moments) {
+        let mut told = lock(&self.told.who);
+        if !told.is_empty() {
+            *told = have_not(&told);
+        }
     }
 
     /// Follows only what is for one of these from now on.
-    pub fn retain(&mut self, is_there: impl Fn(u64) -> bool) {
-        self.streams.retain(|(who, _)| is_there(*who));
+    pub fn retain(&mut self, is_there: impl Fn(usize) -> bool) {
+        let streams = mem::take(&mut self.streams).into_iter();
+        self.streams = streams.filter(|stream| is_there(stream.who)).collect();
+        self.ticks
+            .next
+            .retain(|Reverse((_, who, _))| is_there(*who));
         for joined in &self.joined {
             joined.retain(&is_there);
+        }
+    }
+}
+
+/// Changes that come as time passes, all on one timer.
+#[derive(Default)]
+struct Ticks {
+    /// When whom is told next, and how long after that again.
+    next: BinaryHeap<Reverse<(time::Instant, usize, Duration)>>,
+    timer: Option<Pin<Box<Sleep>>>,
+}
+
+impl Ticks {
+    fn add(&mut self, who: usize, period: Duration) {
+        // One that comes at once would come for ever.
+        let period = period.max(Duration::from_millis(1));
+        let at = time::Instant::now() + period;
+        self.next.push(Reverse((at, who, period)));
+    }
+
+    fn poll(&mut self, cx: &mut Context<'_>, told: &Told) {
+        while let Some(Reverse((at, _, _))) = self.next.peek() {
+            let at = *at;
+            let timer = self.timer.get_or_insert_with(|| Box::pin(sleep_until(at)));
+            if timer.deadline() != at {
+                timer.as_mut().reset(at);
+            }
+            if timer.as_mut().poll(cx).is_pending() {
+                return;
+            }
+            let now = time::Instant::now();
+            while let Some(mut next) = self.next.peek_mut().filter(|next| next.0.0 <= now) {
+                let Reverse((at, who, period)) = &mut *next;
+                told.tell(*who);
+                *at = now + *period;
+            }
         }
     }
 }

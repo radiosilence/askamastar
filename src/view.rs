@@ -6,10 +6,12 @@ use std::hash::{BuildHasher as _, Hash as _, Hasher as _};
 use std::mem;
 use std::ops::Range;
 use std::sync::Arc;
+use std::time::Instant;
 
 use askama::Values;
 use askama_datastar::{ElementPatchMode, Html, PatchElements};
 use foldhash::fast::FixedState;
+use tracing::debug;
 
 use crate::elements::{Element, Elements, Same, is_blank};
 use crate::keep::Markup;
@@ -53,9 +55,11 @@ pub struct Drawn {
 #[derive(Clone)]
 pub struct Node {
     /// The number by which it is told of a change.
-    pub id: u64,
+    pub id: usize,
     pub part: Arc<dyn AnyPart>,
     pub place: Place,
+    /// When it began to be loaded. What it is told of from then on may be missing from it.
+    pub began: Instant,
     /// Whether there is no saying where it is, since it was written into something else first.
     pub is_loose: bool,
     /// Whether it can be asked if it has changed.
@@ -63,6 +67,13 @@ pub struct Node {
     /// How many there are before it that are inside the same.
     nth: usize,
     name: u64,
+}
+
+/// What is known of a part once it is drawn.
+pub struct Known {
+    pub id: usize,
+    pub began: Instant,
+    pub is_known: bool,
 }
 
 impl Nested for Node {
@@ -79,12 +90,21 @@ impl Nested for Node {
 const FEW: usize = 128;
 
 impl Drawn {
-    /// What was `written`. Each part of it is given its number by `number`, which has to say whether it can be asked if it
-    /// has changed too, and is told which the part is inside.
-    pub fn of(
-        written: Written,
-        mut number: impl FnMut(&mut Found, Option<usize>) -> (u64, bool),
-    ) -> Self {
+    /// What was `written`, for a page that nobody follows.
+    pub fn once(written: Written, mut each: impl FnMut(&Found)) -> Self {
+        let began = Instant::now();
+        Self::of(written, |found, _| {
+            each(found);
+            Known {
+                id: 0,
+                began,
+                is_known: false,
+            }
+        })
+    }
+
+    /// What was `written`. `known` says what is known of each part of it, and is told which it is inside.
+    pub fn of(written: Written, mut known: impl FnMut(&mut Found, Option<&Node>) -> Known) -> Self {
         let (markup, found) = Markup::of(written);
         let mut nodes: Vec<Node> = Vec::with_capacity(found.len());
         let mut around: Vec<usize> = Vec::new();
@@ -94,10 +114,16 @@ impl Drawn {
                 .is_some()
             {}
             let around_this = around.last().copied();
-            let (id, is_known) = number(&mut found, around_this);
+            let of = around_this.map(|around| &nodes[around]);
+            let Known {
+                id,
+                began,
+                is_known,
+            } = known(&mut found, of);
             nodes.push(Node {
                 id,
                 part: found.part,
+                began,
                 is_loose: found.at.is_none(),
                 is_known,
                 place: Place {
@@ -170,7 +196,7 @@ impl Drawn {
     fn after(&mut self, was: &Markup, read: Option<Elements>, live: &str) -> Vec<PatchElements> {
         let read = read.unwrap_or_else(|| Elements::of(&was.html, was.ids_kept()));
         let is = &self.markup;
-        let keeps_the_same = was.ids_kept().eq(is.ids_kept());
+        let keeps_the_same = was.keeps_as(&(0..was.html.len()), is);
         let Some(same) = same(was.html.as_bytes(), is.html.as_bytes()) else {
             self.elements = keeps_the_same.then_some(read);
             return Vec::new();
@@ -196,40 +222,58 @@ impl Drawn {
     /// What is sent for each of `parts` alone, and the elements to take the place of those in it. `None` if one of them
     /// takes looking at what is around it.
     fn alone(&self, parts: &[(usize, Self)]) -> Option<(Vec<Swap<Element>>, Sent)> {
-        let elements = self.elements.as_ref()?;
         let mut added = HashSet::default();
         let mut sent = Sent::default();
         let mut swaps = Vec::with_capacity(parts.len());
         for (node, part) in parts {
+            let Node {
+                place, part: of, ..
+            } = &self.nodes[*node];
             let (was, is) = (&self.markup, &part.markup);
-            let at = &self.nodes[*node].place.at;
-            let Some(same) = same(was.html[at.clone()].as_bytes(), is.html.as_bytes()) else {
-                if was.ids_kept_in(at.clone()).eq(is.ids_kept()) {
-                    continue;
-                }
-                return None;
-            };
-            let same = Same {
-                before: same.before + at.start,
-                was_after: same.was_after + at.start,
-                is_after: same.is_after,
-            };
-            let swap = elements.part(was, at, is, &mut added)?;
-            let old = Text::of(was, elements);
-            let new = Text {
-                html: &is.html,
-                elements: &swap.new,
-            };
-            let (within, all) = (swap.old.clone(), 0..swap.new.len());
-            let changes = changes(
-                &Inside::new(old, at.clone(), None, within),
-                &Inside::new(new, 0..is.html.len(), None, all),
-                same,
-            )?;
-            sent.add(&was.html, is, &changes);
-            swaps.push(swap);
+            if was.html[place.at.clone()] == is.html && was.keeps_as(&place.at, is) {
+                continue;
+            }
+            let swap = self.compare(&place.at, is, &mut added, &mut sent);
+            if swap.is_none() {
+                debug!(
+                    part = of.name(),
+                    "sent with what is around it: it takes one element around a part, with an `id` that is on the page \
+                     once, for it to be sent alone"
+                );
+            }
+            swaps.push(swap?);
         }
         Some((swaps, sent))
+    }
+
+    /// The same for one, which is `at` this place and is now this.
+    fn compare(
+        &self,
+        at: &Range<usize>,
+        is: &Markup,
+        added: &mut HashSet<String, FixedState>,
+        sent: &mut Sent,
+    ) -> Option<Swap<Element>> {
+        let (was, elements) = (&self.markup, self.elements.as_ref()?);
+        let same = same(was.html[at.clone()].as_bytes(), is.html.as_bytes())?;
+        let same = Same {
+            before: same.before + at.start,
+            was_after: same.was_after + at.start,
+            is_after: same.is_after,
+        };
+        let swap = elements.part(was, at, is, added)?;
+        let new = Text {
+            html: &is.html,
+            elements: &swap.new,
+        };
+        let (within, all) = (swap.old.clone(), 0..swap.new.len());
+        let changes = changes(
+            &Inside::new(Text::of(was, elements), at.clone(), None, within),
+            &Inside::new(new, 0..is.html.len(), None, all),
+            same,
+        )?;
+        sent.add(&was.html, is, &changes);
+        Some(swap)
     }
 
     /// Puts each of `parts` in its place, in the text and among the parts.
@@ -354,7 +398,7 @@ impl Sent {
 }
 
 /// What an element is only read inside of, if anything, by its name.
-fn read_inside(html: &str) -> &'static str {
+pub fn read_inside(html: &str) -> &'static str {
     let name = html[1..].split(|c: char| !c.is_ascii_alphanumeric());
     match &*name.take(1).collect::<String>().to_ascii_lowercase() {
         "td" | "th" => "tr",
@@ -678,75 +722,27 @@ fn added(is: &Inside<'_>, new: Range<usize>, changes: &mut Vec<Change>) -> Optio
 mod tests {
     use std::fmt::Write as _;
 
-    use super::{Drawn, read_inside, version};
-    use crate::elements::Elements;
-    use crate::keep::{Markup, keep};
+    use super::Drawn;
+    use crate::browser::{Numbers, apply, read, spaced};
+    use crate::keep::keep;
+    use crate::shown::Written;
 
-    /// A browser: `html` after each event, by what Datastar does with it.
-    fn apply(html: &str, event: &str) -> String {
-        let line = |name: &str| {
-            let of = event.lines().filter_map(|line| line.strip_prefix("data: "));
-            let of: Vec<_> = of.filter_map(|line| line.strip_prefix(name)).collect();
-            (!of.is_empty()).then(|| of.join("\n"))
+    /// A page with no parts.
+    fn drawn(html: &str) -> Drawn {
+        let written = Written {
+            html: html.to_owned(),
+            found: Vec::new(),
         };
-        let (mode, elements) = (line("mode "), line("elements ").unwrap_or_default());
-        if elements.contains("</body>") {
-            return elements;
-        }
-        let find = |html: &str, id: &str| {
-            let mut all = Elements::of(html, &[]).all.into_iter();
-            let element = all.find(|element| &html[element.id.clone()] == id);
-            element.unwrap_or_else(|| panic!("no {id} in {html}"))
-        };
-        let mut html = html.to_owned();
-        let ids = line("selector ").unwrap_or_default();
-        let mut ids = ids
-            .split(',')
-            .map(|id| id.trim_start_matches("[id=\"").trim_end_matches("\"]"));
-        match mode.as_deref() {
-            Some("remove") => {
-                for id in ids {
-                    html.replace_range(find(&html, id).at, "");
-                }
-            }
-            Some(mode) => {
-                let element = find(&html, ids.next().unwrap());
-                let at = match mode {
-                    "before" => element.at.start,
-                    "after" => element.at.end,
-                    "prepend" => element.inner.start,
-                    "append" => element.inner.end,
-                    other => panic!("{other}"),
-                };
-                html.insert_str(at, &elements);
-            }
-            None => {
-                let mut next = 0;
-                let all = Elements::of(&elements, &[]).all;
-                let first = read_inside(&elements);
-                while let Some(element) = all.get(next) {
-                    let inside = read_inside(&elements[element.at.clone()]);
-                    assert_eq!(inside, first, "a browser drops it from {elements}");
-                    let was = find(&html, &elements[element.id.clone()]).at;
-                    html.replace_range(was, &elements[element.at.clone()]);
-                    next = element.next;
-                }
-            }
-        }
-        html
+        Drawn::once(written, |_| ())
     }
 
     /// The events that take a page from `was` to `is`, checked to do that.
     fn sent(was: &str, is: &str) -> Vec<String> {
-        let (now, events) = Drawn::new(Markup::new(was.to_owned()))
-            .next(Markup::new(is.to_owned()))
-            .unwrap();
-        assert_eq!(now.markup.drawn(0..now.markup.html.len()), is);
-        assert_eq!(
-            now.elements,
-            Elements::of(is, &[]),
-            "read as if afresh, from {was}"
-        );
+        let mut page = drawn(was);
+        let events = page.next(drawn(is), "/");
+        assert_eq!(page.markup.drawn(0..page.markup.html.len()), is);
+        let elements = page.elements.as_ref().unwrap();
+        assert_eq!(*elements, read(is), "read as if afresh, from {was}");
         let events: Vec<String> = events
             .iter()
             .map(|event| event.as_datastar_event().to_string())
@@ -754,8 +750,6 @@ mod tests {
         let shown = events
             .iter()
             .fold(was.to_owned(), |html, event| apply(&html, event));
-        // Where something was removed, the space on both sides of it is left.
-        let spaced = |html: &str| html.split_ascii_whitespace().collect::<Vec<_>>().join(" ");
         assert_eq!(spaced(&shown), spaced(is), "from {was}\nby {events:#?}");
         // Not in one of these, where it shows.
         let kept = |html: &str| -> Vec<String> {
@@ -764,7 +758,7 @@ mod tests {
                 .collect()
         };
         assert_eq!(kept(&shown), kept(is), "from {was}\nby {events:#?}");
-        let id = format!("id: {}", version(is));
+        let id = format!("id: {}", drawn(is).version());
         for (i, event) in events.iter().enumerate() {
             assert_eq!(
                 event.contains(&id),
@@ -821,13 +815,13 @@ mod tests {
         let foot = "foot ".repeat(60);
         let page = |rows: &[String]| {
             let rows = rows.concat();
-            Markup::new(format!(
+            drawn(&format!(
                 "<body><ul id=\"list\">{rows}</ul><p>{foot}</p></body>"
             ))
         };
-        let was = Drawn::new(page(&[row(1, "12:00")]));
-        assert!(was.next(page(&[row(1, "12:01")])).is_none());
-        let (_, events) = was.next(page(&[row(1, "12:01"), row(2, "new")])).unwrap();
+        let mut was = page(&[row(1, "12:00")]);
+        assert!(was.next(page(&[row(1, "12:01")]), "/").is_empty());
+        let events = was.next(page(&[row(1, "12:01"), row(2, "new")]), "/");
         let [event] = &events[..] else {
             panic!("{events:?}")
         };
@@ -940,12 +934,12 @@ mod tests {
     fn an_element_whose_id_is_also_in_what_is_kept_is_not_sent_alone() {
         let page = |error: &str| {
             let sheet = keep("sheet");
-            Markup::new(format!(
+            drawn(&format!(
                 "<body><div{sheet}><p id=\"error\"></p></div><main id=\"main\"><p id=\"error\">{error}</p>{}</main></body>",
                 "a".repeat(500)
             ))
         };
-        let (_, events) = Drawn::new(page("")).next(page("no")).unwrap();
+        let events = page("").next(page("no"), "/");
         let sent = events[0].as_datastar_event();
         assert!(sent.to_string().contains("<main id=\"main\">"), "{sent}");
     }
@@ -953,8 +947,7 @@ mod tests {
     #[test]
     fn a_page_that_is_the_same_is_sent_nothing() {
         let was = page("1", &[(1, "a")]);
-        let was = Markup::new(was);
-        assert!(Drawn::new(was.clone()).next(was).is_none());
+        assert!(drawn(&was).next(drawn(&was), "/").is_empty());
     }
 
     #[test]
@@ -979,16 +972,6 @@ mod tests {
     /// Pages that differ in every way at once, from numbers that are the same each time.
     #[test]
     fn whatever_changes_the_page_ends_as_it_is() {
-        struct Numbers(u64);
-        impl Numbers {
-            fn below(&mut self, n: usize) -> usize {
-                self.0 = self
-                    .0
-                    .wrapping_mul(6_364_136_223_846_793_005)
-                    .wrapping_add(1);
-                usize::try_from(self.0 >> 33).unwrap() % n
-            }
-        }
         fn list(numbers: &mut Numbers, ids: &mut Vec<u32>, depth: u32) -> String {
             let mut html = String::new();
             for _ in 0..numbers.below(6) {

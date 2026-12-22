@@ -13,7 +13,7 @@ use axum::response::{IntoResponse, Response};
 use crate::body::PAGE;
 use crate::here::{Drawing, Here, during};
 use crate::open::follow;
-use crate::shown::{Written, draw};
+use crate::shown::{Loaded, Written, draw};
 use crate::view::Drawn;
 use crate::{Address, Changes, View};
 
@@ -152,16 +152,12 @@ where
     if let Some(seen) = seen {
         return follow(page, cx, address, seen).await;
     }
-    let here = Here {
-        address: Arc::clone(&address),
-        drawing: Drawing::Loading,
-        shown: None,
-    };
+    let here = Here::new(Arc::clone(&address), Drawing::Loading);
     let written = write(&page, &cx, here, 0).await?;
     let mut is_live = page.changes(&cx).is_some();
-    let drawn = Drawn::of(written, |part, _| {
-        is_live = is_live || part.changes().is_some();
-        (0, false)
+    let drawn = Drawn::once(written, |part| {
+        let is_followed = matches!(part.loaded, Loaded::Alone(_, Some(_)));
+        is_live = is_live || is_followed || part.part.changes().is_some();
     });
     let page = drawn.whole(is_live.then_some(&address));
     Ok(([(PAGE, "")], page).into_response())

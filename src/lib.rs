@@ -7,6 +7,8 @@ mod action;
 mod arg;
 mod back;
 mod body;
+#[cfg(test)]
+mod browser;
 mod changes;
 mod elements;
 pub mod guide;

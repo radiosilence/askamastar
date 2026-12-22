@@ -15,7 +15,7 @@ use futures_util::future::{BoxFuture, FutureExt as _};
 
 use crate::changes::lock;
 use crate::here::here;
-use crate::shown::{Loaded, place};
+use crate::shown::{Fresh, Loaded, place};
 use crate::{Changes, View};
 
 /// A part of a page that is loaded again by itself when what it shows changes, without what is around it.
@@ -131,32 +131,37 @@ pub trait Part: Eq + Hash + Send + Sync + Sized + 'static {
                 part: self,
                 cx: cx.clone(),
             }),
-            what: What::View(view, Mutex::new(None)),
+            what: What::View(view, Mutex::new(Loaded::Around)),
         }
     }
 
     /// This part, loaded, unless the page has it already as it now is.
     fn live(self, cx: &Self::Cx) -> impl Future<Output = Result<Live<Self>>> + Send {
         async move {
-            let shown = here().and_then(|here| here.shown);
-            let known = shown.as_ref().and_then(|shown| shown.find_same(&self));
-            if let (Some(shown), Some((part, node))) = (shown, &known)
-                && shown.is_unchanged(*node)
+            let here = here();
+            let shown = here.as_ref().and_then(|here| here.shown.as_ref());
+            let known = shown.and_then(|shown| shown.find_same(&self));
+            if let (Some(here), Some(shown), Some((part, node))) = (&here, shown, &known)
+                && shown.is_known(*node)
+                && !shown.is_loading(*node, here.loading.as_deref())
+                && let Some(fresh) = shown.fresh(here, Some(*node)).await
             {
                 return Ok(Live {
                     part: Arc::clone(part),
-                    what: What::Same(*node),
+                    what: What::Same(*node, Mutex::new(fresh)),
                 });
             }
             let began = Instant::now();
             // Before it is loaded, so that a change while it loads is not missed.
             let changes = known.is_none().then(|| self.changes(cx)).flatten();
             let view = self.load(cx).await?;
-            let live = self.with(view, cx);
-            if let What::View(_, loaded) = &live.what {
-                *lock(loaded) = Some(Loaded { began, changes });
-            }
-            Ok(live)
+            Ok(Live {
+                part: Arc::new(Of {
+                    part: self,
+                    cx: cx.clone(),
+                }),
+                what: What::View(view, Mutex::new(Loaded::Alone(began, changes))),
+            })
         }
     }
 }
@@ -172,10 +177,9 @@ pub struct Live<P: Part> {
 }
 
 enum What<V> {
-    /// With how it was loaded, unless that was with what is around it, until it is written.
-    View(V, Mutex<Option<Loaded>>),
-    /// What the open page has, by its place among the parts of that.
-    Same(usize),
+    View(V, Mutex<Loaded>),
+    /// What the open page has, by its place among the parts of that, but for those inside it that had changed.
+    Same(usize, Mutex<Vec<Fresh>>),
 }
 
 /// A part, and what it reads from.
@@ -241,8 +245,10 @@ impl<P: Part> FastWritable for Live<P> {
                 let loaded = lock(loaded).take();
                 place(dest, part, loaded, |dest| view.write(dest, values))
             }
-            What::Same(node) => match here().and_then(|here| here.shown) {
-                Some(shown) if shown.has(*node, &part) => shown.write(*node, dest),
+            What::Same(node, fresh) => match here().and_then(|here| here.shown) {
+                Some(shown) if shown.has(*node, &part) => {
+                    shown.write(*node, &mut lock(fresh), dest)
+                }
                 _ => Err(askama::Error::custom(
                     "a part that was made for one page, or for an earlier load of it, is written into another",
                 )),
