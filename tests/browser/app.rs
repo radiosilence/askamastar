@@ -464,9 +464,8 @@ impl Server {
         }
     }
 
-    /// Answers as a proxy does while what is behind it restarts.
+    /// Answers as a proxy does while what is behind it, which has been stopped, restarts.
     pub fn stand_in(&mut self) {
-        self.stop();
         let answer = async || StatusCode::SERVICE_UNAVAILABLE;
         self.running = Some(serve(self.at, |_| Router::new().fallback(answer)).1);
     }
