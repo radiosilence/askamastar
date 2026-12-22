@@ -8,7 +8,7 @@
   <body{{ askamastar::body() }}>
     <h1 id="heading">Album</h1>
     <a id="to-b"{{ Album::at("b").link() }}>b</a>
-    <a id="to-more"{{ at.more(true).stay() }}>More</a>
+    <a id="to-open"{{ at.is_open(true).stay() }}>Open</a>
     <div{{ askamastar::keep("edit") }} data-init="window.inits = (window.inits ?? 0) + 1">
       <textarea id="kept" aria-label="Kept"></textarea>
     </div>

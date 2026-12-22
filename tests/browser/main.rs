@@ -647,20 +647,26 @@ async fn what_was_typed_in_no_form_is_not_on_the_next_page_of_its_kind() {
     for field in ["#kept", "#text", "#line", "#bound"] {
         page.write(field, "for a").await;
     }
-    page.read("document.querySelector('#tick').click(), document.querySelector('#pick').value = 'three'")
-        .await;
+    page.read(
+        "document.querySelector('#tick').click(), document.querySelector('#pick').value = 'three'",
+    )
+    .await;
     let typed = json!([
         "for a", "for a", "for a", "for a", true, "three", "for a", false, 1
     ]);
     assert_eq!(page.read(fields).await, typed);
 
-    page.press("#to-more").await;
-    page.settles(&shows("Album", "/albums/a?more=true")).await;
+    page.press("#to-open").await;
+    page.settles(&shows("Album", "/albums/a?is_open=true"))
+        .await;
     assert_eq!(page.read(fields).await, typed);
 
     page.press("#to-b").await;
-    page.settles(&format!("{} && window.inits > 1", shows("Album", "/albums/b")))
-        .await;
+    page.settles(&format!(
+        "{} && window.inits > 1",
+        shows("Album", "/albums/b")
+    ))
+    .await;
     // A signal outlives a page, and its field says what it holds.
     assert_eq!(
         page.read(fields).await,

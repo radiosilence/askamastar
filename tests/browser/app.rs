@@ -72,7 +72,7 @@ pub struct FeedView {
 pub struct Album {
     id: String,
     #[default(false)]
-    more: bool,
+    is_open: bool,
 }
 
 #[view("browser/album.html")]
