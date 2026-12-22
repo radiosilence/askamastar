@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en-GB">
+<head><title>Rows</title>{{ askamastar::head() }}</head>
+<body{{ askamastar::body() }}>
+<h1 id="heading">{{ rows.len() }} rows</h1>
+<ul id="rows"{% if at.how == How::Kept %}{{ askamastar::keep() }}{% endif %}>
+  {% for row in rows %}{% if at.how == How::Filtered %}{{ row|trim|safe }}{% else %}{{ row }}{% endif %}{% endfor %}
+</ul>
+{% if let Some(row) = again %}{{ row }}{% endif %}
+</body>
+</html>
