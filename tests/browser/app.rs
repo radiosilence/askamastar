@@ -1,7 +1,5 @@
 //! An application with something on it for each thing a browser could get wrong.
 
-#![expect(reason = "most of these pages have nothing to wait for")]
-
 use std::convert::Infallible;
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicU32, Ordering};
