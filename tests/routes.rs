@@ -230,7 +230,7 @@ async fn an_action_reads_the_page_it_was_asked_for_on() {
         }
     };
     // Each page says the same of itself.
-    let album = Album::at(7, "AC/DC & co").tab(Tab::Notes).near(Some(3));
+    let album = Album::at("AC/DC & co", 7).tab(Tab::Notes).near(Some(3));
     for address in [
         album.to_string(),
         "/artists/a%20b/albums/7?page=nonsense&tags=x&tags=y&other=1".into(),
