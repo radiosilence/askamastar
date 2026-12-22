@@ -1055,7 +1055,7 @@ async fn a_press_asks_for_what_it_changed_and_leaves_the_rest_of_every_page_alon
             "document.querySelector('#queries ol').start == {opening}"
         ))
         .await;
-        page.read("window.was = [...document.querySelectorAll('main *')]")
+        page.read("window.others = [...document.querySelectorAll('main *')].filter(el => !el.closest('#dish-2'))")
             .await;
     }
     pass.press("#step-2 button").await;
@@ -1067,8 +1067,8 @@ async fn a_press_asks_for_what_it_changed_and_leaves_the_rest_of_every_page_alon
     .await;
     assert_eq!(kitchen.queries()[opening..], ["dish 2", "dish 2"]);
     for mut page in [pass, grill] {
-        let left = "window.was.filter(el => !el.closest('#dish-2')).every(el => el.isConnected)";
-        assert_eq!(page.read(left).await, json!(true));
+        let are_left = "window.others.every(el => el.isConnected)";
+        assert_eq!(page.read(are_left).await, json!(true));
         page.close().await;
     }
     running.shutdown_background();
