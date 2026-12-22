@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.1.1
+
+### Added
+
+- **`afresh` has the browser load the page an action leads to.** An answer that sets a cookie does so by itself, where the page used to be read in place, so nothing one person typed or opened is left for the next. An application whose session layer sets the cookie says it with `afresh(Redirect::to("/"))`.
+- **Elements that are the browser's.** `askamastar::keep("sheets")` marks an element that is left alone while its page is open, such as one holding a dialog that has been opened or a message a script raised. It is not compared, so something different each time it is drawn, such as the time, no longer has the whole page sent at every change.
+
+### Security
+
+- **Only a page of the site is read in place.** A link with `data-visit`, or an action's redirect, that led to a file somebody had posted gave that file to Datastar, which ran a script, took JSON for signals and took HTML or text for changes to the page. An address that redirected to another site did the same with what that site answered. A page now says that it is one in an `askamastar-page` header, which a proxy has to let through, and anything else is left to the browser with no more than its headers read. A visit no longer sends the page's signals in its query. Every application on 0.1.0 that serves what people upload, or that redirects to an address it was given, should update.
+
+### Fixed
+
+- **A page is not left inert by a dialog it closed.** An update or another page that took the `open` from a modal `<dialog>` left everything else on the page unable to be pressed until it was loaded again.
+
+### Internal
+
+- **Browser tests.** `mise run browser` checks in Chrome what a browser does with a page: links, the history, searches, actions and reconnecting. CI runs it on every change, in place of a list to work through by hand.
+
 ## 0.1.0
 
 ### Added
