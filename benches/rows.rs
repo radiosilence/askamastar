@@ -69,6 +69,11 @@ impl App {
     fn all(&self) -> Vec<Item> {
         self.rows.lock().expect("nobody panicked").clone()
     }
+
+    fn one(&self, id: u32) -> Option<Item> {
+        let rows = self.rows.lock().expect("nobody panicked");
+        rows.iter().find(|row| row.id == id).cloned()
+    }
 }
 
 #[get("/")]
@@ -142,10 +147,7 @@ impl Part for OneRow {
     type View = OneRowView;
 
     async fn load(&self, app: &App) -> axum::response::Result<OneRowView> {
-        let rows = app.rows.lock().expect("nobody panicked");
-        let row = rows.iter().find(|row| row.id == self.0).cloned();
-        let row = row.ok_or(StatusCode::NOT_FOUND)?;
-        drop(rows);
+        let row = app.one(self.0).ok_or(StatusCode::NOT_FOUND)?;
         std::future::ready(Ok(OneRowView { row })).await
     }
 

@@ -254,6 +254,8 @@ mod tests {
         Open,
     }
 
+    const BLOCKS: usize = 9;
+
     const STYLES: [Style; 10] = [
         Style::Plain,
         Style::Plain,
@@ -286,13 +288,15 @@ mod tests {
         numbers: Arc<Mutex<Numbers>>,
         /// Whether reading takes any time.
         is_slow: bool,
+        /// How many names there are for elements. Blocks have to share them if there are fewer than of those.
+        names: usize,
     }
 
     #[derive(PartialEq, Eq, Hash)]
     struct Block(usize);
 
     struct BlockView {
-        id: usize,
+        name: usize,
         item: Item,
         inside: Vec<Live<Block>>,
     }
@@ -320,7 +324,11 @@ mod tests {
                         Block(id).with(self.view(id).await?, self)
                     });
                 }
-                Ok(BlockView { id, item, inside })
+                Ok(BlockView {
+                    name: id % self.names,
+                    item,
+                    inside,
+                })
             }
             .boxed()
         }
@@ -401,7 +409,7 @@ mod tests {
         }
 
         fn write(&self, page: &mut dyn fmt::Write, values: &dyn Values) -> askama::Result<()> {
-            let (id, text) = (self.id, self.item.text);
+            let (id, text) = (self.name, self.item.text);
             let (start, end) = match self.item.style {
                 Style::Plain => (format!("<div id=\"b{id}\">{text}"), "</div>"),
                 Style::Filtered => (format!("<ul id=\"b{id}\">{text}"), "</ul>"),
@@ -496,14 +504,16 @@ mod tests {
     }
 
     /// Whatever changes, and whenever, a page that is open ends as it would be if it were opened then.
-    async fn ends_as_it_is(seed: u64, is_slow: bool, steps: usize) {
+    async fn ends_as_it_is(seed: u64, is_slow: bool, names: usize) {
+        const STEPS: usize = 60;
         let app = App {
-            items: Arc::new(Mutex::new(vec![None; 9])),
+            items: Arc::new(Mutex::new(vec![None; BLOCKS])),
             untold: Arc::default(),
             topics: Topics::default(),
             any: Sender::new(()),
             numbers: Arc::new(Mutex::new(Numbers(seed))),
             is_slow,
+            names,
         };
         app.items.lock().unwrap()[0] = Some(Item {
             text: 0,
@@ -515,7 +525,7 @@ mod tests {
         let mut version = compared(&html).1;
         let mut open = follow(&router, &version).await;
         let mut changes = 0;
-        for step in 0..steps {
+        for step in 0..STEPS {
             let mut said = compared(&html).0.replace("foot ", "") + "\n";
             let (changing, count) = (app.clone(), 1 + app.below(6));
             changes += count;
@@ -553,20 +563,27 @@ mod tests {
             assert_eq!(shown, is, "after {step} of {seed}: {said}");
             assert_eq!(version, is_version, "after {step} of {seed}: {said}{is}");
         }
-        assert!(changes > steps);
+        assert!(changes > STEPS);
     }
 
     #[tokio::test(start_paused = true)]
     async fn a_page_ends_as_it_is_whatever_changes_in_it() {
         for seed in 0..60 {
-            ends_as_it_is(seed, false, 60).await;
+            ends_as_it_is(seed, false, BLOCKS).await;
         }
     }
 
     #[tokio::test(start_paused = true)]
     async fn a_page_ends_as_it_is_whatever_changes_while_it_loads() {
         for seed in 100..160 {
-            ends_as_it_is(seed, true, 60).await;
+            ends_as_it_is(seed, true, BLOCKS).await;
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_page_ends_as_it_is_where_an_id_is_on_it_more_than_once() {
+        for seed in 200..260 {
+            ends_as_it_is(seed, false, 5).await;
         }
     }
 }
