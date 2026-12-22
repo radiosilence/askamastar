@@ -124,12 +124,20 @@ was read into it, or a message a script raised, goes in an element that is kept:
 <div{{ askamastar::keep("sheets") }}><dialog id="add">…</dialog></div>
 ```
 
-`sheets` becomes its `id`. It is left alone for as long as its page is open, and is not compared, so the time goes in one
-too. A patch to something inside it still applies. Another page has its own.
+`sheets` becomes its `id`. It is left alone until the address changes, other than by a search being typed on the same path.
+It is not compared, so the time goes in one too, and what is drawn from the address does not. A patch to something inside
+it still applies.
 
-After an action that sets a cookie, such as signing in or out, the browser loads the next page whole, so nothing typed,
-opened or kept by one person is there for the next. If a session layer around the router sets the cookie, the action
-cannot be seen to: answer with `askamastar::afresh(Redirect::to("/"))`.
+After an action that sets a cookie, such as signing in or out, the browser loads the page the answer leads to, from its
+top. Nothing typed, opened or kept on the page it was sent from is left. A session layer around the router sets its
+cookie too late for askamastar to see, so an action there answers with `afresh`:
+
+```rust,ignore
+async fn sign_out(session: Session, SignOut {}: SignOut) -> impl IntoResponse {
+    session.clear().await;
+    askamastar::afresh(Redirect::to("/"))
+}
+```
 
 ## Actions
 
@@ -253,8 +261,11 @@ needs a button to be sent by, which can go in a `<noscript>`.
 - A link or a redirect to something that is not a page, such as a file, or that leads back to the page shown, is asked
   for twice: by the page, which reads its headers and no more, and then by the browser. A link that should be asked for
   once, such as one that signs somebody in, has `rel="external"`.
-- A page is told from a file by its `askamastar-page` header. Without it, as behind a proxy that takes it out, every link
-  loads its page whole.
+- A page is told from a file by its `askamastar-page` header. Without it, as behind a proxy or a layer that takes it out,
+  every link loads its page whole, and a live form searches only when it is submitted.
+- The pages before this one in a tab's history are the browser's, which may show one as it was left, even after somebody
+  has signed out. A page with something private on it sends `Cache-Control: no-store`, and a field for something private
+  has `autocomplete="off"`.
 - An action leads off the site with a 303, as `Redirect::to` answers. A 307 or a 308 posts the form again, which a script
   cannot do to another site unless that site allows it. Datastar follows one itself and acts on whatever answers, so its
   address has to be one the application chose, never one it was given.

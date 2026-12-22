@@ -1,0 +1,1 @@
+- **An action that sets a cookie has the browser load the next page.** It was read in place, where what one person had typed or opened could stay for the next. An action that sets one for something else, such as a theme, now returns to the top of the page too, and what was typed elsewhere on it is lost.
