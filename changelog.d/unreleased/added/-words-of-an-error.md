@@ -1,0 +1,1 @@
+- **A failed action says why.** Plain text that a handler answers an error with is the value of the form's `data-failed`, and the `text` of the `error` event a component can listen for. It used to be dropped.
