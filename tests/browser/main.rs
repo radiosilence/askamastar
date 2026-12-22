@@ -652,7 +652,15 @@ async fn what_was_typed_in_no_form_is_not_on_the_next_page_of_its_kind() {
     )
     .await;
     let typed = json!([
-        "for a", "for a", "for a", "for a", true, "three", "for a", false, 1
+        "for a",
+        "as drawnfor a",
+        "for a",
+        "for a",
+        true,
+        "three",
+        "for a",
+        false,
+        1
     ]);
     assert_eq!(page.read(fields).await, typed);
 
