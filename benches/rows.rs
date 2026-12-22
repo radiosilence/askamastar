@@ -124,8 +124,7 @@ impl Page for Parts {
 
     async fn load(&self, app: &State<App>) -> axum::response::Result<PartsView> {
         let rows = app.all().into_iter();
-        let rows = rows.map(|row| OneRow(row.id).with(OneRowView { row }, app));
-        let rows = rows.collect();
+        let rows = rows.map(|row| OneRow { row }.into_live(app)).collect();
         std::future::ready(Ok(PartsView { rows })).await
     }
 
@@ -134,25 +133,26 @@ impl Page for Parts {
     }
 }
 
-#[derive(PartialEq, Eq, Hash)]
-struct OneRow(u32);
-
 #[view("bench/row.html")]
-struct OneRowView {
+struct OneRow {
     row: Item,
 }
 
 impl Part for OneRow {
+    type Key = u32;
     type Cx = App;
-    type View = OneRowView;
 
-    async fn load(&self, app: &App) -> axum::response::Result<OneRowView> {
-        let row = app.one(self.0).ok_or(StatusCode::NOT_FOUND)?;
-        std::future::ready(Ok(OneRowView { row })).await
+    fn key(&self) -> u32 {
+        self.row.id
     }
 
-    fn changes(&self, app: &App) -> Option<Changes> {
-        Some(app.topics.follow([Topic::Row(self.0)]))
+    async fn load(id: u32, app: &App) -> axum::response::Result<Self> {
+        let row = app.one(id).ok_or(StatusCode::NOT_FOUND)?;
+        std::future::ready(Ok(Self { row })).await
+    }
+
+    fn changes(id: u32, app: &App) -> Changes {
+        app.topics.follow([Topic::Row(id)])
     }
 }
 

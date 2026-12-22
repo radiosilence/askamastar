@@ -200,12 +200,11 @@ impl Numbers {
             }
             self.last += 1;
             let is_late = asked.is_none();
-            let changes = asked.or_else(|| found.part.changes());
+            let changes = asked.unwrap_or_else(|| found.part.changes());
             Numbered {
                 id: self.last,
                 began,
-                is_known: changes
-                    .is_some_and(|changes| follows.join(self.last, changes, began, is_late)),
+                is_known: follows.join(self.last, changes, began, is_late),
             }
         })
     }
@@ -292,13 +291,11 @@ mod tests {
         names: usize,
     }
 
-    #[derive(PartialEq, Eq, Hash)]
-    struct Block(usize);
-
-    struct BlockView {
+    struct Block {
+        id: usize,
         name: usize,
         item: Item,
-        inside: Vec<Live<Block>>,
+        inside: Vec<Live<Self>>,
     }
 
     impl App {
@@ -313,18 +310,19 @@ mod tests {
             self.items.lock().unwrap()[id].clone()
         }
 
-        fn view(&self, id: usize) -> BoxFuture<'_, Result<BlockView>> {
+        fn block(&self, id: usize) -> BoxFuture<'_, Result<Block>> {
             async move {
                 let item = self.read(id).await.ok_or(StatusCode::NOT_FOUND)?;
                 let mut inside = Vec::new();
                 for &id in &item.inside {
                     inside.push(if id % 2 == 0 {
-                        Block(id).live(self).await?
+                        Block::live(id, self).await?
                     } else {
-                        Block(id).with(self.view(id).await?, self)
+                        self.block(id).await?.into_live(self)
                     });
                 }
-                Ok(BlockView {
+                Ok(Block {
+                    id,
                     name: id % self.names,
                     item,
                     inside,
@@ -384,24 +382,28 @@ mod tests {
     }
 
     impl Part for Block {
+        type Key = usize;
         type Cx = App;
-        type View = BlockView;
 
-        async fn load(&self, app: &App) -> Result<BlockView> {
-            app.view(self.0).await
+        fn key(&self) -> usize {
+            self.id
         }
 
-        fn changes(&self, app: &App) -> Option<Changes> {
-            let own = app.topics.follow([self.0]);
-            Some(match self.0 {
+        async fn load(id: usize, app: &App) -> Result<Self> {
+            app.block(id).await
+        }
+
+        fn changes(id: usize, app: &App) -> Changes {
+            let own = app.topics.follow([id]);
+            match id {
                 3 | 8 => watch(app.any.subscribe()),
                 5 => own.or(watch(app.any.subscribe())),
                 _ => own,
-            })
+            }
         }
     }
 
-    impl View for BlockView {
+    impl View for Block {
         fn draw(&self) -> askama::Result<String> {
             let mut html = String::new();
             self.write(&mut html, NO_VALUES)?;
@@ -441,7 +443,7 @@ mod tests {
     #[get("/")]
     struct Blocks;
 
-    struct BlocksView(BlockView);
+    struct BlocksView(Block);
 
     impl View for BlocksView {
         fn draw(&self) -> askama::Result<String> {
@@ -461,7 +463,7 @@ mod tests {
         type View = BlocksView;
 
         async fn load(&self, app: &State<App>) -> Result<BlocksView> {
-            app.view(0).await.map(BlocksView)
+            app.block(0).await.map(BlocksView)
         }
 
         fn changes(&self, app: &State<App>) -> Option<Changes> {

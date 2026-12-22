@@ -21,7 +21,7 @@ use smallvec::SmallVec;
 
 use crate::changes::{Moments, PAGE, is_since};
 use crate::here::{Drawing, Here, Loading, during, within};
-use crate::part::{AnyPart, Of, key, same};
+use crate::part::{AnyPart, Of, hash, same};
 use crate::view::{Drawn, Node};
 use crate::{Changes, Part, View};
 
@@ -181,7 +181,7 @@ pub struct Shown {
     began: Instant,
     /// Who was told of a change before this load of it.
     told: Moments,
-    by_key: OnceLock<HashMap<u64, SmallVec<[usize; 1]>, FixedState>>,
+    by_hash: OnceLock<HashMap<u64, SmallVec<[usize; 1]>, FixedState>>,
 }
 
 /// A part of it that has been loaded and drawn again by itself.
@@ -198,27 +198,27 @@ impl Shown {
             drawn,
             began,
             told,
-            by_key: OnceLock::new(),
+            by_hash: OnceLock::new(),
         }
     }
 
-    /// The parts of the page that are likely to be the one with this key.
-    fn with_key(&self, key: u64) -> &[usize] {
-        let by_key = self.by_key.get_or_init(|| {
-            let mut by_key: HashMap<u64, SmallVec<[usize; 1]>, FixedState> = HashMap::default();
-            by_key.reserve(self.drawn.nodes.len());
+    /// The parts of the page that are likely to be the one with this hash.
+    fn with_hash(&self, hash: u64) -> &[usize] {
+        let by_hash = self.by_hash.get_or_init(|| {
+            let mut by_hash: HashMap<u64, SmallVec<[usize; 1]>, FixedState> = HashMap::default();
+            by_hash.reserve(self.drawn.nodes.len());
             for (i, node) in self.drawn.nodes.iter().enumerate() {
-                by_key.entry(node.part.key()).or_default().push(i);
+                by_hash.entry(node.part.hash()).or_default().push(i);
             }
-            by_key
+            by_hash
         });
-        by_key.get(&key).map_or(&[], SmallVec::as_slice)
+        by_hash.get(&hash).map_or(&[], SmallVec::as_slice)
     }
 
-    /// Which part of the page `part` is, with that one.
-    pub fn find_same<P: Part>(&self, part: &P) -> Option<(Arc<Of<P>>, usize)> {
-        let mut nodes = self.with_key(key(part)).iter();
-        nodes.find_map(|&node| Some((same(&self.drawn.nodes[node].part, part)?, node)))
+    /// The part of the page that is the one of this type with this key, and its place among them.
+    pub fn find_same<P: Part>(&self, key: &P::Key) -> Option<(Arc<Of<P>>, usize)> {
+        let mut nodes = self.with_hash(hash::<P>(key)).iter();
+        nodes.find_map(|&node| Some((same::<P>(&self.drawn.nodes[node].part, key)?, node)))
     }
 
     /// Which part of the page `part` is, the one at `likely` if it is that.
@@ -227,7 +227,7 @@ impl Shown {
         if likely < self.drawn.nodes.len() && is(likely) {
             return Some(likely);
         }
-        let mut nodes = self.with_key(part.key()).iter();
+        let mut nodes = self.with_hash(part.hash()).iter();
         nodes.find(|&&node| is(node)).copied()
     }
 

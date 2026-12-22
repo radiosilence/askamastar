@@ -91,15 +91,12 @@ const FEW: usize = 128;
 
 impl Drawn {
     /// What was `written`, for a page that nobody follows.
-    pub fn once(written: Written, mut each: impl FnMut(&Found)) -> Self {
+    pub fn once(written: Written) -> Self {
         let began = Instant::now();
-        Self::of(written, |found, _| {
-            each(found);
-            Numbered {
-                id: 0,
-                began,
-                is_known: false,
-            }
+        Self::of(written, |_, _| Numbered {
+            id: 0,
+            began,
+            is_known: false,
         })
     }
 
@@ -736,7 +733,7 @@ mod tests {
             html: html.to_owned(),
             found: Vec::new(),
         };
-        Drawn::once(written, |_| ())
+        Drawn::once(written)
     }
 
     /// The events that take a page from `was` to `is`, checked to do that.
