@@ -69,7 +69,7 @@ async fn the_page_it_starts_from_asks_for_everything_and_sends_what_differs() {
     let asked = app.kitchen.queries().split_off(asked);
     assert_eq!(
         asked,
-        ["the open tickets", "ticket 1", "ticket 4", "ticket 10"]
+        ["the open tickets", "ticket 1", "ticket 4", "ticket 8"]
     );
     assert_eq!(sent.matches("<li").count(), 0, "{sent}");
     assert!(

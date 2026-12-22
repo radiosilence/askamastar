@@ -86,20 +86,32 @@ pub struct Tally {
     pub of: usize,
 }
 
-const MENU: [(&str, Station); 12] = [
-    ("Ribeye", Station::Grill),
-    ("Chips", Station::Fryer),
-    ("Oysters", Station::Larder),
-    ("Apple tart", Station::Pastry),
-    ("Burger", Station::Grill),
-    ("Onion rings", Station::Fryer),
-    ("Caesar salad", Station::Larder),
-    ("Sticky toffee pudding", Station::Pastry),
-    ("Whole bream", Station::Grill),
-    ("Haddock", Station::Fryer),
-    ("Pork terrine", Station::Larder),
-    ("Cheesecake", Station::Pastry),
+/// What is ordered, by the table and what it has. After the last comes the first again.
+const ORDERS: [(usize, &[(&str, Station)]); 10] = [
+    (9, &[RIBEYE, APPLE_TART]),
+    (4, &[HADDOCK, CHIPS, BURGER]),
+    (12, &[OYSTERS, WHOLE_BREAM]),
+    (2, &[PORK_TERRINE, CAESAR_SALAD, ONION_RINGS]),
+    (15, &[CHEESECAKE, RICE_PUDDING]),
+    (7, &[WHOLE_BREAM, CHIPS, CAESAR_SALAD]),
+    (9, &[APPLE_TART]),
+    (11, &[BURGER, BURGER, CHIPS]),
+    (3, &[OYSTERS, RIBEYE, ONION_RINGS]),
+    (6, &[HADDOCK, CHEESECAKE]),
 ];
+
+const RIBEYE: (&str, Station) = ("Ribeye", Station::Grill);
+const BURGER: (&str, Station) = ("Burger", Station::Grill);
+const WHOLE_BREAM: (&str, Station) = ("Whole bream", Station::Grill);
+const HADDOCK: (&str, Station) = ("Haddock", Station::Fryer);
+const CHIPS: (&str, Station) = ("Chips", Station::Fryer);
+const ONION_RINGS: (&str, Station) = ("Onion rings", Station::Fryer);
+const OYSTERS: (&str, Station) = ("Oysters", Station::Larder);
+const PORK_TERRINE: (&str, Station) = ("Pork terrine", Station::Larder);
+const CAESAR_SALAD: (&str, Station) = ("Caesar salad", Station::Larder);
+const APPLE_TART: (&str, Station) = ("Apple tart", Station::Pastry);
+const CHEESECAKE: (&str, Station) = ("Cheesecake", Station::Pastry);
+const RICE_PUDDING: (&str, Station) = ("Rice pudding", Station::Pastry);
 
 impl Station {
     pub const ALL: [Self; 4] = [Self::Grill, Self::Fryer, Self::Larder, Self::Pastry];
@@ -161,22 +173,19 @@ impl Kitchen {
 
     pub async fn tally(&self, ticket: u32) -> Tally {
         let tally = |data: &Data| data.dishes_of(ticket).collect();
-        self.ask(format!("the tally of ticket {ticket}"), tally)
-            .await
+        self.ask(format!("ticket {ticket}'s tally"), tally).await
     }
 
     /// How many dishes a station has to cook.
     pub async fn count_at(&self, station: Station) -> usize {
         let count = |data: &Data| data.dishes_at(station).count();
-        self.ask(format!("how many are at the {station}"), count)
-            .await
+        self.ask(format!("the {station} count"), count).await
     }
 
     /// What they are.
     pub async fn dishes_at(&self, station: Station) -> Vec<Dish> {
         let dishes = |data: &Data| data.dishes_at(station).cloned().collect();
-        self.ask(format!("the dishes at the {station}"), dishes)
-            .await
+        self.ask(format!("the {station} dishes"), dishes).await
     }
 
     async fn ask<T>(&self, query: impl Display, read: impl FnOnce(&Data) -> T) -> T {
@@ -203,7 +212,7 @@ impl Kitchen {
 
 /// What is done. Each says what it changed, once that is there to be read.
 impl Kitchen {
-    /// A table orders some of the menu, whatever is next.
+    /// A table orders, whatever is next in [`ORDERS`].
     pub fn order(&self) -> u32 {
         let (id, stations) = self.data().order();
         let stations = stations.into_iter().map(Topic::Station);
@@ -271,17 +280,16 @@ impl Data {
 
     /// The ticket, and the stations that have something of it to cook.
     fn order(&mut self) -> (u32, Vec<Station>) {
-        let (ticket, nth) = (self.next(), self.orders);
+        let (table, dishes) = ORDERS[self.orders % ORDERS.len()];
         self.orders += 1;
-        let table = 1 + nth * 7 % 20;
+        let ticket = self.next();
         self.tickets.push(Ticket {
             id: ticket,
             table,
             ordered: Instant::now(),
         });
         let mut stations = Vec::new();
-        for i in 0..2 + nth * 3 % 4 {
-            let (name, station) = MENU[(nth * 5 + i * 3) % MENU.len()];
+        for &(name, station) in dishes {
             stations.push(station);
             let id = self.next();
             self.dishes.push(Dish {

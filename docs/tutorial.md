@@ -129,8 +129,8 @@ The terminal has what the database was asked for the press, once for each window
 the open tickets
 ticket 1
 ticket 4
-ticket 10
-ticket 15
+ticket 8
+ticket 11
 …
 ```
 
