@@ -38,7 +38,8 @@ const SEEN: &str = "data-seen=\"\"";
 ///   asked to read it, because it acts on whatever comes: it runs a script, takes JSON for signals and anything else for
 ///   events, and an address may lead to what somebody has posted. Only what says in [`PAGE`] that it is a page is read,
 ///   and of anything else no more than its headers. An address that leads to another site is not read at all, since
-///   that could say the same.
+///   that could say the same. Nor is one that leads back to the page shown, which a link that signs somebody out may do:
+///   the page would stay as it is, with what they typed and opened, so the browser loads it.
 /// - `follow` keeps the page's stream open, saying in `Last-Event-ID` which version the page has. Datastar opens it
 ///   again when it ends, with the version the last event brought. It returns nothing, since what waits for a visit
 ///   would otherwise wait for the stream.
@@ -66,9 +67,10 @@ const SEEN: &str = "data-seen=\"\"";
 /// And the listeners, in order:
 ///
 /// - Links and searches become visits, whoever wrote them, where the address is `ours` and nothing about them asks for
-///   the browser. An address with a fragment is not one, since a visit does not go down to it. A letter typed into a
-///   live form gives up the visit under way at once, so an answer never puts back what the field held before it;
-///   `typing` is that form until its search is sent, and a visit anywhere else forgets it.
+///   the browser. An address with a fragment is not one, since a visit does not go down to it. Nor is a link that is
+///   being written, or one with a control in it that was what was pressed. A letter typed into a live form gives up the
+///   visit under way at once, so an answer never puts back what the field held before it; `typing` is that form until
+///   its search is sent, and a visit anywhere else forgets it.
 /// - Going back shows the page as it was left, `y` down it, which is kept in the history as the page scrolls. Going
 ///   back and forward again before the page came is staying. A page that is `gone` is not shown as it was left.
 /// - Before Datastar acts on an answer: what one to a form says is noted for `send`, a whole page being what a login in
@@ -76,10 +78,10 @@ const SEEN: &str = "data-seen=\"\"";
 ///   attribute of the application's own says to go, the page goes at once. A visit's page that is not one of
 ///   these is dropped, for the browser to load.
 /// - After it has: a whole page brings its address in `data-at`. If that is another, the history and the scroll go
-///   there, and every form is as the server wrote it, not as the page before left the same element. One still waiting
-///   for its answer gives its place to a copy, so that the answer is not taken for the copy's. Part of a page
-///   leaves it at no version `data-seen` can name. Datastar knows the version for the stream it has open; one opened
-///   afresh asks for the whole page.
+///   there, no popover is open, and every form is as the server wrote it, not as the page before left the same element.
+///   One still waiting for its answer gives its place to a copy, so that the answer is not taken for the copy's. Part of
+///   a page leaves it at no version `data-seen` can name. Datastar knows the version for the stream it has open; one
+///   opened afresh asks for the whole page.
 /// - A stream that has said nothing for 40 seconds, against a heartbeat every 15, is taken for lost.
 ///
 /// A form's fields hide its own properties of the same names, and a field may be called `dataset` or `reset`. So nothing
@@ -102,7 +104,8 @@ const ATTRIBUTES: &str = concat!(
     r#"(new URL(form.getAttribute('action') || location, document.baseURI));"#,
     r#" el.keep = () => el.here() == el.dataset.at && history.replaceState({...history.state, y: scrollY}, '');"#,
     r#" el.read = (url, signal) => fetch(url, {mode: 'same-origin', headers: {'datastar-request': 'true'}, signal})"#,
-    r#".then(answer => answer.ok && answer.headers.has('askamastar-page') ? answer.text() : answer.body?.cancel())"#,
+    r#".then(answer => answer.ok && answer.headers.has('askamastar-page')"#,
+    r#" && !(answer.redirected && answer.url == new URL(el.dataset.at, location)) ? answer.text() : answer.body?.cancel())"#,
     r#".then(elements => elements && !signal.aborted && document.dispatchEvent(new CustomEvent('datastar-fetch',"#,
     r#" {detail: {type: 'datastar-patch-elements', el, argsRaw: {elements}}})));"#,
     r#" el.visit = (url, by) => el.gone || (el.visiting?.abort(), el.following?.abort(), el.visiting = new AbortController(),"#,
@@ -129,9 +132,10 @@ const ATTRIBUTES: &str = concat!(
     r#" form.noValidate = checks))"#,
     r#"({moves: el.moves, from: new URL(form.getAttribute('action'), location)}, form.noValidate);"#,
     r#" history.replaceState(history.state, '', el.dataset.at + location.hash); el.follow()""#,
-    r#" data-on:click="(a => a && el.ours(a) && !evt.defaultPrevented"#,
+    r#" data-on:click="(a => a?.href && el.ours(a) && !evt.defaultPrevented"#,
     r#" && !(evt.button || evt.metaKey || evt.ctrlKey || evt.shiftKey || evt.altKey)"#,
-    r#" && (evt.preventDefault(), el.visit(a.href)))(evt.target.closest('a[href]:not([target], [download], [rel~=external])'))""#,
+    r#" && a.matches('a[href]:not([target], [download], [rel~=external])') && !a.isContentEditable"#,
+    r#" && (evt.preventDefault(), el.visit(a.href)))(evt.target.closest('a[href], button, input, select, textarea, label, summary'))""#,
     r#" data-on:submit="((form, by) => !evt.defaultPrevented && (form.getAttribute('method') || 'get').toLowerCase() == 'get'"#,
     r#" && Element.prototype.matches.call(form, ':not([target], [rel~=external])')"#,
     r#" && !by?.matches('[formaction], [formmethod], [formtarget]') && (to => el.ours(to)"#,
@@ -154,7 +158,8 @@ const ATTRIBUTES: &str = concat!(
     r#" data-on:datastar-fetch="(({type, el: from, argsRaw}) => (from == el && (type.startsWith('datastar-')"#,
     r#" ? (el.heard = Date.now(), el.lost = false) : type == 'retrying' && (el.lost = true)), type == 'datastar-patch-elements' && (el.hold(), el.free(), !argsRaw.elements?.includes('</body>')"#,
     r#" ? el.dataset.seen = '' : (el.shown = true, el.dataset.at == el.at ||"#,
-    r#" (el.by == 'typing' || (el.moves++, el.typing = null, el.querySelectorAll('form').forEach(el.renew)),"#,
+    r#" (el.by == 'typing' || (el.moves++, el.typing = null, el.querySelectorAll('form').forEach(el.renew),"#,
+    r#" el.querySelectorAll(':popover-open').forEach(open => open.hidePopover())),"#,
     r#" el.dataset.at == el.here() || (el.by == 'back' || el.by == 'typing'"#,
     r#" ? history.replaceState(history.state, '', el.dataset.at) : history.pushState(null, '', el.dataset.at)),"#,
     r#" el.by == 'typing' || scrollTo(0, el.by == 'back' && el.y || 0))))))(evt.detail)""#,
@@ -178,9 +183,11 @@ const ATTRIBUTES: &str = concat!(
 ///   `formtarget`.
 /// - A click with a modifier or another button, and one a handler of its own has called `preventDefault` for.
 /// - An address on another site, or with a fragment.
+/// - A link in something `contenteditable`, and a press on a button or a field inside a link.
 ///
 /// What turns out not to be a page is asked for again by the browser. `rel="external"` is for what should be asked for
-/// once, such as a link that signs somebody in or works one time.
+/// once, such as a link that signs somebody in or works one time. An address that redirects to the page being shown is
+/// asked for again too, so that one that signs somebody out leaves nothing of theirs on it.
 ///
 /// Without scripts, the same page works by loading each address whole.
 #[must_use]

@@ -84,6 +84,10 @@ async fn any_plain_link_or_search_is_followed_and_the_browsers_are_left() {
         ("search-external", None),
         ("search-elsewhere", None),
         ("search-handled", None),
+        ("written", None),
+        ("button-within", None),
+        ("field-within", None),
+        ("in-label", Some("/third")),
     ] {
         let to = page
             .read(&format!(
@@ -448,7 +452,11 @@ async fn what_is_kept_does_not_outlive_a_sign_out() {
 #[ignore = "needs Chrome"]
 async fn what_was_typed_does_not_outlive_a_sign_out() {
     let gone = "document.querySelector('#note').value == '' && document.querySelector('#said').textContent == 'as drawn'";
-    for sign_out in ["#sign-out button", "#sign-out-layered button"] {
+    for sign_out in [
+        "#sign-out button",
+        "#sign-out-layered button",
+        "#to-sign-out",
+    ] {
         let (_server, mut page) = at("/").await;
         page.press("#read").await;
         page.write("#note", "private").await;
@@ -490,6 +498,27 @@ async fn a_modal_dialog_does_not_outlive_its_page() {
     page.press("#to-plain").await;
     page.until(&shows("Plain", "/plain")).await;
     page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_a_link_was_pressed_in_does_not_stay_open_over_its_page() {
+    for (shown, link) in [
+        ("document.querySelector('dialog').showModal()", "#in-dialog"),
+        ("document.querySelector('#menu').showPopover()", "#in-menu"),
+    ] {
+        let (_server, mut page) = at("/").await;
+        page.read(shown).await;
+        page.press(link).await;
+        page.settles(&format!(
+            "{} && !document.querySelector(':modal, :popover-open')",
+            shows("Third", "/third")
+        ))
+        .await;
+        page.press("#to-plain").await;
+        page.until(&shows("Plain", "/plain")).await;
+        page.close().await;
+    }
 }
 
 #[tokio::test]

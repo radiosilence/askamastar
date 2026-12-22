@@ -281,6 +281,7 @@ fn router(app: App) -> Router {
         .datastar()
         .route("/login", get(async || axum::response::Html(LOGIN)))
         .route("/file", get(async || "a file"))
+        .route("/sign-out", get(async || sign_out(SignOut {}).await))
         .route("/away", get(async move || Redirect::to(&away)))
         .route("/out", get(async move || Redirect::to(&out)))
         .route(
