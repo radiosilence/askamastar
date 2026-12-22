@@ -2,8 +2,8 @@
 
 use std::iter;
 
-use crate::elements::Elements;
-use crate::view::read_inside;
+use super::elements::Elements;
+use super::html::read_inside;
 
 /// The elements of a page with nothing taken out of it.
 pub fn read(html: &str) -> Elements {

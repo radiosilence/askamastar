@@ -1,15 +1,16 @@
 //! A page drawn in place of the one that was asked for.
 
+use std::time::Instant;
+
 use askama_datastar::Html;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 
 use crate::View;
 use crate::body::PAGE;
-use crate::here::{Drawing, Here, here};
+use crate::drawn::{Drawn, draw};
+use crate::here::{Drawing, Here, here, within};
 use crate::page::undrawn;
-use crate::shown::draw;
-use crate::view::Drawn;
 
 /// What [`Page::load`](crate::Page::load) fails with for `view` to be drawn in place of the page, with `status`: that
 /// there is no such album, in the layout that every page has.
@@ -62,7 +63,8 @@ impl<V: View> IntoResponse for Instead<V> {
             drawing: Drawing::Whole,
             ..here
         };
-        draw(here, &view, 0).map_or_else(undrawn, |written| {
+        let drawn = within(here, || draw(&view, Vec::new(), Instant::now(), 0));
+        drawn.map_or_else(undrawn, |written| {
             let page = Drawn::once(written).whole(None);
             (status, [(PAGE, "")], page).into_response()
         })

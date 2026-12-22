@@ -1,0 +1,300 @@
+//! What is sent to turn one page into another, and that it does.
+
+use std::fmt::Write as _;
+use std::time::Instant;
+
+use super::browser::{Numbers, apply, read, spaced};
+use super::{Drawn, Written};
+use crate::body::Stream;
+use crate::keep::keep;
+
+/// A page with no parts.
+fn drawn(html: &str) -> Drawn {
+    Drawn::once(Written {
+        html: html.to_owned(),
+        found: Vec::new(),
+        began: Instant::now(),
+    })
+}
+
+/// What takes a page to `now`.
+fn next(page: &mut Drawn, now: Drawn) -> Vec<String> {
+    let stream = Stream {
+        address: "/".into(),
+        is_whole: true,
+    };
+    let events = page.next(now, &stream).into_iter();
+    events
+        .map(|event| event.as_datastar_event().to_string())
+        .collect()
+}
+
+/// The events that take a page from `was` to `is`, checked to do that.
+fn sent(was: &str, is: &str) -> Vec<String> {
+    let mut page = drawn(was);
+    let events = next(&mut page, drawn(is));
+    assert_eq!(page.markup.drawn(0..page.markup.html.len()), is);
+    let elements = page.elements.as_ref().unwrap();
+    assert_eq!(*elements, read(is), "read as if afresh, from {was}");
+    let shown = events
+        .iter()
+        .fold(was.to_owned(), |html, event| apply(&html, event));
+    assert_eq!(spaced(&shown), spaced(is), "from {was}\nby {events:#?}");
+    // Not in one of these, where it shows.
+    let kept = |html: &str| -> Vec<String> {
+        let of = html.split("<pre>").skip(1);
+        of.map(|of| of.split("</pre>").next().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(kept(&shown), kept(is), "from {was}\nby {events:#?}");
+    let id = format!("id: {}", drawn(is).version());
+    for (i, event) in events.iter().enumerate() {
+        assert_eq!(
+            event.contains(&id),
+            i + 1 == events.len(),
+            "only the last has it"
+        );
+    }
+    events
+}
+
+/// Only what is said of the elements.
+fn said(was: &str, is: &str) -> Vec<String> {
+    let events = sent(was, is).into_iter().map(|event| {
+        let lines = event.lines().filter_map(|line| line.strip_prefix("data: "));
+        let lines: Vec<_> = lines
+            .map(|line| line.trim_start_matches("elements "))
+            .collect();
+        lines.join("|")
+    });
+    events.collect()
+}
+
+fn page(count: &str, rows: &[(u32, &str)]) -> String {
+    let mut html = format!("<body><b id=\"count\">{count}</b><ul id=\"list\">");
+    for (id, text) in rows {
+        write!(html, "\n  <li id=\"r{id}\">{text}</li>").unwrap();
+    }
+    html + "\n</ul><p>foot, which is long enough that a page is more to send than a row is</p></body>"
+}
+
+#[test]
+fn what_changed_is_sent_and_nothing_around_it() {
+    let was = page("1", &[(1, "a"), (2, "b"), (3, "c")]);
+    let said = |count, rows: &[(u32, &str)]| said(&was, &page(count, rows));
+    assert_eq!(
+        said("2", &[(1, "a"), (2, "x"), (3, "c")]),
+        ["<b id=\"count\">2</b><li id=\"r2\">x</li>"]
+    );
+    assert_eq!(
+        said("1", &[(1, "a"), (3, "c")]),
+        ["selector [id=\"r2\"]|mode remove"]
+    );
+}
+
+#[test]
+fn what_is_kept_is_not_a_change_and_comes_with_what_is_new() {
+    let long = "a row that is longer than what is said of where to put another".repeat(3);
+    let row = |id: u32, kept: &str| {
+        format!(
+            "<li id=\"r{id}\"><b{}>{kept}</b>{long}</li>",
+            keep(format!("at-{id}"))
+        )
+    };
+    let foot = "foot ".repeat(60);
+    let page = |rows: &[String]| {
+        let rows = rows.concat();
+        drawn(&format!(
+            "<body><ul id=\"list\">{rows}</ul><p>{foot}</p></body>"
+        ))
+    };
+    let mut was = page(&[row(1, "12:00")]);
+    assert_eq!(next(&mut was, page(&[row(1, "12:01")])), [""; 0]);
+    let events = next(&mut was, page(&[row(1, "12:01"), row(2, "new")]));
+    let [said] = &events[..] else {
+        panic!("{events:?}")
+    };
+    assert!(said.contains(&row(2, "new")), "{said}");
+    assert!(!said.contains("12:0"), "{said}");
+}
+
+#[test]
+fn what_was_added_is_put_where_it_goes() {
+    let long = "a row that is longer than what is said of where to put another".repeat(3);
+    let rows = |ids: &[u32]| page("1", &ids.iter().map(|id| (*id, &*long)).collect::<Vec<_>>());
+    for (ids, whereabouts) in [
+        (
+            &[9, 1, 2, 3][..],
+            &["selector [id=\"list\"]|mode prepend"][..],
+        ),
+        (&[1, 9, 2, 3], &["selector [id=\"r1\"]|mode after"]),
+        (&[1, 2, 3, 8, 9], &["selector [id=\"r3\"]|mode after"]),
+        (
+            &[9, 1, 3],
+            &[
+                "selector [id=\"r2\"]|mode remove",
+                "selector [id=\"list\"]|mode prepend",
+            ],
+        ),
+    ] {
+        let said = said(&rows(&[1, 2, 3]), &rows(ids));
+        assert_eq!(said.len(), whereabouts.len());
+        for (said, whereabouts) in said.iter().zip(whereabouts) {
+            assert!(said.starts_with(whereabouts), "{said}");
+        }
+    }
+}
+
+#[test]
+fn a_change_outside_every_part_sends_what_is_around_it() {
+    let was = page("1", &[(1, "a"), (2, "b")]);
+    let is = was.replace("foot", "new");
+    assert_eq!(said(&was, &is).len(), 1);
+    assert!(said(&was, &is)[0].starts_with("<body>"));
+    let is = was.replace("<ul id=\"list\">", "<ul id=\"list\" class=\"x\">");
+    assert!(said(&was, &is)[0].starts_with("<ul id=\"list\" class=\"x\">"));
+    let is = page("1", &[(2, "b"), (1, "a")]);
+    assert!(
+        said(&was, &is)[0].starts_with("<ul id=\"list\">"),
+        "another order"
+    );
+}
+
+#[test]
+fn many_rows_that_changed_are_sent_as_their_list() {
+    let rows = |changed: u32| {
+        let rows = (0..200).map(|id| (id, if id < changed { "new" } else { "old" }));
+        page("1", &rows.collect::<Vec<_>>())
+    };
+    assert!(said(&rows(0), &rows(128))[0].starts_with("<li id=\"r0\">"));
+    assert!(said(&rows(0), &rows(129))[0].starts_with("<ul id=\"list\">"));
+    let all = page("1", &(0..200).map(|id| (id, "a")).collect::<Vec<_>>());
+    let from = |id| page("1", &(id..200).map(|id| (id, "a")).collect::<Vec<_>>());
+    assert!(said(&all, &from(128))[0].ends_with("mode remove"));
+    assert!(said(&all, &from(129))[0].starts_with("<ul id=\"list\">"));
+}
+
+#[test]
+fn a_row_of_a_table_is_not_sent_after_what_is_not_one() {
+    let page = |n: u32| {
+        let foot = "long ".repeat(60);
+        format!(
+            "<body><b id=\"count\">{n}</b><table><caption id=\"c\">{n}</caption><tbody><tr id=\"r1\"><td>{n}</td></tr>\
+             <tr id=\"r2\"><td>{n}</td></tr><tr id=\"r3\"><td id=\"cell\">{n}</td></tr></tbody></table><p>{foot}</p></body>"
+        )
+    };
+    assert_eq!(
+        said(&page(1), &page(2)),
+        [
+            "<b id=\"count\">2</b>",
+            "<caption id=\"c\">2</caption>",
+            "<tr id=\"r1\"><td>2</td></tr><tr id=\"r2\"><td>2</td></tr>",
+            "<td id=\"cell\">2</td>",
+        ]
+    );
+
+    let foot = "long ".repeat(60);
+    let table = |rows: &str| format!("<body><table id=\"t\">{rows}</table><p>{foot}</p></body>");
+    let (one, two) = (
+        "<tr id=\"r1\"></tr>",
+        "<tr id=\"r2\"></tr><tr id=\"r1\"></tr>",
+    );
+    assert!(said(&table(one), &table(two))[0].starts_with("<table id=\"t\">"));
+}
+
+#[test]
+fn space_that_shows_is_not_taken_for_what_a_part_left() {
+    let page = |pre: &str, after: &str| {
+        let foot = "long ".repeat(60);
+        format!(
+            "<body><div id=\"all\"><i id=\"a\">a</i> <pre>{pre}</pre> {after}</div>{foot}</body>"
+        )
+    };
+    let row = "<i id=\"b\">b</i> ";
+    assert!(said(&page("a b", row), &page("a b", ""))[0].ends_with("mode remove"));
+    assert!(said(&page("a b", row), &page("a\nb", ""))[0].starts_with("<div id=\"all\">"));
+    assert!(said(&page("a b", ""), &page("a\nb", row))[0].starts_with("<div id=\"all\">"));
+}
+
+/// The browser would put it in the one that is kept, which is found first.
+#[test]
+fn an_element_whose_id_is_also_in_what_is_kept_is_not_sent_alone() {
+    let page = |error: &str| {
+        let sheet = keep("sheet");
+        drawn(&format!(
+            "<body><div{sheet}><p id=\"error\"></p></div><main id=\"main\"><p id=\"error\">{error}</p>{}</main></body>",
+            "a".repeat(500)
+        ))
+    };
+    let sent = &next(&mut page(""), page("no"))[0];
+    assert!(sent.contains("<main id=\"main\">"), "{sent}");
+}
+
+#[test]
+fn a_page_that_is_the_same_is_sent_nothing() {
+    let was = page("1", &[(1, "a")]);
+    assert_eq!(next(&mut drawn(&was), drawn(&was)), [""; 0]);
+}
+
+#[test]
+fn a_part_that_moves_to_another_list_is_in_one_of_them() {
+    let of = |a: &str, b: &str| {
+        let foot = "long ".repeat(60);
+        format!("<body><ul id=\"a\">{a}</ul><ul id=\"b\">{b}</ul><p>{foot}</p></body>")
+    };
+    let (x, y, z) = (
+        "<li id=\"x\">1</li>",
+        "<li id=\"y\">2</li>",
+        "<li id=\"z\">3</li>",
+    );
+    sent(&of(&[x, y].concat(), z), &of(y, &[x, z].concat()));
+    sent(
+        &of(&[x, y].concat(), z),
+        &of(&["new", y].concat(), &[z, x].concat()),
+    );
+    sent(&of(x, z), &of("none", &[x, z].concat()));
+}
+
+/// Pages that differ in every way at once, from numbers that are the same each time.
+#[test]
+fn whatever_changes_the_page_ends_as_it_is() {
+    fn list(numbers: &mut Numbers, ids: &mut Vec<u32>, depth: u32) -> String {
+        let mut html = String::new();
+        for _ in 0..numbers.below(6) {
+            match numbers.below(9) {
+                0 => html += "text",
+                8 => html += ["<pre>a b</pre>", "<pre>a\nb</pre>"][numbers.below(2)],
+                1 => html += "<br>",
+                2 => html += "<hr class=\"a\"> ",
+                _ if ids.is_empty() => {}
+                _ => {
+                    // Near the first, so that most stay in order.
+                    let id = ids.remove(numbers.below(3).min(ids.len() - 1));
+                    let inside = if depth > 0 && numbers.below(2) == 0 {
+                        list(numbers, ids, depth - 1)
+                    } else {
+                        numbers.below(3).to_string()
+                    };
+                    let tag = ["", " class=\"b\""][usize::from(numbers.below(9) == 0)];
+                    write!(html, "\n<div id=\"e{id}\"{tag}>{inside}</div>").unwrap();
+                }
+            }
+        }
+        html
+    }
+    let mut numbers = Numbers(7);
+    let mut pages = (0..4000).map(|_| {
+        let inside = list(&mut numbers, &mut (0..12).collect(), 2);
+        let foot = "long ".repeat(200);
+        format!("<body><div id=\"all\">{inside}</div><p>{foot}</p></body>")
+    });
+    let mut was = pages.next().unwrap();
+    let mut whole = 0;
+    for is in pages {
+        if is != was {
+            whole += usize::from(sent(&was, &is)[0].contains("</body>"));
+        }
+        was = is;
+    }
+    assert_eq!(whole, 0, "there is always an element around what changed");
+}

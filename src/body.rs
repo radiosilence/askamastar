@@ -1,6 +1,7 @@
 //! What the browser is given: attributes, and Datastar to read them. There is no other script.
 
 use std::fmt::Write as _;
+use std::sync::Arc;
 
 use askama_datastar::{Html, script};
 use axum::http::HeaderName;
@@ -48,7 +49,8 @@ const SEEN: &str = "data-seen=\"\"";
 ///   again when it ends, with the version the last event brought. It returns nothing, since what waits for a visit
 ///   would otherwise wait for the stream.
 /// - `told` is whether the page's own stream shows what an action did, so that an answer leading to the page the person is
-///   on needs no visit. Not when the stream is between tries, or has been quiet for longer than its heartbeat.
+///   on needs no visit. Not when that is told only of the page's parts, is between tries, or has been quiet for longer than
+///   its heartbeat.
 /// - `leave` goes where an answer says. If that is `afresh`, because the answer set a cookie or was a whole page, the
 ///   browser loads it. The page may have been somebody's who has just signed out, and nothing they typed, opened or were
 ///   sent should outlast that, which only another document is sure of. It is then `gone`: nothing is read into it, and it
@@ -160,7 +162,7 @@ const ATTRIBUTES: &str = concat!(
     r#" : to.protocol == 'javascript:' || (el.visiting?.abort(), el.gone = afresh,"#,
     r#" to.origin == location.origin && (to.hash = ''), location.assign(to.href));"#,
     r#" el.told = to => to.href == new URL(el.dataset.at, location) && el.here() == el.dataset.at"#,
-    r#" && 'live' in el.dataset && !el.ariaBusy && !el.lost && Date.now() - el.heard < 20000;"#,
+    r#" && el.dataset.live == 'page' && !el.ariaBusy && !el.lost && Date.now() - el.heard < 20000;"#,
     r#" el.send = (form, post) => form.ariaBusy == 'true' || ((sent, checks) => (el.visiting?.abort(), el.waiting++,"#,
     r#" el.sent.set(form, sent), el.touched.add(form), form.ariaBusy = true, form.removeAttribute('data-failed'),"#,
     r#" form.noValidate = true, post({contentType: 'form', retry: 'never', requestCancellation: 'disabled'})"#,
@@ -259,14 +261,26 @@ fn escaped(address: &str) -> String {
     address.replace('&', "&#38;")
 }
 
-/// `page` with what is only known once it is drawn: its version and, if what it shows can change, that it is followed, at
-/// the address given.
-pub fn versioned(page: &str, version: &str, live: Option<&str>) -> Html {
+/// Where an open page asks for what changes on it.
+pub struct Stream {
+    pub address: Arc<str>,
+    /// Whether that is all that changes, by the page's own [`changes`](crate::Page::changes), or only what its parts show.
+    pub is_whole: bool,
+}
+
+/// `page` with what is only known once it is drawn: its version and, if what it shows can change, its stream.
+pub fn versioned(page: &str, version: &str, stream: Option<&Stream>) -> Html {
     let mut seen = format!("data-seen=\"{version}\"");
-    if let Some(at) = live {
+    if let Some(Stream { address, is_whole }) = stream {
+        let live = if *is_whole { "page" } else { "parts" };
         // The second is `askama_datastar`'s mark of what opens its own stream again, so that a failure of it is not told
         // of.
-        write!(seen, " data-live data-reopen-url=\"{}\"", escaped(at)).expect("a string takes it");
+        write!(
+            seen,
+            " data-live=\"{live}\" data-reopen-url=\"{}\"",
+            escaped(address)
+        )
+        .expect("a string takes it");
     }
     Html::trusted(page.replacen(SEEN, &seen, 1))
 }
