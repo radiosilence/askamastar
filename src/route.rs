@@ -42,8 +42,7 @@ pub trait Address: Route + Serialize + DeserializeOwned + Clone + fmt::Display {
 
     /// The attributes of a link here: `<a{{ Album::at(id).link() }}>`.
     ///
-    /// It is a real `href`. Where the page's `<body>` has [`body`](crate::body)'s attributes, a plain click loads the
-    /// page in place, and a click with a modifier is the browser's.
+    /// It is a real `href`, followed as [any other](crate::body#links) is.
     ///
     /// A link to the address being drawn has `aria-current="page"`. One to an address it is inside, a path above it or
     /// the same page with less searched for, has `aria-current="true"`.
@@ -61,7 +60,7 @@ pub trait Address: Route + Serialize + DeserializeOwned + Clone + fmt::Display {
         } else {
             to
         };
-        Html::trusted(format!(" href=\"{href}\" data-visit{current}"))
+        Html::trusted(format!(" href=\"{href}\"{current}"))
     }
 
     /// The attributes of a form that searches this page: `<form{{ at.form() }}>`. The address's constants name its
@@ -71,7 +70,7 @@ pub trait Address: Route + Serialize + DeserializeOwned + Clone + fmt::Display {
     /// `<input type="hidden">`.
     #[must_use]
     fn form(&self) -> Html {
-        Html::trusted(format!(" action=\"{}\" data-visit", self.path()))
+        Html::trusted(format!(" action=\"{}\"", self.path()))
     }
 
     /// [`form`](Self::form)'s attributes, for a form that also searches as its fields change. The address keeps up,

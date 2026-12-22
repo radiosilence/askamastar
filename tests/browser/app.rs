@@ -288,6 +288,7 @@ fn router(app: App) -> Router {
         .route("/login", get(async || axum::response::Html(LOGIN)))
         .route("/nothing", get(async || StatusCode::NO_CONTENT))
         .route("/file", get(async || "a file"))
+        .route("/sign-out", get(async || sign_out(SignOut {}).await))
         .route("/away", get(async move || Redirect::to(&away)))
         .route("/out", get(async move || Redirect::to(&out)))
         .route(

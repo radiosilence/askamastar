@@ -53,6 +53,72 @@ async fn a_link_is_followed_in_place_and_back_leads_to_where_the_page_was_left()
 
 #[tokio::test]
 #[ignore = "needs Chrome"]
+async fn any_plain_link_or_search_is_followed_and_the_browsers_are_left() {
+    let (_server, mut page) = at("/plain").await;
+    // Nothing leaves the page: what the body would visit is noted, and what is left to the browser is stopped. No history
+    // is made, so a script can press.
+    page.read(
+        "document.body.visit = to => window.to = to.replace(location.origin, ''); \
+         ['click', 'submit'].forEach(kind => addEventListener(kind, evt => evt.target.closest('a, form') \
+         && (kind == 'submit' || evt.target.closest('a')) && evt.preventDefault()))",
+    )
+    .await;
+    for (pressed, leads) in [
+        ("plain b", Some("/third")),
+        ("relative", Some("/third?q=1")),
+        ("search-plain", Some("/?q=a+b&by=go")),
+        ("search-here", Some("/plain")),
+        ("named", Some("/third?method=post&matches=")),
+        ("other-tab", None),
+        ("to-save", None),
+        ("external", None),
+        ("within", None),
+        ("to-part", None),
+        ("elsewhere", None),
+        ("mail", None),
+        ("handled", None),
+        ("another-way", None),
+        ("another-place", None),
+        ("post", None),
+        ("search-tab", None),
+        ("search-external", None),
+        ("search-elsewhere", None),
+        ("search-handled", None),
+        ("written", None),
+        ("button-within", None),
+        ("field-within", None),
+        ("in-label", Some("/third")),
+    ] {
+        let to = page
+            .read(&format!(
+                "(window.to = null, document.querySelector('#{pressed}').click(), window.to)"
+            ))
+            .await;
+        assert_eq!(to.as_str(), leads, "#{pressed}");
+    }
+    page.read("window.to = null; document.querySelector('#drawn').dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true}))")
+        .await;
+    assert_eq!(page.read("window.to").await.as_str(), None, "#drawn");
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_link_to_part_of_another_page_goes_down_to_it() {
+    let (_server, mut page) = at("/plain").await;
+    page.read("document.querySelector('#links').hidden = false")
+        .await;
+    page.press("#to-part").await;
+    page.until(&format!(
+        "{} && location.hash == '#heading'",
+        shows("Third", "/third")
+    ))
+    .await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
 async fn what_was_typed_on_one_page_is_not_on_the_next() {
     let (_server, mut page) = at("/plain").await;
     page.write("#say [name=name]", "unsent").await;
@@ -386,7 +452,11 @@ async fn what_is_kept_does_not_outlive_a_sign_out() {
 #[ignore = "needs Chrome"]
 async fn what_was_typed_does_not_outlive_a_sign_out() {
     let gone = "document.querySelector('#note').value == '' && document.querySelector('#said').textContent == 'as drawn'";
-    for sign_out in ["#sign-out button", "#sign-out-layered button"] {
+    for sign_out in [
+        "#sign-out button",
+        "#sign-out-layered button",
+        "#to-sign-out",
+    ] {
         let (_server, mut page) = at("/").await;
         page.press("#read").await;
         page.write("#note", "private").await;
@@ -445,6 +515,27 @@ async fn a_modal_dialog_does_not_outlive_its_page() {
     page.press("#to-plain").await;
     page.until(&shows("Plain", "/plain")).await;
     page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_a_link_was_pressed_in_does_not_stay_open_over_its_page() {
+    for (shown, link) in [
+        ("document.querySelector('dialog').showModal()", "#in-dialog"),
+        ("document.querySelector('#menu').showPopover()", "#in-menu"),
+    ] {
+        let (_server, mut page) = at("/").await;
+        page.read(shown).await;
+        page.press(link).await;
+        page.settles(&format!(
+            "{} && !document.querySelector(':modal, :popover-open')",
+            shows("Third", "/third")
+        ))
+        .await;
+        page.press("#to-plain").await;
+        page.until(&shows("Plain", "/plain")).await;
+        page.close().await;
+    }
 }
 
 #[tokio::test]
