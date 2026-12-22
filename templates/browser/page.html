@@ -43,10 +43,14 @@
         <button>Say</button>
       </form>
       <form id="sign-out"{{ SignOut::at().form() }}><button>Sign out</button></form>
+      <form id="sign-out-layered"{{ SignOutLayered::at().form() }}><button>Sign out</button></form>
       <form id="gate"{{ Gate::at().form() }}><button>Gate</button></form>
       <div{{ askamastar::keep("kept") }} data-drawn="{{ drawn }}">
         <button id="read" type="button" data-on:click="@get('/into')">Read</button>
-        <dialog><p id="said">as drawn</p></dialog>
+        <button id="nest" type="button" data-on:click="@get('/nested')">Nest</button>
+        <input id="note" aria-label="Note">
+        <i class="icon"/></i>
+        <dialog><p id="said">as drawn</p><button id="leave" form="sign-out">Leave</button></dialog>
       </div>
       <i data-signals:ran__ifmissing="false" data-effect="$ran && @get('/ran')"></i>
       <ul id="done">{% for name in done %}<li>{{ name }}</li>{% endfor %}</ul>

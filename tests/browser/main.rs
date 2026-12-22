@@ -384,6 +384,64 @@ async fn what_is_kept_does_not_outlive_a_sign_out() {
 
 #[tokio::test]
 #[ignore = "needs Chrome"]
+async fn what_was_typed_does_not_outlive_a_sign_out() {
+    let gone = "document.querySelector('#note').value == '' && document.querySelector('#said').textContent == 'as drawn'";
+    for sign_out in ["#sign-out button", "#sign-out-layered button"] {
+        let (_server, mut page) = at("/").await;
+        page.press("#read").await;
+        page.write("#note", "private").await;
+        page.press(sign_out).await;
+        page.settles(gone).await;
+        page.close().await;
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn going_elsewhere_during_a_sign_out_leaves_nothing_behind() {
+    let gone = "document.querySelector('#note').value == ''";
+    let (_server, mut page) = at("/").await;
+    page.write("#note", "private").await;
+    page.press("#sign-out button").await;
+    page.write("#search input", "item").await;
+    page.until(gone).await;
+    page.settles(gone).await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_modal_dialog_does_not_outlive_its_page() {
+    let (_server, mut page) = at("/").await;
+    page.press("#to-plain").await;
+    page.until(&shows("Plain", "/plain")).await;
+    page.read("document.querySelector('dialog').showModal()")
+        .await;
+    page.go(-1).await;
+    page.until(&shows("Home", "/")).await;
+    page.press("#to-third").await;
+    page.until(&shows("Third", "/third")).await;
+    page.read("document.querySelector('dialog').showModal()")
+        .await;
+    page.press("#leave").await;
+    page.until(&shows("Home", "/")).await;
+    page.press("#to-plain").await;
+    page.until(&shows("Plain", "/plain")).await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_is_kept_can_be_patched_with_something_that_is_kept() {
+    let (_server, mut page) = at("/").await;
+    page.press("#nest").await;
+    page.settles("document.querySelector('#said #inner') != null")
+        .await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
 async fn an_attribute_of_the_body_can_patch_what_is_kept() {
     let (_server, mut page) = at("/").await;
     page.read("document.body.dispatchEvent(new CustomEvent('read-in')) && null")
