@@ -319,7 +319,7 @@ struct NestedView {
 #[view("parts/nest.html")]
 struct Nest {
     id: u32,
-    inside: Option<Live<Self>>,
+    inside: Vec<Live<Self>>,
 }
 
 impl Page for Nested {
@@ -349,10 +349,8 @@ impl Part for Nest {
     async fn load(id: u32, app: &App) -> Result<Self> {
         app.loads(id);
         let inside = app.rows.lock().unwrap()[&id];
-        let inside = match inside {
-            0 => None,
-            inside => Some(Self::live(inside, app).await?),
-        };
+        let inside = (inside > 0).then(|| Self::live(inside, app));
+        let inside = try_join_all(inside).await?;
         Ok(Self { id, inside })
     }
 
