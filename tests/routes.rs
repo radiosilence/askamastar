@@ -690,7 +690,7 @@ impl Page for Job {
     }
 
     fn changes(&self, (): &()) -> Option<Changes> {
-        Some(Box::pin(futures_util::stream::pending()))
+        Some(futures_util::stream::pending().into())
     }
 }
 

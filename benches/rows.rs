@@ -19,6 +19,7 @@ use axum::http::{Request, StatusCode};
 use axum::response::Response;
 use axum::routing::get as at;
 use futures_util::StreamExt as _;
+use futures_util::stream::unfold;
 use tokio::sync::watch::Sender;
 use tower::ServiceExt as _;
 
@@ -161,8 +162,12 @@ struct Plain {
 }
 
 fn follow(app: &App, draw: fn(&App) -> PatchElements) -> Response {
-    let (app, changed) = (app.clone(), app.changed.subscribe());
-    stream(paced(watch(changed), Pace::default()).map(move |()| draw(&app)))
+    let changes = unfold(app.changed.subscribe(), |mut changed| async {
+        changed.changed().await.ok()?;
+        Some(((), changed))
+    });
+    let app = app.clone();
+    stream(paced(changes, Pace::default()).map(move |()| draw(&app)))
 }
 
 fn list(app: &App) -> PatchElements {
