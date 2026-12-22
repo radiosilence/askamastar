@@ -641,10 +641,10 @@ async fn a_page_catches_up_with_a_server_that_went_away() {
 #[ignore = "needs Chrome"]
 async fn what_was_typed_in_no_form_is_not_on_the_next_page_of_its_kind() {
     let (_server, mut page) = at("/albums/a").await;
-    let fields = "[...['kept', 'text', 'line', 'bound'].map(id => document.getElementById(id).value),\
+    let fields = "[...['kept', 'text', 'line', 'bound', 'volume'].map(id => document.getElementById(id).value),\
         document.querySelector('#tick').checked, document.querySelector('#pick').value,\
         document.querySelector('#word').textContent, document.querySelector('#unnamed').hasAttribute('value'), window.inits]";
-    for field in ["#kept", "#text", "#line", "#bound"] {
+    for field in ["#kept", "#text", "#line", "#bound", "#volume"] {
         page.write(field, "for a").await;
     }
     page.read(
@@ -654,6 +654,7 @@ async fn what_was_typed_in_no_form_is_not_on_the_next_page_of_its_kind() {
     let typed = json!([
         "for a",
         "as drawnfor a",
+        "for a",
         "for a",
         "for a",
         true,
@@ -675,10 +676,12 @@ async fn what_was_typed_in_no_form_is_not_on_the_next_page_of_its_kind() {
         shows("Album", "/albums/b")
     ))
     .await;
-    // A signal outlives a page, and its field says what it holds.
+    // A signal outlives a page, and its field says what it holds. What is ignored is not the page's.
     assert_eq!(
         page.read(fields).await,
-        json!(["", "as drawn", "", "for a", false, "two", "for a", false, 2])
+        json!([
+            "", "as drawn", "", "for a", "for a", false, "two", "for a", false, 2
+        ])
     );
     page.close().await;
 }
