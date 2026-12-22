@@ -15,6 +15,7 @@
       <h1 id="heading">Feed</h1>
       <a id="week"{{ at.tab("").stay() }}>Week</a>
       <a id="month"{{ at.tab("month").stay() }}>Month</a>
+      <nav data-visit="stay"><a id="year" href="{{ at.tab("year") }}">Year</a></nav>
       <a id="to-plain"{{ Plain::at().link() }}>Plain</a>
       <form id="note"{{ Do::at().form() }}><input name="{{ Do::NAME }}" aria-label="Note"></form>
     </header>

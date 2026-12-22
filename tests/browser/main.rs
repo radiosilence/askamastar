@@ -130,6 +130,14 @@ async fn a_tab_leaves_the_page_where_it_is_and_back_undoes_it() {
         shows("Feed", "/feed?tab=month&shown=60")
     ))
     .await;
+    page.press("#year").await;
+    page.settles(&format!(
+        "{} && scrollY == 700 && {typed}",
+        shows("Feed", "/feed?tab=year&shown=60")
+    ))
+    .await;
+    page.go(-1).await;
+    page.until(&month).await;
     page.go(-1).await;
     page.settles(&format!(
         "{} && scrollY == 700 && {week}",

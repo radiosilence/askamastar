@@ -132,7 +132,7 @@ const ATTRIBUTES: &str = concat!(
     r#" history.replaceState(history.state, '', el.dataset.at + location.hash); el.follow()""#,
     r#" data-on:click="(a => a && el.ours(a) && !evt.defaultPrevented"#,
     r#" && !(evt.button || evt.metaKey || evt.ctrlKey || evt.shiftKey || evt.altKey)"#,
-    r#" && (evt.preventDefault(), el.spent = null, el.visit(a.href, a.dataset.visit)))(evt.target.closest('a[href]:not([target], [download], [rel~=external])'))""#,
+    r#" && (evt.preventDefault(), el.spent = null, el.visit(a.href, a.dataset.visit == 'more' ? 'more' : a.closest('[data-visit=stay]') && 'stay')))(evt.target.closest('a[href]:not([target], [download], [rel~=external])'))""#,
     r#" data-on:submit="((form, by) => !evt.defaultPrevented && (form.getAttribute('method') || 'get').toLowerCase() == 'get'"#,
     r#" && Element.prototype.matches.call(form, ':not([target], [rel~=external])')"#,
     r#" && !by?.matches('[formaction], [formmethod], [formtarget]') && (to => el.ours(to)"#,
@@ -181,7 +181,8 @@ const ATTRIBUTES: &str = concat!(
 /// - An address on another site, or with a fragment.
 ///
 /// `data-visit="stay"` and `data-visit="more"` on an `<a href>` are what [`stay`](crate::Address::stay) and
-/// [`more`](crate::Address::more) write, for a component to pass on.
+/// [`more`](crate::Address::more) write, for a component to pass on. `stay` can be on an element around the links
+/// instead, such as the row a component draws tabs in.
 ///
 /// What turns out not to be a page is asked for again by the browser. `rel="external"` is for what should be asked for
 /// once, such as a link that signs somebody in or works one time.

@@ -64,7 +64,8 @@ pub trait Address: Route + Serialize + DeserializeOwned + Clone + fmt::Display {
     /// one that leads to the address being drawn has `aria-current`, since the others are its alternatives and not what
     /// it is inside.
     ///
-    /// It says so with `data-visit="stay"`, which is what to give a component that writes its own `href`.
+    /// It says so with `data-visit="stay"`, which is what to give a component that writes its own `href`, or an element
+    /// around several.
     #[must_use]
     fn stay(&self) -> Html {
         let to = self.to_string();
