@@ -60,7 +60,7 @@ pub struct Node {
     pub place: Place,
     /// When it began to be loaded. What it is told of from then on may be missing from it.
     pub began: Instant,
-    /// Whether there is no saying where it is, since something else gathered it before it was written.
+    /// Whether what it says next may not go where it is, since it is written through something else.
     pub is_loose: bool,
     /// Whether it can be asked if it has changed.
     pub is_known: bool,
@@ -124,10 +124,10 @@ impl Drawn {
                 id,
                 part: found.part,
                 began,
-                is_loose: found.at.is_none(),
+                is_loose: found.is_loose,
                 is_known,
                 place: Place {
-                    at: found.at.unwrap_or_default(),
+                    at: found.at,
                     next: found.next,
                     around: around_this,
                 },
@@ -320,9 +320,7 @@ impl Drawn {
 fn name(html: &str, nodes: &mut [Node]) -> u64 {
     for i in (0..nodes.len()).rev() {
         let Place { at, next, .. } = nodes[i].place.clone();
-        if !nodes[i].is_loose {
-            nodes[i].name = name_of(html, at, nodes, i + 1..next);
-        }
+        nodes[i].name = name_of(html, at, nodes, i + 1..next);
     }
     name_of(html, 0..html.len(), nodes, 0..nodes.len())
 }
@@ -332,13 +330,11 @@ fn name_of(html: &str, at: Range<usize>, nodes: &mut [Node], within: Range<usize
     let (mut from, mut node, mut nth, mut parts) = (at.start, within.start, 0, 0_u64);
     while node < within.end {
         let part = &mut nodes[node];
-        if !part.is_loose {
-            html[from..part.place.at.start].hash(&mut own);
-            from = part.place.at.end;
-            part.nth = nth;
-            parts = parts.wrapping_add(named(nth, part.name));
-            nth += 1;
-        }
+        html[from..part.place.at.start].hash(&mut own);
+        from = part.place.at.end;
+        part.nth = nth;
+        parts = parts.wrapping_add(named(nth, part.name));
+        nth += 1;
         node = part.place.next;
     }
     html[from..at.end].hash(&mut own);

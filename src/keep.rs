@@ -108,11 +108,9 @@ impl Markup {
         let mut left = vec![0; found.len() + 1];
         let mut gone = 0;
         for (i, part) in found.iter_mut().enumerate() {
-            if let Some(at) = part.at.take() {
-                match moved(at.start) {
-                    Some(start) => part.at = moved(at.end).map(|end| start..end),
-                    None => gone = gone.max(part.next),
-                }
+            match (moved(part.at.start), moved(part.at.end)) {
+                (Some(start), Some(end)) => part.at = start..end,
+                _ => gone = gone.max(part.next),
             }
             left[i + 1] = left[i] + usize::from(i >= gone);
         }

@@ -35,8 +35,11 @@ pub struct Written {
 /// A part in it, in the order they start, each followed by those inside it.
 pub struct Found {
     pub part: Arc<dyn AnyPart>,
-    /// `None` if it was gathered by something else before it was written here, which may have changed it.
-    pub at: Option<Range<usize>>,
+    /// Where it is. One that something else gathered is anywhere, changed or not, and this is where that was given it, with
+    /// nothing in it.
+    pub at: Range<usize>,
+    /// Whether what it says next may not go there as it is, and so takes drawing what it is in.
+    pub is_loose: bool,
     /// The one after this and all those inside it.
     pub next: usize,
     pub loaded: Loaded,
@@ -121,10 +124,9 @@ impl Noted {
         self.into.borrow().html.len()
     }
 
-    /// How much is written, if it is straight into what is being drawn that `dest` writes.
-    fn start(&self, dest: &dyn fmt::Write) -> Option<usize> {
-        let into = self.into.borrow();
-        (address(dest) == into.out).then(|| into.html.len())
+    /// Whether `dest` writes straight into what is being drawn.
+    fn is_straight(&self, dest: &dyn fmt::Write) -> bool {
+        address(dest) == self.into.borrow().out
     }
 
     /// What `write` writes, which is about `room` long. Until it has, that is what is being drawn.
@@ -142,21 +144,6 @@ impl Noted {
         let Into { html, .. } = self.into.replace(around);
         written.map(|()| html)
     }
-
-    /// Writes `own` to `dest`, and says where it is if that passed it on as it is.
-    ///
-    /// A formatter does. What gathers it first may change it, or put it anywhere, or nowhere. Text without a tag is not
-    /// enough to tell by: there may be none of it, and what escapes markup leaves it as it is.
-    fn pass(
-        &self,
-        own: &str,
-        dest: &mut dyn fmt::Write,
-    ) -> Result<Option<Range<usize>>, fmt::Error> {
-        let start = self.written();
-        dest.write_str(own)?;
-        let is_there = own.contains('<') && self.into.borrow().html.get(start..) == Some(own);
-        Ok(is_there.then(|| start..start + own.len()))
-    }
 }
 
 /// Writes a part, by `write`, noting where it is.
@@ -169,32 +156,36 @@ pub fn place(
     let Some(noted) = NOTED.with_borrow(Clone::clone) else {
         return write(dest);
     };
-    let first = noted.found.borrow().len();
+    let (first, start) = (noted.found.borrow().len(), noted.written());
     noted.found.borrow_mut().push(Found {
         part,
-        at: None,
+        at: start..start,
+        is_loose: false,
         next: 0,
         loaded,
     });
-    let start = noted.start(dest);
-    let at = if let Some(start) = start {
+    if noted.is_straight(dest) {
         write(dest)?;
-        Some(start..noted.written())
     } else {
-        // The parts in it are where they are in what it says, wherever that goes.
+        // What it is written through may pass it on, as a formatter does, or gather it to do anything with.
         let own = noted.draw(0, write)?;
-        let at = noted.pass(&own, dest)?;
-        for part in &mut noted.found.borrow_mut()[first + 1..] {
-            part.at = at.as_ref().and_then(|at| {
-                let inside = part.at.take()?;
-                Some(at.start + inside.start..at.start + inside.end)
-            });
+        dest.write_str(&own)?;
+        let is_passed = noted.into.borrow().html.get(start..) == Some(&own);
+        let len = if is_passed { own.len() } else { 0 };
+        // What escapes markup passes on text that has none.
+        let is_loose = !(is_passed && own.contains('<'));
+        let found = &mut noted.found.borrow_mut()[first..];
+        for part in &mut found[1..] {
+            part.at = start + part.at.start.min(len)..start + part.at.end.min(len);
+            part.is_loose |= is_loose;
         }
-        at
-    };
+        (found[0].at.end, found[0].is_loose) = (start + len, is_loose);
+        found[0].next = first + found.len();
+        return Ok(());
+    }
     let mut found = noted.found.borrow_mut();
     let next = found.len();
-    (found[first].at, found[first].next) = (at, next);
+    (found[first].at.end, found[first].next) = (noted.written(), next);
     Ok(())
 }
 
@@ -204,22 +195,17 @@ fn copy(
     html: &str,
     inside: impl Iterator<Item = Found>,
 ) -> askama::Result<()> {
-    let noted = NOTED.with_borrow(Clone::clone);
-    let start = noted.as_ref().and_then(|noted| noted.start(dest));
-    dest.write_str(html)?;
-    if let Some(noted) = noted {
+    if let Some(noted) = NOTED.with_borrow(Clone::clone) {
+        let start = noted.written();
         let mut found = noted.found.borrow_mut();
         let first = found.len();
         found.extend(inside.map(|part| Found {
-            at: start.and_then(|start| {
-                let at = part.at?;
-                Some(start + at.start..start + at.end)
-            }),
+            at: start + part.at.start..start + part.at.end,
             next: first + part.next,
             ..part
         }));
     }
-    Ok(())
+    Ok(dest.write_str(html)?)
 }
 
 /// What an open page shows while it, or some of it, is loaded again.
@@ -396,10 +382,10 @@ impl Shown {
         let Node {
             part, place: all, ..
         } = &nodes[node];
-        match fresh {
-            [] => return self.write_as_is(all.at.clone(), node..all.next, dest),
-            [this] if this.node == node => return this.write(Arc::clone(part), dest),
-            _ => {}
+        if let [this] = fresh
+            && this.node == node
+        {
+            return this.write(Arc::clone(part), dest);
         }
         place(dest, Arc::clone(part), Loaded::Same(node), |dest| {
             let (mut at, mut next, mut left) = (all.at.start, node + 1, fresh);
@@ -429,13 +415,19 @@ impl Shown {
         let (markup, nodes) = (&self.drawn.markup, &self.drawn.nodes);
         let first = parts.start;
         let inside = parts.map(|i| {
-            let Node { part, place, .. } = &nodes[i];
+            let Node {
+                part,
+                place,
+                is_loose,
+                ..
+            } = &nodes[i];
             Found {
                 part: Arc::clone(part),
-                at: (!nodes[i].is_loose).then(|| {
+                at: {
                     let from = markup.drawn_len(at.start..place.at.start);
                     from..from + markup.drawn_len(place.at.clone())
-                }),
+                },
+                is_loose: *is_loose,
                 next: place.next - first,
                 loaded: Loaded::Same(i),
             }
@@ -452,6 +444,7 @@ impl Fresh {
             let inside = found.iter_mut().map(|found| Found {
                 part: Arc::clone(&found.part),
                 at: found.at.clone(),
+                is_loose: found.is_loose,
                 next: found.next,
                 loaded: found.loaded.take(),
             });
