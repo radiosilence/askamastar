@@ -119,16 +119,19 @@ impl Item {
         1 + self.inside.iter().map(Self::count).sum::<usize>()
     }
 
-    /// Notes which part of the page each is, `next` being the first here.
-    fn note(&mut self, next: &mut usize) {
-        self.was = self.is_part.then_some(*next);
-        *next += usize::from(self.is_part);
-        self.inside.iter_mut().for_each(|item| item.note(next));
+    /// Notes which part of the page each is, `next` being the first here. One in something that is kept is none.
+    fn note(&mut self, next: &mut usize, is_kept: bool) {
+        self.was = (self.is_part && !is_kept).then_some(*next);
+        *next += usize::from(self.was.is_some());
+        let is_kept = is_kept || self.kind == Kind::Kept;
+        self.inside
+            .iter_mut()
+            .for_each(|item| item.note(next, is_kept));
     }
 
     /// Does a few things to it, and says for each which part of the page it was before has all of that in it.
     pub fn change(&mut self, numbers: &mut Numbers) -> Vec<Option<usize>> {
-        self.note(&mut 0);
+        self.note(&mut 0, false);
         let times = 1 + numbers.below(3);
         let mut change = |_| {
             let (count, nth) = (self.count(), numbers.below(self.count()));

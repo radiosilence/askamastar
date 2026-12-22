@@ -97,6 +97,75 @@ async fn what_was_read_already_is_drawn_and_the_rest_is_as_it_was_unless_it_chan
     assert_eq!(sent, ["heading", "rows"]);
 }
 
+/// Two rows are due, and the second changes once more as the first is loaded. It is loaded after that, so the next that is told
+/// of it has nothing to do. The same goes for one inside a part that is taken as the page has it.
+#[tokio::test(start_paused = true)]
+async fn what_was_told_of_before_one_was_loaded_is_in_it() {
+    for (address, first) in [("/?how=plain", None), ("/grouped", Some(Topic::Group))] {
+        let mut page = open_at(3, address).await;
+        page.app.change_meanwhile(2);
+        let bump = |rows: &mut BTreeMap<u32, u32>| rows.values_mut().for_each(|value| *value += 1);
+        page.app.change(Topic::Row(1), bump);
+        page.app.change(Topic::Row(2), |_| {});
+        let is_whole = first.is_some();
+        if let Some(topic) = first {
+            page.app.change(topic, |_| {});
+        }
+        let (did, sent) = page.comes().await;
+        let loaded = loaded(&did);
+        assert_eq!(
+            loaded,
+            ["load all", "load 1", "load 2"][usize::from(!is_whole)..],
+            "{address}"
+        );
+        assert_eq!(sent, ["row-1", "row-2"], "{address}");
+    }
+}
+
+/// So is what was told of before the part was that read it, though what that is in began earlier.
+#[tokio::test(start_paused = true)]
+async fn what_was_told_of_before_its_group_was_loaded_is_in_it() {
+    let app = App::of(3);
+    let router = app.router();
+    let shown = text(ask(&router, "/grouped", &[]).await).await;
+    app.did();
+    app.change_meanwhile(2);
+    let mut page = Following::of(&router, "/grouped", version(&shown)).await;
+    while page.next().await.is_some() {}
+    assert_eq!(loaded(&app.did()), ["load all", "load group"]);
+}
+
+/// The one that is now around the other is told first, and finds that on the page as it was, with itself inside.
+#[tokio::test(start_paused = true)]
+async fn two_that_change_places_are_each_loaded_once_told() {
+    let app = App::of(0);
+    app.change(Topic::Rows, |rows| rows.extend([(0, 1), (1, 2), (2, 0)]));
+    let router = app.router();
+    let shown = text(ask(&router, "/nested", &[]).await).await;
+    let mut page = Following::of(&router, "/nested", version(&shown)).await;
+    while page.next().await.is_some() {}
+    app.did();
+    app.change(Topic::Row(2), |rows| rows.extend([(0, 2), (1, 0), (2, 1)]));
+    while page.next().await.is_some() {}
+    assert_eq!(loaded(&app.did()), ["load 2", "load 1"]);
+    app.change(Topic::Row(0), |_| {});
+    let sent = page.next().await.unwrap();
+    assert!(
+        sent.contains("<div id=\"nest-2\">2 <div id=\"nest-1\">1</div></div>"),
+        "{sent}"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn one_that_has_gone_is_not_followed_any_more() {
+    let mut page = open(3, "watched").await;
+    assert_eq!(page.app.followers(), 3);
+    page.app
+        .change(Topic::Rows, |rows| rows.retain(|id, _| *id == 1));
+    page.comes().await;
+    assert_eq!(page.app.followers(), 1);
+}
+
 #[tokio::test(start_paused = true)]
 async fn one_that_is_gone_is_left_to_what_it_is_in() {
     let mut page = open(3, "plain").await;

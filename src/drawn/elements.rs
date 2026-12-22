@@ -7,7 +7,7 @@ use std::ops::Range;
 
 use super::html::{TEXT, one_of, tag};
 use super::markup::Markup;
-use super::nested::{self, Nested as _, Swap, directly, nest};
+use super::nested::{self, Swap, directly, nest};
 use super::read::{Element, Ids, Read, WHOLE};
 use super::same::Same;
 

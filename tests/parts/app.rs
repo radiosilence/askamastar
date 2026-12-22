@@ -1,8 +1,8 @@
 //! An application with rows on a page in every way that a part can be on one, which says what it does to show them.
 
 use std::collections::BTreeMap;
-use std::mem;
 use std::sync::{Arc, Mutex};
+use std::{fmt, mem};
 
 use askamastar::{Changes, Live, Page, Part, RouterExt as _, Topics, get, view, watch};
 use axum::Router;
@@ -20,12 +20,16 @@ pub struct App {
     topics: Topics<Topic>,
     any: Sender<()>,
     did: Arc<Mutex<Vec<String>>>,
+    /// The row to change as the next thing is loaded.
+    meanwhile: Arc<Mutex<Option<u32>>>,
 }
 
 #[derive(Hash)]
 pub enum Topic {
     Rows,
     Row(u32),
+    /// What is around the rows of a group.
+    Group,
 }
 
 impl App {
@@ -37,6 +41,24 @@ impl App {
 
     fn does(&self, what: impl Into<String>) {
         self.did.lock().unwrap().push(what.into());
+    }
+
+    /// It is loading `what`.
+    fn loads(&self, what: impl fmt::Display) {
+        self.does(format!("load {what}"));
+        if let Some(id) = self.meanwhile.lock().unwrap().take() {
+            self.change(Topic::Row(id), |rows| *rows.get_mut(&id).unwrap() += 1);
+        }
+    }
+
+    /// Changes this row as the next thing is loaded.
+    pub fn change_meanwhile(&self, id: u32) {
+        *self.meanwhile.lock().unwrap() = Some(id);
+    }
+
+    /// How many follow the stream that says when anything has changed.
+    pub fn followers(&self) -> usize {
+        self.any.receiver_count()
     }
 
     /// What has been done since this was last asked.
@@ -75,6 +97,7 @@ impl App {
         Router::new()
             .page::<Rows>()
             .page::<Grouped>()
+            .page::<Nested>()
             .route("/answer", axum::routing::get(answer))
             .with_state(self.clone())
     }
@@ -133,7 +156,7 @@ impl Part for Row {
     }
 
     async fn load((id, how): (u32, How), app: &App) -> Result<Self> {
-        app.does(format!("load {id}"));
+        app.loads(id);
         let value = app.rows.lock().unwrap().get(&id).copied();
         Ok(Self {
             id,
@@ -203,7 +226,7 @@ impl Page for Rows {
     type View = RowsView;
 
     async fn load(&self, app: &State<App>) -> Result<RowsView> {
-        app.does("load all");
+        app.loads("all");
         let how = self.how;
         let mut rows = if matches!(how, How::Read | How::ReadWatched) {
             app.read(how)
@@ -255,9 +278,13 @@ impl Page for Grouped {
     type View = GroupedView;
 
     async fn load(&self, app: &State<App>) -> Result<GroupedView> {
-        app.does("load all");
+        app.loads("all");
         let group = Group::live(self.how, app).await?;
         Ok(GroupedView { group })
+    }
+
+    fn changes(&self, app: &State<App>) -> Option<Changes> {
+        Some(app.topics.follow([Topic::Group]))
     }
 }
 
@@ -270,12 +297,66 @@ impl Part for Group {
     }
 
     async fn load(how: How, app: &App) -> Result<Self> {
-        app.does("load group");
+        app.loads("group");
         let rows = app.read(how);
         Ok(Self { how, rows })
     }
 
     fn changes(_: How, app: &App) -> Changes {
         app.topics.follow([Topic::Rows])
+    }
+}
+
+/// Rows that are inside one another. The value of each is the one inside it, and that of 0 is the outermost.
+#[get("/nested")]
+struct Nested;
+
+#[view("parts/nested.html")]
+struct NestedView {
+    outermost: Live<Nest>,
+}
+
+#[view("parts/nest.html")]
+struct Nest {
+    id: u32,
+    inside: Option<Live<Self>>,
+}
+
+impl Page for Nested {
+    type Cx = State<App>;
+    type View = NestedView;
+
+    async fn load(&self, app: &State<App>) -> Result<NestedView> {
+        app.loads("all");
+        let outermost = app.rows.lock().unwrap()[&0];
+        let outermost = Nest::live(outermost, app).await?;
+        Ok(NestedView { outermost })
+    }
+
+    fn changes(&self, app: &State<App>) -> Option<Changes> {
+        Some(app.topics.follow([Topic::Row(0)]))
+    }
+}
+
+impl Part for Nest {
+    type Key = u32;
+    type Cx = App;
+
+    fn key(&self) -> u32 {
+        self.id
+    }
+
+    async fn load(id: u32, app: &App) -> Result<Self> {
+        app.loads(id);
+        let inside = app.rows.lock().unwrap()[&id];
+        let inside = match inside {
+            0 => None,
+            inside => Some(Self::live(inside, app).await?),
+        };
+        Ok(Self { id, inside })
+    }
+
+    fn changes(id: u32, app: &App) -> Changes {
+        app.topics.follow([Topic::Row(id)])
     }
 }

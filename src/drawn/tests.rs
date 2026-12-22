@@ -267,6 +267,16 @@ fn a_part_that_moves_to_another_list_is_in_one_of_them() {
     sent(&of(x, z), &of("none", &[x, z].concat()));
 }
 
+/// Taking one out and putting it back would lose what the browser knows of it, such as where the focus is.
+#[test]
+fn rows_that_changed_places_are_sent_in_their_list() {
+    let mut rows: Vec<_> = (0..40).map(|id| (id, "a")).collect();
+    let was = page("1", &rows);
+    rows.swap(3, 4);
+    let said = said(&was, &page("1", &rows));
+    assert!(said[0].starts_with("<ul id=\"list\">"), "{said:?}");
+}
+
 /// Pages that differ in every way at once, from numbers that are the same each time.
 #[test]
 fn whatever_changes_the_page_ends_as_it_is() {
