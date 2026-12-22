@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use axum::Router;
 use axum::http::StatusCode;
+use axum::response::Response;
 use client::{Following, IN_PLACE, ask, send, text, version};
 use futures_util::StreamExt as _;
 use notes::Notes;
@@ -40,6 +41,8 @@ async fn a_page_that_is_not_there_is_the_browsers_to_show() {
     assert_eq!(whole.status(), StatusCode::NOT_FOUND);
     let in_place = ask(&app, "/notes/7?datastar=%7B%7D", &[IN_PLACE]).await;
     assert_eq!(in_place.status(), StatusCode::NOT_FOUND);
+    let is_page = |answer: &Response| answer.headers().contains_key("askamastar-page");
+    assert!(!is_page(&whole) && is_page(&ask(&app, "/", &[]).await));
 }
 
 #[tokio::test]

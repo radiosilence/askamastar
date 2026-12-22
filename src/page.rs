@@ -13,6 +13,7 @@ use futures_util::StreamExt as _;
 use futures_util::stream::{self, BoxStream, unfold};
 use tokio::sync::watch::Receiver;
 
+use crate::body::PAGE;
 use crate::here::{Here, within};
 use crate::keep::Markup;
 use crate::view::Drawn;
@@ -149,7 +150,7 @@ where
     let changes = page.changes(&cx);
     let Some(seen) = seen else {
         let markup = draw(&page, &cx, changes.is_some()).await?;
-        return Ok(markup.whole().into_response());
+        return Ok(([(PAGE, "")], markup.whole()).into_response());
     };
     let Some(changes) = changes else {
         // Which Datastar takes for the end of it, where it asks again after anything else.

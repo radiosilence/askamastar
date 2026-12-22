@@ -1,6 +1,7 @@
 //! What the browser is given: attributes, and Datastar to read them. There is no other script.
 
 use askama_datastar::{Html, script};
+use axum::http::HeaderName;
 
 use crate::here::here;
 
@@ -18,6 +19,9 @@ pub fn head() -> Html {
     ))
 }
 
+/// The header of an answer that is a page, by which a visit knows it from anything else at an address of the site.
+pub const PAGE: HeaderName = HeaderName::from_static("askamastar-page");
+
 /// The version of the page, filled in once it is drawn. Askama escapes `"` in text, so this is found only where
 /// [`body`] put it.
 const SEEN: &str = "data-seen=\"\"";
@@ -30,6 +34,11 @@ const SEEN: &str = "data-seen=\"\"";
 /// - `visit` reads an address in place, after a click, going `back` in the history, or `typing`. The visit before it is
 ///   given up, so the last one asked for is the one shown, and the page being left is no longer followed. A visit that
 ///   brings no page, as when a login elsewhere or a file answers it, is left to the browser.
+/// - `read` asks for the page and hands it to Datastar as an answer to a `@get` of its own would be. Datastar is not
+///   asked to read it, because it acts on whatever comes: it runs a script, takes JSON for signals and anything else for
+///   events, and an address may lead to what somebody has posted. Only what says in [`PAGE`] that it is a page is read,
+///   and of anything else no more than its headers. An address that leads to another site is not read at all, since
+///   that could say the same.
 /// - `follow` keeps the page's stream open, saying in `Last-Event-ID` which version the page has. Datastar opens it
 ///   again when it ends, with the version the last event brought. It returns nothing, since what waits for a visit
 ///   would otherwise wait for the stream.
@@ -89,9 +98,13 @@ const ATTRIBUTES: &str = concat!(
     r#" == el.path(elements.split(' data-at=&quot;')[1].split('&quot;')[0].replaceAll('&amp;' + '#38;', '&amp;'))) && el.hold(elements);"#,
     r#" el.query = (form, by) => form.getAttribute('action') + '?' + new URLSearchParams(new FormData(form, by));"#,
     r#" el.keep = () => el.here() == el.dataset.at && history.replaceState({...history.state, y: scrollY}, '');"#,
+    r#" el.read = (url, signal) => fetch(url, {mode: 'same-origin', headers: {'datastar-request': 'true'}, signal})"#,
+    r#".then(answer => answer.ok && answer.headers.has('askamastar-page') ? answer.text() : answer.body?.cancel())"#,
+    r#".then(elements => elements && !signal.aborted && document.dispatchEvent(new CustomEvent('datastar-fetch',"#,
+    r#" {detail: {type: 'datastar-patch-elements', el, argsRaw: {elements}}})));"#,
     r#" el.visit = (url, by) => el.gone || (el.visiting?.abort(), el.following?.abort(), el.visiting = new AbortController(),"#,
     r#" by == 'answer' || (el.typing = null), by && by != 'back' || el.moves++, el.by = by, el.shown = false, el.ariaBusy = true, by == 'back' || el.keep(),"#,
-    r#" (visiting => @get(url, {retry: 'never', requestCancellation: visiting}).catch(() => {}).then(() =>"#,
+    r#" (visiting => el.read(url, visiting.signal).catch(() => {}).then(() =>"#,
     r#" visiting == el.visiting && (el.ariaBusy = null,"#,
     r#" el.shown || visiting.signal.aborted || by == 'typing' || location.assign(url), el.follow())))(el.visiting));"#,
     r#" el.follow = () => (el.following?.abort(), el.following = new AbortController(), el.at = el.dataset.at,"#,

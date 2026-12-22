@@ -230,8 +230,14 @@ needs a button to be sent by, which can go in a `<noscript>`.
   `<input type="hidden">`.
 - An action that answers with an error leaves the page as it is, and marks its form with `data-failed`. A form with
   mistakes worth explaining redirects to a page that explains them, with what was typed in its address.
+- A link or a redirect to something that is not a page, such as a file, is asked for twice: by the page, which reads its
+  headers and no more, and then by the browser. A link that should be asked for once, such as one that signs somebody in,
+  is a plain `<a href>`.
+- A page is told from a file by its `askamastar-page` header. Without it, as behind a proxy that takes it out, every link
+  loads its page whole.
 - An action leads off the site with a 303, as `Redirect::to` answers. A 307 or a 308 posts the form again, which a script
-  cannot do to another site.
+  cannot do to another site unless that site allows it. Datastar follows one itself and acts on whatever answers, so its
+  address has to be one the application chose, never one it was given.
 - What somebody has opened on the page, such as a `<details>`, is not in its address, so an update closes it unless the
   element has `data-preserve-attr="open"`.
 - A path parameter is one whole segment, and there is no `{*rest}`.

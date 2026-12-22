@@ -7,6 +7,7 @@
     <style>
       body { margin: 0; padding: 0 22rem 0 1rem }
       aside { position: fixed; inset: 0 0 auto auto; width: 20rem }
+      nav a { display: inline-block }
       #items li { height: 5rem }
     </style>
   </head>
@@ -20,6 +21,12 @@
         <a id="to-slow"{{ Slow::at().link() }}>Slow</a>
         <a id="to-file" href="/file" data-visit>A file</a>
         <a id="to-away" href="/away" data-visit>Another site</a>
+        <a id="to-txt" href="/post.txt" data-visit>Text</a>
+        <a id="to-js" href="/post.js" data-visit>A script</a>
+        <a id="to-json" href="/post.json" data-visit>JSON</a>
+        <a id="to-html" href="/post.html" data-visit>HTML</a>
+        <a id="to-out" href="/out" data-visit>Out</a>
+        <a id="to-large" href="/large" data-visit>A large file</a>
       </nav>
       <form id="search"{{ home.live_form() }}><input name="{{ Home::Q }}" value="{{ home.q }}" aria-label="Search"></form>
       {%- for button in buttons %}
@@ -45,6 +52,7 @@
         <i class="icon"/></i>
         <dialog><p id="said">as drawn</p><button id="leave" form="sign-out">Leave</button></dialog>
       </div>
+      <i data-signals:ran__ifmissing="false" data-effect="$ran && @get('/ran')"></i>
       <ul id="done">{% for name in done %}<li>{{ name }}</li>{% endfor %}</ul>
     </aside>
     <ul id="items">
