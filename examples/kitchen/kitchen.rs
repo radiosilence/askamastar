@@ -114,16 +114,6 @@ impl Display for Station {
     }
 }
 
-impl Stage {
-    pub fn next(self) -> Option<Self> {
-        match self {
-            Self::Waiting => Some(Self::Cooking),
-            Self::Cooking => Some(Self::Ready),
-            Self::Ready => None,
-        }
-    }
-}
-
 impl Display for Stage {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
