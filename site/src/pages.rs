@@ -26,34 +26,21 @@ pub struct Search {
     q: String,
 }
 
-/// What every page has around it.
-pub struct Layout;
-
-impl Layout {
-    pub fn chapters() -> impl Iterator<Item = &'static Doc> {
-        docs::all().iter().filter(|doc| !doc.name.is_empty())
-    }
-}
-
 #[view("chapter.html")]
 pub struct ChapterView {
-    layout: Layout,
     doc: &'static Doc,
     kit: Option<Kit>,
 }
 
 #[view("search.html")]
 pub struct SearchView {
-    layout: Layout,
     at: Search,
     found: Vec<Found>,
 }
 
 /// In place of whatever is not there.
 #[view("missing.html")]
-struct Missing {
-    layout: Layout,
-}
+struct Missing {}
 
 impl Page for Story {
     type Cx = State<Kitchen>;
@@ -61,7 +48,6 @@ impl Page for Story {
 
     async fn load(&self, _: &State<Kitchen>) -> Result<ChapterView> {
         Ok(ChapterView {
-            layout: Layout,
             doc: docs::named("").expect("the README is always there"),
             kit: None,
         })
@@ -73,18 +59,14 @@ impl Page for Chapter {
     type View = ChapterView;
 
     async fn load(&self, kitchen: &State<Kitchen>) -> Result<ChapterView> {
-        let doc = docs::named(&self.name).filter(|doc| !doc.name.is_empty());
-        let doc = doc.ok_or_else(|| instead(StatusCode::NOT_FOUND, Missing { layout: Layout }))?;
+        let doc = docs::named(&self.name);
+        let doc = doc.ok_or_else(|| instead(StatusCode::NOT_FOUND, Missing {}))?;
         let kit = if doc.has_kitchen {
             Some(Kit::load(kitchen).await?)
         } else {
             None
         };
-        Ok(ChapterView {
-            layout: Layout,
-            doc,
-            kit,
-        })
+        Ok(ChapterView { doc, kit })
     }
 
     fn changes(&self, kitchen: &State<Kitchen>) -> Option<Changes> {
@@ -99,7 +81,6 @@ impl Page for Search {
 
     async fn load(&self, _: &State<Kitchen>) -> Result<SearchView> {
         Ok(SearchView {
-            layout: Layout,
             found: find(&self.q),
             at: self.clone(),
         })
@@ -107,7 +88,7 @@ impl Page for Search {
 }
 
 pub async fn missing() -> impl IntoResponse {
-    instead(StatusCode::NOT_FOUND, Missing { layout: Layout })
+    instead(StatusCode::NOT_FOUND, Missing {})
 }
 
 pub fn router() -> Router<Kitchen> {

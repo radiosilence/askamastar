@@ -15,7 +15,7 @@
   <header>
     <nav aria-label="Pages">
       <a{{ crate::pages::Story::at().link() }}>askamastar</a>
-      {% for doc in crate::pages::Layout::chapters() %}
+      {% for doc in crate::docs::chapters() %}
       <a{{ crate::pages::Chapter::at(doc.name).link() }}>{{ doc.title }}</a>
       {% endfor %}
       <a{{ crate::pass::Pass::at().link() }}>Kitchen</a>

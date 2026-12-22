@@ -17,7 +17,6 @@ use axum::response::{Redirect, Result};
 use futures_util::future::{join_all, try_join_all};
 use tokio::sync::watch;
 
-use crate::pages::Layout;
 use kitchen::{Kitchen, RAIL, Stage, Station, Topic};
 use parts::{DishRow, Queries, StationLink, TicketCard};
 
@@ -102,7 +101,6 @@ impl Around {
 
 #[view("pass.html")]
 pub struct PassView {
-    layout: Layout,
     kit: Kit,
 }
 
@@ -112,7 +110,6 @@ impl Page for Pass {
 
     async fn load(&self, kitchen: &State<Kitchen>) -> Result<PassView> {
         Ok(PassView {
-            layout: Layout,
             kit: Kit::load(kitchen).await?,
         })
     }
@@ -124,7 +121,6 @@ impl Page for Pass {
 
 #[view("line.html")]
 struct LineView {
-    layout: Layout,
     station: Station,
     /// Each with its table.
     dishes: Vec<(usize, Live<DishRow>)>,
@@ -139,7 +135,6 @@ impl Page for Line {
         let (around, dishes) = tokio::join!(Around::load(kitchen), kitchen.dishes_at(self.station));
         let dishes = dishes.into_iter();
         Ok(LineView {
-            layout: Layout,
             station: self.station,
             dishes: dishes
                 .map(|dish| (dish.table, DishRow { dish }.into_live(kitchen)))

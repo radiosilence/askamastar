@@ -132,6 +132,11 @@ pub fn all() -> &'static [Doc] {
     &DOCS
 }
 
+/// All but the README.
+pub fn chapters() -> impl Iterator<Item = &'static Doc> {
+    all().iter().filter(|doc| !doc.name.is_empty())
+}
+
 pub fn named(name: &str) -> Option<&'static Doc> {
     all().iter().find(|doc| doc.name == name)
 }
