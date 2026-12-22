@@ -125,6 +125,7 @@ impl Screen {
                 button("third", 200, "/third"),
                 button("fails", 0, "fail"),
                 button("away", 0, &app.away),
+                button("afresh", 0, "/nothing"),
                 button("txt", 0, "/post.txt"),
                 button("js", 0, "/post.js"),
                 button("json", 0, "/post.json"),
@@ -194,13 +195,18 @@ impl Page for Slow {
     }
 }
 
-async fn act(State(app): State<App>, Do { name, ms, to }: Do) -> Result<Redirect> {
+async fn act(State(app): State<App>, Do { name, ms, to }: Do) -> Result<Response> {
     sleep(Duration::from_millis(ms)).await;
     if to == "fail" {
         return Err(StatusCode::INTERNAL_SERVER_ERROR.into());
     }
     app.act(&name);
-    Ok(Redirect::to(&to))
+    let answer = Redirect::to(&to);
+    Ok(if name == "afresh" {
+        afresh(answer)
+    } else {
+        answer.into_response()
+    })
 }
 
 /// What somebody has posted, served as what it is. Each says `ran` if a page acts on it.
@@ -280,6 +286,7 @@ fn router(app: App) -> Router {
         .handle(sign_out_layered)
         .datastar()
         .route("/login", get(async || axum::response::Html(LOGIN)))
+        .route("/nothing", get(async || StatusCode::NO_CONTENT))
         .route("/file", get(async || "a file"))
         .route("/sign-out", get(async || sign_out(SignOut {}).await))
         .route("/away", get(async move || Redirect::to(&away)))

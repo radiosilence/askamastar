@@ -39,7 +39,8 @@ const SEEN: &str = "data-seen=\"\"";
 ///   events, and an address may lead to what somebody has posted. Only what says in [`PAGE`] that it is a page is read,
 ///   and of anything else no more than its headers. An address that leads to another site is not read at all, since
 ///   that could say the same. Nor is one that leads back to the page shown, which a link that signs somebody out may do:
-///   the page would stay as it is, with what they typed and opened, so the browser loads it.
+///   the page would stay as it is, with what they typed and opened, so the browser loads it. It is not stored
+///   either, since going back could then load what one person was sent for the next.
 /// - `follow` keeps the page's stream open, saying in `Last-Event-ID` which version the page has. Datastar opens it
 ///   again when it ends, with the version the last event brought. It returns nothing, since what waits for a visit
 ///   would otherwise wait for the stream.
@@ -47,7 +48,7 @@ const SEEN: &str = "data-seen=\"\"";
 ///   on needs no visit. Not when the stream is between tries, or has been quiet for longer than its heartbeat.
 /// - `leave` goes where an answer says. If that is `afresh`, because the answer set a cookie or was a whole page, the
 ///   browser loads it. The page may have been somebody's who has just signed out, and nothing they typed, opened or were
-///   sent should outlast that, which only another document is sure of. It is then `gone`: no visit is made from it, and it
+///   sent should outlast that, which only another document is sure of. It is then `gone`: nothing is read into it, and it
 ///   is loaded again if the browser brings it back as it was. A person who had moved on meanwhile stays where they are,
 ///   loaded again.
 /// - `send` posts a form for [`Action::form`](crate::Action::form), once however the connection fares, and then goes
@@ -103,12 +104,12 @@ const ATTRIBUTES: &str = concat!(
     r#" el.query = (form, by) => (to => (to.search = new URLSearchParams(new FormData(form, by)), to))"#,
     r#"(new URL(form.getAttribute('action') || location, document.baseURI));"#,
     r#" el.keep = () => el.here() == el.dataset.at && history.replaceState({...history.state, y: scrollY}, '');"#,
-    r#" el.read = (url, signal) => fetch(url, {mode: 'same-origin', headers: {'datastar-request': 'true'}, signal})"#,
+    r#" el.read = (url, signal) => fetch(url, {mode: 'same-origin', cache: 'no-store', headers: {'datastar-request': 'true'}, signal})"#,
     r#".then(answer => answer.ok && answer.headers.has('askamastar-page')"#,
     r#" && !(answer.redirected && answer.url == new URL(el.dataset.at, location)) ? answer.text() : answer.body?.cancel())"#,
     r#".then(elements => elements && !signal.aborted && document.dispatchEvent(new CustomEvent('datastar-fetch',"#,
     r#" {detail: {type: 'datastar-patch-elements', el, argsRaw: {elements}}})));"#,
-    r#" el.visit = (url, by) => el.gone || (el.visiting?.abort(), el.following?.abort(), el.visiting = new AbortController(),"#,
+    r#" el.visit = (url, by) => el.gone ? location.assign(url) : (el.visiting?.abort(), el.following?.abort(), el.visiting = new AbortController(),"#,
     r#" by == 'answer' || (el.typing = null), by && by != 'back' || el.moves++, el.by = by, el.shown = false, el.ariaBusy = true, by == 'back' || el.keep(),"#,
     r#" (visiting => el.read(url, visiting.signal).catch(() => {}).then(() =>"#,
     r#" visiting == el.visiting && (el.ariaBusy = null,"#,
