@@ -254,12 +254,14 @@ impl Sheet {
     }
 }
 
+#[derive(Clone, Copy)]
 pub enum Side {
     Right,
     Left,
     Up,
 }
 
+#[derive(Clone, Copy)]
 pub struct Paper<'a> {
     pub at: (f32, f32),
     pub size: (f32, f32),

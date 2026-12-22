@@ -21,7 +21,7 @@ mod tickets;
 
 use std::fs::{read_to_string, write};
 
-use scene::Moment;
+use scene::{Moment, Press};
 use sheet::{Sheet, escaped};
 
 /// The pages that show them.
@@ -80,22 +80,24 @@ fn picture(name: &'static str, moment: &Moment, says: &str) -> Figure {
 
 async fn figures() -> Vec<Figure> {
     let story = service::story().await;
-    let [up, start, cancel, ready, serve, again] = story.as_slice() else {
-        panic!("{} moments", story.len());
-    };
-    let difference = service::difference().await;
-    let presses = [
-        ("Start", "dish 2", start),
-        ("Cancel", "dish 3", cancel),
-        ("Ready", "dish 2", ready),
-        ("Serve", "ticket 1", serve),
-        ("Take", "an order", again),
-    ];
-    let costs = presses.map(|(press, on, moment)| format!("{press} {on}: {}.", and(&moment.asked)));
+    let story = story.as_slice().try_into().unwrap();
+    let mut figures = of_the_readme(story, &service::orders().await);
+    figures.extend(of_the_docs(
+        story,
+        &service::press().await,
+        &service::difference().await,
+    ));
+    figures
+}
+
+fn of_the_readme(
+    [up, start, cancel, ready, serve, again]: &[Moment; 6],
+    orders: &[(usize, Vec<String>)],
+) -> Vec<Figure> {
     vec![
         Figure::new(
             "cover",
-            tickets::cover(&service::orders().await),
+            tickets::cover(orders),
             "askamastar, a letter on each of ten kitchen tickets that hang from a steel rail. One of them is printed in \
              red.",
         ),
@@ -136,6 +138,23 @@ async fn figures() -> Vec<Figure> {
             "The same rail, empty where the first ticket hung. At the other end is a new one in red: table 9, an apple \
              tart, 0 of 1 ready. The old one is still on the spike.",
         ),
+    ]
+}
+
+fn of_the_docs(
+    [_, start, cancel, ready, serve, again]: &[Moment; 6],
+    press: &Press,
+    difference: &Moment,
+) -> Vec<Figure> {
+    let presses = [
+        ("Start", "dish 2", start),
+        ("Cancel", "dish 3", cancel),
+        ("Ready", "dish 2", ready),
+        ("Serve", "ticket 1", serve),
+        ("Take", "an order", again),
+    ];
+    let costs = presses.map(|(press, on, moment)| format!("{press} {on}: {}.", and(&moment.asked)));
+    vec![
         Figure::new(
             "one-drawing",
             mechanism::one_drawing(),
@@ -153,7 +172,7 @@ async fn figures() -> Vec<Figure> {
         ),
         Figure::new(
             "round",
-            mechanism::round(&service::press().await),
+            mechanism::round(press),
             "A window on the pass posts that dish 2 is cooking. The server writes that to the database, says that \
              Dish(2) changed and finds who follows it: two windows, one on the pass and one on the grill. For each it \
              reads dish 2, draws it, compares it with what is on the page and sends the one element.",
@@ -176,7 +195,7 @@ async fn figures() -> Vec<Figure> {
         ),
         Figure::new(
             "compare",
-            mechanism::compare(&difference),
+            mechanism::compare(difference),
             "Two listings of the tickets, as they are on the page and as they are drawn now. Ticket 1 is gone and is \
              removed. Ticket 4 is the same text and is passed over. In dish 9, on ticket 8, the button differs, which \
              has no id, so dish 9 is sent. Ticket 22 is new and is sent.",

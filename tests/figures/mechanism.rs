@@ -187,7 +187,7 @@ pub fn tree(scene: &Scene) -> Sheet {
     sheet.rect(from - 5.5, 286.0, long + 6.0, 52.0, Ink::Red);
     sheet.text(from, 303.0, DOT, Ink::White, &was);
     sheet.text(to + 6.0, 303.0, DOT, Ink::Black, after);
-    let middle = (from + to) / 2.0 - 4.0;
+    let middle = f32::midpoint(from, to) - 4.0;
     sheet.line(&[(middle, 390.0), (middle, 356.0)], 3.0, Ink::Red);
     sheet.arrow((middle, 346.0), Side::Up, Ink::Red);
     slip(
@@ -230,7 +230,7 @@ pub fn round(press: &Press) -> Sheet {
         };
         sheet.line(&[(from, y), (to + back, y)], 3.0, ink);
         sheet.arrow((to + back / 4.0, y), side, ink);
-        let middle = (from + to) / 2.0;
+        let middle = f32::midpoint(from, to);
         let w = width(says, DOT) + 12.0;
         sheet.rect(middle - w / 2.0, y - 32.0, w, 26.0, Ink::Black);
         sheet.text_mid(middle, y - 28.0, DOT, Ink::White, says);
@@ -316,7 +316,7 @@ fn parts(ticket: &Ticket) -> f32 {
 
 /// What each press loads and asks.
 pub fn presses(presses: &[(&str, &str, &Moment)]) -> Sheet {
-    let mut sheet = Sheet::new(840.0, 624.0);
+    let mut sheet = Sheet::new(840.0, 640.0);
     let (left, right) = (166.0, 636.0);
     let mut y = 20.0;
     for (press, on, moment) in presses {
@@ -456,10 +456,10 @@ pub fn compare(moment: &Moment) -> Sheet {
     sheet.rule(592.0, y + 58.0, 230.0, DOT, Ink::Black);
     let mut row = y + 76.0;
     let mut line = |indent: f32, was: Option<&str>, is: Option<&str>, sent: &str| {
-        for (at, text, other) in [(x[0], was, is), (x[1], is, was)] {
+        for (at, text, other, is_gone) in [(x[0], was, is, is.is_none()), (x[1], is, was, false)] {
             let Some(text) = text else { continue };
             let from = at + 14.0 + indent * 2.0 * STEP * DOT;
-            if other.is_none() && at == x[0] {
+            if is_gone {
                 sheet.rect(from - 5.0, row - 5.0, at + 242.0 - from, 26.0, Ink::Red);
                 sheet.text(from, row, DOT, Ink::White, text);
             } else {

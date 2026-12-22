@@ -163,7 +163,7 @@ fn the_costs_are_the_same_everywhere() {
         .lines()
         .filter(|line| line.starts_with("| "))
         .collect();
-    assert!(!costs.is_empty());
+    assert_ne!(costs, [] as [&str; 0]);
     for line in costs {
         assert!(
             reference.contains(line),
