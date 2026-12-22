@@ -125,8 +125,11 @@ was read into it, or a message a script raised, goes in an element that is kept:
 ```
 
 `sheets` becomes its `id`. It is left alone for as long as its page is open, and is not compared, so the time goes in one
-too. A patch to something inside it still applies. It is drawn again by another page, and by an action that sets a
-cookie, so what is in it does not outlive a sign-out in the same tab.
+too. A patch to something inside it still applies. Another page has its own.
+
+After an action that sets a cookie, such as signing in or out, the browser loads the next page whole, so nothing typed,
+opened or kept by one person is there for the next. If a session layer around the router sets the cookie, the action
+cannot be seen to: answer with `askamastar::afresh(Redirect::to("/"))`.
 
 ## Actions
 
@@ -243,13 +246,13 @@ needs a button to be sent by, which can go in a `<noscript>`.
 - A search form's address holds what its fields say. Any other part of the search that should be kept is an
   `<input type="hidden">`.
 - What is typed in a form stays there while the page changes around it, unless the form comes to post something else: when
-  its action differs or a hidden field does, it is taken for another row's and is as the server wrote it. A hidden field
+  its action, a hidden field or a button's value differs, it is taken for another row's and is as the server wrote it. A hidden field
   that differs at every drawing, such as the time, would empty it each time.
 - An action that answers with an error leaves the page as it is, and marks its form with `data-failed`. A form with
   mistakes worth explaining redirects to a page that explains them, with what was typed in its address.
-- A link or a redirect to something that is not a page, such as a file, is asked for twice: by the page, which reads its
-  headers and no more, and then by the browser. A link that should be asked for once, such as one that signs somebody in,
-  has `rel="external"`.
+- A link or a redirect to something that is not a page, such as a file, or that leads back to the page shown, is asked
+  for twice: by the page, which reads its headers and no more, and then by the browser. A link that should be asked for
+  once, such as one that signs somebody in, has `rel="external"`.
 - A page is told from a file by its `askamastar-page` header. Without it, as behind a proxy that takes it out, every link
   loads its page whole.
 - An action leads off the site with a 303, as `Redirect::to` answers. A 307 or a 308 posts the form again, which a script

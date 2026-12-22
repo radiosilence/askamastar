@@ -382,8 +382,11 @@ pub fn inside(html: &str, start: usize) -> Option<Range<usize>> {
                     if is_drawing(tag.name) || open.iter().any(|open| is_drawing(open)) {
                         continue;
                     }
-                    // That is an end in a drawing and not in HTML, and this may be either.
-                    return None;
+                    // That is an end in a drawing and not in HTML, and this may be either. It matters only to an
+                    // element of the same name.
+                    if tag.name.eq_ignore_ascii_case(element.name) {
+                        return None;
+                    }
                 }
                 open.push(tag.name);
             }
