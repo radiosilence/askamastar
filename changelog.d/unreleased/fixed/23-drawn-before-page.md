@@ -1,0 +1,1 @@
+- **A form in a part drawn before its page posts in place.** A part drawn in `load`, or by a handler for a region that loads by itself, is drawn as the page's own template would draw it. Its forms used to leave the page to post, and its links never had `aria-current`.
