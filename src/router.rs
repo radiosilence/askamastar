@@ -150,7 +150,8 @@ pub struct Said(String);
 /// It is the event in which a component hears [why an action failed](crate::Action::form), whose type is `error`.
 ///
 /// The words are only ever text. They are dropped if they are over 4 kB, and from an answer that is an error, has a body,
-/// or is a 307 or a 308, which has the form posted again.
+/// or is a 307 or a 308, which has the form posted again. Where the answer leads to a file, they are said on the page
+/// shown, which stays as the browser downloads it.
 ///
 /// They are kept nowhere, so they can be lost. The browser loads the page itself after a redirect that is [`afresh`], sets
 /// a cookie or leads off the site, and without scripts, and is told nothing. Somebody on their way to another page when the
