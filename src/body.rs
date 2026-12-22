@@ -198,6 +198,11 @@ const ATTRIBUTES: &str = concat!(
 ///
 /// While a page is on its way, the `<body>` is `aria-busy`.
 ///
+/// The `<body>` of a live page has the `data-reopen-url` that [`askama_datastar`] marks a stream with which opens again by
+/// itself. A listener that tells people of requests that failed should leave out an element that has it, or it does so
+/// each time the server restarts. That goes for a request made by an attribute of the application's own on the `<body>`,
+/// too, so one that should be told of belongs on another element.
+///
 /// # Links
 ///
 /// Any `<a href>` to an address of the site is followed in place, and so is any form that searches one, whether
@@ -226,7 +231,12 @@ pub fn body() -> Html {
         return Html::new();
     };
     let at = here.address.replace('&', "&#38;");
-    let live = if here.live { " data-live" } else { "" };
+    // The second is `askama_datastar`'s mark of what opens its own stream again, so that a failure of it is not told of.
+    let live = if here.live {
+        format!(" data-live data-reopen-url=\"{at}\"")
+    } else {
+        String::new()
+    };
     Html::trusted(format!(r#" data-at="{at}" {SEEN}{live}{ATTRIBUTES}"#))
 }
 
