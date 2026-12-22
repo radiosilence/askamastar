@@ -1,6 +1,9 @@
 //! What is loaded, drawn and sent of a page for each way that a part can be on it.
 
+#[expect(dead_code, reason = "nothing is posted here")]
 mod client;
+#[path = "client/sent.rs"]
+mod sent;
 
 use std::collections::BTreeMap;
 use std::mem;
@@ -185,21 +188,44 @@ async fn open(rows: u32, how: &str) -> Open {
     let router = app.router();
     let address = format!("/?how={how}");
     let shown = text(ask(&router, &address, &[]).await).await;
-    app.did.lock().unwrap().clear();
     let page = Following::of(&router, &address, version(&shown)).await;
     let mut open = Open { app, page };
-    assert_eq!(open.comes().await.1, "", "nothing has changed");
+    assert_eq!(open.comes().await.1, [""; 0], "nothing has changed");
     open
 }
 
 impl Open {
-    /// What was done since the last time, but for following, and what was sent for it.
-    async fn comes(&mut self) -> (Vec<String>, String) {
-        let mut sent = String::new();
+    /// What has been done since this was last asked, and what the page was sent for it.
+    async fn comes(&mut self) -> (Vec<String>, Vec<String>) {
+        let mut sent = Vec::new();
         while let Some(said) = self.page.next().await {
-            sent.push_str(&said);
+            sent.extend(sent::sent(&said));
         }
         (mem::take(&mut *self.app.did.lock().unwrap()), sent)
+    }
+
+    /// The same, once a row has another value and that has been told.
+    async fn changes(&mut self, id: u32) -> (Vec<String>, Vec<String>) {
+        *self.app.rows.lock().unwrap().get_mut(&id).unwrap() += 1;
+        self.app.topics.changed([Topic::Row(id)]);
+        self.comes().await
+    }
+
+    /// The same, once there is one more.
+    async fn grows(&mut self) -> (Vec<String>, Vec<String>) {
+        let mut rows = self.app.rows.lock().unwrap();
+        let next = rows.keys().max().unwrap() + 1;
+        rows.insert(next, 0);
+        drop(rows);
+        self.app.topics.changed([Topic::Rows]);
+        self.comes().await
+    }
+
+    /// The same, once there is one less and only that has been told of it.
+    async fn loses(&mut self, id: u32) -> (Vec<String>, Vec<String>) {
+        self.app.rows.lock().unwrap().remove(&id);
+        self.app.topics.changed([Topic::Row(id)]);
+        self.comes().await
     }
 }
 
@@ -207,41 +233,92 @@ impl Open {
 async fn one_of_many_is_loaded_drawn_and_sent_by_itself() {
     for how in ["read", "plain"] {
         let mut page = open(1000, how).await;
-        page.app.set(700, 1);
-        page.app.topics.changed([Topic::Row(700)]);
-        let (did, sent) = page.comes().await;
+        let (did, sent) = page.changes(700).await;
         assert_eq!(did, ["load 700", "draw 700"]);
-        assert_eq!(sent.matches("<li").count(), 1, "{sent}");
-        assert!(
-            sent.contains("elements <li id=\"row-700\">1</li>\n"),
-            "{sent}"
-        );
+        assert_eq!(sent, ["row-700"]);
     }
 }
 
 #[tokio::test(start_paused = true)]
-async fn look() {
-    for how in [
-        "read", "plain", "bare", "twice", "filtered", "kept", "watched",
-    ] {
-        let mut page = open(3, how).await;
-        page.app.set(2, 1);
-        page.app.topics.changed([Topic::Row(2)]);
-        page.app.any.send_replace(());
-        let (did, sent) = page.comes().await;
-        println!("== {how} row 2\n{did:?}\n{sent}");
-        page.app.set(1, 1);
-        page.app.topics.changed([Topic::Row(1)]);
-        page.app.any.send_replace(());
-        let (did, sent) = page.comes().await;
-        println!("== {how} row 1\n{did:?}\n{sent}");
-        page.app.set(4, 1);
-        page.app.topics.changed([Topic::Rows]);
-        let (did, sent) = page.comes().await;
-        println!("== {how} another\n{did:?}\n{sent}");
-        page.app.rows.lock().unwrap().remove(&3);
-        page.app.topics.changed([Topic::Row(3)]);
-        let (did, sent) = page.comes().await;
-        println!("== {how} gone\n{did:?}\n{sent}");
+async fn what_was_read_already_is_drawn_and_the_rest_is_as_it_was_unless_it_changed() {
+    let mut page = open(3, "read").await;
+    let (did, sent) = page.grows().await;
+    let drawn = ["draw 1", "draw 2", "draw 3", "draw 4"];
+    assert_eq!(did, [&["load all"], &drawn[..], &["follow 4"]].concat());
+    assert_eq!(sent, ["heading", "rows"]);
+
+    let mut page = open(3, "plain").await;
+    let (did, sent) = page.grows().await;
+    assert_eq!(did, ["load all", "follow 4", "load 4", "draw 4"]);
+    assert_eq!(sent, ["heading", "rows"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn one_that_is_gone_is_left_to_what_it_is_in() {
+    let mut page = open(3, "plain").await;
+    let (did, sent) = page.loses(3).await;
+    assert_eq!(did, ["load 3", "load all"]);
+    assert_eq!(sent, ["no row-3", "heading"]);
+}
+
+/// One element with an `id` that no other has is how it would be found on the page.
+#[tokio::test(start_paused = true)]
+async fn one_that_cannot_be_found_by_itself_is_sent_with_what_it_is_in() {
+    let mut page = open(3, "bare").await;
+    let (did, sent) = page.changes(2).await;
+    assert_eq!(did, ["load 2", "draw 2"]);
+    assert_eq!(sent, ["rows"]);
+
+    let mut page = open(3, "twice").await;
+    let (did, sent) = page.changes(1).await;
+    assert_eq!(did, ["load 1", "load 1", "draw 1", "draw 1"]);
+    assert_eq!(sent, ["page"]);
+    assert_eq!(page.changes(2).await.1, ["row-2"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn one_written_through_a_filter_is_loaded_with_what_it_is_in() {
+    let mut page = open(2, "filtered").await;
+    let (did, sent) = page.changes(2).await;
+    assert_eq!(did, ["load all", "load 1", "load 2", "draw 1", "draw 2"]);
+    assert_eq!(sent, ["row-2"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn one_that_is_kept_is_the_browsers() {
+    let mut page = open(3, "kept").await;
+    let (did, sent) = page.changes(2).await;
+    assert!(did.is_empty() && sent.is_empty(), "{did:?}, {sent:?}");
+    assert_eq!(page.grows().await.1, ["heading"]);
+}
+
+/// What it follows cannot be asked if it has changed.
+#[tokio::test(start_paused = true)]
+async fn one_that_follows_a_stream_is_loaded_whenever_what_it_is_in_is() {
+    let mut page = open(2, "watched").await;
+    let (did, _) = page.grows().await;
+    let loaded = did.iter().filter(|did| did.starts_with("load"));
+    assert_eq!(loaded.count(), 4, "{did:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_page_that_connects_again_loads_everything() {
+    let app = App::of(2);
+    let router = app.router();
+    let shown = text(ask(&router, "/?how=plain", &[]).await).await;
+    for _ in 0..2 {
+        app.did.lock().unwrap().clear();
+        let mut page = Following::of(&router, "/?how=plain", version(&shown)).await;
+        assert!(page.next().await.is_none());
+        let did = mem::take(&mut *app.did.lock().unwrap());
+        assert_eq!(did.iter().filter(|did| did.starts_with("load")).count(), 3);
     }
+}
+
+#[tokio::test(start_paused = true)]
+async fn one_in_the_answer_of_a_handler_is_the_view_it_is() {
+    let app = App::of(1);
+    let answer = ask(&app.router(), "/answer", &[]).await;
+    assert_eq!(answer.status(), StatusCode::OK);
+    assert!(text(answer).await.contains("<li id=\"row-1\">0</li>"));
 }

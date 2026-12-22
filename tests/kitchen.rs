@@ -5,6 +5,8 @@
 mod kitchen;
 
 mod client;
+#[path = "client/sent.rs"]
+mod sent;
 
 use std::time::Duration;
 
@@ -25,8 +27,7 @@ struct Open {
 struct Came {
     /// What the database was asked, in alphabetical order.
     asked: Vec<String>,
-    /// What the page was sent: the ids of the elements, but for those inside another, and what was removed. What the
-    /// database was asked is on the page too, and is not among them.
+    /// What the page was sent. What the database was asked is on the page too, and is not among it.
     sent: Vec<String>,
     /// How long after the change the first of them came.
     after: Duration,
@@ -46,31 +47,6 @@ async fn open(address: &str, ago: Duration) -> Open {
     Open { kitchen, app, page }
 }
 
-/// The ids of the outermost elements of what is `said`, and what it says to remove.
-fn ids(said: &str) -> Vec<String> {
-    let (mut ids, mut depth) = (Vec::new(), 0_i32);
-    for event in said
-        .split("\n\n")
-        .filter(|event| event.contains("mode remove"))
-    {
-        let (_, id) = event.split_once("selector [id=\"").unwrap();
-        ids.push(format!("no {}", id.split_once('"').unwrap().0));
-    }
-    for tag in said.split('<').skip(1) {
-        if tag.starts_with('/') {
-            depth -= 1;
-        } else {
-            let id = tag.split_once('>').unwrap().0.split_once("id=\"");
-            if depth == 0 {
-                let (_, id) = id.unwrap_or_else(|| panic!("no id: {tag}"));
-                ids.push(id.split_once('"').unwrap().0.to_owned());
-            }
-            depth += 1;
-        }
-    }
-    ids
-}
-
 impl Open {
     /// What comes of whatever has just been done, until nothing more does for a second.
     async fn comes(&mut self) -> Came {
@@ -78,9 +54,8 @@ impl Open {
         let (began, mut after) = (Instant::now(), None);
         let mut sent = Vec::new();
         while let Some(said) = self.page.next().await {
-            let ids = ids(&said).into_iter().filter(|id| id != "queries");
             let was = sent.len();
-            sent.extend(ids);
+            sent.extend(sent::sent(&said).into_iter().filter(|id| id != "queries"));
             if sent.len() > was {
                 after.get_or_insert(began.elapsed());
             }
