@@ -411,6 +411,23 @@ async fn going_elsewhere_during_a_sign_out_leaves_nothing_behind() {
 
 #[tokio::test]
 #[ignore = "needs Chrome"]
+async fn a_page_the_browser_did_not_leave_after_all_can_still_be_left() {
+    let (server, mut page) = at("/third").await;
+    page.read("window.loaded = 'once'").await;
+    page.press("#afresh button").await;
+    page.until(IDLE).await;
+    sleep(Duration::from_millis(300)).await;
+    assert_eq!(server.app.done(), ["afresh"]);
+    page.until(&shows("Third", "/third")).await;
+    page.press("#to-plain").await;
+    page.until(&shows("Plain", "/plain")).await;
+    // Nothing is read into a page that somebody may have signed out of.
+    assert_eq!(page.read("window.loaded ?? null").await, json!(null));
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
 async fn a_modal_dialog_does_not_outlive_its_page() {
     let (_server, mut page) = at("/").await;
     page.press("#to-plain").await;
