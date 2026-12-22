@@ -25,8 +25,8 @@ struct Open {
 struct Came {
     /// What the database was asked, in alphabetical order.
     asked: Vec<String>,
-    /// The elements that the page was sent by their ids, those that are inside another left out. That of what the
-    /// database was asked, which is on the page too, is not among them.
+    /// What the page was sent: the ids of the elements, but for those inside another, and what was removed. What the
+    /// database was asked is on the page too, and is not among them.
     sent: Vec<String>,
     /// How long after the change the first of them came.
     after: Duration,
@@ -46,9 +46,16 @@ async fn open(address: &str, ago: Duration) -> Open {
     Open { kitchen, app, page }
 }
 
-/// The ids of the outermost elements of what is `said`.
+/// The ids of the outermost elements of what is `said`, and what it says to remove.
 fn ids(said: &str) -> Vec<String> {
     let (mut ids, mut depth) = (Vec::new(), 0_i32);
+    for event in said
+        .split("\n\n")
+        .filter(|event| event.contains("mode remove"))
+    {
+        let (_, id) = event.split_once("selector #").unwrap();
+        ids.push(format!("no {}", id.lines().next().unwrap()));
+    }
     for tag in said.split('<').skip(1) {
         if tag.starts_with('/') {
             depth -= 1;
@@ -116,7 +123,7 @@ async fn whatever_is_done_asks_for_what_it_changed_and_sends_that() {
 
     let serve = pass.post("/tickets/1/serve", "").await;
     assert_eq!(serve.asked, ["the open tickets"]);
-    assert_eq!(serve.sent, ["tickets"]);
+    assert_eq!(serve.sent, ["no ticket-1"]);
 
     let order = pass.post("/tickets", "").await;
     println!("{:?}\n{:?}", order.asked, order.sent);
