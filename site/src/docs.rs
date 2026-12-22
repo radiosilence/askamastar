@@ -319,9 +319,11 @@ fn figure(html: &str) -> Result<String, String> {
 /// Code with its words marked by what they are, and where in the examples it is from.
 fn highlighted(syntaxes: &SyntaxSet, info: &str, code: &str) -> Result<String, String> {
     let language = info.split(',').next().unwrap_or("");
-    let syntax = syntaxes
-        .find_syntax_by_token(language)
-        .ok_or_else(|| format!("no syntax is known for {language:?}"))?;
+    let syntax = match language {
+        "text" => Some(syntaxes.find_syntax_plain_text()),
+        language => syntaxes.find_syntax_by_token(language),
+    };
+    let syntax = syntax.ok_or_else(|| format!("no syntax is known for {language:?}"))?;
     let style = ClassStyle::SpacedPrefixed { prefix: "c-" };
     let mut html = ClassedHTMLGenerator::new_with_class_style(syntax, syntaxes, style);
     // rustdoc compiles these lines and leaves them out.
