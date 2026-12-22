@@ -464,7 +464,7 @@ pub struct Server {
 }
 
 /// Runs `router` by itself, so that stopping it drops every connection it has.
-fn serve(at: SocketAddr, router: impl FnOnce(SocketAddr) -> Router) -> (SocketAddr, Runtime) {
+pub fn serve(at: SocketAddr, router: impl FnOnce(SocketAddr) -> Router) -> (SocketAddr, Runtime) {
     let runtime = Runtime::new().unwrap();
     let listener = std::thread::scope(|scope| {
         let bound = scope.spawn(|| runtime.block_on(TcpListener::bind(at)));

@@ -3,6 +3,9 @@
 
 mod app;
 mod chrome;
+#[path = "../../examples/kitchen/main.rs"]
+#[expect(dead_code, reason = "the example's own `main`")]
+mod example;
 
 use std::time::Duration;
 
@@ -1034,4 +1037,36 @@ async fn an_attribute_of_the_body_can_patch_what_is_kept() {
     page.settles("document.querySelector('#said').textContent == 'read since'")
         .await;
     page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_press_asks_for_what_it_changed_and_leaves_the_rest_of_every_page_alone() {
+    let kitchen = example::Kitchen::default();
+    kitchen.order();
+    let any = ([127, 0, 0, 1], 0).into();
+    let (at, running) = app::serve(any, |_| example::app(kitchen.clone()));
+    let mut pass = Chrome::open(&format!("http://{at}/")).await;
+    let mut grill = Chrome::open(&format!("http://{at}/stations/grill")).await;
+    for page in [&mut pass, &mut grill] {
+        // Until what the pages asked for as they opened has been shown on both.
+        page.settles("document.querySelector('#queries ol').start == 24")
+            .await;
+        page.read("window.was = [...document.querySelectorAll('main *')]")
+            .await;
+    }
+    pass.press("#step-2 button").await;
+    let is_cooking = "document.querySelector('#dish-2').className == 'cooking'";
+    grill.until(is_cooking).await;
+    pass.settles(&format!(
+        "{is_cooking} && document.activeElement == document.querySelector('#step-2 button')"
+    ))
+    .await;
+    assert_eq!(kitchen.queries()[24..], ["dish 2", "dish 2"]);
+    for mut page in [pass, grill] {
+        let left = "window.was.filter(el => !el.closest('#dish-2')).every(el => el.isConnected)";
+        assert_eq!(page.read(left).await, json!(true));
+        page.close().await;
+    }
+    running.shutdown_background();
 }
