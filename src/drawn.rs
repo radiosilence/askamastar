@@ -20,16 +20,18 @@ mod html;
 mod markup;
 pub mod nested;
 mod patch;
+mod read;
 mod same;
 #[cfg(test)]
 mod tests;
 mod written;
 
 use diff::{FEW, Inside, Text, changes, size};
-use elements::{Elements, Ids, Reread};
+use elements::{Elements, Reread};
 pub use markup::Markup;
 use nested::{Nested, Place, Swap};
 use patch::Patches;
+use read::Ids;
 use same::Same;
 pub use written::{Found, Hold, Loaded, Written, draw, gather, paste, place};
 
@@ -162,7 +164,7 @@ impl Drawn {
     /// Whatever is sent, the page it makes is this one, but for the space that is left where something was removed.
     pub fn next(&mut self, now: Self, stream: &Stream) -> Vec<PatchElements> {
         let was = std::mem::replace(self, now);
-        let read = was.elements.unwrap_or_else(|| elements(&was.markup));
+        let read = was.elements.unwrap_or_else(|| Elements::of(&was.markup));
         self.after(&was.markup, read, stream)
     }
 
@@ -172,7 +174,7 @@ impl Drawn {
         let mut read = self
             .elements
             .take()
-            .unwrap_or_else(|| elements(&self.markup));
+            .unwrap_or_else(|| Elements::of(&self.markup));
         if parts.len() <= FEW
             && let Some((rereads, patches)) = self.alone(&parts, &read)
         {
@@ -189,16 +191,11 @@ impl Drawn {
     /// What a page that showed `was`, with these elements, is sent.
     fn after(&mut self, was: &Markup, read: Elements, stream: &Stream) -> Vec<PatchElements> {
         let is = &self.markup;
-        let keeps_the_same = was.keeps_as(&(0..was.html.len()), is);
         let Some(same) = Same::of(&was.html, &is.html) else {
-            self.elements = keeps_the_same.then_some(read);
+            self.elements = Some(read);
             return Vec::new();
         };
-        let elements = if keeps_the_same {
-            read.next(&was.html, is, same)
-        } else {
-            elements(is)
-        };
+        let elements = read.next(was, is, same);
         let (old, new) = (Text::of(was, &read), Text::of(is, &elements));
         let changes = changes(&Inside::all(old), &Inside::all(new), same);
         let sent = if let Some(changes) = changes.filter(|all| size(all) < is.html.len()) {
@@ -221,10 +218,7 @@ impl Drawn {
             let Node { place, part, .. } = &self.nodes[*node];
             let (at, was, is) = (&place.at, &self.markup, &now.markup);
             let Some(same) = Same::of(&was.html[at.clone()], &is.html) else {
-                if was.keeps_as(at, is) {
-                    continue;
-                }
-                return None;
+                continue;
             };
             let reread = read.part(was, at, is, &mut added).and_then(|reread| {
                 let old = Inside::new(Text::of(was, read), at.clone(), reread.swap.old.clone());
@@ -268,8 +262,4 @@ impl Drawn {
         self.markup.swap(&texts);
         nested::swap(&mut self.nodes, swaps);
     }
-}
-
-fn elements(markup: &Markup) -> Elements {
-    Elements::of(&markup.html, markup.ids_kept())
 }

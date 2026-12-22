@@ -11,7 +11,7 @@ use super::written::Found;
 use crate::keep::KEEP;
 
 /// A page as it was drawn, or part of one, with what is kept taken out of it.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Markup {
     /// All that is compared. An element that is kept is here with nothing in it.
     pub html: String,
@@ -41,6 +41,12 @@ impl Nested for Kept {
 }
 
 impl Markup {
+    /// What has nothing in it that is kept.
+    pub fn plain(html: String) -> Self {
+        let kept = Vec::new();
+        Self { html, kept }
+    }
+
     /// What was written, and which of the parts that were `found` are in what is left of it.
     pub fn of(html: String, mut found: Vec<Found>) -> (Self, Vec<Found>) {
         let (markup, holes) = Self::without(html);
@@ -120,7 +126,7 @@ impl Markup {
             from = end;
         }
         if kept.is_empty() {
-            return (Self { html, kept }, holes);
+            return (Self::plain(html), holes);
         }
         left.push_str(&html[from..]);
         let mut markup = Self { html: left, kept };
@@ -143,16 +149,12 @@ impl Markup {
         before(at.start)..before(at.end)
     }
 
-    /// Every `id` in what was taken out.
-    pub fn ids_kept(&self) -> impl Iterator<Item = &str> {
-        let ids = self.kept.iter().flat_map(|kept| &kept.ids);
+    /// Every `id` in what was taken out of part of it.
+    pub fn ids_kept(&self, at: &Range<usize>) -> impl Iterator<Item = &str> {
+        let ids = self.kept[self.kept_in(at)]
+            .iter()
+            .flat_map(|kept| &kept.ids);
         ids.map(String::as_str)
-    }
-
-    /// Whether each `id` in what was taken out of part of it is in what was taken out of `other`, and no more is.
-    pub fn keeps_as(&self, at: &Range<usize>, other: &Self) -> bool {
-        let kept = self.kept[self.kept_in(at)].iter();
-        kept.flat_map(|kept| &kept.ids).eq(other.ids_kept())
     }
 
     /// Where a place in it was as it was drawn.

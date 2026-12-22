@@ -1,5 +1,6 @@
 //! Lists of things that are inside one another, in the order they start, each followed by all that is inside it.
 
+use std::iter::successors;
 use std::ops::Range;
 
 /// Where one of a list is in it, and in the text it is about.
@@ -47,6 +48,14 @@ pub fn shift(at: &mut Range<usize>, by: isize) {
 
 pub fn stretch(at: &mut Range<usize>, by: isize) {
     at.end = at.end.strict_add_signed(by);
+}
+
+/// Those that are directly inside of something, which has all of these inside it.
+pub fn directly<T: Nested>(all: &[T], within: Range<usize>) -> impl Iterator<Item = usize> {
+    let there = move |one: usize| (one < within.end).then_some(one);
+    successors(there(within.start), move |one| {
+        there(all[*one].place().next)
+    })
 }
 
 /// How much more there is than there was.

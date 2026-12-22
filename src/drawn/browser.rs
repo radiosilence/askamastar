@@ -1,13 +1,12 @@
 //! A browser with a page open, as far as the elements with an `id` go, for the tests.
 
-use std::iter;
-
 use super::elements::Elements;
 use super::html::read_inside;
+use super::markup::Markup;
 
 /// The elements of a page with nothing taken out of it.
 pub fn read(html: &str) -> Elements {
-    Elements::of(html, iter::empty())
+    Elements::of(&Markup::plain(html.to_owned()))
 }
 
 /// `html` with one space wherever there is any, since what was removed leaves the space on both sides of it.

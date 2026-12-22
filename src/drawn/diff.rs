@@ -7,9 +7,11 @@ use std::ops::Range;
 
 use askama_datastar::ElementPatchMode;
 
-use super::elements::{Element, Elements, Ids};
+use super::elements::Elements;
 use super::html::read_inside;
 use super::markup::Markup;
+use super::nested::directly;
+use super::read::{Element, Ids};
 use super::same::Same;
 
 /// Something to be done to the page as it was.
@@ -80,17 +82,12 @@ impl<'a> Inside<'a> {
     /// What is `at` this place in the page, which these of its elements are in.
     pub fn new(page: Text<'a>, at: Range<usize>, within: Range<usize>) -> Self {
         let all = within.len();
-        let mut elements = Vec::new();
-        let mut next = within.start;
-        while next < within.end {
-            elements.push(&page.elements[next]);
-            next = page.elements[next].place.next;
-        }
+        let elements = directly(page.elements, within).map(|element| &page.elements[element]);
         Self {
             page,
             at,
             of: None,
-            elements,
+            elements: elements.collect(),
             all,
         }
     }

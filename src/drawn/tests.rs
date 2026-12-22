@@ -3,10 +3,16 @@
 use std::fmt::Write as _;
 use std::time::Instant;
 
+use askama_datastar::PatchElements;
+
 use super::browser::{Numbers, apply, read, spaced};
-use super::{Drawn, Written};
+use super::elements::Elements;
+use super::markup::Markup;
+use super::{Drawn, Node, Written};
 use crate::body::Stream;
 use crate::keep::keep;
+
+mod tree;
 
 /// A page with no parts.
 fn drawn(html: &str) -> Drawn {
@@ -17,16 +23,22 @@ fn drawn(html: &str) -> Drawn {
     })
 }
 
-/// What takes a page to `now`.
-fn next(page: &mut Drawn, now: Drawn) -> Vec<String> {
-    let stream = Stream {
+fn stream() -> Stream {
+    Stream {
         address: "/".into(),
         is_whole: true,
-    };
-    let events = page.next(now, &stream).into_iter();
-    events
-        .map(|event| event.as_datastar_event().to_string())
-        .collect()
+    }
+}
+
+fn texts(events: Vec<PatchElements>) -> Vec<String> {
+    let events = events.into_iter();
+    let texts = events.map(|event| event.as_datastar_event().to_string());
+    texts.collect()
+}
+
+/// What takes a page to `now`.
+fn next(page: &mut Drawn, now: Drawn) -> Vec<String> {
+    texts(page.next(now, &stream()))
 }
 
 /// The events that take a page from `was` to `is`, checked to do that.
@@ -301,4 +313,73 @@ fn whatever_changes_the_page_ends_as_it_is() {
         was = is;
     }
     assert_eq!(whole, 0, "there is always an element around what changed");
+}
+
+/// It is changed a little at a time, and only the parts with something new in them are drawn. All that is known of it is what
+/// would be if it were drawn afresh.
+#[test]
+fn a_page_is_what_it_would_be_if_it_were_drawn_afresh() {
+    let draw = |all: &tree::Item| {
+        let Written { html, found, began } = all.written();
+        let (start, end) = ("<body>", format!("<p>{}</p></body>", "foot ".repeat(400)));
+        let mut written = Written {
+            html: start.to_owned(),
+            found: Vec::new(),
+            began,
+        };
+        for mut part in found {
+            part.place.at = part.place.at.start + start.len()..part.place.at.end + start.len();
+            written.found.push(part);
+        }
+        written.html += &(html + &end);
+        written
+    };
+    // What is kept is the browser's.
+    let compared = |html: &str| spaced(&Markup::of(html.to_owned(), Vec::new()).0.html);
+    let known = |node: &Node| (node.place.clone(), node.nth, node.digest);
+    let mut numbers = Numbers(11);
+    let mut all = tree::Item::all();
+    let mut page = Drawn::once(draw(&all));
+    let mut shown = draw(&all).html;
+    let mut alone = 0;
+    for step in 0..6000 {
+        let was = page.markup.html.clone();
+        let changed = all.change(&mut numbers);
+        let parts: Option<Vec<usize>> = changed.into_iter().collect();
+        let events = if let Some(mut parts) = parts {
+            parts.sort_unstable();
+            let mut next = 0;
+            parts.retain(|part| {
+                let is_outside = *part >= next;
+                if is_outside {
+                    next = page.nodes[*part].place.next;
+                }
+                is_outside
+            });
+            let part = |part| (part, Drawn::once(all.part(part).unwrap().written()));
+            texts(page.swap(parts.into_iter().map(part).collect(), &stream()))
+        } else {
+            next(&mut page, Drawn::once(draw(&all)))
+        };
+        let is = Drawn::once(draw(&all));
+        let of = || {
+            format!(
+                "after {step}, from {was}\nto {}\nby {events:#?}",
+                is.markup.html
+            )
+        };
+        shown = events.iter().fold(shown, |html, event| apply(&html, event));
+        assert_eq!(compared(&shown), spaced(&is.markup.html), "{}", of());
+        assert_eq!(page.markup.html, is.markup.html, "{}", of());
+        assert_eq!(page.version(), is.version(), "{}", of());
+        assert!(
+            page.nodes.iter().map(known).eq(is.nodes.iter().map(known)),
+            "{}",
+            of()
+        );
+        let elements = Elements::of(&is.markup).all;
+        assert_eq!(page.elements.as_ref().unwrap().all, elements, "{}", of());
+        alone += usize::from(events.iter().any(|event| !event.contains("id=\"e40\"")));
+    }
+    assert!(alone > 3000, "{alone}");
 }
