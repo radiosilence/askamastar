@@ -51,17 +51,17 @@ pub enum Sort {
 
 /// What the application says no with.
 pub enum AppError {
-    NoSuchAlbum,
-    NoTitle,
-    NoSuchPerson,
+    Missing,
+    Untitled,
+    Nobody,
 }
 
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
         match self {
-            Self::NoSuchAlbum => (StatusCode::NOT_FOUND, "There is no such album."),
-            Self::NoTitle => (StatusCode::BAD_REQUEST, "An album has a title."),
-            Self::NoSuchPerson => (StatusCode::BAD_REQUEST, "Say who."),
+            Self::Missing => (StatusCode::NOT_FOUND, "There is no such album."),
+            Self::Untitled => (StatusCode::BAD_REQUEST, "An album has a title."),
+            Self::Nobody => (StatusCode::BAD_REQUEST, "Say who."),
         }
         .into_response()
     }
@@ -124,12 +124,12 @@ impl App {
     #[expect(clippy::unused_async, reason = "it stands for a query")]
     pub async fn rename(&self, id: u32, title: &str) -> Result<(), AppError> {
         if title.trim().is_empty() {
-            return Err(AppError::NoTitle);
+            return Err(AppError::Untitled);
         }
         let mut data = self.data();
         let mut albums = data.albums.iter_mut();
         let album = albums.find(|album| album.id == id);
-        album.ok_or(AppError::NoSuchAlbum)?.title = title.trim().to_owned();
+        album.ok_or(AppError::Missing)?.title = title.trim().into();
         drop(data);
         self.tell([Topic::Album(id)]);
         Ok(())
@@ -144,7 +144,7 @@ impl App {
     #[expect(clippy::unused_async, reason = "it stands for a query")]
     pub async fn ban(&self, user: &str) -> Result<(), AppError> {
         if user.trim().is_empty() {
-            return Err(AppError::NoSuchPerson);
+            return Err(AppError::Nobody);
         }
         self.data().banned.push(user.trim().to_owned());
         Ok(())

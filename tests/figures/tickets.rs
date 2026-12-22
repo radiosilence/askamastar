@@ -5,7 +5,7 @@ use crate::sheet::{Ink, Paper, Sheet, width};
 
 /// From one dot to the next, in what is there to be read.
 const DOT: f32 = 2.6;
-const LINE: f32 = 22.0;
+const LINE: f32 = 24.0;
 /// From one dish to the next.
 const DISH: f32 = 54.0;
 
@@ -211,7 +211,7 @@ fn place(nth: usize) -> f32 {
 /// The kitchen as somebody at the pass sees it, with what has just changed in red, and beside it what the change asked of
 /// the database and what was sent.
 pub fn picture(moment: &Moment) -> Sheet {
-    let mut sheet = Sheet::new(840.0, 624.0);
+    let mut sheet = Sheet::new(840.0, 632.0);
     let Moment { before, now, .. } = moment;
     for was in &before.tickets {
         if now.tickets.iter().all(|ticket| ticket.id != was.id) {
