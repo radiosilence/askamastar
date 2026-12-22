@@ -1,8 +1,9 @@
 //! Addresses and forms, written and read back through axum's router.
 
+use std::fmt::{self, Display};
 use std::sync::Arc;
 
-use askamastar::{Address, Back, DrawError, Page, RouterExt, View, get, post};
+use askamastar::{Address, Back, DrawError, Page, RouterExt, View, get, post, view};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::State;
@@ -212,6 +213,47 @@ async fn back_is_to_a_page_of_this_site_or_to_the_other() {
         let request = request.body(Body::empty()).unwrap();
         let response = app.clone().oneshot(request).await.unwrap();
         assert_eq!(response.headers()["location"], to, "{from:?}");
+    }
+}
+
+#[tokio::test]
+async fn back_by_itself_leaves_the_person_where_they_are() {
+    #[post("/star")]
+    struct Star;
+    async fn star(back: Back, _: Star) -> Back {
+        back
+    }
+    let app: Router = Router::new().handle(star);
+    let ask = async |from: Option<&str>, in_place: bool| {
+        let mut request = Request::post("/star");
+        if let Some(from) = from {
+            request = request.header("referer", from);
+        }
+        if in_place {
+            request = request.header("datastar-request", "true");
+        }
+        let request = request.body(Body::empty()).unwrap();
+        let response = app.clone().oneshot(request).await.unwrap();
+        let (parts, body) = response.into_parts();
+        let to = parts.headers.get("location").cloned();
+        let body = to_bytes(body, 1 << 20).await.unwrap();
+        (parts.status.as_u16(), to, body)
+    };
+    let from = Some("https://example.org/albums?q=a+b");
+    let (status, to, _) = ask(from, false).await;
+    assert_eq!(
+        (status, to.unwrap()),
+        (303, "/albums?q=a+b".parse().unwrap())
+    );
+    let (status, _, body) = ask(from, true).await;
+    assert_eq!(status, 200);
+    assert_eq!(body, "event: datastar-go\ndata: to /albums?q=a+b\n\n");
+    for in_place in [false, true] {
+        for unknown in [None, Some("https://example.org//evil.example/")] {
+            let (status, to, body) = ask(unknown, in_place).await;
+            assert_eq!((status, to), (204, None), "{unknown:?} {in_place}");
+            assert!(body.is_empty());
+        }
     }
 }
 
@@ -500,6 +542,81 @@ async fn a_part_drawn_as_its_page_is_loaded_is_drawn_for_that_page() {
         assert_eq!(page, format!("{part}\n{part}"), "{name}");
     }
     assert_eq!(drawn(), drawn_on(None), "nothing is left of either");
+}
+
+#[view("parts/row.html")]
+struct Row<T: Display> {
+    id: u32,
+    text: T,
+}
+
+#[view("parts/list.html")]
+struct Rows {
+    rows: Vec<Row<&'static str>>,
+}
+
+/// Something that cannot be written.
+struct Unwritten;
+
+impl Display for Unwritten {
+    fn fmt(&self, _: &mut fmt::Formatter<'_>) -> fmt::Result {
+        Err(fmt::Error)
+    }
+}
+
+#[tokio::test]
+async fn a_view_is_markup_in_another_and_as_an_answer() {
+    #[get("/rows")]
+    struct List;
+    #[get("/rows/{id}")]
+    struct One {
+        id: u32,
+    }
+    async fn list(_: List) -> Rows {
+        let row = |id| Row {
+            id,
+            text: "<b>&amp;",
+        };
+        Rows {
+            rows: vec![row(1), row(2)],
+        }
+    }
+    async fn one(One { id }: One) -> Result<Row<Unwritten>, StatusCode> {
+        let text = Unwritten;
+        (id == 1)
+            .then_some(Row { id, text })
+            .ok_or(StatusCode::NOT_FOUND)
+    }
+    let app: Router = Router::new().handle(list).handle(one);
+    let ask = async |at: &str| {
+        let request = Request::get(at).header("datastar-request", "true");
+        let request = request.body(Body::empty()).unwrap();
+        app.clone().oneshot(request).await.unwrap()
+    };
+    let response = ask("/rows").await;
+    assert_eq!(
+        response.headers()["content-type"],
+        "text/html; charset=utf-8"
+    );
+    assert!(!response.headers().contains_key("askamastar-page"));
+    let body = to_bytes(response.into_body(), 1 << 20).await.unwrap();
+    let body = String::from_utf8(body.to_vec()).unwrap();
+    let texts: Vec<_> = body.split("<li id=\"row-").skip(1).collect();
+    let [first, second] = texts[..] else {
+        panic!("{body}");
+    };
+    for (row, id) in [(first, 1), (second, 2)] {
+        assert!(
+            row.starts_with(&format!("{id}\">&#60;b&#62;&#38;amp;<form method=\"post\"")),
+            "escaped once: {row}"
+        );
+        assert!(row.contains("data-on:submit"), "in place: {row}");
+    }
+
+    assert_eq!(ask("/rows/2").await.status(), StatusCode::NOT_FOUND);
+    let failed = ask("/rows/1").await;
+    assert_eq!(failed.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    assert!(failed.extensions().get::<DrawError>().is_some());
 }
 
 #[tokio::test]

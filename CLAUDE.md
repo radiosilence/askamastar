@@ -15,6 +15,7 @@ A typed router for axum, Askama and Datastar, published to crates.io as `askamas
 - **An address round-trips.** What `Display` writes, the extractor reads back as the same value, whatever the text; tested in `tests/routes.rs`.
 - **What is sent makes the page as it is.** The page is drawn whole at each change, and `Drawn::next` sends elements only if doing what it says to the old page makes the new one, space left by what was removed aside; tested in `src/view.rs` against thousands of generated pages.
 - **No address and no text reaches an expression.** The attributes in `src/body.rs` are constant, and read `data-at`, `action` and `href`; tested in `tests/notes.rs`.
+- **A view is escaped before it is markup.** One is written into another as it is, so `#[view]` refuses a template that Askama does not escape; tested in `src/lib.rs`.
 - **What is kept is the browser's.** An element under `keep()` is not compared, and is not touched while its page is open; tested in `src/keep.rs` and `tests/browser/`.
 - **A visit reads only a page.** What comes back from an address is given to Datastar only if `serve` marked it as a page of this site, since Datastar acts on whatever it is given; tested in `tests/browser/`.
 - **What an action's error says is text.** It reaches the page as `data-failed` and in the `error` event's `argsRaw.text`, and is never markup or an expression; tested in `tests/browser/`.
@@ -60,7 +61,7 @@ mise run fast    # Cargo.lock and format, in seconds; the pre-push hook
 | File | What |
 |---|---|
 | `macros/src/route.rs` | `#[get]` and `#[post]`: the struct's `at`, setters, constants and extractor |
-| `macros/src/view.rs` | `#[view]`: a template as a `View` |
+| `macros/src/view.rs` | `#[view]`: a template as a `View`, as markup in another and as an answer |
 | `src/route.rs` | `Route` and `Address`: reading and writing addresses |
 | `src/action.rs` | `Action`: a form that posts |
 | `src/back.rs` | `Back`: the page a form was sent from |

@@ -4,7 +4,7 @@ use std::convert::Infallible;
 use std::future::Future;
 use std::sync::Arc;
 
-use askama_datastar::{Pace, address, events, go, is_datastar, paced};
+use askama_datastar::{Html, Pace, address, events, go, is_datastar, paced};
 use axum::extract::{FromRequestParts, OriginalUri, State};
 use axum::http::StatusCode;
 use axum::http::request::Parts;
@@ -99,12 +99,24 @@ async fn draw<P: Page>(page: &P, cx: &P::Cx, live: bool) -> Result<Markup, Inste
         .await
         .map_err(|e| Box::new(Err::<Infallible, _>(e).into_response()))?;
     here.is_whole = true;
-    within(here, || view.draw()).map(Markup::new).map_err(|e| {
-        let failed = "This page could not be drawn.";
-        let mut failed = (StatusCode::INTERNAL_SERVER_ERROR, failed).into_response();
-        failed.extensions_mut().insert(DrawError(Arc::new(e)));
-        Box::new(failed)
-    })
+    within(here, || view.draw())
+        .map(Markup::new)
+        .map_err(|e| Box::new(undrawn(e)))
+}
+
+fn undrawn(e: askama::Error) -> Response {
+    let failed = "This page could not be drawn.";
+    let mut failed = (StatusCode::INTERNAL_SERVER_ERROR, failed).into_response();
+    failed.extensions_mut().insert(DrawError(Arc::new(e)));
+    failed
+}
+
+/// A view as a handler's answer: what is to be put on the page that asked.
+pub fn part(view: &impl View) -> Response {
+    match view.draw() {
+        Ok(html) => Html::trusted(html).into_response(),
+        Err(e) => undrawn(e),
+    }
 }
 
 /// Answers for a page: whole, whether a browser asks or the page before it does, or as a stream of what has changed

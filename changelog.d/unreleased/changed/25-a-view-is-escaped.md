@@ -1,0 +1,1 @@
+- **A view's template has to be one that Askama escapes.** `#[view("note.txt")]` no longer compiles: a view is written into another as markup, and nothing in that one would have been escaped. `.html`, `.htm`, `.svg` and `.xml` are, with or without `.j2` and its like after them.

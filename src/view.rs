@@ -10,13 +10,13 @@ use foldhash::fast::FixedState;
 use crate::keep::Markup;
 use crate::parts::{Part, Parts, Same, is_blank};
 
-/// What a page draws. [`view`](macro@crate::view) implements it.
+/// What a page draws, or part of one. [`view`](macro@crate::view) implements it.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` is not a view",
     note = "a view is a struct under `#[askamastar::view(\"template.html\")]`"
 )]
 pub trait View {
-    /// The whole page.
+    /// Its markup, whole.
     ///
     /// # Errors
     ///

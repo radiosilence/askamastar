@@ -124,9 +124,9 @@ impl Page for Albums {
     }
 }
 
-async fn star(State(app): State<App>, back: Back, Star { id }: Star) -> Redirect {
+async fn star(State(app): State<App>, back: Back, Star { id }: Star) -> Back {
     app.star(id).await;
-    back.or(&Albums::at("Burial"))
+    back
 }
 
 Router::new().page::<Albums>().handle(star).datastar()
@@ -253,6 +253,23 @@ Askama's `{% extends %}`. The layout loads Datastar in its `<head>` and turns th
 <body{{ askamastar::body() }}>{% block main %}{% endblock %}</body>
 ```
 
+A part of a page that has a template of its own is a view as well. Written in another, it is markup:
+
+```rust,ignore
+#[view("album-card.html")]
+struct Card {
+    album: Album,
+    stars: u32,
+}
+```
+
+```html
+<ul id="albums">{% for card in cards %}{{ card }}{% endfor %}</ul>
+```
+
+A handler can answer with one, for a part that is loaded once the page is up, and it takes the place of the element with
+its `id`.
+
 A page with `changes` is live. It is loaded again at each change, four times a second at most, and the open page is sent
 what differs. The two drawings are compared as trees, on the server, by the elements that have an `id`:
 
@@ -320,11 +337,14 @@ An action that several pages have a button for leaves the person on the one they
 for:
 
 ```rust,ignore
-async fn star(State(app): State<App>, back: Back, Star { id }: Star) -> Redirect {
+async fn star(State(app): State<App>, back: Back, Star { id }: Star) -> Back {
     app.star(id).await;
-    back.or(&Albums::at("Burial"))
+    back
 }
 ```
+
+A browser that does not say which page that was is answered with a 204 and stays on it, and `back.or(&Albums::at("Burial"))`
+leads to another page in that case.
 
 `back.at::<Album>()` is that page as an address, if it is an `Album`: an action that deletes one asks whether it is the
 one being shown, and leads somewhere else if so.
