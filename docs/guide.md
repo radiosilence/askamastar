@@ -200,6 +200,11 @@ One that is only opened keeps that, and what is in it is still updated:
 
 What is typed in a form is left alone without either.
 
+A script that puts `data-ignore-morph` on a list for a while, as one is dragged about in, has to change. It was safe when
+the whole list was sent each time. Here a change to one item is sent once, and Datastar drops what arrives for anything
+inside an ignored element, so the item stays as it was until it next changes or the page is loaded. Put
+`data-preserve-attr` on the items instead, naming the attributes the script sets.
+
 # What it came to
 
 séanced's web UI went from 10,907 lines to 9,968, counting its Rust and its templates without tests, blank lines and
