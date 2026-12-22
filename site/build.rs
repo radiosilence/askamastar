@@ -167,6 +167,13 @@ fn font(letters: &str) -> Vec<u8> {
         us_last_char_index: u16::MAX,
         sx_height: Some(500),
         s_cap_height: Some(700),
+        // Latin, in Windows' first page of it.
+        ul_unicode_range_1: 1,
+        ul_code_page_range_1: Some(1),
+        ul_code_page_range_2: Some(0),
+        us_default_char: Some(0),
+        us_break_char: Some(32),
+        us_max_context: Some(0),
         ..Os2::default()
     };
     let named = [(1, "Dots"), (2, "Regular"), (4, "Dots"), (6, "Dots")];
