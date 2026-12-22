@@ -15,7 +15,7 @@ use crate::changes::{Follows, PAGE, is_since, lock};
 use crate::here::{Drawing, Here};
 use crate::page::{Instead, write};
 use crate::shown::{Loaded, Shown, Written};
-use crate::view::{Drawn, Known};
+use crate::view::{Drawn, Numbered};
 
 struct Open<P: Page> {
     page: P,
@@ -192,7 +192,7 @@ impl Numbers {
                 Some(&shown.drawn.nodes[node])
             });
             if let Some(node) = known {
-                return Known {
+                return Numbered {
                     id: node.id,
                     began: if same.is_some() { node.began } else { began },
                     is_known: node.is_known,
@@ -201,7 +201,7 @@ impl Numbers {
             self.last += 1;
             let is_late = asked.is_none();
             let changes = asked.or_else(|| found.part.changes());
-            Known {
+            Numbered {
                 id: self.last,
                 began,
                 is_known: changes

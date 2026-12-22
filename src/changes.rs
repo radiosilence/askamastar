@@ -71,6 +71,7 @@ impl<S: Stream<Item = ()> + Send + 'static> From<S> for Changes {
 }
 
 /// The changes of a [`watch`](tokio::sync::watch) channel: one for each value sent, or for several sent at once.
+#[must_use]
 pub fn watch<T: Send + Sync + 'static>(changed: Receiver<T>) -> Changes {
     Changes::from(unfold(changed, |mut changed| async {
         changed.changed().await.ok()?;

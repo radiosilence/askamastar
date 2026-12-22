@@ -69,8 +69,8 @@ pub struct Node {
     name: u64,
 }
 
-/// What is known of a part once it is drawn.
-pub struct Known {
+/// A part once it is known which it is.
+pub struct Numbered {
     pub id: usize,
     pub began: Instant,
     pub is_known: bool,
@@ -95,7 +95,7 @@ impl Drawn {
         let began = Instant::now();
         Self::of(written, |found, _| {
             each(found);
-            Known {
+            Numbered {
                 id: 0,
                 began,
                 is_known: false,
@@ -103,8 +103,11 @@ impl Drawn {
         })
     }
 
-    /// What was `written`. `known` says what is known of each part of it, and is told which it is inside.
-    pub fn of(written: Written, mut known: impl FnMut(&mut Found, Option<&Node>) -> Known) -> Self {
+    /// What was `written`. `number` says which each part of it is, and is told what that is inside.
+    pub fn of(
+        written: Written,
+        mut number: impl FnMut(&mut Found, Option<&Node>) -> Numbered,
+    ) -> Self {
         let (markup, found) = Markup::of(written);
         let mut nodes: Vec<Node> = Vec::with_capacity(found.len());
         let mut around: Vec<usize> = Vec::new();
@@ -115,11 +118,11 @@ impl Drawn {
             {}
             let around_this = around.last().copied();
             let of = around_this.map(|around| &nodes[around]);
-            let Known {
+            let Numbered {
                 id,
                 began,
                 is_known,
-            } = known(&mut found, of);
+            } = number(&mut found, of);
             nodes.push(Node {
                 id,
                 part: found.part,
@@ -820,7 +823,7 @@ mod tests {
             ))
         };
         let mut was = page(&[row(1, "12:00")]);
-        assert!(was.next(page(&[row(1, "12:01")]), "/").is_empty());
+        assert_eq!(was.next(page(&[row(1, "12:01")]), "/"), vec![]);
         let events = was.next(page(&[row(1, "12:01"), row(2, "new")]), "/");
         let [event] = &events[..] else {
             panic!("{events:?}")
@@ -947,7 +950,7 @@ mod tests {
     #[test]
     fn a_page_that_is_the_same_is_sent_nothing() {
         let was = page("1", &[(1, "a")]);
-        assert!(drawn(&was).next(drawn(&was), "/").is_empty());
+        assert_eq!(drawn(&was).next(drawn(&was), "/"), vec![]);
     }
 
     #[test]
