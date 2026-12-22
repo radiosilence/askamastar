@@ -91,10 +91,11 @@ const SEEN: &str = "data-seen=\"\"";
 ///   there, no popover is open, and every form, and every field that is in none, is as the server wrote it, not as the
 ///   page before left the same element, unless the visit `stays`: it was typed, or is `near`, to the same path with
 ///   something else searched for. One still waiting for its answer gives its place to a copy, so that the answer is not
-///   taken for the copy's. A field bound to a signal is left to say what that holds. A live search is as the server
-///   wrote it after any visit to where a link leads, the address being all that is searched for. Part of a page leaves
-///   it at no version `data-seen` can name. Datastar knows the version for the stream it has open; one opened afresh
-///   asks for the whole page.
+///   taken for the copy's. A field bound to a signal is left to say what that holds. One in something the application
+///   has Datastar ignore, such as a player that goes on from page to page, is not the page's. A live search is as the
+///   server wrote it after any visit to where a link leads, the address being all that is searched for. Part of a page
+///   leaves it at no version `data-seen` can name. Datastar knows the version for the stream it has open; one opened
+///   afresh asks for the whole page.
 /// - Whatever is put on the page, a form that `posts` something else than before, by its action, a hidden field or a
 ///   button of its own that has a name, is as the server wrote it. Datastar matches what has no `id` by where it is, so the form of one row can
 ///   become the form of another, and what was typed for the first would be sent for the second. Only those `touched`
@@ -108,7 +109,7 @@ const ATTRIBUTES: &str = concat!(
     r#" el.reset = form => HTMLFormElement.prototype.reset.call(form);"#,
     r#" el.renew = form => (el.reset(form), el.touched.delete(form), form.ariaBusy = null, form.removeAttribute('data-failed'),"#,
     r#" el.sent.has(form) && form.replaceWith(form.cloneNode(true)));"#,
-    r#" el.blank = field => field.form || Array.from(field.attributes).some(({name}) => name.startsWith('data-bind'))"#,
+    r#" el.blank = field => field.form || field.closest('[data-ignore-morph]') || Array.from(field.attributes).some(({name}) => name.startsWith('data-bind'))"#,
     r#" || (field.options ? Array.from(field.options).forEach(option => option.selected = option.defaultSelected)"#,
     r#" : ['checkbox', 'radio'].includes(field.type) ? field.checked = field.defaultChecked"#,
     r#" : field.type == 'file' ? field.value = '' : field.value == field.defaultValue || (field.value = field.defaultValue));"#,
