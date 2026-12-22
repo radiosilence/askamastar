@@ -130,18 +130,25 @@ impl Part for Row {
 mod filters {
     use std::fmt::{self, Display, Formatter};
 
-    /// What is in the block, between the two halves of what is around it, as it is written.
-    struct Boxed<'a, T>(&'a T);
+    use askama::filters::{HtmlSafe, Safe};
 
-    impl<T: Display> Display for Boxed<'_, T> {
+    /// What is in a block, written where it goes in the box.
+    pub struct Boxed<T>(T);
+
+    impl<T: Display> Display for Boxed<T> {
         fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
             write!(f, "<div class=\"box\">{}</div>", self.0)
         }
     }
 
+    impl<T> HtmlSafe for Boxed<T> {}
+
     #[askama::filter_fn]
-    pub fn boxed<T: Display>(content: T, _: &dyn askama::Values) -> askama::Result<impl Display> {
-        Ok(askama::filters::Safe(Boxed(&content).to_string()))
+    pub fn boxed<T: Display + Copy>(
+        content: &Safe<T>,
+        _: &dyn askama::Values,
+    ) -> askama::Result<Boxed<T>> {
+        Ok(Boxed(content.0))
     }
 }
 
