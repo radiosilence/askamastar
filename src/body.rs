@@ -58,7 +58,7 @@ const SEEN: &str = "data-seen=\"\"";
 /// - `send` posts a form for [`Action::form`](crate::Action::form), once however the connection fares, and then goes
 ///   where the `answer` says, unless the person has gone elsewhere since: followed a link, gone back, typed a search,
 ///   or been taken to another page by another form. A visit that only shows what another form did is not that. What the
-///   action said is then told of where they are. Datastar checks the form again, whatever
+///   action said is then told of where they are, or are leaving. Datastar checks the form again, whatever
 ///   `formnovalidate` said to the browser, and never finishes with one it will not send; the browser has checked what
 ///   it should by the time a form submits, so it is told not to. It would also give up a form for another sent to the
 ///   same address, which may be another row's.
@@ -89,9 +89,9 @@ const SEEN: &str = "data-seen=\"\"";
 ///   back and forward again before the page came is staying. A page that is `gone` is not shown as it was left.
 /// - Before Datastar acts on an answer: an error that came in an event, for the `text` it has to say, is made the one
 ///   Datastar would have told of, so that whatever listens for those hears both. What an answer to a form says is noted
-///   for `send`, with the words that go with it, a whole page being what a login in front of the action answers with, which the page's own address
-///   leads to as well. Where an action posted by an attribute of the application's own says to go, the page goes at
-///   once. A visit's page that is not one of these is dropped, for the browser to load.
+///   for `send`, with the words beside it, a whole page being what a login in front of the action answers with, which
+///   the page's own address leads to as well. Where an action posted by an attribute of the application's own says to
+///   go, the page goes at once. A visit's page that is not one of these is dropped, for the browser to load.
 /// - After it has: a whole page brings its address in `data-at`. If that is another, the history and the scroll go
 ///   there, no popover is open, and every form, and every field that is in none, is as the server wrote it, not as the
 ///   page before left the same element, unless the visit `stays`: it was typed, or is `near`, to the same path with

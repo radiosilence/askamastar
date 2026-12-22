@@ -51,10 +51,10 @@
       {#- Each way to be told of an action, by a form and by an attribute of the page's own. -#}
       <div id="tells">
         {%- for way in ["plain", "late", "here", "nowhere", "afresh"] %}
-        <form id="tell-{{ way }}"{{ Tell::at(way).form() }}><button>{{ way }}</button></form>
+        <form id="tell-{{ way }}"{{ Tell::at(*way).form() }}><button>{{ way }}</button></form>
         {%- endfor %}
         {%- for way in ["plain", "here", "nowhere"] %}
-        <button id="own-{{ way }}" type="button" data-on:click="@post('{{ Tell::at(way) }}')">{{ way }}</button>
+        <button id="own-{{ way }}" type="button" data-on:click="@post('{{ Tell::at(*way) }}')">{{ way }}</button>
         {%- endfor %}
       </div>
       <div{{ askamastar::keep("kept") }} data-drawn="{{ drawn }}">
