@@ -204,10 +204,10 @@ pub fn place(
     };
     if is_straight {
         write(pen)?;
-        let sheet = &mut *sheet.borrow_mut();
-        let place = &mut sheet.found[node].place;
-        place.at.end = sheet.html.len();
-        place.next = sheet.found.len();
+        let Sheet { html, found, .. } = &mut *sheet.borrow_mut();
+        let next = found.len();
+        let place = &mut found[node].place;
+        (place.at.end, place.next) = (html.len(), next);
         return Ok(());
     }
     // What this is written to may pass it on, as a formatter does, or gather it to do anything with.

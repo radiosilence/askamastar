@@ -45,6 +45,21 @@ impl Nested for Element {
     }
 }
 
+impl Element {
+    /// All of it, in the page it is of.
+    pub fn html<'a>(&self, page: &'a str) -> &'a str {
+        &page[self.place.at.clone()]
+    }
+
+    pub fn tag<'a>(&self, page: &'a str) -> &'a str {
+        &page[self.place.at.start..self.inner.start]
+    }
+
+    pub fn name<'a>(&self, page: &'a str) -> &'a str {
+        &page[self.id.clone()]
+    }
+}
+
 /// Elements with nothing inside that can be sent alone. What is in a drawing is not HTML and would be read as if it were,
 /// what is in a `<template>` is not in the document, and in a `<pre>` the space around an element shows.
 const WHOLE: [&str; 4] = ["svg", "math", "template", "pre"];
@@ -75,16 +90,14 @@ impl Elements {
         let mut times: HashMap<&str, u32, FixedState> = HashMap::default();
         times.reserve(all.len());
         for element in &all {
-            *times.entry(&html[element.id.clone()]).or_default() += 1;
+            *times.entry(element.name(html)).or_default() += 1;
         }
         for id in kept {
             if let Some(times) = times.get_mut(id) {
                 *times += 1;
             }
         }
-        all.retain(|element| {
-            element.place.at.end != UNKNOWN && times[&html[element.id.clone()]] == 1
-        });
+        all.retain(|element| element.place.at.end != UNKNOWN && times[element.name(html)] == 1);
         nest(&mut all);
         let doubled = times.into_iter().filter(|(_, times)| *times > 1);
         Self {
@@ -213,14 +226,13 @@ impl Elements {
         let mut others = self.all[..old.start].iter().chain(&self.all[old.end..]);
         let is_apart = added.is_empty()
             || !(kept.any(|id| added.contains(id))
-                || others.any(|element| added.contains(&was[element.id.clone()])));
+                || others.any(|element| added.contains(element.name(was))));
         is_apart.then_some(added)
     }
 }
 
 fn ids<'a>(html: &'a str, elements: &[Element]) -> Ids<&'a str> {
-    let ids = elements.iter().map(|element| &html[element.id.clone()]);
-    ids.collect()
+    elements.iter().map(|element| element.name(html)).collect()
 }
 
 /// The elements of some HTML that have an `id`.
@@ -307,7 +319,7 @@ mod tests {
             let mut out = Vec::new();
             while at < end {
                 let element = &elements[at];
-                let all = &html[element.place.at.clone()];
+                let all = element.html(html);
                 assert!(all.starts_with('<') && all.ends_with('>'));
                 let inside = list(html, elements, at + 1, element.place.next);
                 let inside = if inside.is_empty() {
@@ -315,7 +327,7 @@ mod tests {
                 } else {
                     format!("({inside})")
                 };
-                out.push(html[element.id.clone()].to_owned() + &inside);
+                out.push(element.name(html).to_owned() + &inside);
                 at = element.place.next;
             }
             out.join(" ")

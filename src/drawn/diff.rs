@@ -68,7 +68,7 @@ impl<'a> Inside<'a> {
         Self::new(page, 0..page.html.len(), 0..page.elements.len())
     }
 
-    fn element((page, element): (Text<'a>, &'a Element)) -> Self {
+    fn element(page: Text<'a>, element: &'a Element) -> Self {
         let start = element.place.at.start;
         let first = page.elements.partition_point(|e| e.place.at.start <= start);
         Self {
@@ -97,7 +97,7 @@ impl<'a> Inside<'a> {
 
     fn id_of(&self, element: usize) -> Option<&'a str> {
         let element = self.elements.get(element)?;
-        Some(&self.page.html[element.id.clone()])
+        Some(element.name(self.page.html))
     }
 
     fn ids(&self) -> Ids<&'a str> {
@@ -111,9 +111,9 @@ impl<'a> Inside<'a> {
     fn around(&self, element: usize) -> Option<Range<usize>> {
         let of = self.of?;
         let html = self.page.html;
-        let tag = html[of.place.at.start..].get(.."<table".len());
+        let tag = of.tag(html).get(.."<table".len());
         let is_table = tag.is_some_and(|tag| tag.eq_ignore_ascii_case("<table"));
-        let is_row = read_inside(&html[self.elements[element].place.at.clone()]) == "tbody";
+        let is_row = read_inside(self.elements[element].html(html)) == "tbody";
         (!(is_table && is_row)).then(|| of.id.clone())
     }
 
@@ -179,27 +179,23 @@ pub fn changes(was: &Inside<'_>, is: &Inside<'_>, same: Same) -> Option<Vec<Chan
         };
         let untouched = old.place.at.end <= same.before || old.place.at.start >= same.was_after;
         if !untouched {
-            changes.extend(change((was.page, old), (is.page, new), same));
+            changes.extend(change(was.page, old, is.page, new, same));
         }
         i += 1;
         j += 1;
     }
 }
 
-/// What makes `old` into `new`, which have the same `id`: what is inside it, if that is all that differs and is less to
-/// say.
-fn change(old: (Text<'_>, &Element), new: (Text<'_>, &Element), same: Same) -> Vec<Change> {
-    let whole = |(page, element): (Text<'_>, &Element)| &page.html[element.place.at.clone()];
-    let tag = |(page, element): (Text<'_>, &Element)| {
-        &page.html[element.place.at.start..element.inner.start]
-    };
-    if whole(old) == whole(new) {
+/// What makes an element of one into that of the other which has the same `id`: what is inside it, if that is all that
+/// differs and is less to say.
+fn change(was: Text<'_>, old: &Element, is: Text<'_>, new: &Element, same: Same) -> Vec<Change> {
+    if old.html(was.html) == new.html(is.html) {
         return Vec::new();
     }
-    let inside = (tag(old) == tag(new))
-        .then(|| changes(&Inside::element(old), &Inside::element(new), same))
+    let inside = (old.tag(was.html) == new.tag(is.html))
+        .then(|| changes(&Inside::element(was, old), &Inside::element(is, new), same))
         .flatten();
-    let at = &new.1.place.at;
+    let at = &new.place.at;
     let inside = inside.filter(|inside| size(inside) < at.len());
     inside.unwrap_or_else(|| vec![Change::Changed(at.clone())])
 }

@@ -28,7 +28,7 @@ struct App {
     did: Arc<Mutex<Vec<String>>>,
 }
 
-#[derive(PartialEq, Eq, Hash)]
+#[derive(Hash)]
 enum Topic {
     Rows,
     Row(u32),
@@ -52,6 +52,7 @@ impl App {
                 at: Rows::at(),
                 rows: vec![row],
                 again: None,
+                early: String::new(),
             })
         };
         Router::new()
@@ -77,11 +78,17 @@ enum How {
     /// Through a filter that passes on what is in its block.
     Passed,
     /// Through one that makes a string of it.
-    Filtered,
+    Gathered,
+    /// Made into markup as the page is loaded.
+    Early,
     /// In something that is kept.
     Kept,
+    /// Each right after a field that is kept.
+    Beside,
     /// Following something that only says so when it changes.
     Watched,
+    /// The same, from what the page has read.
+    ReadWatched,
 }
 
 #[view("parts/one.html")]
@@ -120,7 +127,7 @@ impl Part for Row {
 
     fn changes((id, how): (u32, How), app: &App) -> Changes {
         app.does(format!("follow {id}"));
-        if how == How::Watched {
+        if matches!(how, How::Watched | How::ReadWatched) {
             return watch(app.any.subscribe());
         }
         app.topics.follow([Topic::Row(id)])
@@ -155,6 +162,8 @@ mod filters {
 #[get("/")]
 struct Rows {
     how: How,
+    /// Whether it follows nothing itself.
+    still: bool,
 }
 
 #[view("parts/rows.html")]
@@ -162,6 +171,7 @@ struct RowsView {
     at: Rows,
     rows: Vec<Live<Row>>,
     again: Option<Live<Row>>,
+    early: String,
 }
 
 impl Page for Rows {
@@ -172,7 +182,7 @@ impl Page for Rows {
         app.does("load all");
         let how = self.how;
         let rows = app.rows.lock().unwrap().clone();
-        let rows = if how == How::Read {
+        let mut rows: Vec<_> = if matches!(how, How::Read | How::ReadWatched) {
             let rows = rows.into_iter().map(|(id, value)| Row {
                 id,
                 how,
@@ -188,15 +198,20 @@ impl Page for Rows {
         } else {
             None
         };
+        let mut early = String::new();
+        if how == How::Early {
+            early.extend(rows.drain(..).map(|row| row.to_string()));
+        }
         Ok(RowsView {
             at: self.clone(),
             rows,
             again,
+            early,
         })
     }
 
     fn changes(&self, app: &State<App>) -> Option<Changes> {
-        Some(app.topics.follow([Topic::Rows]))
+        (!self.still).then(|| app.topics.follow([Topic::Rows]))
     }
 }
 
@@ -295,7 +310,7 @@ async fn one_that_cannot_be_found_by_itself_is_sent_with_what_it_is_in() {
 
     let mut page = open(3, "twice").await;
     let (did, sent) = page.changes(1).await;
-    assert_eq!(did, ["load 1", "load 1", "draw 1", "draw 1"]);
+    assert_eq!(did, ["load 1", "draw 1", "load 1", "draw 1"]);
     assert_eq!(sent, ["page"]);
     assert_eq!(page.changes(2).await.1, ["row-2"]);
 }
@@ -313,10 +328,20 @@ async fn one_in_the_block_of_a_filter_is_loaded_by_itself_if_that_passes_it_on()
     assert_eq!(sent, ["heading", "rows"]);
     assert_eq!(page.changes(4).await.0, ["load 4", "draw 4"]);
 
-    let mut page = open(2, "filtered").await;
+    let mut page = open(2, "gathered").await;
     let (did, sent) = page.changes(2).await;
-    assert_eq!(did, ["load all", "load 1", "load 2", "draw 1", "draw 2"]);
+    assert_eq!(did, ["load all", "load 1", "draw 1", "load 2", "draw 2"]);
     assert_eq!(sent, ["row-2"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn one_that_is_written_as_the_page_loads_is_loaded_with_it() {
+    let mut page = open(2, "early").await;
+    for _ in 0..2 {
+        let (did, sent) = page.changes(2).await;
+        assert_eq!(did, ["load all", "load 1", "draw 1", "load 2", "draw 2"]);
+        assert_eq!(sent, ["row-2"]);
+    }
 }
 
 #[tokio::test(start_paused = true)]
@@ -327,6 +352,18 @@ async fn one_that_is_kept_is_the_browsers() {
     assert_eq!(page.grows().await.1, ["heading"]);
 }
 
+/// A field has no end tag, so what comes next is not in it.
+#[tokio::test(start_paused = true)]
+async fn one_beside_what_is_kept_is_the_pages() {
+    let mut page = open(3, "beside").await;
+    for id in [1, 3] {
+        let (did, sent) = page.changes(id).await;
+        assert_eq!(did, [format!("load {id}"), format!("draw {id}")]);
+        assert_eq!(sent, [format!("row-{id}")]);
+    }
+    assert_eq!(page.grows().await.1, ["heading", "rows"]);
+}
+
 /// What it follows cannot be asked if it has changed.
 #[tokio::test(start_paused = true)]
 async fn one_that_follows_a_stream_is_loaded_whenever_what_it_is_in_is() {
@@ -334,6 +371,53 @@ async fn one_that_follows_a_stream_is_loaded_whenever_what_it_is_in_is() {
     let (did, _) = page.grows().await;
     let loaded = did.iter().filter(|did| did.starts_with("load"));
     assert_eq!(loaded.count(), 4, "{did:?}");
+}
+
+/// A stream cannot say if any has changed between when they were read and when it was asked for.
+#[tokio::test(start_paused = true)]
+async fn many_that_were_read_together_and_follow_a_stream_are_read_together_again() {
+    let app = App::of(300);
+    let router = app.router();
+    let shown = text(ask(&router, "/?how=readwatched", &[]).await).await;
+    app.did.lock().unwrap().clear();
+    let mut page = Following::of(&router, "/?how=readwatched", version(&shown)).await;
+    assert!(page.next().await.is_none());
+    let did = mem::take(&mut *app.did.lock().unwrap());
+    let loaded = did.iter().filter(|did| did.starts_with("load"));
+    assert_eq!(loaded.collect::<Vec<_>>(), ["load all"; 2]);
+}
+
+/// An action on such a page shows what it did by loading it, which one that is told of all that changes has no need of.
+#[tokio::test]
+async fn a_page_says_if_it_follows_more_than_its_parts() {
+    let router = App::of(1).router();
+    for (address, expected) in [
+        ("/?how=plain", " data-live=\"page\" "),
+        ("/?how=plain&still=true", " data-live=\"parts\" "),
+    ] {
+        let page = text(ask(&router, address, &[]).await).await;
+        assert!(page.contains(expected), "{page}");
+    }
+    let page = text(ask(&App::of(0).router(), "/?still=true", &[]).await).await;
+    assert!(!page.contains("data-live"), "{page}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_page_whose_last_part_has_gone_is_sent_without_it_before_it_is_over() {
+    let app = App::of(1);
+    let router = app.router();
+    let address = "/?how=plain&still=true";
+    let shown = text(ask(&router, address, &[]).await).await;
+    app.rows.lock().unwrap().clear();
+    let follow = async |version: &str| {
+        let headers = [client::IN_PLACE, ("last-event-id", version)];
+        ask(&router, address, &headers).await
+    };
+    let sent = text(follow(version(&shown)).await).await;
+    assert!(sent.contains("<!doctype") && !sent.contains("row-1"));
+    assert!(!sent.contains("data-live"), "{sent}");
+    let answer = follow(version(&sent)).await;
+    assert_eq!(answer.status(), StatusCode::NO_CONTENT);
 }
 
 #[tokio::test(start_paused = true)]

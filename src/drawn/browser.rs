@@ -28,7 +28,7 @@ pub fn apply(html: &str, event: &str) -> String {
     }
     let find = |html: &str, id: &str| {
         let mut all = read(html).all.into_iter();
-        let element = all.find(|element| &html[element.id.clone()] == id);
+        let element = all.find(|element| element.name(html) == id);
         element.unwrap_or_else(|| panic!("no {id} in {html}"))
     };
     let mut html = html.to_owned();
@@ -58,13 +58,13 @@ pub fn apply(html: &str, event: &str) -> String {
             let all = read(&elements).all;
             let first = read_inside(&elements);
             while let Some(element) = all.get(next) {
-                let new = &elements[element.place.at.clone()];
+                let new = element.html(&elements);
                 assert_eq!(
                     read_inside(new),
                     first,
                     "a browser drops it from {elements}"
                 );
-                let was = find(&html, &elements[element.id.clone()]).place.at;
+                let was = find(&html, element.name(&elements)).place.at;
                 html.replace_range(was, new);
                 next = element.place.next;
             }
