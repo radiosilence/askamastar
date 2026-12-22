@@ -42,8 +42,7 @@ pub trait Address: Route + Serialize + DeserializeOwned + Clone + fmt::Display {
 
     /// The attributes of a link here: `<a{{ Album::at(id).link() }}>`.
     ///
-    /// It is a real `href`. Where the page's `<body>` has [`body`](crate::body)'s attributes, a plain click loads the
-    /// page in place, and a click with a modifier is the browser's.
+    /// It is a real `href`, followed as [any other](crate::body#links) is.
     ///
     /// A link to the address being drawn has `aria-current="page"`. One to an address it is inside, a path above it or
     /// the same page with less searched for, has `aria-current="true"`.
@@ -55,7 +54,7 @@ pub trait Address: Route + Serialize + DeserializeOwned + Clone + fmt::Display {
             Relation::Inside => " aria-current=\"true\"",
             Relation::Elsewhere => "",
         };
-        visit(&to, "", current)
+        link_to(&to, current)
     }
 
     /// [`link`](Self::link)'s attributes, for a link that changes part of the page being read, such as a tab or a row
@@ -69,16 +68,12 @@ pub trait Address: Route + Serialize + DeserializeOwned + Clone + fmt::Display {
     #[must_use]
     fn stay(&self) -> Html {
         let to = self.to_string();
-        let is_here = relation(&to) == Relation::Same;
-        visit(
-            &to,
-            "=\"stay\"",
-            if is_here {
-                " aria-current=\"page\""
-            } else {
-                ""
-            },
-        )
+        let current = if relation(&to) == Relation::Same {
+            " aria-current=\"page\""
+        } else {
+            ""
+        };
+        link_to(&to, &format!(" data-visit=\"stay\"{current}"))
     }
 
     /// [`link`](Self::link)'s attributes, for a link at the end of a list that leads to the same list with more in it:
@@ -87,11 +82,12 @@ pub trait Address: Route + Serialize + DeserializeOwned + Clone + fmt::Display {
     /// It is followed by itself as it comes near the window, again for as long as there is another such link there, and
     /// not after one that fails, which waits to be pressed. It [stays](Self::stay) on the page and takes the place of
     /// the address in the history, so that going back leaves the list. Without scripts it is a link to a longer page.
+    /// Write it only while there is more to show.
     ///
     /// It says so with `data-visit="more"`, which is what to give a component that writes its own `href`.
     #[must_use]
     fn more(&self) -> Html {
-        visit(&self.to_string(), "=\"more\"", "")
+        link_to(&self.to_string(), " data-visit=\"more\"")
     }
 
     /// The attributes of a form that searches this page: `<form{{ at.form() }}>`. The address's constants name its
@@ -101,7 +97,7 @@ pub trait Address: Route + Serialize + DeserializeOwned + Clone + fmt::Display {
     /// `<input type="hidden">`.
     #[must_use]
     fn form(&self) -> Html {
-        Html::trusted(format!(" action=\"{}\" data-visit", self.path()))
+        Html::trusted(format!(" action=\"{}\"", self.path()))
     }
 
     /// [`form`](Self::form)'s attributes, for a form that also searches as its fields change. The address keeps up,
@@ -118,11 +114,10 @@ pub trait Address: Route + Serialize + DeserializeOwned + Clone + fmt::Display {
     }
 }
 
-/// The attributes of a link to `to`, which is followed `how`.
-fn visit(to: &str, how: &str, current: &str) -> Html {
+/// The attributes of a link to `to`, and what else it has.
+fn link_to(to: &str, rest: &str) -> Html {
     // Everything else HTML has a meaning for is percent-encoded in an address.
-    let href = to.replace('&', "&#38;");
-    Html::trusted(format!(" href=\"{href}\" data-visit{how}{current}"))
+    Html::trusted(format!(" href=\"{}\"{rest}", to.replace('&', "&#38;")))
 }
 
 /// A request a route could not be read from.

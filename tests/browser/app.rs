@@ -5,6 +5,7 @@
     reason = "most of these pages have nothing to wait for"
 )]
 
+use std::convert::Infallible;
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
@@ -13,11 +14,13 @@ use std::time::Duration;
 use askama_datastar::{Html, events};
 use askamastar::{Address, Changes, Page, RouterExt, get, post, view, watch};
 use axum::Router;
+use axum::body::Body;
 use axum::extract::{FromRequestParts, State};
-use axum::http::StatusCode;
 use axum::http::request::Parts;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response, Result};
 use axum::routing::get;
+use futures_util::{StreamExt as _, stream};
 use tokio::net::TcpListener;
 use tokio::runtime::Runtime;
 use tokio::sync::watch::Sender;
@@ -37,6 +40,21 @@ pub struct Third {}
 /// A page that takes half a second to load.
 #[get("/slow")]
 pub struct Slow {}
+
+/// Tabs, and a list that says there is more of it, which fails once it is asked for `fails_at` rows.
+#[get("/feed")]
+pub struct Feed {
+    tab: String,
+    #[default(5)]
+    shown: u32,
+    #[default(1000)]
+    fails_at: u32,
+}
+
+#[view("browser/feed.html")]
+pub struct FeedView {
+    at: Feed,
+}
 
 /// Does `name` after `ms`, and leads to `to`, or fails.
 #[post("/do")]
@@ -63,9 +81,21 @@ pub struct App {
     drawn: Arc<AtomicU32>,
     /// Another site.
     away: Arc<str>,
+    /// How much of the large file has been read by something other than the browser.
+    read: Arc<AtomicU32>,
 }
 
 impl App {
+    /// How many times a page has been loaded.
+    pub fn loads(&self) -> u32 {
+        self.drawn.load(Ordering::Relaxed)
+    }
+
+    /// Kilobytes of the large file that a visit has read.
+    pub fn read(&self) -> u32 {
+        self.read.load(Ordering::Relaxed)
+    }
+
     /// Does something, as somebody else would.
     pub fn act(&self, name: &str) {
         self.done.lock().unwrap().push(name.to_owned());
@@ -112,6 +142,11 @@ impl Screen {
                 button("third", 200, "/third"),
                 button("fails", 0, "fail"),
                 button("away", 0, &app.away),
+                button("txt", 0, "/post.txt"),
+                button("js", 0, "/post.js"),
+                button("json", 0, "/post.json"),
+                button("html", 0, "/post.html"),
+                button("out", 0, "/out"),
             ],
             items: items.collect(),
             home,
@@ -176,6 +211,19 @@ impl Page for Slow {
     }
 }
 
+impl Page for Feed {
+    type Cx = Entered;
+    type View = FeedView;
+
+    async fn load(&self, Entered(app): &Entered) -> Result<FeedView> {
+        app.drawn.fetch_add(1, Ordering::Relaxed);
+        if self.shown >= self.fails_at {
+            return Err((StatusCode::INTERNAL_SERVER_ERROR, "no more").into());
+        }
+        Ok(FeedView { at: self.clone() })
+    }
+}
+
 async fn act(State(app): State<App>, Do { name, ms, to }: Do) -> Result<Redirect> {
     sleep(Duration::from_millis(ms)).await;
     if to == "fail" {
@@ -183,6 +231,45 @@ async fn act(State(app): State<App>, Do { name, ms, to }: Do) -> Result<Redirect
     }
     app.act(&name);
     Ok(Redirect::to(&to))
+}
+
+/// What somebody has posted, served as what it is. Each says `ran` if a page acts on it.
+const POSTED: [(&str, &str, &str); 4] = [
+    (
+        "/post.txt",
+        "text/plain",
+        "event: datastar-patch-elements\ndata: elements <h1 id=\"heading\" data-init=\"@get('/ran')\">Posted</h1>\n\n",
+    ),
+    ("/post.js", "text/javascript", "fetch('/ran')"),
+    ("/post.json", "application/json", "{\"ran\": true}"),
+    ("/post.html", "text/html", PRETENCE),
+];
+
+/// What has the marks of a page.
+const PRETENCE: &str = "<title>Away</title><h1 id=\"heading\" data-init=\"@get('/ran')\">Posted</h1>\
+    <i data-at=\"/\"></i><!-- data-at=\"/\" </body> -->";
+
+/// Another site that says it is a page of this one, and lets this one read it.
+async fn pretend() -> impl IntoResponse {
+    let says = [
+        ("askamastar-page", ""),
+        ("access-control-allow-origin", "*"),
+        ("access-control-allow-headers", "*"),
+        ("access-control-expose-headers", "*"),
+    ];
+    (says, axum::response::Html(PRETENCE))
+}
+
+/// More than anything holds before it is read. The browser itself is given a short one.
+async fn large(State(app): State<App>, headers: HeaderMap) -> Response {
+    if !headers.contains_key("datastar-request") {
+        return "a large file".into_response();
+    }
+    let chunks = stream::iter(0..100_000).map(move |_| {
+        app.read.fetch_add(64, Ordering::Relaxed);
+        Ok::<_, Infallible>(vec![b'x'; 64 << 10])
+    });
+    Body::from_stream(chunks).into_response()
 }
 
 const LOGIN: &str = "<!doctype html><html><body><p>Log in</p></body></html>";
@@ -198,11 +285,20 @@ async fn gate(State(app): State<App>, Gate {}: Gate) -> Response {
 
 fn router(app: App) -> Router {
     let away = app.away.to_string();
-    Router::new()
+    let out = format!("{away}pretend");
+    let posted = POSTED
+        .into_iter()
+        .fold(Router::new(), |router, (at, kind, text)| {
+            router.route(at, get(async move || ([("content-type", kind)], text)))
+        });
+    posted
+        .route("/large", get(large))
+        .route("/ran", get(async |State(app): State<App>| app.act("ran")))
         .page::<Home>()
         .page::<Plain>()
         .page::<Third>()
         .page::<Slow>()
+        .page::<Feed>()
         .handle(act)
         .handle(gate)
         .handle(sign_out)
@@ -210,6 +306,7 @@ fn router(app: App) -> Router {
         .route("/login", get(async || axum::response::Html(LOGIN)))
         .route("/file", get(async || "a file"))
         .route("/away", get(async move || Redirect::to(&away)))
+        .route("/out", get(async move || Redirect::to(&out)))
         .route(
             "/into",
             get(async || {
@@ -245,12 +342,17 @@ impl Server {
     pub fn start() -> Self {
         let any = SocketAddr::from(([127, 0, 0, 1], 0));
         let page = get(async || axum::response::Html("<title>Away</title><p>Another site</p>"));
-        let (away, elsewhere) = serve(any, |_| Router::new().route("/", page));
+        let (away, elsewhere) = serve(any, |_| {
+            Router::new()
+                .route("/", page)
+                .route("/pretend", axum::routing::any(pretend))
+        });
         let app = App {
             done: Arc::default(),
             changed: Sender::new(()),
             is_locked: Arc::default(),
             drawn: Arc::default(),
+            read: Arc::default(),
             away: format!("http://{away}/").into(),
         };
         let (at, running) = serve(any, |_| router(app.clone()));

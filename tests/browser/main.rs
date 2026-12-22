@@ -53,6 +53,148 @@ async fn a_link_is_followed_in_place_and_back_leads_to_where_the_page_was_left()
 
 #[tokio::test]
 #[ignore = "needs Chrome"]
+async fn any_plain_link_or_search_is_followed_and_the_browsers_are_left() {
+    let (_server, mut page) = at("/plain").await;
+    // Nothing leaves the page: what the body would visit is noted, and what is left to the browser is stopped. No history
+    // is made, so a script can press.
+    page.read(
+        "document.body.visit = to => window.to = to.replace(location.origin, ''); \
+         ['click', 'submit'].forEach(kind => addEventListener(kind, evt => evt.target.closest('a, form') \
+         && (kind == 'submit' || evt.target.closest('a')) && evt.preventDefault()))",
+    )
+    .await;
+    for (pressed, leads) in [
+        ("plain b", Some("/third")),
+        ("relative", Some("/third?q=1")),
+        ("search-plain", Some("/?q=a+b&by=go")),
+        ("search-here", Some("/plain")),
+        ("named", Some("/third?method=post&matches=")),
+        ("other-tab", None),
+        ("to-save", None),
+        ("external", None),
+        ("within", None),
+        ("to-part", None),
+        ("elsewhere", None),
+        ("mail", None),
+        ("handled", None),
+        ("another-way", None),
+        ("another-place", None),
+        ("post", None),
+        ("search-tab", None),
+        ("search-external", None),
+        ("search-elsewhere", None),
+        ("search-handled", None),
+    ] {
+        let to = page
+            .read(&format!(
+                "(window.to = null, document.querySelector('#{pressed}').click(), window.to)"
+            ))
+            .await;
+        assert_eq!(to.as_str(), leads, "#{pressed}");
+    }
+    page.read("window.to = null; document.querySelector('#drawn').dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true}))")
+        .await;
+    assert_eq!(page.read("window.to").await.as_str(), None, "#drawn");
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_link_to_part_of_another_page_goes_down_to_it() {
+    let (_server, mut page) = at("/plain").await;
+    page.read("document.querySelector('#links').hidden = false")
+        .await;
+    page.press("#to-part").await;
+    page.until(&format!(
+        "{} && location.hash == '#heading'",
+        shows("Third", "/third")
+    ))
+    .await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_tab_leaves_the_page_where_it_is_and_back_undoes_it() {
+    let (_server, mut page) = at("/feed?shown=60").await;
+    page.write("#note input", "unsent").await;
+    page.read("window.loaded = 'once'; scrollTo(0, 700)").await;
+    page.until("history.state?.y == 700").await;
+    page.press("#month").await;
+    let typed =
+        "document.querySelector('#note input').value == 'unsent' && window.loaded == 'once'";
+    let current = |id| format!("document.querySelector('[aria-current]').id == '{id}'");
+    let (week, month) = (current("week"), current("month"));
+    page.settles(&format!(
+        "{} && scrollY == 700 && {typed} && {month}",
+        shows("Feed", "/feed?tab=month&shown=60")
+    ))
+    .await;
+    page.go(-1).await;
+    page.settles(&format!(
+        "{} && scrollY == 700 && {week}",
+        shows("Feed", "/feed?shown=60")
+    ))
+    .await;
+    page.go(1).await;
+    page.settles(&format!(
+        "{} && scrollY == 700 && {month}",
+        shows("Feed", "/feed?tab=month&shown=60")
+    ))
+    .await;
+    page.close().await;
+}
+
+/// How many rows there are, beside what the address says.
+const ROWS: &str = "document.querySelectorAll('#rows li').length";
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_list_grows_as_its_end_comes_near_and_is_one_entry_in_the_history() {
+    let (server, mut page) = at("/plain").await;
+    page.press("#to-feed").await;
+    // Five rows do not fill the window, so it goes on by itself until they do, and then waits.
+    page.until(&format!("{ROWS} >= 15")).await;
+    sleep(Duration::from_secs(1)).await;
+    let filled = page.read(ROWS).await.as_u64().unwrap();
+    assert!(filled <= 25, "{filled} rows, with nobody going down");
+    page.settles(&format!(
+        "{ROWS} == {filled} && scrollY == 0 && location.search == '?shown={filled}'"
+    ))
+    .await;
+    let loads = u64::from(server.app.loads());
+    assert_eq!(
+        loads,
+        filled / 5 + 1,
+        "each length once, and the page before"
+    );
+
+    page.read("scrollTo(0, document.body.scrollHeight)").await;
+    page.until(&format!("{ROWS} > {filled}")).await;
+    page.go(-1).await;
+    page.settles(&shows("Plain", "/plain")).await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_list_that_fails_to_grow_waits_to_be_pressed() {
+    let (server, mut page) = at("/feed?fails_at=10").await;
+    page.until("!document.body.ariaBusy").await;
+    sleep(Duration::from_secs(1)).await;
+    assert_eq!(server.app.loads(), 2, "the page, and one try");
+    page.settles(&format!("{ROWS} == 5 && location.search == '?fails_at=10'"))
+        .await;
+    page.press("#more").await;
+    page.until(
+        "location.search == '?shown=10&fails_at=10' && document.body.innerText == 'no more'",
+    )
+    .await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
 async fn what_was_typed_on_one_page_is_not_on_the_next() {
     let (_server, mut page) = at("/plain").await;
     page.write("#say [name=name]", "unsent").await;
@@ -224,6 +366,69 @@ async fn a_link_to_something_that_is_not_a_page_is_left_to_the_browser() {
     let (_server, mut page) = at("/plain").await;
     page.press("#to-away").await;
     page.until("document.title == 'Away'").await;
+    page.close().await;
+}
+
+/// That a page led to `kind`, by a link and by an action, leaves it to the browser, which is then where `there` says.
+async fn is_not_acted_on(kind: &str, there: &str) {
+    let mut wrong = Vec::new();
+    for button in [format!("#to-{kind}"), format!("#{kind} button")] {
+        let (server, mut page) = at("/plain").await;
+        page.press(&button).await;
+        sleep(Duration::from_secs(2)).await;
+        if server.app.done().contains(&"ran".to_owned()) {
+            wrong.push(format!("{button} was acted on"));
+        } else if page.read(there).await != true {
+            wrong.push(format!("{button} did not lead there"));
+        }
+        page.close().await;
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn posted_text_is_not_acted_on() {
+    is_not_acted_on("txt", "location.pathname == '/post.txt'").await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_posted_script_is_not_acted_on() {
+    is_not_acted_on("js", "location.pathname == '/post.js'").await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn posted_json_is_not_acted_on() {
+    is_not_acted_on("json", "location.pathname == '/post.json'").await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn posted_html_is_not_acted_on() {
+    is_not_acted_on("html", "location.pathname == '/post.html'").await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_page_of_another_site_that_says_it_is_one_of_this_is_not_acted_on() {
+    is_not_acted_on(
+        "out",
+        "location.pathname == '/pretend' && document.title == 'Away'",
+    )
+    .await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_large_file_is_not_read_to_find_that_it_is_not_a_page() {
+    let (server, mut page) = at("/plain").await;
+    page.press("#to-large").await;
+    page.until("location.pathname == '/large' && document.body.innerText == 'a large file'")
+        .await;
+    let read = server.app.read();
+    assert!(read < 32 << 10, "{read} kB");
     page.close().await;
 }
 

@@ -47,6 +47,22 @@ In a template, `link` writes a link's attributes and `form` a search form's:
 </form>
 ```
 
+A link that changes part of the page being read, such as a tab or a row that opens, is written with `stay`, and one at
+the end of a list that leads to more of it with `more`:
+
+```html
+<a{{ at.sort(Sort::Year).stay() }}>By year</a>
+
+{% if more %}<a{{ at.shown(at.shown + 50).more() }}>More</a>{% endif %}
+```
+
+Both leave the page scrolled where it is, with what was typed in its forms. Back undoes a `stay`. A `more` is followed by
+itself as it comes near the window and takes the place of the address in the history, so Back leaves the list; one that
+fails waits to be pressed.
+
+Any other link or search form on the page is followed in place as well, so a component that writes its own `<a href>`
+needs nothing added. One with a `target`, a `download`, a fragment or `rel="external"` is the browser's.
+
 `live_form` also searches as its fields change. A link has `aria-current` when it leads to the page it is on, or to one
 that page is inside.
 
@@ -227,8 +243,14 @@ needs a button to be sent by, which can go in a `<noscript>`.
   `<input type="hidden">`.
 - An action that answers with an error leaves the page as it is, and marks its form with `data-failed`. A form with
   mistakes worth explaining redirects to a page that explains them, with what was typed in its address.
+- A link or a redirect to something that is not a page, such as a file, is asked for twice: by the page, which reads its
+  headers and no more, and then by the browser. A link that should be asked for once, such as one that signs somebody in,
+  has `rel="external"`.
+- A page is told from a file by its `askamastar-page` header. Without it, as behind a proxy that takes it out, every link
+  loads its page whole.
 - An action leads off the site with a 303, as `Redirect::to` answers. A 307 or a 308 posts the form again, which a script
-  cannot do to another site.
+  cannot do to another site unless that site allows it. Datastar follows one itself and acts on whatever answers, so its
+  address has to be one the application chose, never one it was given.
 - What somebody has opened on the page, such as a `<details>`, is not in its address, so an update closes it unless the
   element has `data-preserve-attr="open"`.
 - A path parameter is one whole segment, and there is no `{*rest}`.
@@ -236,7 +258,7 @@ needs a button to be sent by, which can go in a `<noscript>`.
 - Datastar evaluates its attributes, so a Content Security Policy needs `'unsafe-eval'`. `askama_datastar::Csp` writes
   one.
 - `None` and an empty list are written as nothing, so an `Option` or a `Vec` in a search cannot have another default.
-- A search has no field called `link`, `form`, `live_form` or `redirect`, which are methods of every address.
+- A search has no field called `link`, `stay`, `more`, `form`, `live_form` or `redirect`, which are methods of every address.
 - What is inside an `<svg>`, a `<math>`, a `<pre>` or a `<template>` is not sent alone, and neither is an element whose
   end tag is left out or whose `id` is anything but ASCII letters, digits and `-_.:`. What is around it is.
 - A list whose items change places is sent whole.
