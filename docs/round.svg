@@ -70,4 +70,5 @@
 <g class="r" transform="translate(317 544) scale(2)"><use href="#l60"/><use href="#l100" x="6"/><use href="#l105" x="12"/><use href="#l118" x="18"/><use href="#l105" x="30"/><use href="#l100" x="36"/><use href="#l61" x="42"/><use href="#l34" x="48"/><use href="#l100" x="54"/><use href="#l105" x="60"/><use href="#l115" x="66"/><use href="#l104" x="72"/><use href="#l45" x="78"/><use href="#l50" x="84"/><use href="#l34" x="90"/><use href="#l62" x="96"/></g>
 </g>
 <path class="fr" d="M296 550L307 543L307 557z"/>
+<path fill-rule="evenodd" d="M0 0h840v596H0zM8 8v580h824V8z"/>
 </svg>

@@ -133,4 +133,5 @@
 <g class="r" transform="translate(599.3 531.3) scale(2.6)"><use href="#l100"/><use href="#l105" x="6"/><use href="#l115" x="12"/><use href="#l104" x="18"/><use href="#l45" x="24"/><use href="#l50" x="30"/></g>
 <g class="r" transform="translate(599.3 555.3) scale(2.6)"><use href="#l115"/><use href="#l116" x="6"/><use href="#l97" x="12"/><use href="#l116" x="18"/><use href="#l105" x="24"/><use href="#l111" x="30"/><use href="#l110" x="36"/><use href="#l45" x="42"/><use href="#l103" x="48"/><use href="#l114" x="54"/><use href="#l105" x="60"/><use href="#l108" x="66"/><use href="#l108" x="72"/></g>
 <g class="r" transform="translate(599.3 579.3) scale(2.6)"><use href="#l116"/><use href="#l97" x="6"/><use href="#l108" x="12"/><use href="#l108" x="18"/><use href="#l121" x="24"/><use href="#l45" x="30"/><use href="#l49" x="36"/></g>
+<path fill-rule="evenodd" d="M0 0h840v624H0zM8 8v608h824V8z"/>
 </svg>

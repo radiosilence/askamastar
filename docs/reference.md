@@ -149,7 +149,7 @@ Whatever is sent, the page is made what the server drew. What only the browser k
 was read into it, or a message a script raised, goes in an element that is kept:
 
 ```html
-<div{{ keep("sheets") }}><dialog id="about">Nothing here outlives the process.</dialog></div>
+<div{{ askamastar::keep("sheets") }}><dialog id="about">Nothing here outlives the process.</dialog></div>
 ```
 
 `sheets` becomes its `id`. It is left alone until the address changes, other than by a search being typed, a `stay` or a

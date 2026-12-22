@@ -72,7 +72,7 @@ fn the_code_shown_is_what_the_examples_run() {
             };
             if !is_before && ["rust,ignore", "html", "css"].contains(&language) {
                 assert!(
-                    examples.contains(code),
+                    is_in(&examples, code),
                     "{path} has code that no example does:\n{code}"
                 );
             }

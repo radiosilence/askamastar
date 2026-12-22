@@ -75,4 +75,5 @@
 <path class="fr" d="M409.2 346L402.2 357L416.2 357z"/>
 <path class="fw" d="M158.1 396h501.2v52h-501.2z"/>
 <g class="r" transform="translate(164.8 414.2) scale(2.4)"><use href="#l60"/><use href="#l100" x="6"/><use href="#l105" x="12"/><use href="#l118" x="18"/><use href="#l105" x="30"/><use href="#l100" x="36"/><use href="#l61" x="42"/><use href="#l34" x="48"/><use href="#l100" x="54"/><use href="#l105" x="60"/><use href="#l115" x="66"/><use href="#l104" x="72"/><use href="#l45" x="78"/><use href="#l50" x="84"/><use href="#l34" x="90"/><use href="#l99" x="102"/><use href="#l108" x="108"/><use href="#l97" x="114"/><use href="#l115" x="120"/><use href="#l115" x="126"/><use href="#l61" x="132"/><use href="#l34" x="138"/><use href="#l99" x="144"/><use href="#l111" x="150"/><use href="#l111" x="156"/><use href="#l107" x="162"/><use href="#l105" x="168"/><use href="#l110" x="174"/><use href="#l103" x="180"/><use href="#l34" x="186"/><use href="#l62" x="192"/><use href="#l8230" x="198"/></g>
+<path fill-rule="evenodd" d="M0 0h840v470H0zM8 8v454h824V8z"/>
 </svg>

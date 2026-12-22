@@ -81,4 +81,5 @@
 <path class="fw" d="M0 35.5h548v5h-548z"/>
 <path class="fw" d="M0 42.5h548v2.5h-548z"/>
 <path class="fw" d="M0 46.5h548v1h-548z"/>
+<path fill-rule="evenodd" d="M0 0h840v500H0zM8 8v484h824V8z"/>
 </svg>

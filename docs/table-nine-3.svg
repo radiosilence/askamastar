@@ -135,4 +135,5 @@
 <path class="lk" stroke-width="2.4" stroke-dasharray="0 5.2" d="M671.1 489.1h149.6"/>
 <g class="r" transform="translate(599.3 507.3) scale(2.6)"><use href="#l115"/><use href="#l116" x="6"/><use href="#l97" x="12"/><use href="#l116" x="18"/><use href="#l105" x="24"/><use href="#l111" x="30"/><use href="#l110" x="36"/><use href="#l45" x="42"/><use href="#l112" x="48"/><use href="#l97" x="54"/><use href="#l115" x="60"/><use href="#l116" x="66"/><use href="#l114" x="72"/><use href="#l121" x="78"/></g>
 <g class="r" transform="translate(599.3 531.3) scale(2.6)"><use href="#l116"/><use href="#l105" x="6"/><use href="#l99" x="12"/><use href="#l107" x="18"/><use href="#l101" x="24"/><use href="#l116" x="30"/><use href="#l45" x="36"/><use href="#l49" x="42"/></g>
+<path fill-rule="evenodd" d="M0 0h840v624H0zM8 8v608h824V8z"/>
 </svg>

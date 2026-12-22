@@ -127,4 +127,5 @@
 <g class="k" transform="translate(599.3 457.3) scale(2.6)"><use href="#l83"/><use href="#l69" x="6"/><use href="#l78" x="12"/><use href="#l84" x="18"/></g>
 <path class="lk" stroke-width="2.4" stroke-dasharray="0 5.2" d="M671.1 465.1h149.6"/>
 <g class="r" transform="translate(599.3 483.3) scale(2.6)"><use href="#l110"/><use href="#l111" x="6"/><use href="#l116" x="18"/><use href="#l105" x="24"/><use href="#l99" x="30"/><use href="#l107" x="36"/><use href="#l101" x="42"/><use href="#l116" x="48"/><use href="#l45" x="54"/><use href="#l49" x="60"/></g>
+<path fill-rule="evenodd" d="M0 0h840v624H0zM8 8v608h824V8z"/>
 </svg>
