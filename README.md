@@ -185,6 +185,9 @@ assert_eq!(albums.to_string(), "/artists/Burial");
 assert_eq!(albums.q("true love").page(2).to_string(), "/artists/Burial?q=true+love&page=2");
 ```
 
+A field is in the path if the path names it: `artist` is `{artist}`. Every other field of a `get` is in the query, and of a
+`post` in the form. The macro matches the names as it compiles, so a `{parameter}` that is not a field is an error.
+
 `at` takes the path's parameters, and each field of the search has a method giving the address with that field changed.
 A field at its default is left out of the address. One that does not parse is its default, and the others stand; a path
 parameter that does not parse is a 404.

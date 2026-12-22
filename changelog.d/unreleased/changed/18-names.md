@@ -1,0 +1,1 @@
+- **The README says how a field finds its place.** One that the path names is in the path, and the rest are the query or the form.
