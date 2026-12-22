@@ -189,25 +189,24 @@ impl Sheet {
         // The teeth of the bar that it was torn on.
         let teeth = (w / 7.0).round();
         let half = w / teeth / 2.0;
-        let mut torn = format!("M0 0h{}v{}", n(w), n(h - 5.0));
+        let mut edge = format!("M0 0h{}v{}", n(w), n(h - 5.0));
         #[expect(
             clippy::cast_possible_truncation,
             clippy::cast_sign_loss,
             reason = "some tens"
         )]
-        for tooth in 0..teeth as usize {
-            let _ = tooth;
-            write!(torn, "l-{half:.2} 5l-{half:.2} -5").unwrap();
+        for _ in 0..teeth as usize {
+            write!(edge, "l-{half:.2} 5l-{half:.2} -5").unwrap();
         }
         let class = ink.class();
         let open = format!("transform=\"{place}\"");
         self.group(&open, |sheet| {
             if attributes.is_empty() {
-                sheet.raw(&format!("<path class=\"p f{class}\" d=\"{torn}z\"/>"));
+                sheet.raw(&format!("<path class=\"p f{class}\" d=\"{edge}z\"/>"));
                 inside(sheet);
             } else {
                 sheet.group(attributes, |sheet| {
-                    sheet.raw(&format!("<path class=\"p f{class}\" d=\"{torn}z\"/>"));
+                    sheet.raw(&format!("<path class=\"p f{class}\" d=\"{edge}z\"/>"));
                     inside(sheet);
                 });
             }

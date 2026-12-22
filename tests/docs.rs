@@ -16,11 +16,12 @@ const REPOSITORY: &str = "https://github.com/radiosilence/askamastar/";
 /// Its blocks of code, each with the language it is said to be in and the text since the one before it.
 fn blocks(page: &str) -> Vec<(&str, &str, &str)> {
     let parts: Vec<_> = page.split("```").collect();
-    let blocks = parts.chunks_exact(2);
+    let (blocks, _) = parts.as_chunks::<2>();
     blocks
-        .map(|pair| {
-            let (language, code) = pair[1].split_once('\n').unwrap();
-            (pair[0], language, code)
+        .iter()
+        .map(|[text, block]| {
+            let (language, code) = block.split_once('\n').unwrap();
+            (*text, language, code)
         })
         .collect()
 }
