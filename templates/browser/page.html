@@ -19,14 +19,14 @@
         <a id="to-plain"{{ Plain::at().link() }}>Plain</a>
         <a id="to-third"{{ Third::at().link() }}>Third</a>
         <a id="to-slow"{{ Slow::at().link() }}>Slow</a>
-        <a id="to-file" href="/file" data-visit>A file</a>
-        <a id="to-away" href="/away" data-visit>Another site</a>
-        <a id="to-txt" href="/post.txt" data-visit>Text</a>
-        <a id="to-js" href="/post.js" data-visit>A script</a>
-        <a id="to-json" href="/post.json" data-visit>JSON</a>
-        <a id="to-html" href="/post.html" data-visit>HTML</a>
-        <a id="to-out" href="/out" data-visit>Out</a>
-        <a id="to-large" href="/large" data-visit>A large file</a>
+        <a id="to-file" href="/file">A file</a>
+        <a id="to-away" href="/away">Another site</a>
+        <a id="to-txt" href="/post.txt">Text</a>
+        <a id="to-js" href="/post.js">A script</a>
+        <a id="to-json" href="/post.json">JSON</a>
+        <a id="to-html" href="/post.html">HTML</a>
+        <a id="to-out" href="/out">Out</a>
+        <a id="to-large" href="/large">A large file</a>
       </nav>
       <form id="search"{{ home.live_form() }}><input name="{{ Home::Q }}" value="{{ home.q }}" aria-label="Search"></form>
       {%- for button in buttons %}
@@ -47,6 +47,30 @@
       <div{{ askamastar::keep("kept") }} data-drawn="{{ drawn }}">
         <button id="read" type="button" data-on:click="@get('/into')">Read</button>
         <dialog><p id="said">as drawn</p></dialog>
+      </div>
+      <div id="links" hidden>
+        <a id="plain" href="/third"><b>A link</b></a>
+        <a id="relative" href="third?q=1">A link</a>
+        <a id="other-tab" href="/third" target="_blank">Another tab</a>
+        <a id="to-save" href="/third" download>A download</a>
+        <a id="external" href="/third" rel="nofollow external">The browser's</a>
+        <a id="within" href="#heading">Up</a>
+        <a id="to-part" href="/third#heading">Part of a page</a>
+        <a id="elsewhere" href="http://localhost:1/">Another site</a>
+        <a id="mail" href="mailto:a@example.com">Mail</a>
+        <a id="handled" href="/third" data-on:click="evt.preventDefault()">Handled</a>
+        <svg><a id="drawn" href="/third"><text>Drawn</text></a></svg>
+        <form action="/?q=before"><input name="q" value="a b"><button id="search-plain" name="by" value="go">Go</button>
+          <button id="another-way" formmethod="post">Post</button>
+          <button id="another-place" formaction="/file">File</button>
+        </form>
+        <form><button id="search-here">Go</button></form>
+        <form method="GET" action="/third"><input name="method" value="post"><input name="matches"><button id="named">Go</button></form>
+        <form method="post" action="/third"><button id="post">Go</button></form>
+        <form action="/third" target="_blank"><button id="search-tab">Go</button></form>
+        <form action="/third" rel="external"><button id="search-external">Go</button></form>
+        <form action="http://localhost:1/"><button id="search-elsewhere">Go</button></form>
+        <form action="/third" data-on:submit="0"><button id="search-handled">Go</button></form>
       </div>
       <i data-signals:ran__ifmissing="false" data-effect="$ran && @get('/ran')"></i>
       <ul id="done">{% for name in done %}<li>{{ name }}</li>{% endfor %}</ul>

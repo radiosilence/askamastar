@@ -129,7 +129,7 @@ async fn a_link_says_where_it_leads_from_here() {
     let nav = |page: &str| page.split_once("<nav id=\"nav\">").unwrap().1[..80].to_owned();
     let board = nav(&text(ask(&app, "/", &[]).await).await);
     assert!(
-        board.starts_with(r#"<a href="/" data-visit aria-current="page">"#),
+        board.starts_with(r#"<a href="/" aria-current="page">"#),
         "{board}"
     );
     let searched = nav(&text(ask(&app, "/?q=m", &[]).await).await);

@@ -47,6 +47,9 @@ In a template, `link` writes a link's attributes and `form` a search form's:
 </form>
 ```
 
+Any other link or search form on the page is followed in place as well, so a component that writes its own `<a href>`
+needs nothing added. One with a `target`, a `download`, a fragment or `rel="external"` is the browser's.
+
 `live_form` also searches as its fields change. A link has `aria-current` when it leads to the page it is on, or to one
 that page is inside.
 
@@ -229,7 +232,7 @@ needs a button to be sent by, which can go in a `<noscript>`.
   mistakes worth explaining redirects to a page that explains them, with what was typed in its address.
 - A link or a redirect to something that is not a page, such as a file, is asked for twice: by the page, which reads its
   headers and no more, and then by the browser. A link that should be asked for once, such as one that signs somebody in,
-  is a plain `<a href>`.
+  has `rel="external"`.
 - A page is told from a file by its `askamastar-page` header. Without it, as behind a proxy that takes it out, every link
   loads its page whole.
 - An action leads off the site with a 303, as `Redirect::to` answers. A 307 or a 308 posts the form again, which a script

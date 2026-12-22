@@ -61,9 +61,10 @@ const SEEN: &str = "data-seen=\"\"";
 ///
 /// And the listeners, in order:
 ///
-/// - Clicks and searches become visits. A letter typed into a live form gives up the visit under way at once, so an
-///   answer never puts back what the field held before it; `typing` is that form until its search is sent, and a visit
-///   anywhere else forgets it.
+/// - Links and searches become visits, whoever wrote them, where the address is `ours` and nothing about them asks for
+///   the browser. An address with a fragment is not one, since a visit does not go down to it. A letter typed into a
+///   live form gives up the visit under way at once, so an answer never puts back what the field held before it;
+///   `typing` is that form until its search is sent, and a visit anywhere else forgets it.
 /// - Going back shows the page as it was left, `y` down it, which is kept in the history as the page scrolls. Going
 ///   back and forward again before the page came is staying.
 /// - Before Datastar acts on an answer: what one to a form says is noted for `send`, a whole page being what a login in
@@ -89,7 +90,9 @@ const ATTRIBUTES: &str = concat!(
     r#" el.path = at => el.by == 'typing' ? at.split('?')[0] : at;"#,
     r#" el.guard = (elements, page) => elements?.includes(' data-keep=') && (!page || !el.afresh && el.path(el.dataset.at)"#,
     r#" == el.path(elements.split(' data-at=&quot;')[1].split('&quot;')[0].replaceAll('&amp;' + '#38;', '&amp;'))) && el.hold(true);"#,
-    r#" el.query = (form, by) => form.getAttribute('action') + '?' + new URLSearchParams(new FormData(form, by));"#,
+    r#" el.ours = to => to.origin == location.origin && !to.href.includes('#');"#,
+    r#" el.query = (form, by) => (to => (to.search = new URLSearchParams(new FormData(form, by)), to))"#,
+    r#"(new URL(form.getAttribute('action') || location, document.baseURI));"#,
     r#" el.keep = () => el.here() == el.dataset.at && history.replaceState({...history.state, y: scrollY}, '');"#,
     r#" el.read = (url, signal) => fetch(url, {mode: 'same-origin', headers: {'datastar-request': 'true'}, signal})"#,
     r#".then(answer => answer.ok && answer.headers.has('askamastar-page') ? answer.text() : answer.body?.cancel())"#,
@@ -117,14 +120,16 @@ const ATTRIBUTES: &str = concat!(
     r#" form.noValidate = checks))"#,
     r#"({moves: el.moves, from: new URL(form.getAttribute('action'), location)}, form.noValidate);"#,
     r#" history.replaceState(history.state, '', el.dataset.at + location.hash); el.follow()""#,
-    r#" data-on:click="(a => a && !evt.defaultPrevented"#,
+    r#" data-on:click="(a => a && el.ours(a) && !evt.defaultPrevented"#,
     r#" && !(evt.button || evt.metaKey || evt.ctrlKey || evt.shiftKey || evt.altKey)"#,
-    r#" && (evt.preventDefault(), el.visit(a.href)))(evt.target.closest('a[data-visit]:not([target], [download])'))""#,
-    r#" data-on:submit="evt.target.hasAttribute('data-visit') && !evt.target.hasAttribute('target')"#,
-    r#" && (evt.preventDefault(), el.visit(el.query(evt.target, evt.submitter)))""#,
+    r#" && (evt.preventDefault(), el.visit(a.href)))(evt.target.closest('a[href]:not([target], [download], [rel~=external])'))""#,
+    r#" data-on:submit="((form, by) => !evt.defaultPrevented && (form.getAttribute('method') || 'get').toLowerCase() == 'get'"#,
+    r#" && Element.prototype.matches.call(form, ':not([target], [rel~=external])')"#,
+    r#" && !by?.matches('[formaction], [formmethod], [formtarget]') && (to => el.ours(to)"#,
+    r#" && (evt.preventDefault(), el.visit(to.href)))(el.query(form, by)))(evt.target, evt.submitter)""#,
     r#" data-on:input="(form => form && (el.visiting?.abort(), el.moves++, el.typing = form))"#,
     r#"(evt.target.closest('form[data-visit=live]'))""#,
-    r#" data-on:input__debounce.200ms="el.typing?.isConnected && el.visit(el.query(el.typing), 'typing')""#,
+    r#" data-on:input__debounce.200ms="el.typing?.isConnected && el.visit(el.query(el.typing).href, 'typing')""#,
     r#" data-on:popstate__window="el.here() == el.dataset.at ? el.visiting?.abort()"#,
     r#" : (el.y = evt.state?.y, el.visit(el.here(), 'back'))""#,
     r#" data-on:scroll__window__debounce.200ms="el.keep()""#,
@@ -152,6 +157,20 @@ const ATTRIBUTES: &str = concat!(
 /// them, since the forms of its actions are sent by the `<body>`.
 ///
 /// While a page is on its way, the `<body>` is `aria-busy`.
+///
+/// # Links
+///
+/// Any `<a href>` to an address of the site is followed in place, and so is any form that searches one, whether
+/// [`link`](crate::Address::link) and [`form`](crate::Address::form) wrote it or a component did. These are left to
+/// the browser:
+///
+/// - One with a `target`, a `download` or `rel="external"`, and a button with a `formaction`, `formmethod` or
+///   `formtarget`.
+/// - A click with a modifier or another button, and one a handler of its own has called `preventDefault` for.
+/// - An address on another site, or with a fragment.
+///
+/// What turns out not to be a page is asked for again by the browser. `rel="external"` is for what should be asked for
+/// once, such as a link that signs somebody in or works one time.
 ///
 /// Without scripts, the same page works by loading each address whole.
 #[must_use]
