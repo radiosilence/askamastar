@@ -134,6 +134,12 @@ impl Part for Row {
     }
 }
 
+#[expect(
+    clippy::inline_always,
+    clippy::unnecessary_wraps,
+    clippy::unused_self,
+    reason = "what Askama makes of a filter"
+)]
 mod filters {
     use std::fmt::{self, Display, Formatter};
 
