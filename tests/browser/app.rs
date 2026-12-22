@@ -67,6 +67,19 @@ pub struct FeedView {
     first: usize,
 }
 
+/// A page there are many of, with fields that are in no form.
+#[get("/albums/{id}")]
+pub struct Album {
+    id: String,
+    #[default(false)]
+    is_open: bool,
+}
+
+#[view("browser/album.html")]
+pub struct AlbumView {
+    at: Album,
+}
+
 /// Writes on a row.
 #[post("/rows/{id}/note")]
 pub struct Note {
@@ -271,6 +284,15 @@ impl Page for Feed {
     }
 }
 
+impl Page for Album {
+    type Cx = ();
+    type View = AlbumView;
+
+    async fn load(&self, (): &()) -> Result<AlbumView> {
+        Ok(AlbumView { at: self.clone() })
+    }
+}
+
 async fn note(State(app): State<App>, back: Back, Note { id, text }: Note) -> Redirect {
     app.act(&format!("{text} on {id}"));
     back.or(&Feed::at())
@@ -376,6 +398,7 @@ fn router(app: App) -> Router {
         .page::<Third>()
         .page::<Slow>()
         .page::<Feed>()
+        .page::<Album>()
         .handle(act)
         .handle(note)
         .handle(note_on)
