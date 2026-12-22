@@ -1,0 +1,1 @@
+- **What was typed on one row is no longer posted for another.** A form without an `id` is matched by where it is on the page, so when a row above it went, or a link changed the rows, the text typed in it stayed there while its action became the next row's. A form whose action, hidden fields or buttons change is now as the server wrote it.

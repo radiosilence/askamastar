@@ -119,6 +119,221 @@ async fn a_link_to_part_of_another_page_goes_down_to_it() {
 
 #[tokio::test]
 #[ignore = "needs Chrome"]
+async fn a_tab_leaves_the_page_where_it_is_and_back_undoes_it() {
+    let (_server, mut page) = at("/feed?shown=60").await;
+    page.write("#note input", "unsent").await;
+    page.read("window.loaded = 'once'; scrollTo(0, 700)").await;
+    page.until("history.state?.y == 700").await;
+    page.press("#month").await;
+    let typed =
+        "document.querySelector('#note input').value == 'unsent' && window.loaded == 'once'";
+    let current = |id| format!("document.querySelector('[aria-current]').id == '{id}'");
+    let (week, month) = (current("week"), current("month"));
+    page.settles(&format!(
+        "{} && scrollY == 700 && {typed} && {month}",
+        shows("Feed", "/feed?tab=month&shown=60")
+    ))
+    .await;
+    page.press("#year").await;
+    page.settles(&format!(
+        "{} && scrollY == 700 && {typed}",
+        shows("Feed", "/feed?tab=year&shown=60")
+    ))
+    .await;
+    page.go(-1).await;
+    page.until(&month).await;
+    page.go(-1).await;
+    page.settles(&format!(
+        "{} && scrollY == 700 && {week}",
+        shows("Feed", "/feed?shown=60")
+    ))
+    .await;
+    page.go(1).await;
+    page.settles(&format!(
+        "{} && scrollY == 700 && {month}",
+        shows("Feed", "/feed?tab=month&shown=60")
+    ))
+    .await;
+    page.close().await;
+}
+
+/// How many rows there are, beside what the address says.
+const ROWS: &str = "document.querySelectorAll('#rows li').length";
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_list_grows_as_its_end_comes_near_and_is_one_entry_in_the_history() {
+    let (server, mut page) = at("/plain").await;
+    page.press("#to-feed").await;
+    // Five rows do not fill the window, so it goes on by itself until they do, and then waits.
+    page.until(&format!("{ROWS} >= 15")).await;
+    sleep(Duration::from_secs(1)).await;
+    let filled = page.read(ROWS).await.as_u64().unwrap();
+    assert!(filled <= 25, "{filled} rows, with nobody going down");
+    page.settles(&format!(
+        "{ROWS} == {filled} && scrollY == 0 && location.search == '?shown={filled}'"
+    ))
+    .await;
+    let loads = u64::from(server.app.loads());
+    assert_eq!(
+        loads,
+        filled / 5 + 1,
+        "each length once, and the page before"
+    );
+
+    page.read("scrollTo(0, document.body.scrollHeight)").await;
+    page.until(&format!("{ROWS} > {filled}")).await;
+    page.go(-1).await;
+    page.settles(&shows("Plain", "/plain")).await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_list_that_fails_to_grow_waits_to_be_pressed() {
+    let (server, mut page) = at("/feed?fails_at=10").await;
+    page.until("!document.body.ariaBusy").await;
+    sleep(Duration::from_secs(1)).await;
+    assert_eq!(server.app.loads(), 2, "the page, and one try");
+    page.settles(&format!("{ROWS} == 5 && location.search == '?fails_at=10'"))
+        .await;
+    page.press("#more").await;
+    page.until(
+        "location.search == '?shown=10&fails_at=10' && document.body.innerText == 'no more'",
+    )
+    .await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn two_lists_that_fail_to_grow_are_each_tried_once() {
+    let (server, mut page) = at("/feed?fails_at=10&is_double=true").await;
+    page.until("!document.body.ariaBusy").await;
+    sleep(Duration::from_secs(1)).await;
+    assert_eq!(server.app.loads(), 3, "the page, and one try of each");
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_list_goes_on_growing_after_an_action_stopped_it() {
+    let (server, mut page) = at("/feed?ms=500&is_live=true").await;
+    page.until("document.body.ariaBusy == 'true'").await;
+    page.press("#star button").await;
+    page.until(&format!("{ROWS} >= 15 && !document.body.ariaBusy"))
+        .await;
+    assert_eq!(server.app.done(), ["star"]);
+    page.until(IDLE).await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn an_action_answered_after_the_list_grew_leaves_it_as_long() {
+    let (server, mut page) = at("/feed?shown=60&is_live=true").await;
+    page.press("#star button").await;
+    page.read("scrollTo(0, document.body.scrollHeight)").await;
+    page.until(&format!("{ROWS} > 60 && {IDLE}")).await;
+    page.settles(&format!("{ROWS} > 60 && scrollY > 3000"))
+        .await;
+    assert_eq!(server.app.done(), ["star"]);
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_tab_pressed_while_typing_shows_what_is_searched_for() {
+    let (_server, mut page) = at("/feed?shown=60").await;
+    // The tab it is on already, and then another.
+    page.write("#find [name=q]", "a").await;
+    page.press("#week").await;
+    page.settles(&format!(
+        "{} && document.querySelector('#find [name=q]').value == ''",
+        shows("Feed", "/feed?shown=60")
+    ))
+    .await;
+    page.write("#find [name=q]", "a").await;
+    page.press("#month").await;
+    page.settles(&format!(
+        "{} && document.querySelector('#find [name=q]').value == ''",
+        shows("Feed", "/feed?tab=month&shown=60")
+    ))
+    .await;
+    // Nor does it matter whether the search had been sent.
+    page.read("document.querySelector('#to-slow-feed').click()")
+        .await;
+    page.until("location.search.includes('ms=500') && !document.body.ariaBusy")
+        .await;
+    page.write("#find [name=q]", "a").await;
+    page.until("document.body.ariaBusy == 'true'").await;
+    page.press("#year").await;
+    page.settles(&format!(
+        "{} && document.querySelector('#find [name=q]').value == ''",
+        shows("Feed", "/feed?tab=year&shown=60&ms=500")
+    ))
+    .await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_was_typed_on_a_row_is_not_sent_for_another() {
+    let (server, mut page) = at("/feed?shown=60&is_live=true").await;
+    let typed = |text| {
+        format!(
+            "['.by-path', '.by-field', '.by-button'].every(at => document.querySelector(at).value == '{text}')"
+        )
+    };
+    for at in [".by-path", ".by-field", ".by-button"] {
+        page.write(at, "mine").await;
+    }
+    page.press("#month").await;
+    page.until(&shows("Feed", "/feed?tab=month&shown=60&is_live=true"))
+        .await;
+    page.until(&typed("")).await;
+
+    // Somebody else takes the first row away, and the second takes its place.
+    for at in [".by-path", ".by-field", ".by-button"] {
+        page.write(at, "mine").await;
+    }
+    page.until(&typed("mine")).await;
+    server.app.act("taken");
+    page.until("document.querySelector('.by-path').ariaLabel == 'Note on 51'")
+        .await;
+    page.until(&typed("")).await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_is_ticked_stays_so_as_a_row_opens() {
+    let (_server, mut page) = at("/feed?shown=60&is_live=true").await;
+    page.press("#pick").await;
+    page.press("#month").await;
+    page.until("document.querySelectorAll('#picks button').length == 2")
+        .await;
+    page.settles("document.querySelector('#pick').checked")
+        .await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_list_that_leads_elsewhere_waits_to_be_pressed() {
+    let (_server, mut page) = at("/feed?leaves_at=10").await;
+    page.settles(&format!(
+        "{} && {ROWS} == 5",
+        shows("Feed", "/feed?leaves_at=10")
+    ))
+    .await;
+    page.press("#more").await;
+    page.settles(&shows("Third", "/third")).await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
 async fn what_was_typed_on_one_page_is_not_on_the_next() {
     let (_server, mut page) = at("/plain").await;
     page.write("#say [name=name]", "unsent").await;

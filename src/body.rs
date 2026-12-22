@@ -61,9 +61,15 @@ const SEEN: &str = "data-seen=\"\"";
 /// - `hold` has Datastar leave alone what is [kept](crate::keep()), which it does to an element that says so both on the
 ///   page and in what is sent. It would drop a patch to something inside as well, so the page says so only while
 ///   something that has that kept element in it is put on the page, which `guard` sees to. Another page brings its own,
-///   and a search that is typed stays on its page for as long as it leads to the same path.
+///   and a visit that is `near` stays on its page for as long as it leads to the same path.
 /// - `free` finishes closing a `<dialog>` that was the modal one when an update took its `open` away. The browser still
 ///   has everything else on the page inert, and nothing in sight to close.
+/// - `look` has `eye` tell when a link to [`more`](crate::Address::more) is near the window, which it does again of one
+///   that was there already, and the list `grow`s. Each address is asked for once without a press: `spent` has those
+///   that were and not those given up, so one that fails, or brings no further one, is where it ends. So is one that
+///   leads to another path, such as a login, which is for a press to show. Nothing is asked for while a visit is on its
+///   way, a search is being typed, or a form is `waiting`: its answer may name the page as it was when it was sent. A
+///   press asks again, and leaves a visit that fails to the browser as any other does.
 ///
 /// And the listeners, in order:
 ///
@@ -79,25 +85,36 @@ const SEEN: &str = "data-seen=\"\"";
 ///   attribute of the application's own says to go, the page goes at once. A visit's page that is not one of
 ///   these is dropped, for the browser to load.
 /// - After it has: a whole page brings its address in `data-at`. If that is another, the history and the scroll go
-///   there, no popover is open, and every form is as the server wrote it, not as the page before left the same element.
-///   One still waiting for its answer gives its place to a copy, so that the answer is not taken for the copy's. Part of
-///   a page leaves it at no version `data-seen` can name. Datastar knows the version for the stream it has open; one
-///   opened afresh asks for the whole page.
+///   there, no popover is open, and every form is as the server wrote it, not as the page before left the same element,
+///   unless the visit `stays`: it was typed, or is `near`, to the same path with something else searched for. One still
+///   waiting for its answer gives its place to a copy, so that the answer is not taken for the copy's. A live search is
+///   as the server wrote it after any visit to where a link leads, the address being all that is searched for. Part of a
+///   page leaves it at no version `data-seen` can name. Datastar knows the version for the stream it has open; one opened
+///   afresh asks for the whole page.
+/// - Whatever is put on the page, a form that `posts` something else than before, by its action, a hidden field or a
+///   button of its own that has a name, is as the server wrote it. Datastar matches what has no `id` by where it is, so the form of one row can
+///   become the form of another, and what was typed for the first would be sent for the second. Only those `touched`
+///   have anything to lose: typed in, sent, or failed. A page may have a form in each of thousands of rows.
 /// - A stream that has said nothing for 40 seconds, against a heartbeat every 15, is taken for lost.
 ///
 /// A form's fields hide its own properties of the same names, and a field may be called `dataset` or `reset`. So nothing
 /// is read from a form by a name that a field in Rust could have.
 const ATTRIBUTES: &str = concat!(
-    r#" data-init="el.moves = 0; el.sent = new WeakMap(); el.here = () => location.pathname + location.search;"#,
+    r#" data-init="el.moves = el.waiting = 0; el.sent = new WeakMap(); el.spent = new Set(); el.touched = new Set(); el.here = () => location.pathname + location.search;"#,
     r#" el.reset = form => HTMLFormElement.prototype.reset.call(form);"#,
-    r#" el.renew = form => (el.reset(form), form.ariaBusy = null, form.removeAttribute('data-failed'),"#,
+    r#" el.renew = form => (el.reset(form), el.touched.delete(form), form.ariaBusy = null, form.removeAttribute('data-failed'),"#,
     r#" el.sent.has(form) && form.replaceWith(form.cloneNode(true)));"#,
+    r#" el.posts = form => [form.getAttribute('action'), ...Array.from(form.querySelectorAll('[type=hidden], button, [type=submit]')).filter(field => field.name && field.form == form).map(field => [field.name, field.value])].join('\n');"#,
     r#" el.hold = elements => document.querySelectorAll('[data-keep]').forEach(kept => kept.toggleAttribute('data-ignore-morph',"#,
     r#" !!elements?.includes(' id=&quot;' + kept.getAttribute('id').replaceAll('&amp;', '&amp;' + '#38;')"#,
     r#".replaceAll('&quot;', '&amp;' + '#34;') + '&quot; data-keep=')));"#,
     r#" el.hold();"#,
     r#" el.free = () => document.querySelectorAll('dialog:modal:not([open])').forEach(shut => (shut.open = true, shut.close()));"#,
-    r#" el.path = at => el.by == 'typing' ? at.split('?')[0] : at;"#,
+    r#" el.near = () => ['typing', 'stay', 'more', 'grow'].includes(el.by);"#,
+    r#" el.path = at => el.near() ? at.split('?')[0] : at;"#,
+    r#" el.eye = new IntersectionObserver(seen => seen.forEach(({isIntersecting, target: a}) => isIntersecting && !el.ariaBusy"#,
+    r#" && !el.typing && !el.waiting && !el.spent.has(a.href) && el.visit(a.href, 'grow')), {rootMargin: '50%'});"#,
+    r#" el.look = () => (el.eye.disconnect(), el.querySelectorAll('a[data-visit=more]').forEach(a => el.eye.observe(a)));"#,
     r#" el.guard = (elements, page) => elements?.includes(' data-keep=') && (!page || el.path(el.dataset.at)"#,
     r#" == el.path(elements.split(' data-at=&quot;')[1].split('&quot;')[0].replaceAll('&amp;' + '#38;', '&amp;'))) && el.hold(elements);"#,
     r#" el.ours = to => to.origin == location.origin && !to.href.includes('#');"#,
@@ -105,16 +122,17 @@ const ATTRIBUTES: &str = concat!(
     r#"(new URL(form.getAttribute('action') || location, document.baseURI));"#,
     r#" el.keep = () => el.here() == el.dataset.at && history.replaceState({...history.state, y: scrollY}, '');"#,
     r#" el.read = (url, signal) => fetch(url, {mode: 'same-origin', cache: 'no-store', headers: {'datastar-request': 'true'}, signal})"#,
-    r#".then(answer => answer.ok && answer.headers.has('askamastar-page')"#,
+    r#".then(answer => answer.ok && answer.headers.has('askamastar-page') && (el.by != 'grow' || new URL(answer.url).pathname == location.pathname)"#,
     r#" && !(answer.redirected && answer.url == new URL(el.dataset.at, location)) ? answer.text() : answer.body?.cancel())"#,
     r#".then(elements => elements && !signal.aborted && document.dispatchEvent(new CustomEvent('datastar-fetch',"#,
     r#" {detail: {type: 'datastar-patch-elements', el, argsRaw: {elements}}})));"#,
     r#" el.visit = (url, by) => el.gone ? location.assign(url) : (el.visiting?.abort(), el.following?.abort(), el.visiting = new AbortController(),"#,
-    r#" by == 'answer' || (el.typing = null), by && by != 'back' || el.moves++, el.by = by, el.shown = false, el.ariaBusy = true, by == 'back' || el.keep(),"#,
-    r#" (visiting => el.read(url, visiting.signal).catch(() => {}).then(() =>"#,
+    r#" by == 'grow' ? el.spent.add(url) : el.spent.clear(), by == 'grow' || by == 'answer' || (el.typing = null),"#,
+    r#" ['grow', 'answer', 'typing'].includes(by) || el.moves++, el.by = by, el.shown = false, el.ariaBusy = true, by == 'back' || el.keep(),"#,
+    r#" (visiting => el.read(url, visiting.signal).catch(() => {}).then(() => (visiting.signal.aborted && el.spent.delete(url),"#,
     r#" visiting == el.visiting && (el.ariaBusy = null,"#,
-    r#" el.shown || visiting.signal.aborted || by == 'typing' || location.assign(url), el.follow())))(el.visiting));"#,
-    r#" el.follow = () => (el.following?.abort(), el.following = new AbortController(), el.at = el.dataset.at,"#,
+    r#" el.shown || visiting.signal.aborted || by == 'typing' || by == 'grow' || location.assign(url), el.follow()))))(el.visiting));"#,
+    r#" el.follow = () => (el.look(), el.following?.abort(), el.following = new AbortController(), el.at = el.dataset.at,"#,
     r#" el.heard = Date.now(), el.lost = false, 'live' in el.dataset && void @get(el.at, {headers: {'last-event-id': el.dataset.seen},"#,
     r#" retry: 'always', retryMaxCount: Infinity, requestCancellation: el.following}));"#,
     r#" el.leave = (to, afresh) => to.origin == location.origin && !afresh ? el.told(to) || el.visit(to.href, 'answer')"#,
@@ -122,33 +140,35 @@ const ATTRIBUTES: &str = concat!(
     r#" to.origin == location.origin && (to.hash = ''), location.assign(to.href));"#,
     r#" el.told = to => to.href == new URL(el.dataset.at, location) && el.here() == el.dataset.at"#,
     r#" && 'live' in el.dataset && !el.ariaBusy && !el.lost && Date.now() - el.heard < 20000;"#,
-    r#" el.send = (form, post) => form.ariaBusy == 'true' || ((sent, checks) => (el.visiting?.abort(),"#,
-    r#" el.sent.set(form, sent), form.ariaBusy = true, form.removeAttribute('data-failed'),"#,
+    r#" el.send = (form, post) => form.ariaBusy == 'true' || ((sent, checks) => (el.visiting?.abort(), el.waiting++,"#,
+    r#" el.sent.set(form, sent), el.touched.add(form), form.ariaBusy = true, form.removeAttribute('data-failed'),"#,
     r#" form.noValidate = true, post({contentType: 'form', retry: 'never', requestCancellation: 'disabled'})"#,
     r#".catch(() => sent.failed = true)"#,
     r#".then(() => sent.to && (sent.moves == el.moves ? el.leave(new URL(sent.to, sent.from), sent.afresh)"#,
     r#" : sent.afresh && el.leave(new URL(location), true)))"#,
-    r#".then(() => el.sent.get(form) == sent && (el.sent.delete(form), form.ariaBusy = null,"#,
-    r#" sent.failed ? form.setAttribute('data-failed', '') : sent.to && el.reset(form))),"#,
+    r#".then(() => (el.sent.get(form) == sent && (el.sent.delete(form), form.ariaBusy = null,"#,
+    r#" sent.failed ? form.setAttribute('data-failed', '') : sent.to && (el.reset(form), el.touched.delete(form))), --el.waiting || el.look())),"#,
     r#" form.noValidate = checks))"#,
     r#"({moves: el.moves, from: new URL(form.getAttribute('action'), location)}, form.noValidate);"#,
     r#" history.replaceState(history.state, '', el.dataset.at + location.hash); el.follow()""#,
     r#" data-on:click="(a => a?.href && el.ours(a) && !evt.defaultPrevented"#,
     r#" && !(evt.button || evt.metaKey || evt.ctrlKey || evt.shiftKey || evt.altKey)"#,
     r#" && a.matches('a[href]:not([target], [download], [rel~=external])') && !a.isContentEditable"#,
-    r#" && (evt.preventDefault(), el.visit(a.href)))(evt.target.closest('a[href], button, input, select, textarea, label, summary'))""#,
+    r#" && (evt.preventDefault(), el.visit(a.href, a.dataset.visit == 'more' ? 'more' : a.closest('[data-visit=stay]') && 'stay')))(evt.target.closest('a[href], button, input, select, textarea, label, summary'))""#,
     r#" data-on:submit="((form, by) => !evt.defaultPrevented && (form.getAttribute('method') || 'get').toLowerCase() == 'get'"#,
     r#" && Element.prototype.matches.call(form, ':not([target], [rel~=external])')"#,
     r#" && !by?.matches('[formaction], [formmethod], [formtarget]') && (to => el.ours(to)"#,
     r#" && (evt.preventDefault(), el.visit(to.href)))(el.query(form, by)))(evt.target, evt.submitter)""#,
-    r#" data-on:input="(form => form && (el.visiting?.abort(), el.moves++, el.typing = form))"#,
+    r#" data-on:change="evt.target.form && el.touched.add(evt.target.form)""#,
+    r#" data-on:input="evt.target.form && el.touched.add(evt.target.form), (form => form && (el.visiting?.abort(), el.moves++, el.typing = form))"#,
     r#"(evt.target.closest('form[data-visit=live]'))""#,
     r#" data-on:input__debounce.200ms="el.typing?.isConnected && el.visit(el.query(el.typing).href, 'typing')""#,
     r#" data-on:popstate__window="el.here() == el.dataset.at ? el.visiting?.abort()"#,
     r#" : (el.y = evt.state?.y, el.visit(el.here(), 'back'))""#,
     r#" data-on:pageshow__window="evt.persisted && el.gone && location.reload()""#,
     r#" data-on:scroll__window__debounce.200ms="el.keep()""#,
-    r#" data-on:datastar-fetch__capture="(({type, argsRaw}, sent, page) => sent"#,
+    r#" data-on:datastar-fetch__capture="(({type, argsRaw}, sent, page) => (type == 'datastar-patch-elements'"#,
+    r#" && (el.touched.forEach(form => el.contains(form) || el.touched.delete(form)), el.forms = Array.from(el.touched, form => [form, el.posts(form)])), sent)"#,
     r#" ? type == 'error' ? sent.failed = true : type == 'datastar-go' ? (sent.to = argsRaw.to, sent.afresh = argsRaw.afresh)"#,
     r#" : page ? (sent.to = el.dataset.at, sent.afresh = true, evt.stopImmediatePropagation()) : el.guard(argsRaw.elements)"#,
     r#" : type == 'datastar-go' ? el.leave(new URL(argsRaw.to, location), argsRaw.afresh)"#,
@@ -157,13 +177,16 @@ const ATTRIBUTES: &str = concat!(
     r#"(evt.detail, el.sent.get(evt.detail.el), evt.detail.type == 'datastar-patch-elements'"#,
     r#" && evt.detail.argsRaw.elements?.includes('</body>'))""#,
     r#" data-on:datastar-fetch="(({type, el: from, argsRaw}) => (from == el && (type.startsWith('datastar-')"#,
-    r#" ? (el.heard = Date.now(), el.lost = false) : type == 'retrying' && (el.lost = true)), type == 'datastar-patch-elements' && (el.hold(), el.free(), !argsRaw.elements?.includes('</body>')"#,
-    r#" ? el.dataset.seen = '' : (el.shown = true, el.dataset.at == el.at ||"#,
-    r#" (el.by == 'typing' || (el.moves++, el.typing = null, el.querySelectorAll('form').forEach(el.renew),"#,
+    r#" ? (el.heard = Date.now(), el.lost = false) : type == 'retrying' && (el.lost = true)), type == 'datastar-patch-elements' && (el.hold(), el.free(), el.look(),"#,
+    r#" el.forms?.forEach(([form, posts]) => posts == el.posts(form) || el.renew(form)), !argsRaw.elements?.includes('</body>')"#,
+    r#" ? el.dataset.seen = '' : (el.shown === false && !['typing', 'grow', 'answer'].includes(el.by)"#,
+    r#" && el.querySelectorAll('form[data-visit=live]').forEach(el.renew), el.shown = true, el.dataset.at == el.at ||"#,
+    r#" (stays => (stays || (el.moves++, el.typing = null, el.querySelectorAll('form').forEach(el.renew),"#,
     r#" el.querySelectorAll(':popover-open').forEach(open => open.hidePopover())),"#,
-    r#" el.dataset.at == el.here() || (el.by == 'back' || el.by == 'typing'"#,
-    r#" ? history.replaceState(history.state, '', el.dataset.at) : history.pushState(null, '', el.dataset.at)),"#,
-    r#" el.by == 'typing' || scrollTo(0, el.by == 'back' && el.y || 0))))))(evt.detail)""#,
+    r#" el.dataset.at == el.here() || (el.by == 'back' || el.by == 'typing' || stays && el.near() && el.by != 'stay'"#,
+    r#" ? history.replaceState(history.state, '', el.dataset.at) : history.pushState(stays ? {y: scrollY} : null, '', el.dataset.at)),"#,
+    r#" stays || scrollTo(0, el.by == 'back' && el.y || 0)))"#,
+    r#"(el.by == 'typing' || el.near() && el.path(el.dataset.at) == el.path(el.at))))))(evt.detail)""#,
     r#" data-on-interval__duration.10s="'live' in el.dataset && !document.hidden && Date.now() - el.heard > 40000"#,
     r#" && el.follow()""#,
 );
@@ -185,6 +208,10 @@ const ATTRIBUTES: &str = concat!(
 /// - A click with a modifier or another button, and one a handler of its own has called `preventDefault` for.
 /// - An address on another site, or with a fragment.
 /// - A link in something `contenteditable`, and a press on a button or a field inside a link.
+///
+/// `data-visit="stay"` and `data-visit="more"` on an `<a href>` are what [`stay`](crate::Address::stay) and
+/// [`more`](crate::Address::more) write, for a component to pass on. `stay` can be on an element around the links
+/// instead, such as the row a component draws tabs in.
 ///
 /// What turns out not to be a page is asked for again by the browser. `rel="external"` is for what should be asked for
 /// once, such as a link that signs somebody in or works one time. An address that redirects to the page being shown is

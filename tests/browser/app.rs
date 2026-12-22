@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use askama_datastar::{Html, events};
-use askamastar::{Address, Changes, Page, RouterExt, afresh, get, keep, post, view, watch};
+use askamastar::{Address, Back, Changes, Page, RouterExt, afresh, get, keep, post, view, watch};
 use axum::Router;
 use axum::body::Body;
 use axum::extract::{FromRequestParts, State};
@@ -40,6 +40,46 @@ pub struct Third {}
 /// A page that takes half a second to load.
 #[get("/slow")]
 pub struct Slow {}
+
+/// Tabs, a search, and a list that says there is more of it, which fails once it is asked for `fails_at` rows and leads
+/// to another page at `leaves_at`.
+#[get("/feed")]
+pub struct Feed {
+    tab: String,
+    q: String,
+    #[default(5)]
+    shown: u32,
+    #[default(1000)]
+    fails_at: u32,
+    #[default(1000)]
+    leaves_at: u32,
+    /// How long all but the first five rows take.
+    ms: u64,
+    /// It has a second list that does the same.
+    is_double: bool,
+    is_live: bool,
+}
+
+#[view("browser/feed.html")]
+pub struct FeedView {
+    at: Feed,
+    /// The first of the rows that can be written on, which have no `id`.
+    first: usize,
+}
+
+/// Writes on a row.
+#[post("/rows/{id}/note")]
+pub struct Note {
+    id: usize,
+    text: String,
+}
+
+/// Writes on a row that the form names.
+#[post("/note")]
+pub struct NoteOn {
+    id: usize,
+    text: String,
+}
 
 /// Does `name` after `ms`, and leads to `to`, or fails.
 #[post("/do")]
@@ -74,6 +114,11 @@ pub struct App {
 }
 
 impl App {
+    /// How many times a page has been loaded.
+    pub fn loads(&self) -> u32 {
+        self.drawn.load(Ordering::Relaxed)
+    }
+
     /// Kilobytes of the large file that a visit has read.
     pub fn read(&self) -> u32 {
         self.read.load(Ordering::Relaxed)
@@ -195,12 +240,51 @@ impl Page for Slow {
     }
 }
 
-async fn act(State(app): State<App>, Do { name, ms, to }: Do) -> Result<Response> {
+impl Page for Feed {
+    type Cx = Entered;
+    type View = FeedView;
+
+    async fn load(&self, Entered(app): &Entered) -> Result<FeedView> {
+        app.drawn.fetch_add(1, Ordering::Relaxed);
+        if self.shown > 5 {
+            sleep(Duration::from_millis(self.ms)).await;
+        }
+        if self.shown >= self.fails_at {
+            return Err((StatusCode::INTERNAL_SERVER_ERROR, "no more").into());
+        }
+        if self.shown >= self.leaves_at {
+            return Err(Third::at().redirect().into());
+        }
+        Ok(FeedView {
+            at: self.clone(),
+            first: app.done().len() + 10 * self.tab.len(),
+        })
+    }
+
+    fn changes(&self, Entered(app): &Entered) -> Option<Changes> {
+        self.is_live.then(|| watch(app.changed.subscribe()))
+    }
+}
+
+async fn note(State(app): State<App>, back: Back, Note { id, text }: Note) -> Redirect {
+    app.act(&format!("{text} on {id}"));
+    back.or(&Feed::at())
+}
+
+async fn note_on(State(app): State<App>, back: Back, NoteOn { id, text }: NoteOn) -> Redirect {
+    app.act(&format!("{text} on {id}"));
+    back.or(&Feed::at())
+}
+
+async fn act(State(app): State<App>, back: Back, Do { name, ms, to }: Do) -> Result<Response> {
     sleep(Duration::from_millis(ms)).await;
     if to == "fail" {
         return Err(StatusCode::INTERNAL_SERVER_ERROR.into());
     }
     app.act(&name);
+    if to == "back" {
+        return Ok(back.or(&Home::at()).into_response());
+    }
     let answer = Redirect::to(&to);
     Ok(if name == "afresh" {
         afresh(answer)
@@ -280,7 +364,10 @@ fn router(app: App) -> Router {
         .page::<Plain>()
         .page::<Third>()
         .page::<Slow>()
+        .page::<Feed>()
         .handle(act)
+        .handle(note)
+        .handle(note_on)
         .handle(gate)
         .handle(sign_out)
         .handle(sign_out_layered)

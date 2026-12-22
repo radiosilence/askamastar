@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Feed</title>
+    {{ askamastar::head() }}
+    <style>
+      body { margin: 0; padding-top: 6rem }
+      header { position: fixed; inset: 0 0 auto; height: 5rem; background: white }
+      header form { display: inline-block }
+      #notes { position: fixed; inset: 6rem 0 auto auto }
+      li, #more, #more-too { display: block; height: 5rem }
+    </style>
+  </head>
+  <body{{ askamastar::body() }}>
+    <header>
+      <h1 id="heading">Feed</h1>
+      <a id="week"{{ at.tab("").stay() }}>Week</a>
+      <a id="month"{{ at.tab("month").stay() }}>Month</a>
+      <nav data-visit="stay"><a id="year" href="{{ at.tab("year") }}">Year</a></nav>
+      <a id="to-plain"{{ Plain::at().link() }}>Plain</a>
+      <a id="to-slow-feed"{{ Feed::at().shown(60).ms(500).link() }}>Slow</a>
+      <form id="note"{{ Do::at().form() }}><input name="{{ Do::NAME }}" aria-label="Note"></form>
+      <form id="find"{{ at.live_form() }}>
+        <input type="hidden" name="{{ Feed::SHOWN }}" value="{{ at.shown }}">
+        <input type="hidden" name="{{ Feed::MS }}" value="{{ at.ms }}">
+        <input name="{{ Feed::Q }}" value="{{ at.q }}" aria-label="Find">
+      </form>
+      <form id="star"{{ Do::at().form() }}>
+        <input type="hidden" name="{{ Do::NAME }}" value="star">
+        <input type="hidden" name="{{ Do::MS }}" value="600">
+        <input type="hidden" name="{{ Do::TO }}" value="back">
+        <button>Star</button>
+      </form>
+      {#- What is ticked in a list whose rows open onto buttons that are not its own. -#}
+      <form id="picks"{{ Do::at().form() }}>
+        <input id="pick" type="checkbox" name="{{ Do::NAME }}" value="picked" aria-label="Pick">
+        {%- if at.tab == "month" %}
+        <button type="button">Close</button>
+        <button form="star" name="{{ Do::MS }}" value="1">Star at once</button>
+        {%- endif %}
+      </form>
+    </header>
+    <aside id="notes">
+      {%- for n in first..first + 3 %}
+      <form{{ Note::at(n).form() }}><input class="by-path" name="{{ Note::TEXT }}" aria-label="Note on {{ n }}"></form>
+      <form{{ NoteOn::at().form() }}>
+        <input type="hidden" name="{{ NoteOn::ID }}" value="{{ n }}">
+        <input class="by-field" name="{{ NoteOn::TEXT }}" aria-label="Note on {{ n }}">
+      </form>
+      <form{{ NoteOn::at().form() }}>
+        <input class="by-button" name="{{ NoteOn::TEXT }}" aria-label="Note on {{ n }}">
+        <button name="{{ NoteOn::ID }}" value="{{ n }}">Save</button>
+      </form>
+      {%- endfor %}
+    </aside>
+    <ul id="rows">
+      {%- for n in 0..at.shown %}
+      <li id="row-{{ n }}">{{ at.tab }} {{ n }}.</li>
+      {%- endfor %}
+    </ul>
+    {%- if at.shown < 200 %}
+    <a id="more"{{ at.shown(at.shown + 5).more() }}>More</a>
+    {%- if at.is_double %}
+    <a id="more-too"{{ at.shown(at.shown + 6).more() }}>More of the other</a>
+    {%- endif %}
+    {%- endif %}
+  </body>
+</html>

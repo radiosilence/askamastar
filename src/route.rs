@@ -54,13 +54,43 @@ pub trait Address: Route + Serialize + DeserializeOwned + Clone + fmt::Display {
             Relation::Inside => " aria-current=\"true\"",
             Relation::Elsewhere => "",
         };
-        // Everything else HTML has a meaning for is percent-encoded in an address.
-        let href = if to.contains('&') {
-            to.replace('&', "&#38;")
+        link_to(&to, current)
+    }
+
+    /// [`link`](Self::link)'s attributes, for a link that changes part of the page being read, such as a tab or a row
+    /// that opens: `<a{{ at.days(30).stay() }}>`.
+    ///
+    /// The page stays where it is scrolled to, and what was typed in its forms is left, except in a
+    /// [`live_form`](Self::live_form), which shows what the address searches for. Going back undoes it. Only the
+    /// one that leads to the address being drawn has `aria-current`, since the others are its alternatives and not what
+    /// it is inside.
+    ///
+    /// It says so with `data-visit="stay"`, which is what to give a component that writes its own `href`, or an element
+    /// around several.
+    #[must_use]
+    fn stay(&self) -> Html {
+        let to = self.to_string();
+        let current = if relation(&to) == Relation::Same {
+            " aria-current=\"page\""
         } else {
-            to
+            ""
         };
-        Html::trusted(format!(" href=\"{href}\"{current}"))
+        link_to(&to, &format!(" data-visit=\"stay\"{current}"))
+    }
+
+    /// [`link`](Self::link)'s attributes, for a link at the end of a list that leads to the same list with more in it:
+    /// `<a{{ at.shown(at.shown + 50).more() }}>More</a>`.
+    ///
+    /// It is followed by itself as it comes near the window, again for as long as there is another such link there, and
+    /// not after one that fails or leads to another path, which waits to be pressed. None is while a form waits for its
+    /// answer. It [stays](Self::stay) on the page and takes the place of
+    /// the address in the history, so that going back leaves the list. Without scripts it is a link to a longer page.
+    /// Write it only while there is more to show.
+    ///
+    /// It says so with `data-visit="more"`, which is what to give a component that writes its own `href`.
+    #[must_use]
+    fn more(&self) -> Html {
+        link_to(&self.to_string(), " data-visit=\"more\"")
     }
 
     /// The attributes of a form that searches this page: `<form{{ at.form() }}>`. The address's constants name its
@@ -85,6 +115,12 @@ pub trait Address: Route + Serialize + DeserializeOwned + Clone + fmt::Display {
     fn redirect(&self) -> Redirect {
         Redirect::to(&self.to_string())
     }
+}
+
+/// The attributes of a link to `to`, and what else it has.
+fn link_to(to: &str, rest: &str) -> Html {
+    // Everything else HTML has a meaning for is percent-encoded in an address.
+    Html::trusted(format!(" href=\"{}\"{rest}", to.replace('&', "&#38;")))
 }
 
 /// A request a route could not be read from.

@@ -47,6 +47,20 @@ In a template, `link` writes a link's attributes and `form` a search form's:
 </form>
 ```
 
+A link that changes part of the page being read, such as a tab or a row that opens, is written with `stay`, and one at
+the end of a list that leads to more of it with `more`:
+
+```html
+<a{{ at.sort(Sort::Year).stay() }}>By year</a>
+
+{% if more %}<a{{ at.shown(at.shown + 50).more() }}>More</a>{% endif %}
+```
+
+Both leave the page scrolled where it is, with what was typed in its forms, but for a `live_form`, which shows what the
+address searches for. Back undoes a `stay`. A `more` is followed by itself as it comes near the window and takes the place
+of the address in the history, so Back leaves the list; one that fails, or leads to another path, waits to be pressed, and
+none is followed while a form waits for its answer.
+
 Any other link or search form on the page is followed in place as well, so a component that writes its own `<a href>`
 needs nothing added. One with a `target`, a `download`, a fragment or `rel="external"` is the browser's.
 
@@ -110,9 +124,9 @@ was read into it, or a message a script raised, goes in an element that is kept:
 <div{{ askamastar::keep("sheets") }}><dialog id="add">…</dialog></div>
 ```
 
-`sheets` becomes its `id`. It is left alone until the address changes, other than by a search being typed on the same path.
-It is not compared, so the time goes in one too, and what is drawn from the address does not. A patch to something inside
-it still applies.
+`sheets` becomes its `id`. It is left alone until the address changes, other than by a search being typed, a `stay` or a
+`more` on the same path. It is not compared, so the time goes in one too, and what is drawn from the address does not. A
+patch to something inside it still applies.
 
 After an action that sets a cookie, such as signing in or out, the browser loads the page the answer leads to, from its
 top. Nothing typed, opened or kept on the page it was sent from is left. A session layer around the router sets its
@@ -239,6 +253,9 @@ needs a button to be sent by, which can go in a `<noscript>`.
 - Addresses are written from the root of the site, so these routes cannot be nested under a prefix.
 - A search form's address holds what its fields say. Any other part of the search that should be kept is an
   `<input type="hidden">`.
+- What is typed in a form stays there while the page changes around it, unless the form comes to post something else: when
+  its action, a hidden field or a button's value differs, it is taken for another row's and is as the server wrote it. A hidden field
+  that differs at every drawing, such as the time, would empty it each time.
 - An action that answers with an error leaves the page as it is, and marks its form with `data-failed`. A form with
   mistakes worth explaining redirects to a page that explains them, with what was typed in its address.
 - A link or a redirect to something that is not a page, such as a file, or that leads back to the page shown, is asked
@@ -259,7 +276,7 @@ needs a button to be sent by, which can go in a `<noscript>`.
 - Datastar evaluates its attributes, so a Content Security Policy needs `'unsafe-eval'`. `askama_datastar::Csp` writes
   one.
 - `None` and an empty list are written as nothing, so an `Option` or a `Vec` in a search cannot have another default.
-- A search has no field called `link`, `form`, `live_form` or `redirect`, which are methods of every address.
+- A search has no field called `link`, `stay`, `more`, `form`, `live_form` or `redirect`, which are methods of every address.
 - What is inside an `<svg>`, a `<math>`, a `<pre>` or a `<template>` is not sent alone, and neither is an element whose
   end tag is left out or whose `id` is anything but ASCII letters, digits and `-_.:`. What is around it is.
 - A list whose items change places is sent whole.

@@ -109,7 +109,7 @@ fn shape(method: Method, path: &LitStr, params: &[String], item: &mut ItemStruct
             return Err(Error::new_spanned(ident, why));
         }
         let is_param = params.contains(&ident.unraw().to_string());
-        let methods = ["link", "form", "live_form", "redirect"];
+        let methods = ["link", "stay", "more", "form", "live_form", "redirect"];
         if method == Method::Get && !is_param && methods.iter().any(|name| ident == name) {
             let why = format!(
                 "`{ident}` is a method every address has, and a field of its search would hide it"
