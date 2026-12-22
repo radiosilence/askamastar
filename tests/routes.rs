@@ -212,6 +212,46 @@ async fn back_is_to_a_page_of_this_site_or_to_the_other() {
 }
 
 #[tokio::test]
+async fn an_action_reads_the_page_it_was_asked_for_on() {
+    #[post("/delete")]
+    struct Delete;
+    async fn delete(back: Back, _: Delete) -> String {
+        format!("{:?}", back.at::<Album>())
+    }
+    let app: Router = Router::new().handle(delete);
+    let from = |at: &str| {
+        let request =
+            Request::post("/delete").header("referer", format!("https://example.org{at}"));
+        let app = app.clone();
+        async move {
+            let response = app.oneshot(request.body(Body::empty()).unwrap()).await;
+            let body = to_bytes(response.unwrap().into_body(), 1 << 20).await;
+            String::from_utf8(body.unwrap().to_vec()).unwrap()
+        }
+    };
+    // Each page says the same of itself.
+    let album = Album::at("AC/DC & co", 7).tab(Tab::Notes).near(Some(3));
+    for address in [
+        album.to_string(),
+        "/artists/a%20b/albums/7?page=nonsense&tags=x&tags=y&other=1".into(),
+    ] {
+        let (status, page) = at(&address).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(from(&address).await, format!("Some({page})"), "{address}");
+    }
+    for elsewhere in [
+        "/",
+        "/artists/a/albums",
+        "/artists/a/albums/7/edit",
+        "/artists/a/albums/seven",
+        "/artists//albums/7",
+        "/artists/a/records/7",
+    ] {
+        assert_eq!(from(elsewhere).await, "None", "{elsewhere}");
+    }
+}
+
+#[tokio::test]
 async fn an_answer_in_place_keeps_its_cookies_and_can_lead_off_the_site() {
     #[post("/checkout")]
     struct Checkout;

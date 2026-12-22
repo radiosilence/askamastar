@@ -10,6 +10,7 @@ use axum::http::{Uri, header};
 use axum::response::Redirect;
 
 use crate::Address;
+use crate::route::from_text;
 
 /// The page an action was asked for on, for a handler that leaves the person there, with whatever they had searched
 /// for:
@@ -39,6 +40,46 @@ use crate::Address;
 pub struct Back(Option<String>);
 
 impl Back {
+    /// That page, if it is an `A`: for an action that does one thing where what it acts on is shown, and another
+    /// elsewhere.
+    ///
+    /// ```
+    /// use askamastar::{Address, Back, get, post};
+    /// use axum::response::Redirect;
+    ///
+    /// #[get("/albums")]
+    /// struct Albums {}
+    ///
+    /// #[get("/albums/{id}")]
+    /// struct Album {
+    ///     id: u32,
+    /// }
+    ///
+    /// #[post("/albums/{id}/delete")]
+    /// struct Delete {
+    ///     id: u32,
+    /// }
+    ///
+    /// async fn delete(back: Back, Delete { id }: Delete) -> Redirect {
+    ///     match back.at::<Album>() {
+    ///         Some(at) if at.id == id => Albums::at().redirect(),
+    ///         _ => back.or(&Albums::at()),
+    ///     }
+    /// }
+    /// ```
+    ///
+    /// It is read as a request for the page would be, so what the search says wrongly has its default. `None` as well if
+    /// the browser did not say.
+    ///
+    /// Only the address is looked at, not which route answered it. With a page at `/albums/new` beside `/albums/{id}`
+    /// whose `id` is text, this is an album called `new` on the former, where axum gives the page to the other route.
+    #[must_use]
+    pub fn at<A: Address>(&self) -> Option<A> {
+        let at = self.0.as_deref()?;
+        let (path, query) = at.split_once('?').unwrap_or((at, ""));
+        from_text(path, query)
+    }
+
     /// Back to that page, or to `other` if the browser did not say.
     pub fn or(self, other: &impl Address) -> Redirect {
         self.0

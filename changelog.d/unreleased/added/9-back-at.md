@@ -1,0 +1,1 @@
+- **An action can tell which page it was asked for on.** `back.at::<Album>()` is that page as an address, if it is one of those, so an action that deletes what is shown can lead to something else, and leave any other page where it is.
