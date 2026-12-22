@@ -113,6 +113,7 @@ pub trait Part: View + Send + Sized + 'static {
     /// What it is loaded from: the application's state, or whatever else its page can lend it. Each part has a clone.
     type Cx: Clone + Send + Sync + 'static;
 
+    /// Which one this is.
     fn key(&self) -> Self::Key;
 
     /// Reads what it shows.
