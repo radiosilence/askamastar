@@ -47,8 +47,13 @@ const SEEN: &str = "data-seen=\"\"";
 /// - `hold` has Datastar leave alone what is [kept](crate::keep()), which it does to an element that says so both on the
 ///   page and in what is sent. It would drop a patch to something inside as well, so the page says so only while
 ///   something that has a kept element in it is put on the page, which `guard` sees to. Another page brings its own, and
-///   a search that is typed stays on its page for as long as it leads to the same path. So does a page that is read
+///   a visit that is `near` stays on its page for as long as it leads to the same path. So does a page that is read
 ///   `afresh`, since what is kept may be somebody's who has just signed out.
+///
+/// - `look` has `eye` tell when a link to [`more`](crate::Address::more) is near the window, which it does again of one
+///   that was there already. Each address is asked for once without a press: `spent` is the last, so one that fails, or
+///   brings no further one, is where it ends. Nothing is asked for while a visit is on its way or a search is being
+///   typed. A press asks again, and leaves a visit that fails to the browser as any other does.
 ///
 /// And the listeners, in order:
 ///
@@ -62,7 +67,8 @@ const SEEN: &str = "data-seen=\"\"";
 ///   attribute of the application's own says to go, the page goes at once. A visit's page that is not one of
 ///   these is dropped, for the browser to load.
 /// - After it has: a whole page brings its address in `data-at`. If that is another, the history and the scroll go
-///   there, and every form is as the server wrote it, not as the page before left the same element. One still waiting
+///   there, and every form is as the server wrote it, not as the page before left the same element, unless the visit
+///   `stays`: it was typed, or is `near`, to the same path with something else searched for. One still waiting
 ///   for its answer gives its place to a copy, so that the answer is not taken for the copy's. Part of a page
 ///   leaves it at no version `data-seen` can name. Datastar knows the version for the stream it has open; one opened
 ///   afresh asks for the whole page.
@@ -77,17 +83,21 @@ const ATTRIBUTES: &str = concat!(
     r#" el.sent.has(form) && form.replaceWith(form.cloneNode(true)));"#,
     r#" el.hold = on => document.querySelectorAll('[data-keep]').forEach(kept => kept.toggleAttribute('data-ignore-morph', on));"#,
     r#" el.hold(false);"#,
-    r#" el.path = at => el.by == 'typing' ? at.split('?')[0] : at;"#,
+    r#" el.near = () => ['typing', 'stay', 'more'].includes(el.by);"#,
+    r#" el.path = at => el.near() ? at.split('?')[0] : at;"#,
+    r#" el.eye = new IntersectionObserver(seen => seen.forEach(({isIntersecting, target: a}) => isIntersecting && !el.ariaBusy"#,
+    r#" && !el.typing && a.href != el.spent && el.visit(el.spent = a.href, 'more')), {rootMargin: '50%'});"#,
+    r#" el.look = () => (el.eye.disconnect(), el.querySelectorAll('a[data-visit=more]').forEach(a => el.eye.observe(a)));"#,
     r#" el.guard = (elements, page) => elements?.includes(' data-keep=') && (!page || !el.afresh && el.path(el.dataset.at)"#,
     r#" == el.path(elements.split(' data-at=&quot;')[1].split('&quot;')[0].replaceAll('&amp;' + '#38;', '&amp;'))) && el.hold(true);"#,
     r#" el.query = (form, by) => form.getAttribute('action') + '?' + new URLSearchParams(new FormData(form, by));"#,
     r#" el.keep = () => el.here() == el.dataset.at && history.replaceState({...history.state, y: scrollY}, '');"#,
     r#" el.visit = (url, by, afresh) => (el.visiting?.abort(), el.following?.abort(), el.visiting = new AbortController(),"#,
-    r#" by == 'answer' || (el.typing = null), by && by != 'back' || el.moves++, el.by = by, el.afresh = afresh, el.shown = false, el.ariaBusy = true, by == 'back' || el.keep(),"#,
+    r#" by == 'answer' || by == 'more' || (el.typing = null), by == 'more' || (el.spent = null), by && by != 'back' && by != 'stay' || el.moves++, el.by = by, el.afresh = afresh, el.shown = false, el.ariaBusy = true, by == 'back' || el.keep(),"#,
     r#" (visiting => @get(url, {retry: 'never', requestCancellation: visiting}).catch(() => {}).then(() =>"#,
     r#" visiting == el.visiting && (el.ariaBusy = null,"#,
-    r#" el.shown || visiting.signal.aborted || by == 'typing' || location.assign(url), el.follow())))(el.visiting));"#,
-    r#" el.follow = () => (el.following?.abort(), el.afresh = false, el.following = new AbortController(), el.at = el.dataset.at,"#,
+    r#" el.shown || visiting.signal.aborted || by == 'typing' || url == el.spent || location.assign(url), el.follow())))(el.visiting));"#,
+    r#" el.follow = () => (el.look(), el.following?.abort(), el.afresh = false, el.following = new AbortController(), el.at = el.dataset.at,"#,
     r#" el.heard = Date.now(), el.lost = false, 'live' in el.dataset && void @get(el.at, {headers: {'last-event-id': el.dataset.seen},"#,
     r#" retry: 'always', retryMaxCount: Infinity, requestCancellation: el.following}));"#,
     r#" el.leave = (to, afresh) => to.origin == location.origin ? !afresh && el.told(to) || el.visit(to.href, 'answer', afresh)"#,
@@ -106,7 +116,7 @@ const ATTRIBUTES: &str = concat!(
     r#" history.replaceState(history.state, '', el.dataset.at + location.hash); el.follow()""#,
     r#" data-on:click="(a => a && !evt.defaultPrevented"#,
     r#" && !(evt.button || evt.metaKey || evt.ctrlKey || evt.shiftKey || evt.altKey)"#,
-    r#" && (evt.preventDefault(), el.visit(a.href)))(evt.target.closest('a[data-visit]:not([target], [download])'))""#,
+    r#" && (evt.preventDefault(), el.spent = null, el.visit(a.href, a.dataset.visit)))(evt.target.closest('a[data-visit]:not([target], [download])'))""#,
     r#" data-on:submit="evt.target.hasAttribute('data-visit') && !evt.target.hasAttribute('target')"#,
     r#" && (evt.preventDefault(), el.visit(el.query(evt.target, evt.submitter)))""#,
     r#" data-on:input="(form => form && (el.visiting?.abort(), el.moves++, el.typing = form))"#,
@@ -124,12 +134,13 @@ const ATTRIBUTES: &str = concat!(
     r#"(evt.detail, el.sent.get(evt.detail.el), evt.detail.type == 'datastar-patch-elements'"#,
     r#" && evt.detail.argsRaw.elements?.includes('</body>'))""#,
     r#" data-on:datastar-fetch="(({type, el: from, argsRaw}) => (from == el && (type.startsWith('datastar-')"#,
-    r#" ? (el.heard = Date.now(), el.lost = false) : type == 'retrying' && (el.lost = true)), type == 'datastar-patch-elements' && (el.hold(false), !argsRaw.elements?.includes('</body>')"#,
+    r#" ? (el.heard = Date.now(), el.lost = false) : type == 'retrying' && (el.lost = true)), type == 'datastar-patch-elements' && (el.hold(false), el.look(), !argsRaw.elements?.includes('</body>')"#,
     r#" ? el.dataset.seen = '' : (el.shown = true, el.dataset.at == el.at ||"#,
-    r#" (el.by == 'typing' || (el.moves++, el.typing = null, el.querySelectorAll('form').forEach(el.renew)),"#,
-    r#" el.dataset.at == el.here() || (el.by == 'back' || el.by == 'typing'"#,
-    r#" ? history.replaceState(history.state, '', el.dataset.at) : history.pushState(null, '', el.dataset.at)),"#,
-    r#" el.by == 'typing' || scrollTo(0, el.by == 'back' && el.y || 0))))))(evt.detail)""#,
+    r#" (stays => (stays || (el.moves++, el.typing = null, el.querySelectorAll('form').forEach(el.renew)),"#,
+    r#" el.dataset.at == el.here() || (['back', 'typing', 'more'].includes(el.by)"#,
+    r#" ? history.replaceState(history.state, '', el.dataset.at) : history.pushState(stays ? {y: scrollY} : null, '', el.dataset.at)),"#,
+    r#" stays || scrollTo(0, el.by == 'back' && el.y || 0)))"#,
+    r#"(el.by == 'typing' || el.near() && el.path(el.dataset.at) == el.path(el.at)))))))(evt.detail)""#,
     r#" data-on-interval__duration.10s="'live' in el.dataset && !document.hidden && Date.now() - el.heard > 40000"#,
     r#" && el.follow()""#,
 );

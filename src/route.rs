@@ -55,13 +55,43 @@ pub trait Address: Route + Serialize + DeserializeOwned + Clone + fmt::Display {
             Relation::Inside => " aria-current=\"true\"",
             Relation::Elsewhere => "",
         };
-        // Everything else HTML has a meaning for is percent-encoded in an address.
-        let href = if to.contains('&') {
-            to.replace('&', "&#38;")
-        } else {
-            to
-        };
-        Html::trusted(format!(" href=\"{href}\" data-visit{current}"))
+        visit(&to, "", current)
+    }
+
+    /// [`link`](Self::link)'s attributes, for a link that changes part of the page being read, such as a tab or a row
+    /// that opens: `<a{{ at.days(30).stay() }}>`.
+    ///
+    /// The page stays where it is scrolled to, and what was typed in its forms is left. Going back undoes it. Only the
+    /// one that leads to the address being drawn has `aria-current`, since the others are its alternatives and not what
+    /// it is inside.
+    ///
+    /// It says so with `data-visit="stay"`, which is what to give a component that writes its own `href`.
+    #[must_use]
+    fn stay(&self) -> Html {
+        let to = self.to_string();
+        let is_here = relation(&to) == Relation::Same;
+        visit(
+            &to,
+            "=\"stay\"",
+            if is_here {
+                " aria-current=\"page\""
+            } else {
+                ""
+            },
+        )
+    }
+
+    /// [`link`](Self::link)'s attributes, for a link at the end of a list that leads to the same list with more in it:
+    /// `<a{{ at.shown(at.shown + 50).more() }}>More</a>`.
+    ///
+    /// It is followed by itself as it comes near the window, again for as long as there is another such link there, and
+    /// not after one that fails, which waits to be pressed. It [stays](Self::stay) on the page and takes the place of
+    /// the address in the history, so that going back leaves the list. Without scripts it is a link to a longer page.
+    ///
+    /// It says so with `data-visit="more"`, which is what to give a component that writes its own `href`.
+    #[must_use]
+    fn more(&self) -> Html {
+        visit(&self.to_string(), "=\"more\"", "")
     }
 
     /// The attributes of a form that searches this page: `<form{{ at.form() }}>`. The address's constants name its
@@ -86,6 +116,13 @@ pub trait Address: Route + Serialize + DeserializeOwned + Clone + fmt::Display {
     fn redirect(&self) -> Redirect {
         Redirect::to(&self.to_string())
     }
+}
+
+/// The attributes of a link to `to`, which is followed `how`.
+fn visit(to: &str, how: &str, current: &str) -> Html {
+    // Everything else HTML has a meaning for is percent-encoded in an address.
+    let href = to.replace('&', "&#38;");
+    Html::trusted(format!(" href=\"{href}\" data-visit{how}{current}"))
 }
 
 /// A request a route could not be read from.
