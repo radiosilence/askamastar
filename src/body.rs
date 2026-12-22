@@ -3,7 +3,7 @@
 use askama_datastar::{Html, script};
 use axum::http::HeaderName;
 
-use crate::here::here;
+use crate::here::{Drawing, here};
 
 /// Where [`RouterExt::datastar`](crate::RouterExt::datastar) serves Datastar.
 pub const SCRIPT: &str = "/datastar.js";
@@ -37,10 +37,11 @@ const SEEN: &str = "data-seen=\"\"";
 /// - `read` asks for the page and hands it to Datastar as an answer to a `@get` of its own would be. Datastar is not
 ///   asked to read it, because it acts on whatever comes: it runs a script, takes JSON for signals and anything else for
 ///   events, and an address may lead to what somebody has posted. Only what says in [`PAGE`] that it is a page is read,
-///   and of anything else no more than its headers. An address that leads to another site is not read at all, since
-///   that could say the same. Nor is one that leads back to the page shown, which a link that signs somebody out may do:
-///   the page would stay as it is, with what they typed and opened, so the browser loads it. It is not stored
-///   either, since going back could then load what one person was sent for the next.
+///   and of anything else no more than its headers. Its status does not matter, since a page may say that something is
+///   not there, except to a list that `grow`s, whose place that page would take. An address that leads to another site
+///   is not read at all, since that could say the same. Nor is one that leads back to the page shown, which a link that
+///   signs somebody out may do: the page would stay as it is, with what they typed and opened, so the browser loads it.
+///   It is not stored either, since going back could then load what one person was sent for the next.
 /// - `follow` keeps the page's stream open, saying in `Last-Event-ID` which version the page has. Datastar opens it
 ///   again when it ends, with the version the last event brought. It returns nothing, since what waits for a visit
 ///   would otherwise wait for the stream.
@@ -132,7 +133,7 @@ const ATTRIBUTES: &str = concat!(
     r#"(new URL(form.getAttribute('action') || location, document.baseURI));"#,
     r#" el.keep = () => el.here() == el.dataset.at && history.replaceState({...history.state, y: scrollY}, '');"#,
     r#" el.read = (url, signal) => fetch(url, {mode: 'same-origin', cache: 'no-store', headers: {'datastar-request': 'true'}, signal})"#,
-    r#".then(answer => answer.ok && answer.headers.has('askamastar-page') && (el.by != 'grow' || new URL(answer.url).pathname == location.pathname)"#,
+    r#".then(answer => answer.headers.has('askamastar-page') && (el.by != 'grow' || answer.ok && new URL(answer.url).pathname == location.pathname)"#,
     r#" && !(answer.redirected && answer.url == new URL(el.dataset.at, location)) ? answer.text() : answer.body?.cancel())"#,
     r#".then(elements => elements && !signal.aborted && document.dispatchEvent(new CustomEvent('datastar-fetch',"#,
     r#" {detail: {type: 'datastar-patch-elements', el, argsRaw: {elements}}})));"#,
@@ -236,7 +237,7 @@ const ATTRIBUTES: &str = concat!(
 /// Without scripts, the same page works by loading each address whole.
 #[must_use]
 pub fn body() -> Html {
-    let Some(here) = here().filter(|here| here.is_whole) else {
+    let Some(here) = here().filter(|here| here.drawing == Drawing::Whole) else {
         // Drawn by something other than its route, such as a test of the template.
         return Html::new();
     };

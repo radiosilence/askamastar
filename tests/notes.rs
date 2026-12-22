@@ -10,7 +10,6 @@ use std::time::Duration;
 
 use axum::Router;
 use axum::http::StatusCode;
-use axum::response::Response;
 use client::{Following, IN_PLACE, ask, send, text, version};
 use futures_util::StreamExt as _;
 use notes::Notes;
@@ -35,14 +34,17 @@ async fn a_page_is_the_same_however_it_is_asked_for() {
 }
 
 #[tokio::test]
-async fn a_page_that_is_not_there_is_the_browsers_to_show() {
-    let (_, app) = board(&[]).await;
-    let whole = ask(&app, "/notes/7", &[]).await;
-    assert_eq!(whole.status(), StatusCode::NOT_FOUND);
-    let in_place = ask(&app, "/notes/7?datastar=%7B%7D", &[IN_PLACE]).await;
-    assert_eq!(in_place.status(), StatusCode::NOT_FOUND);
-    let is_page = |answer: &Response| answer.headers().contains_key("askamastar-page");
-    assert!(!is_page(&whole) && is_page(&ask(&app, "/", &[]).await));
+async fn a_note_that_is_not_there_has_a_page_that_says_so() {
+    let (_, app) = board(&["moss"]).await;
+    for headers in [&[][..], &[IN_PLACE]] {
+        let answer = ask(&app, "/notes/7", headers).await;
+        assert_eq!(answer.status(), StatusCode::NOT_FOUND);
+        assert!(answer.headers().contains_key("askamastar-page"));
+        let page = text(answer).await;
+        assert!(page.contains("There is no such note."), "{page}");
+        assert!(page.contains("<span>1</span>"), "in the layout: {page}");
+        assert!(page.contains(r#"data-at="/notes/7""#), "{page}");
+    }
 }
 
 #[tokio::test]

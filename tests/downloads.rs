@@ -97,6 +97,9 @@ async fn an_action_leaves_the_person_where_they_were() {
     // Its own page is gone, so there is no going back to it.
     let answer = send(&app, "/downloads/1/remove", "", "/downloads/1").await;
     assert_eq!(location(&answer), "/");
+    let gone = ask(&app, "/downloads/1", &[]).await;
+    assert_eq!(gone.status(), StatusCode::NOT_FOUND);
+    assert!(text(gone).await.contains("There is no such download."));
 }
 
 #[tokio::test]

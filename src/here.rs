@@ -17,8 +17,18 @@ pub struct Here {
     pub address: String,
     /// Whether it has changes to follow.
     pub live: bool,
-    /// Whether it is the page itself that is drawn, not something to put on it.
-    pub is_whole: bool,
+    pub drawing: Drawing,
+}
+
+/// What is drawn of a page.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Drawing {
+    /// The page itself.
+    Whole,
+    /// Something to put on it, while it is loaded. What it fails with may be drawn in its place.
+    Loading,
+    /// Something to put on it, by a handler.
+    Part,
 }
 
 /// Where an address is from the page being drawn.
@@ -87,7 +97,7 @@ fn from(address: &str, to: &str) -> Relation {
 
 #[cfg(test)]
 mod tests {
-    use super::{Here, Relation, relation, within};
+    use super::{Drawing, Here, Relation, relation, within};
 
     #[test]
     fn a_link_knows_where_the_page_is_from_it() {
@@ -95,7 +105,7 @@ mod tests {
             let here = Here {
                 address: address.into(),
                 live: false,
-                is_whole: true,
+                drawing: Drawing::Whole,
             };
             within(here, || relation(to))
         };
