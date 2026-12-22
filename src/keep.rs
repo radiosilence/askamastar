@@ -19,7 +19,7 @@ const KEEP: &str = " data-keep=\"\" data-ignore-morph=\"\"";
 /// Everything else on a page is made what the server last drew, so what the browser alone knows of it is lost when the
 /// page is drawn again: that a dialog is open, what was read into it, a message raised by a script. An element with
 /// these is as the server drew it when the page is opened, and after that is changed only by what is patched into it by
-/// name. Another page has its own, and so has the same page once an action has set a cookie, as signing out does.
+/// name. Another page has its own, and so has the same page once it is loaded [`afresh`](crate::afresh()), as after signing out.
 ///
 /// It is not compared, so what is different each time it is drawn, such as the time, belongs in one too. The same goes
 /// for the attributes written after these. For that its end tag has to be written, not left to be implied as a `<li>`'s
@@ -118,6 +118,7 @@ mod tests {
             "><div>one</div><div><div>two</div></div>",
             "><!-- </div> --><textarea></div></textarea>",
             " title=\"</div>\"><img src=\"a\"><br/>",
+            "><i class=\"a\"/><i class=\"b\"/><a href=/x/>c</a>",
         ] {
             let html = page(inside);
             let markup = Markup::new(html.clone());
