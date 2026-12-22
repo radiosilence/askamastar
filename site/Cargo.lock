@@ -145,6 +145,7 @@ dependencies = [
  "comrak",
  "futures-util",
  "http-body-util",
+ "kurbo",
  "serde",
  "syntect",
  "tokio",

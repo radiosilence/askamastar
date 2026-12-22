@@ -5,6 +5,7 @@ use std::fmt::Write as _;
 use std::fs::{read_dir, read_to_string, write};
 use std::path::{Path, PathBuf};
 
+use kurbo::{BezPath, Point};
 use write_fonts::tables::cmap::Cmap;
 use write_fonts::tables::glyf::{
     Anchor, Bbox, Component, ComponentFlags, CompositeGlyph, GlyfLocaBuilder, Glyph, SimpleGlyph,
@@ -17,7 +18,7 @@ use write_fonts::tables::maxp::Maxp;
 use write_fonts::tables::name::{Name, NameRecord};
 use write_fonts::tables::os2::Os2;
 use write_fonts::tables::post::Post;
-use write_fonts::types::{FWord, GlyphId, GlyphId16, NameId, UfWord};
+use write_fonts::types::{FWord, GlyphId, NameId, UfWord};
 use write_fonts::{FontBuilder, OffsetMarker};
 
 const LETTERS: &str = "../tests/figures/letters.txt";
@@ -97,7 +98,7 @@ fn font(letters: &str) -> Vec<u8> {
                 ..ComponentFlags::default()
             };
             let anchor = Anchor::Offset { x, y };
-            let part = Component::new(GlyphId16::new(1), anchor, Transform::default(), flags);
+            let part = Component::new(GlyphId::new(1), anchor, Transform::default(), flags);
             let around = Bbox {
                 x_min: x,
                 y_min: y,
@@ -210,7 +211,6 @@ fn block(block: &str) -> Vec<(char, Vec<(i16, i16)>)> {
 
 /// A circle, of eight curves.
 fn dot() -> SimpleGlyph {
-    use write_fonts::kurbo::{BezPath, Point};
     let middle = f64::from(DOT) / 2.0;
     let radius = middle * 0.94;
     let at = |eighths: f64, far: f64| {

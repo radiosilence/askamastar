@@ -32,6 +32,7 @@ lto = "thin"
 strip = true
 
 [build-dependencies]
+kurbo = "0.13.2"
 write-fonts = "0.56.0"
 
 [dev-dependencies]
