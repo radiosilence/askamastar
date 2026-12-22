@@ -7,6 +7,7 @@ mod action;
 mod arg;
 mod back;
 mod body;
+pub mod guide;
 mod here;
 mod keep;
 mod page;

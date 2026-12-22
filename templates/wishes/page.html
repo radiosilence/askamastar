@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Wishes</title>
+  {{ askamastar::head() }}
+  <style>
+    :root { color-scheme: light dark }
+    body { max-width: 36rem; margin: 0 auto; padding: 1rem; font: 1rem/1.5 system-ui, sans-serif }
+    form[data-failed]::after { content: attr(data-failed) }
+  </style>
+</head>
+<body{{ askamastar::body() }}>
+<main>
+<form{{ Add::at().form() }}>
+  <input name="{{ Add::TITLE }}" aria-label="Artist and album">
+  <label><input type="checkbox" name="{{ Add::LOSSLESS }}" value="true" checked> lossless</label>
+  <button>Add wish</button>
+</form>
+<form{{ at.live_form() }}>
+  <input type="search" name="{{ Wishlist::Q }}" value="{{ at.q }}" aria-label="Search">
+</form>
+<ul id="wishes">
+  {% for wish in wishes %}
+  <li id="wish-{{ wish.id }}">
+    {{ wish.title }}{% if wish.lossless %} (lossless){% endif %}
+    <form{{ Remove::at(wish.id).form() }}><button>Remove</button></form>
+  </li>
+  {% endfor %}
+</ul>
+{% if more %}<a{{ at.shown(at.shown + 20).more() }}>Show more</a>{% endif %}
+<details data-preserve-attr="open">
+  <summary>How it works</summary>
+  <p>Each wish is searched for until something turns up.</p>
+</details>
+<div{{ askamastar::keep("notes") }}>
+  <button type="button" data-on:click="el.after(document.createElement('input'))">Add a note</button>
+</div>
+</main>
+</body>
+</html>

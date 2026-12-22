@@ -72,6 +72,8 @@ mise run fast    # Cargo.lock and format, in seconds; the pre-push hook
 | `src/here.rs` | The page being drawn, for `aria-current` and `body` |
 | `src/router.rs` | `RouterExt`: pages and handlers on axum's router, the origin check, and how an action sent in place is told where to go |
 | `examples/notes.rs` | A whole application in one file; `tests/notes.rs` runs it |
+| `docs/guide.md` | `askamastar::guide`: séanced before and after its move |
+| `examples/wishes.rs` | What the guide's code is cut from; `tests/guide.rs` runs it and checks that the two agree |
 | `examples/downloads/` | A larger one, for what a live queue asks of a page; `tests/downloads.rs` runs it |
 | `benches/plain.rs` | The downloads example's list beside the same page wired by hand, for the README's figures |
 | `benches/rows.rs` | One change among ten thousand rows, the same way |
