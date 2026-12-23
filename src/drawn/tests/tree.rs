@@ -193,7 +193,9 @@ impl Item {
         let mut pages = Pages::default();
         pages.html += "<body>";
         self.write_inner(&mut pages, false);
-        pages.html += &format!("<p>{}</p></body>", "foot ".repeat(400));
+        pages.html += "<p>";
+        pages.html += &"foot ".repeat(400);
+        pages.html += "</p></body>";
         pages.written()
     }
 
