@@ -142,7 +142,7 @@ impl Elements {
     fn added<'a>(
         &self,
         was: &Markup,
-        had: &Read<'_>,
+        had: &Read<'a>,
         old: &Range<usize>,
         new: &Read<'a>,
     ) -> Option<Ids<&'a str>> {
