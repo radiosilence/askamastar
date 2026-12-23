@@ -101,10 +101,16 @@ fn space(sheet: &mut Sheet, x: f32, was: &Ticket) {
 const SLIP: f32 = 227.0;
 
 /// What a station has to cook, as it is on its own page.
-fn station(sheet: &mut Sheet, x: f32, tilt: f32, now: &Station, was: Option<&Station>) {
+fn station(
+    sheet: &mut Sheet,
+    (x, h): (f32, f32),
+    tilt: f32,
+    now: &Station,
+    was: Option<&Station>,
+) {
     let paper = Paper {
         at: (x, 394.0),
-        size: (SLIP, 260.0),
+        size: (SLIP, h),
         tilt,
         ink: Ink::White,
         attributes: "",
@@ -136,25 +142,25 @@ fn station(sheet: &mut Sheet, x: f32, tilt: f32, now: &Station, was: Option<&Sta
     });
 }
 
-/// The spike, and what is on it.
-fn spike(sheet: &mut Sheet, x: f32, served: &[Ticket], was: &[Ticket]) {
+/// The spike from its point down, and what is on it.
+fn spike(sheet: &mut Sheet, (x, y): (f32, f32), served: &[Ticket], was: &[Ticket]) {
     let needle = |sheet: &mut Sheet, to: f32| {
         sheet.shape(
             &[
                 (x - 2.0, to),
-                (x - 2.0, 402.0),
-                (x, 386.0),
-                (x + 2.0, 402.0),
+                (x - 2.0, y + 16.0),
+                (x, y),
+                (x + 2.0, y + 16.0),
                 (x + 2.0, to),
             ],
             Ink::White,
         );
     };
-    needle(sheet, 602.0);
+    needle(sheet, y + 216.0);
     for ticket in served {
         let is_same = ink(was.contains(ticket));
         let paper = Paper {
-            at: (x - 34.0, 452.0),
+            at: (x - 34.0, y + 66.0),
             size: (68.0, 112.0),
             tilt: 5.0,
             ink: Ink::White,
@@ -165,16 +171,15 @@ fn spike(sheet: &mut Sheet, x: f32, served: &[Ticket], was: &[Ticket]) {
             sheet.text(8.0, 50.0, 4.4, is_same, &ticket.table.to_string());
             sheet.rule(8.0, 90.0, 52.0, 1.8, is_same);
         });
-        sheet.rect(x - 3.5, 450.0, 7.0, 22.0, Ink::Black);
-        needle(sheet, 470.0);
+        sheet.rect(x - 3.5, y + 64.0, 7.0, 22.0, Ink::Black);
+        needle(sheet, y + 84.0);
     }
-    sheet.rect(x - 32.0, 600.0, 64.0, 7.0, Ink::White);
+    sheet.rect(x - 32.0, y + 214.0, 64.0, 7.0, Ink::White);
 }
 
-/// What the machine says of it, on paper that has no end.
-fn printout(sheet: &mut Sheet, x: f32, moment: &Moment) {
-    let y = 384.0;
-    sheet.rect(x, y, 300.0, 300.0, Ink::White);
+/// What the machine says of it, on paper that has no end, from a corner to the edge of the picture.
+fn printout(sheet: &mut Sheet, (x, y): (f32, f32), edge: f32, moment: &Moment) {
+    sheet.rect(x, y, edge - x + 28.0, 300.0, Ink::White);
     for hole in 0..12 {
         let at = y + 14.0 + count(hole) * 20.0;
         sheet.raw(&format!(
@@ -189,7 +194,7 @@ fn printout(sheet: &mut Sheet, x: f32, moment: &Moment) {
     ] {
         sheet.text(x, y, DOT, Ink::Black, title);
         let from = x + width(title, DOT) + 12.0;
-        sheet.rule(from, y + 7.8, 840.0 - 18.0 - from, DOT, Ink::Black);
+        sheet.rule(from, y + 7.8, edge - 18.0 - from, DOT, Ink::Black);
         y += LINE + 2.0;
         for line in lines {
             sheet.text(x, y, DOT, ink, line);
@@ -199,38 +204,90 @@ fn printout(sheet: &mut Sheet, x: f32, moment: &Moment) {
     }
 }
 
-/// Where the `nth` ticket of the evening hangs.
-fn place(nth: usize) -> f32 {
-    if nth == 0 {
-        18.0
-    } else {
-        252.0 + count(nth - 1) * 66.0
+/// Where things are in a picture, by the room that there is for it.
+pub struct Layout {
+    size: (f32, f32),
+    first: f32,
+    /// The others hang over one another, each this much further along than the one before it.
+    second: f32,
+    step: f32,
+    stations: [f32; 2],
+    station_height: f32,
+    /// To the end of the rail that the stations are on.
+    rail: f32,
+    spike: (f32, f32),
+    printout: (f32, f32),
+}
+
+/// As the README has it, with all that is under the tickets side by side.
+pub const WIDE: Layout = Layout {
+    size: (840.0, 632.0),
+    first: 18.0,
+    second: 252.0,
+    step: 66.0,
+    stations: [14.0, 252.0],
+    station_height: 260.0,
+    rail: 490.0,
+    spike: (528.0, 386.0),
+    printout: (568.0, 384.0),
+};
+
+/// For a phone, where the spike and the printout stand under the stations.
+pub const NARROW: Layout = Layout {
+    size: (480.0, 904.0),
+    first: 14.0,
+    second: 236.0,
+    step: 36.0,
+    stations: [10.0, 244.0],
+    station_height: 242.0,
+    rail: 480.0,
+    spike: (50.0, 660.0),
+    printout: (100.0, 652.0),
+};
+
+impl Layout {
+    /// Where the `nth` ticket of the evening hangs.
+    fn place(&self, nth: usize) -> f32 {
+        match nth {
+            0 => self.first,
+            nth => self.second + count(nth - 1) * self.step,
+        }
+    }
+
+    /// How far the rail is moved along for a ticket that is new to be seen whole.
+    fn along(&self, moment: &Moment) -> f32 {
+        let before = &moment.before.tickets;
+        let is_new = |now: &&Ticket| before.iter().all(|was| was.id != now.id);
+        let new = moment.now.tickets.iter().filter(is_new);
+        let ends = new.map(|new| self.place(new.nth) + TICKET + 8.0 - self.size.0);
+        ends.fold(0.0, f32::max)
     }
 }
 
-/// The kitchen as somebody at the pass sees it, with what has just changed in red, and beside it what the change asked of
+/// The kitchen as somebody at the pass sees it, with what has just changed in red, and with it what the change asked of
 /// the database and what was sent.
-pub fn picture(moment: &Moment) -> Sheet {
-    let mut sheet = Sheet::new(840.0, 632.0);
+pub fn picture(moment: &Moment, layout: &Layout) -> Sheet {
+    let (width, height) = layout.size;
+    let mut sheet = Sheet::new(width, height);
     let Moment { before, now, .. } = moment;
+    let along = layout.along(moment);
     for was in &before.tickets {
         if now.tickets.iter().all(|ticket| ticket.id != was.id) {
-            space(&mut sheet, place(was.nth), was);
+            space(&mut sheet, layout.place(was.nth) - along, was);
         }
     }
     for each in &now.tickets {
         let was = before.tickets.iter().find(|ticket| ticket.id == each.id);
-        ticket(&mut sheet, place(each.nth), each, was);
+        ticket(&mut sheet, layout.place(each.nth) - along, each, was);
     }
-    sheet.rail(0.0, 24.0, 840.0);
-    for (nth, each) in now.stations.iter().enumerate() {
+    sheet.rail(0.0, 24.0, width);
+    for ((x, tilt), each) in layout.stations.into_iter().zip([0.4, -0.5]).zip(&now.stations) {
         let was = before.stations.iter().find(|was| was.name == each.name);
-        let (x, tilt) = [(14.0, 0.4), (252.0, -0.5)][nth];
-        station(&mut sheet, x, tilt, each, was);
+        station(&mut sheet, (x, layout.station_height), tilt, each, was);
     }
-    sheet.rail(0.0, 384.0, 490.0);
-    spike(&mut sheet, 528.0, &now.served, &before.served);
-    printout(&mut sheet, 568.0, moment);
+    sheet.rail(0.0, 384.0, layout.rail);
+    spike(&mut sheet, layout.spike, &now.served, &before.served);
+    printout(&mut sheet, layout.printout, width, moment);
     sheet
 }
 

@@ -19,8 +19,8 @@ yes.
 
 <img alt="An empty rail with one ticket on it, all in red: table 9, a ribeye and an apple tart, 0 of 2 ready. Under it the grill has the ribeye on its list and the pastry the tart, and beside them is a spike with nothing on it. In the margin, asked: grill count, open tickets, pastry count and ticket 1. Sent: station-grill, station-pastry and tickets." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-1.svg">
 
-The paper at the right of each picture has what the page asked its database, and what the window that it is open in was
-sent. A page has an address, which is a struct, and a way to read what is at it:
+The punched paper in each picture has what the page asked its database, and what the window that it is open in was sent. A
+page has an address, which is a struct, and a way to read what is at it:
 
 ```rust,ignore
 /// The open tickets, for whoever is putting them together.
