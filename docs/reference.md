@@ -357,10 +357,15 @@ out until it is given another predicate, and passes on each event as it is sent:
 let compressible = SizeAbove::default()
     .and(NotForContentType::IMAGES)
     .and(NotForContentType::const_new("font/woff2"));
-let compression = CompressionLayer::new().compress_when(compressible);
+let compression = CompressionLayer::new()
+    .no_br()
+    .no_zstd()
+    .compress_when(compressible);
 ```
 
-It costs an encoder for each open page, whose window is up to 4 MB with brotli.
+Each stream keeps an encoder for as long as it is open, so this one is gzip, whose window is 32 kB. With 200 kitchens
+open, the crate's site takes 0.4 MB for each, and 0.1 MB if nothing is compressed. It takes 0.7 MB with brotli and 1 MB
+with zstd, which is what a browser that accepts all three is given where neither is turned off.
 
 # How it works
 
