@@ -12,7 +12,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, on};
 
 use crate::body::SCRIPT;
-use crate::here::{Here, during};
+use crate::here::{Drawing, Here, during};
 use crate::route::Unread;
 use crate::{Back, Page, Route, page};
 
@@ -130,7 +130,7 @@ async fn act(request: Request, next: Next) -> Response {
     let here = Here {
         address: Back::of(request.headers()).address().unwrap_or_default(),
         live: false,
-        is_whole: false,
+        drawing: Drawing::Part,
     };
     let response = during(here, next.run(request)).await;
     if !is_action {

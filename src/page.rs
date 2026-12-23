@@ -14,7 +14,7 @@ use futures_util::stream::{self, BoxStream, unfold};
 use tokio::sync::watch::Receiver;
 
 use crate::body::PAGE;
-use crate::here::{Here, during, within};
+use crate::here::{Drawing, Here, during, within};
 use crate::keep::Markup;
 use crate::view::Drawn;
 use crate::{Address, View};
@@ -52,8 +52,9 @@ pub trait Page: Address + Send + Sync + 'static {
 
     /// Reads what the page shows.
     ///
-    /// An error is the answer: a status, a redirect, the application's own error type. In place, a redirect to another
-    /// page shows it, and after anything else the browser loads the address itself.
+    /// An error is the answer: a status, a redirect, the application's own error type, or a page drawn
+    /// [`instead`](crate::instead()), as for something that is not there. In place, that page is shown, a redirect to
+    /// another page shows that one, and after anything else the browser loads the address itself.
     fn load(
         &self,
         cx: &Self::Cx,
@@ -93,18 +94,18 @@ async fn draw<P: Page>(page: &P, cx: &P::Cx, live: bool) -> Result<Markup, Inste
     let mut here = Here {
         address: page.to_string(),
         live,
-        is_whole: false,
+        drawing: Drawing::Loading,
     };
     let view = during(here.clone(), page.load(cx))
         .await
         .map_err(|e| Box::new(Err::<Infallible, _>(e).into_response()))?;
-    here.is_whole = true;
+    here.drawing = Drawing::Whole;
     within(here, || view.draw())
         .map(Markup::new)
         .map_err(|e| Box::new(undrawn(e)))
 }
 
-fn undrawn(e: askama::Error) -> Response {
+pub fn undrawn(e: askama::Error) -> Response {
     let failed = "This page could not be drawn.";
     let mut failed = (StatusCode::INTERNAL_SERVER_ERROR, failed).into_response();
     failed.extensions_mut().insert(DrawError(Arc::new(e)));
