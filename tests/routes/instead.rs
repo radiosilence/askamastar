@@ -54,8 +54,8 @@ impl Page for Job {
         }
     }
 
-    fn changes(&self, (): &()) -> Option<Changes> {
-        Some(futures_util::stream::pending().into())
+    fn changes(&self, (): &()) -> Changes {
+        futures_util::stream::pending().into()
     }
 }
 

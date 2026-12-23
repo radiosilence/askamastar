@@ -170,8 +170,8 @@ impl Page for Home {
         Ok(Screen::of(app, "Home", self.clone()))
     }
 
-    fn changes(&self, Entered(app): &Entered) -> Option<Changes> {
-        Some(watch(app.changed.subscribe()))
+    fn changes(&self, Entered(app): &Entered) -> Changes {
+        watch(app.changed.subscribe())
     }
 }
 
@@ -228,8 +228,12 @@ impl Page for Feed {
         })
     }
 
-    fn changes(&self, Entered(app): &Entered) -> Option<Changes> {
-        self.is_live.then(|| watch(app.changed.subscribe()))
+    fn changes(&self, Entered(app): &Entered) -> Changes {
+        if self.is_live {
+            watch(app.changed.subscribe())
+        } else {
+            Changes::default()
+        }
     }
 }
 
