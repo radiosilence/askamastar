@@ -325,8 +325,12 @@ impl Page for First {
     }
 
     fn changes(&self, app: &State<App>) -> Changes {
-        let changed = WatchStream::from_changes(app.changed.subscribe());
-        changed.take(1).into()
+        if app.done().is_empty() {
+            let changed = WatchStream::from_changes(app.changed.subscribe());
+            changed.take(1).into()
+        } else {
+            Changes::default()
+        }
     }
 }
 

@@ -61,11 +61,16 @@ impl Changes {
         self.0.is_empty()
     }
 
-    /// Has each stream begin to listen, before what it is for is loaded. One that is over is nothing.
+    /// Has each stream begin to listen, before what it is for is loaded. One that is over, or is after what it says at once,
+    /// is nothing.
     pub(crate) fn begun(mut self) -> Self {
         let mut cx = Context::from_waker(Waker::noop());
         self.0.retain(|source| match source {
-            Source::Stream(changes) => changes.poll_next_unpin(&mut cx) != Poll::Ready(None),
+            Source::Stream(changes) => match changes.poll_next_unpin(&mut cx) {
+                Poll::Ready(Some(())) => changes.poll_next_unpin(&mut cx) != Poll::Ready(None),
+                Poll::Ready(None) => false,
+                Poll::Pending => true,
+            },
             Source::Topics(..) | Source::Every(_) => true,
         });
         self

@@ -69,6 +69,10 @@ pub trait Page: Address + Send + Sync + 'static {
     /// An open page is loaded again at each, four times a second at most, and sent what differs; a change that touches
     /// nothing on the page sends nothing.
     ///
+    /// It is asked each time that the page connects, and once more when all that the page and its parts follow has ended. If
+    /// nothing can still come, the page asks for nothing from then on. So a page that waits for one thing, as with the
+    /// first item of a stream, answers `Changes::default()` once it has that.
+    ///
     /// They have to include what the page's own actions change. An action that leads to the page it is on is not followed
     /// by another load, unless its answer sets a cookie or nothing changes the page: these are what show what it did. `cx`
     /// is read from the request once, when the page opens, so what an action may change is read in [`load`](Self::load)

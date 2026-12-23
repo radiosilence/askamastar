@@ -105,10 +105,12 @@ asked for again, and may refuse it.
 
 A stream ends after a minute and the browser opens another, for which the page is loaded whole. If an application forgets
 to tell of a change, or somebody may no longer see what they have open, that is how long it takes to come right. What the
-page showed is kept for ten seconds as well, and it is sent what differs from that.
+page showed is kept for ten seconds as well, and it is sent what differs from that. Nothing is kept of a stream that was
+cut, as by a tab that is hidden, a connection that is lost or a server that restarts: such a page is sent whole if anything
+on it has changed.
 
-A page that nothing can change any more, as once a stream has said all that it had to, is told so and asks for nothing
-from then on.
+Once all that a page and its parts follow has ended, as a stream does that has said all it had to, they are asked once more
+what they follow. If nothing can still come, the page is told so and asks for nothing from then on.
 
 # What is sent
 

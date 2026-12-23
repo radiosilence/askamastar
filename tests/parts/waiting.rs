@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::task::Poll;
 use std::time::Duration;
 
-use askamastar::{Changes, Page, RouterExt as _, View, get};
+use askamastar::{Changes, Live, Page, Part, RouterExt as _, View, get};
 use axum::Router;
 use axum::extract::FromRequestParts;
 use axum::http::StatusCode;
@@ -22,12 +22,33 @@ use crate::client::{Following, IN_PLACE, OVER, ask, seen, text, ticket};
 #[get("/counted")]
 struct Counted;
 
+/// One that has a part which says that of itself, and is all that changes.
+#[get("/held")]
+struct Held;
+
 struct Count(usize);
+
+struct Counts(Count);
+
+struct Holds(Live<Count>);
 
 impl View for Count {
     fn draw(&self) -> askama::Result<String> {
+        Ok(format!("<p id=\"count\">{}</p>", self.0))
+    }
+}
+
+impl View for Counts {
+    fn draw(&self) -> askama::Result<String> {
+        let (body, count) = (askamastar::body(), self.0.draw()?);
+        Ok(format!("<body{body}>{count}</body>"))
+    }
+}
+
+impl View for Holds {
+    fn draw(&self) -> askama::Result<String> {
         let body = askamastar::body();
-        Ok(format!("<body{body}><p id=\"count\">{}</p></body>", self.0))
+        Ok(format!("<body{body}>{}</body>", self.0))
     }
 }
 
@@ -55,17 +76,41 @@ impl FromRequestParts<Self> for Visitor {
 
 impl Page for Counted {
     type Cx = Visitor;
-    type View = Count;
+    type View = Counts;
 
-    async fn load(&self, visitor: &Visitor) -> axum::response::Result<Count> {
+    async fn load(&self, visitor: &Visitor) -> axum::response::Result<Counts> {
+        Ok(Counts(Count::load((), visitor).await?))
+    }
+
+    fn changes(&self, visitor: &Visitor) -> Changes {
+        (visitor.says)(&visitor.changed)
+    }
+}
+
+impl Page for Held {
+    type Cx = Visitor;
+    type View = Holds;
+
+    async fn load(&self, visitor: &Visitor) -> axum::response::Result<Holds> {
+        Ok(Holds(Count::live((), visitor).await?))
+    }
+}
+
+impl Part for Count {
+    type Key = ();
+    type Cx = Visitor;
+
+    fn key(&self) {}
+
+    async fn load((): (), visitor: &Visitor) -> axum::response::Result<Self> {
         let before = visitor.loaded.fetch_add(1, Ordering::Relaxed);
         if before == 0 {
             visitor.changed.send_replace(());
         }
-        Ok(Count(before + 1))
+        Ok(Self(before + 1))
     }
 
-    fn changes(&self, visitor: &Visitor) -> Changes {
+    fn changes((): (), visitor: &Visitor) -> Changes {
         (visitor.says)(&visitor.changed)
     }
 }
@@ -74,14 +119,22 @@ impl Page for Counted {
 async fn given(
     says: impl Fn(&watch::Sender<()>) -> Changes + Send + Sync + 'static,
 ) -> (Visitor, Router, String) {
+    given_at("/counted", says).await
+}
+
+async fn given_at(
+    address: &str,
+    says: impl Fn(&watch::Sender<()>) -> Changes + Send + Sync + 'static,
+) -> (Visitor, Router, String) {
     let visitor = Visitor {
         is_let_in: Arc::new(AtomicBool::new(true)),
         loaded: Arc::default(),
         changed: watch::Sender::default(),
         says: Arc::new(says),
     };
-    let router = Router::new().page::<Counted>().with_state(visitor.clone());
-    let page = text(ask(&router, "/counted", &[]).await).await;
+    let router = Router::new().page::<Counted>().page::<Held>();
+    let router = router.with_state(visitor.clone());
+    let page = text(ask(&router, address, &[]).await).await;
     sleep(Duration::from_millis(1)).await;
     (visitor, router, page)
 }
@@ -132,18 +185,48 @@ async fn the_last_that_a_stream_said_meanwhile_is_shown() {
 
 /// It would be loaded again a second later otherwise, as the browser asks for more.
 #[tokio::test(start_paused = true)]
-async fn a_page_is_told_once_its_stream_has_said_all_it_had_to() {
-    let answers = |_: &_| once(sleep(Duration::from_secs(5))).into();
-    let (_, router, page) = given(answers).await;
-    let said = Following::of(&router, "/counted", &page).await.rest().await;
-    assert!(said.contains(r#"<p id="count">2</p>"#), "{said}");
-    assert!(said.ends_with(OVER), "{said}");
+async fn a_page_is_told_once_nothing_is_left_that_it_waits_for() {
+    for address in ["/counted", "/held"] {
+        let has_asked = AtomicBool::new(false);
+        let answers = move |_: &_| {
+            if has_asked.swap(true, Ordering::Relaxed) {
+                Changes::default()
+            } else {
+                once(sleep(Duration::from_secs(5))).into()
+            }
+        };
+        let (_, router, page) = given_at(address, answers).await;
+        let said = Following::of(&router, address, &page).await.rest().await;
+        assert!(said.contains(r#"<p id="count">2</p>"#), "{address}: {said}");
+        assert!(said.ends_with(OVER), "{address}: {said}");
+    }
 }
 
+/// As one that waits for the next of many each time that it is asked.
+#[tokio::test(start_paused = true)]
+async fn a_page_with_more_to_come_connects_again_for_it() {
+    for address in ["/counted", "/held"] {
+        let next = |_: &_| once(sleep(Duration::from_secs(5))).into();
+        let (_, router, page) = given_at(address, next).await;
+        let said = Following::of(&router, address, &page).await.rest().await;
+        assert!(said.contains(r#"<p id="count">2</p>"#), "{address}: {said}");
+        assert!(!said.contains("datastar-over"), "{address}: {said}");
+        let said = Following::again(&router, address, "").await.rest().await;
+        assert!(said.contains(r#"<p id="count">4</p>"#), "{address}: {said}");
+    }
+}
+
+/// The second is a moment that has passed, which would otherwise be waited for again each second.
 #[tokio::test(start_paused = true)]
 async fn a_page_whose_stream_is_over_is_not_followed() {
-    let (_, _, page) = given(|_| empty().into()).await;
-    assert!(!page.contains(" data-live="), "{page}");
+    let says: [fn(&watch::Sender<()>) -> Changes; 2] =
+        [|_| empty().into(), |_| once(async {}).into()];
+    for says in says {
+        for address in ["/counted", "/held"] {
+            let (_, _, page) = given_at(address, says).await;
+            assert!(!page.contains(" data-live="), "{address}: {page}");
+        }
+    }
 }
 
 /// As where each page has to have taken a change before the next is made.

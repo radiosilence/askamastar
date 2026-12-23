@@ -1,6 +1,7 @@
 //! A page that somebody has open: what it is sent when something on it changes.
 
 use std::future::pending;
+use std::iter::once;
 use std::mem;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -75,9 +76,17 @@ impl<P: Page> Open<P> {
         html
     }
 
+    /// Whether a page that is opened as this one ends would follow anything.
+    fn has_more(&self) -> bool {
+        let parts = self.drawn.nodes.iter().map(|node| node.part.changes());
+        let mut changes = once(self.page.changes(&self.cx)).chain(parts);
+        changes.any(|changes| !changes.begun().is_empty())
+    }
+
     /// What is said last on its stream. Unless nothing can change it any more, what it shows is kept for the next one.
     fn end(self) -> Vec<Event> {
-        if lock(&self.follows).is_over() {
+        let is_over = lock(&self.follows).is_over();
+        if is_over && !self.has_more() {
             // The page asks for nothing from then on. One from before it knew of this is told to wait.
             let day = Duration::from_hours(24);
             return vec![Event::default().event("datastar-over").retry(day)];
