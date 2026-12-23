@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.3
+
+### Fixed
+
+- **A list that has grown stays as long as it is when an action leads back to it.** A button of Datastar's own, such as koan-kit-web's, that was pressed before the list grew and answered with `Back` led to the address from before, so the page became short again, at its top, with another entry in the history. An answer that leads to an address the page had while its list was shorter is now taken for the one it has, which also holds for an action that redirects to the list itself.
+
+### Internal
+
+- **The site and the figures have the look of kōan's web interface.** The site is drawn with koan-kit-web, its code is coloured, Askama's tags included, and the figures follow it in the dark and in the light.
+- **What has just changed on the site's list can be read as easily as the rest.** Its text was at 3.5 to 1 on the ground that it is lit with, and a test now holds that moment and measures it.
+
 ## 0.3.2
 
 ### Fixed
