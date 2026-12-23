@@ -3,10 +3,12 @@
 use askamastar::{Address as _, Page, RouterExt as _, get, instead, view};
 use axum::Router;
 use axum::http::StatusCode;
+use axum::middleware::from_fn;
 use axum::response::{IntoResponse, Result};
 
 use crate::docs::{self, Doc};
 use crate::search::{Found, find};
+use crate::visitor::known;
 
 /// The README.
 #[get("/")]
@@ -82,8 +84,10 @@ pub async fn missing() -> impl IntoResponse {
 }
 
 pub fn router() -> Router {
+    // The first page has the list in two frames, which ask for it at the same moment and have to do so as one visitor.
     Router::new()
         .page::<Story>()
+        .layer(from_fn(known))
         .page::<Chapter>()
         .page::<Search>()
 }

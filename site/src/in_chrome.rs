@@ -64,6 +64,50 @@ fn edges(of: &str) -> String {
     format!("document.querySelector('{of}').getBoundingClientRect()")
 }
 
+/// The windows lie over what is read, in a box as large as the room.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_the_first_page_begins_with_can_be_pressed() {
+    let at = serve().await;
+    let mut page = Chrome::open(&at).await;
+    for width in [1440, 1280, 390] {
+        let window =
+            json!({"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": false});
+        page.ask("Emulation.setDeviceMetricsOverride", window).await;
+        for (link, to) in [("first-child", "/list/"), ("last-child", "/tutorial")] {
+            page.until(&format!(
+                "innerWidth == {width} && !!document.querySelector('.begin')"
+            ))
+            .await;
+            page.press(&format!(".begin a:{link}")).await;
+            page.until(&format!("location.pathname == '{to}'")).await;
+            page.go(-1).await;
+            page.until("location.pathname == '/'").await;
+        }
+    }
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn there_is_a_way_to_the_search_on_every_page_of_a_phone() {
+    let at = serve().await;
+    let mut page = Chrome::open(&at).await;
+    on_a_phone(&mut page).await;
+    for address in ["/", "/tutorial", "/list/"] {
+        let to = json!({"url": format!("{at}{address}")});
+        page.ask("Page.navigate", to).await;
+        page.until(&format!(
+            "location.pathname == '{address}' && !!document.querySelector('.find')"
+        ))
+        .await;
+        page.press(".find").await;
+        page.until("location.pathname == '/search' && document.activeElement.id == 'q'")
+            .await;
+    }
+    page.close().await;
+}
+
 /// The frames are laid out as they were drawn and scaled as the picture is. What is read has a least size, so it has the
 /// least room in the narrowest window that has each picture.
 #[tokio::test]

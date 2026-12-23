@@ -60,6 +60,24 @@
   opacity: 1;
 }
 
+.find {
+  display: flex;
+  margin: -.6rem;
+  padding: .6rem;
+}
+
+.find svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+/* One of the two. */
+@media (width >= 70rem) {
+  form + .find { display: none }
+}
+
 @media (width < 70rem) {
   .top form { display: none }
   .top nav a:first-child { margin-right: 0 }

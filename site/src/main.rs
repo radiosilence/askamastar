@@ -14,6 +14,7 @@ mod scene;
 mod search;
 #[cfg(test)]
 mod tests;
+mod visitor;
 
 use std::time::Duration;
 

@@ -27,6 +27,10 @@ fn addresses() -> Vec<String> {
     docs.chain(others.map(str::to_owned)).collect()
 }
 
+/// The cookies of somebody who comes back, and of somebody else.
+const ONE: (&str, &str) = ("cookie", "visitor=1");
+const ANOTHER: (&str, &str) = ("cookie", "visitor=2");
+
 /// What is in every `name="…"` of `page`.
 fn attributes<'a>(page: &'a str, name: &str) -> BTreeSet<&'a str> {
     let after = page
@@ -170,13 +174,14 @@ async fn a_tick_shows_in_every_window_that_its_visitor_has_open() {
     let app = app();
     let mut open = Vec::new();
     for address in ["/list/", "/window/", "/list/tasks/3"] {
-        let page = text(ask(&app, address, &[]).await).await;
-        let mut page = Following::of(&app, address, &page).await;
+        let page = text(ask(&app, address, &[ONE]).await).await;
+        let mut page =
+            Following::with(&app, address, &[IN_PLACE, seen(&page), ticket(&page), ONE]).await;
         // The firm answers while they are being opened.
         while page.next().await.is_some() {}
         open.push(page);
     }
-    let from = [("host", "here"), ("referer", "http://here/window/")];
+    let from = [("host", "here"), ("referer", "http://here/window/"), ONE];
     let answer = send(&app, "/window/steps/2/tick", "done=true", &from).await;
     assert_eq!(answer.headers()["location"], "/window/");
     for page in &mut open {
@@ -188,9 +193,8 @@ async fn a_tick_shows_in_every_window_that_its_visitor_has_open() {
         assert!(!sent.contains("<ul"), "{sent}");
     }
 
-    let other = [("user-agent", "another")];
-    for (visitor, is_ticked) in [(&[][..], "true"), (&other, "false")] {
-        let page = text(ask(&app, "/list/", visitor).await).await;
+    for (visitor, is_ticked) in [(ONE, "true"), (ANOTHER, "false")] {
+        let page = text(ask(&app, "/list/", &[visitor]).await).await;
         let (_, step) = page.split_once("<li id=\"step-2\">").unwrap();
         let (_, step) = step.split_once("aria-checked=\"").unwrap();
         assert!(step.starts_with(is_ticked), "{step}");
@@ -219,24 +223,80 @@ async fn only_the_list_by_itself_is_shown_in_a_frame_and_only_by_the_site() {
     }
 }
 
+#[tokio::test(start_paused = true)]
+async fn whoever_comes_is_given_a_cookie_and_what_is_theirs_goes_on_with_it() {
+    let app = app();
+    for address in ["/", "/list/", "/window/"] {
+        let first = ask(&app, address, &[]).await;
+        let cookie = first.headers()["set-cookie"].to_str().unwrap().to_owned();
+        assert!(
+            cookie.ends_with("; Path=/; HttpOnly; SameSite=Lax"),
+            "{cookie}"
+        );
+        let other = ask(&app, address, &[]).await;
+        assert_ne!(other.headers()["set-cookie"], cookie.as_str());
+
+        let (theirs, _) = cookie.split_once(';').unwrap();
+        let theirs = ("cookie", theirs);
+        let again = ask(&app, address, &[theirs]).await;
+        assert!(!again.headers().contains_key("set-cookie"));
+        if address == "/" {
+            continue;
+        }
+        // The page is followed from what it was loaded with, though it was asked for without a cookie.
+        let page = text(first).await;
+        let headers = [IN_PLACE, seen(&page), ticket(&page), theirs];
+        let mut open = Following::with(&app, address, &headers).await;
+        while open.next().await.is_some() {}
+        let page = text(ask(&app, address, &[theirs]).await).await;
+        assert_eq!(page.matches("<li>the list</li>").count(), 2, "{page}");
+    }
+}
+
+#[tokio::test]
+async fn a_list_that_is_full_takes_no_more_and_works_as_before() {
+    let app = app();
+    let post = async |to: &str, form: &str| {
+        let answer = send(&app, &format!("/list{to}"), form, &[ONE]).await;
+        (answer.status().as_u16(), text(answer).await)
+    };
+    let add = async |title: &str| post("/sections/day/tasks", &format!("title={title}")).await;
+    // What is refused is not on it.
+    for _ in 0..100 {
+        assert_eq!(add("+").await.0, 400);
+    }
+    for _ in 0..100 {
+        assert_eq!(add("The+cat").await.0, 303);
+    }
+    assert_eq!(add("The+cat").await, (409, "This list is full.".to_owned()));
+    assert_eq!(post("/tasks/3/steps", "title=Aunt+May").await.0, 409);
+    assert_eq!(post("/steps/2/tick", "done=true").await.0, 303);
+    for address in ["/list/", "/window/"] {
+        assert_eq!(ask(&app, address, &[ONE]).await.status(), 200);
+    }
+    let another = send(
+        &app,
+        "/list/sections/day/tasks",
+        "title=The+cat",
+        &[ANOTHER],
+    );
+    assert_eq!(another.await.status(), 303);
+}
+
 #[tokio::test]
 async fn a_form_says_no_more_than_the_list_has_room_for() {
     let app = app();
-    let add = async |title: &str| {
-        let form = format!("title={title}");
-        send(&app, "/list/sections/day/tasks", &form, &[])
-            .await
-            .status()
-    };
-    assert_eq!(add("The+cat").await, 303);
-    assert_eq!(add(&"a".repeat(2000)).await, 413);
+    let long = format!("title={}", "a".repeat(2000));
+    let answer = send(&app, "/list/sections/day/tasks", &long, &[ONE]).await;
+    assert_eq!(answer.status(), 413);
 }
 
 #[tokio::test(start_paused = true)]
 async fn what_an_open_page_is_sent_is_compressed_and_comes_at_once() {
     let app = app();
-    let page = text(ask(&app, "/window/", &[]).await).await;
+    let page = text(ask(&app, "/window/", &[ONE]).await).await;
     let headers = [
+        ONE,
         IN_PLACE,
         seen(&page),
         ticket(&page),
@@ -260,7 +320,13 @@ async fn what_an_open_page_is_sent_is_compressed_and_comes_at_once() {
     let price = said().await;
     assert!(price.contains("£420"), "{price}");
     for done in [true, false] {
-        send(&app, "/window/steps/2/tick", &format!("done={done}"), &[]).await;
+        send(
+            &app,
+            "/window/steps/2/tick",
+            &format!("done={done}"),
+            &[ONE],
+        )
+        .await;
         let said = said().await;
         // The step, and the list of what the database was asked.
         let events: Vec<_> = said.split_terminator("\n\n").collect();

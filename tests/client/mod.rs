@@ -40,7 +40,7 @@ impl Following {
         Self::with(app, address, &[IN_PLACE, ("last-event-id", version)]).await
     }
 
-    async fn with(app: &Router, address: &str, headers: &[(&str, &str)]) -> Self {
+    pub async fn with(app: &Router, address: &str, headers: &[(&str, &str)]) -> Self {
         let response = ask(app, address, headers).await;
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(response.headers()["content-type"], "text/event-stream");

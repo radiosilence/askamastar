@@ -14,7 +14,8 @@ uniform bool is_evening;
 uniform sampler2D sign_; // how far each point is from the edge of a letter
 struct Lamp { vec3 at; float size; vec3 light; float weight; };
 
-const vec4 WINDOW = vec4(1120.0, 1130.0, 330.0, 430.0); // its middle and half its size, as z and y
+// Its middle and half its size, as z and y. The sun that falls on the name comes through one of its panes.
+const vec4 WINDOW = vec4(1232.0, 1212.0, 400.0, 585.0);
 const vec3 SUN_AT = vec3(-3000.0, 2150.0, 2350.0);
 #define SUN (is_evening ? vec3(0.42, 0.65, 1.0) * 11500.0 : vec3(1.0, 0.92, 0.78) * 27000.0)
 const vec3 SKY_AT = vec3(-1500.0, 1300.0, 1300.0);
@@ -22,7 +23,7 @@ const vec3 SKY_AT = vec3(-1500.0, 1300.0, 1300.0);
 
 /// How much of the sun comes in at a window of six panes in the wall to the left.
 float window(vec3 p) {
-  if (ON_THE_WALL) p.xy += vec2(-250.0, 890.0);
+  if (ON_THE_WALL) p.xy += vec2(-250.0, 700.0);
   vec3 to = SUN_AT - p;
   vec2 q = (p + to * ((-1500.0 - p.x) / to.x)).zy - WINDOW.xy;
   float open = -box(q, WINDOW.zw, 4.0);

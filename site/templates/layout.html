@@ -29,6 +29,7 @@
     <form role="search"{{ crate::pages::Search::at().form() }}>
       <input type="search" name="{{ crate::pages::Search::Q }}" aria-label="Search" placeholder="Search" enterkeyhint="search">
     </form>
+    {% include "find.html" %}
     {% endblock %}
   </header>
   <main id="main" tabindex="-1">{% block main %}{% endblock %}</main>

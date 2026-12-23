@@ -76,11 +76,14 @@
   transform-origin: 0 0;
   /* As many times as the picture is larger than it was drawn. */
   scale: tan(atan2(100cqw, calc(1px * var(--wide))));
+  /* It is as large as the room, and what is read lies under it. */
+  pointer-events: none;
 }
 
 .things > * { position: absolute }
 
 .things iframe {
+  pointer-events: auto;
   border: 0;
   background: light-dark(#fff, #0f1e2a);
   width: 294px;
