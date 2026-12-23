@@ -3,27 +3,22 @@
 //! A part writes itself into the middle of whatever template it is in, and only the text as a whole knows how far along
 //! that is. So what is written on is held beside the call that draws, as the page is in [`here`](crate::here).
 //!
-//! What is in the block of a filter is not written on it. The filter has that first, and what it makes of it may depend on
-//! all that is there, so it could be something else once a part in it says something else. So the filter is given a [`mark`]
-//! in place of each part, and the part goes where that ends up.
+//! What is in the block of a filter is not written on it, since the filter has that first. It is given a
+//! [mark](super::mark) in place of each part.
 
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::future::{Future, poll_fn};
 use std::mem;
-use std::ops::Range;
 use std::pin::pin;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Instant;
 
 use askama::NO_VALUES;
-use foldhash::fast::FixedState;
 
-use super::mark::{mark, marks};
-use super::markup::splice;
-use super::nested::{self, Nested as _, Place, Swap, surround};
+use super::mark::Marks;
+use super::nested::{Nested as _, Place, surround};
 use super::written::{Found, Loaded, Written};
 use crate::View;
 use crate::here::holding;
@@ -37,23 +32,15 @@ mod tests;
 struct Sheet {
     html: String,
     found: Vec<Found>,
-    /// Where in memory its [`Pen`] is. What is handed that writes straight onto it. 0 while something is loaded, since nothing
-    /// is written on it then.
+    /// Where in memory its [`Pen`] is. What is given that writes straight onto this. 0 while something is loaded, since
+    /// nothing is written here then.
     pen: usize,
-    handed: Handed,
-}
-
-/// The parts that something else was handed in the innermost one that is being written, or if that is none in what is.
-#[derive(Default)]
-struct Handed {
-    /// Those that a mark stands for, by what that says, each as it was drawn by itself.
-    marked: HashMap<u64, Drawing, FixedState>,
-    /// Those whose mark was changed or left out by what had it. It is given what they say.
-    lost: HashSet<u64, FixedState>,
+    /// Of the innermost part that is being written, or of the view outside of any.
+    marks: Marks,
 }
 
 /// What was written on a sheet, and the parts in it.
-type Drawing = (String, Vec<Found>);
+pub type Drawing = (String, Vec<Found>);
 
 /// What writes something, the same each time.
 type Write<'a> = &'a dyn Fn(&mut dyn fmt::Write) -> askama::Result<()>;
@@ -107,23 +94,16 @@ fn fill(room: usize, write: Write<'_>) -> askama::Result<Drawing> {
     Ok((html, found))
 }
 
-/// Has `write` write onto its sheet, again if what it hands on there takes that.
+/// Has `write` write onto its sheet, again if a mark did not come through what had it.
 fn onto(sheet: &RefCell<Sheet>, pen: &mut dyn fmt::Write, write: Write<'_>) -> askama::Result<()> {
-    let (start, first, around) = {
-        let Sheet {
-            html,
-            found,
-            handed,
-            ..
-        } = &mut *sheet.borrow_mut();
-        (html.len(), found.len(), mem::take(handed))
-    };
-    write(pen)?;
-    while !sheet.borrow_mut().settle(start, first) {
-        write(pen)?;
+    let around = mem::take(&mut sheet.borrow_mut().marks);
+    let (start, first) = sheet.borrow().ends();
+    let mut written = write(pen);
+    while written.is_ok() && !sheet.borrow_mut().settle(start, first) {
+        written = write(pen);
     }
-    sheet.borrow_mut().handed = around;
-    Ok(())
+    sheet.borrow_mut().marks = around;
+    written
 }
 
 /// Runs `load`, with the parts that it writes itself, as into markup that it hands to a component. What it loads for has
@@ -182,9 +162,14 @@ pub fn paste(pen: &mut dyn fmt::Write, html: &str, found: &[Found]) -> askama::R
 }
 
 impl Sheet {
+    /// How much there is, and how many parts.
+    fn ends(&self) -> (usize, usize) {
+        (self.html.len(), self.found.len())
+    }
+
     /// Notes the parts of something that was written on a sheet of its own, and comes here next.
     fn note(&mut self, found: impl IntoIterator<Item = Found>, is_gathered: bool) {
-        let (start, first) = (self.html.len(), self.found.len());
+        let (start, first) = self.ends();
         self.found.extend(found.into_iter().map(|mut part| {
             if is_gathered {
                 (part.is_gathered, part.place.at) = (true, 0..0);
@@ -195,73 +180,35 @@ impl Sheet {
         }));
     }
 
-    /// Takes a part, as it was drawn by itself, that is written in something else, and says what that is given.
-    fn hand(&mut self, (html, found): Drawing) -> String {
-        let Handed { marked, lost } = &mut self.handed;
-        let part = &found[0].part;
-        let name = part.hash();
-        let is_another = |(_, marked): &Drawing| !marked[0].part.is(&**part);
-        if self.pen == 0 || lost.contains(&name) || marked.get(&name).is_some_and(is_another) {
+    /// What something else is given of a part that is in it, which was drawn by itself.
+    fn hand(&mut self, part: Drawing) -> String {
+        let is_loading = self.pen == 0;
+        let given = if is_loading {
+            Err(part)
+        } else {
+            self.marks.add(part)
+        };
+        given.unwrap_or_else(|(html, found)| {
             self.note(found, true);
-            return html;
-        }
-        marked.insert(name, (html, found));
-        mark(name)
+            html
+        })
     }
 
-    /// Puts each part that was handed on since there was this much here where its mark is. If a mark is not there, or is not as
-    /// it was, this takes off all that was written since, to be written again.
+    /// Has the parts in place of their marks in what was written since there was this much. If they cannot be, that is
+    /// taken off again.
     fn settle(&mut self, start: usize, first: usize) -> bool {
-        let Handed { marked, lost } = &mut self.handed;
-        if marked.is_empty() {
+        if self.marks.is_empty() {
             return true;
         }
-        let marked = mem::take(marked);
-        let mut html = self.html.split_off(start);
+        let html = self.html.split_off(start);
         let mut found = self.found.split_off(first);
         for part in &mut found {
             part.shift(-start.cast_signed());
             part.place.next -= first;
         }
-        surround(&mut found);
-
-        let before = |end: usize| found.partition_point(|part| part.place.at.start < end);
-        let (mut missing, mut changed) =
-            (marked.keys().copied().collect::<HashSet<_>>(), Vec::new());
-        let (mut texts, mut swaps) = (Vec::new(), Vec::new());
-        for (name, at) in marks(&html) {
-            let Some((html, new)) = marked.get(&name) else {
-                continue;
-            };
-            // What was gathered while some of it was on the page has no place in it.
-            let is_apart = |at: &Range<usize>| before(at.start + 1) == before(at.end);
-            let Some(at) = at.filter(is_apart) else {
-                changed.push(name);
-                continue;
-            };
-            missing.remove(&name);
-            let next = before(at.end);
-            let mut around = next.checked_sub(1);
-            while let Some(outer) = around.map(|outer| &found[outer].place)
-                && outer.at.end <= at.start
-            {
-                around = outer.around;
-            }
-            swaps.push(Swap {
-                at: at.clone(),
-                len: html.len(),
-                old: next..next,
-                around,
-                new: new.clone(),
-            });
-            texts.push((at, html));
-        }
-        if !missing.is_empty() || !changed.is_empty() {
-            lost.extend(missing.into_iter().chain(changed));
+        let Some((html, found)) = self.marks.put((html, found)) else {
             return false;
-        }
-        splice(&mut html, &texts);
-        nested::swap(&mut found, swaps);
+        };
         self.note(found, false);
         self.html += &html;
         true

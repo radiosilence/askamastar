@@ -214,7 +214,7 @@ async fn one_that_is_written_as_the_page_loads_is_loaded_with_it() {
     let mut page = open(2, "early").await;
     for _ in 0..2 {
         let (did, sent) = page.changes(2).await;
-        assert_eq!(did, ["load all", "load 1", "draw 1", "load 2", "draw 2"]);
+        assert_eq!(did, ["load all", "load 1", "load 2", "draw 1", "draw 2"]);
         assert_eq!(sent, ["row-2"]);
     }
 }

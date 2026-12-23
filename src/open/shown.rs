@@ -135,8 +135,8 @@ impl Shown {
         some
     }
 
-    /// The parts to load for all that has changed inside that one, or on the page. For one that is not held firmly, this has
-    /// what is around it. `None` if it takes loading what they are all in.
+    /// The parts to load for all that has changed inside that one, or on the page. For one that was gathered that is what is
+    /// around it. `None` if it takes loading what they are all in.
     fn changed(&self, around: Option<usize>) -> Option<Vec<usize>> {
         let page = self.told.get(&PAGE);
         if around.is_none() && page.is_some_and(|at| *at >= self.drawn.began) {
