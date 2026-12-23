@@ -1,0 +1,176 @@
+//! The albums example, which the reference takes its code from, and the same page wired by hand, which the guide sets
+//! beside it.
+
+#[path = "../examples/albums/main.rs"]
+#[expect(dead_code, reason = "the example's own `main`")]
+mod albums;
+
+mod client;
+
+use albums::shelf::App;
+use albums::{by_hand, shelf};
+use axum::Router;
+use client::{Following, IN_PLACE, ask, send, text, version};
+use futures_util::StreamExt as _;
+
+/// The page of an artist's albums, both ways, over the same shelf.
+fn both() -> (App, Router, Router) {
+    let shelf = shelf();
+    let (by_hand, app) = (by_hand::app(shelf.clone()), albums::app(shelf.clone()));
+    (shelf, by_hand, app)
+}
+
+/// What the row of the guide's table that begins with `what` says of the page by hand, and of the other.
+fn said_of(what: &str) -> (&'static str, &'static str) {
+    let guide = include_str!("../docs/guide.md");
+    let row = guide
+        .lines()
+        .find_map(|line| line.strip_prefix(&format!("| {what} | ")));
+    let row = row.unwrap_or_else(|| panic!("the guide says nothing of {what}"));
+    row.trim_end_matches(" |").split_once(" | ").unwrap()
+}
+
+fn kilobytes(said: &str) -> String {
+    let tenths = (said.len() + 50) / 100;
+    format!("{}.{} kB", tenths / 10, tenths % 10)
+}
+
+#[tokio::test]
+async fn an_address_that_is_wrong_in_part_is_the_page() {
+    let (_, by_hand, app) = both();
+    let (one, other) = said_of("`?page=x`");
+    let answer = ask(&by_hand, "/artists/Burial?page=x", &[]).await;
+    assert_eq!(answer.status().as_str(), one);
+    let answer = text(ask(&app, "/artists/Burial?page=x", &[]).await).await;
+    assert!(answer.contains("Untrue"));
+    assert_eq!(other, "The first page");
+}
+
+#[tokio::test]
+async fn both_have_the_scripts_that_their_pages_name() {
+    let (_, by_hand, app) = both();
+    for app in [by_hand, app] {
+        let page = text(ask(&app, "/artists/Burial", &[]).await).await;
+        let scripts: Vec<_> = page.split(" src=\"").skip(1).collect();
+        assert!(scripts.iter().any(|script| script.contains("datastar")));
+        for script in scripts {
+            let (at, _) = script.split_once('"').unwrap();
+            assert_eq!(ask(&app, at, &[]).await.status(), 200, "{at}");
+        }
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_album_that_is_starred_is_sent_without_the_rest() {
+    let (_, by_hand, app) = both();
+    let answer = ask(&by_hand, "/artists/Burial/stream", &[]).await;
+    let mut stream = answer.into_body().into_data_stream();
+    let page = text(ask(&app, "/artists/Burial", &[]).await).await;
+    assert_eq!(page.matches("<li id=\"album-").count(), 20);
+    let mut following = Following::of(&app, "/artists/Burial", version(&page)).await;
+
+    let answer = send(&app, "/albums/5/star", "", &[]).await;
+    assert_eq!(answer.status(), 204);
+    let list = stream.next().await.unwrap().unwrap();
+    let list = String::from_utf8(list.to_vec()).unwrap();
+    assert!(list.contains("Untrue") && list.contains("Kindred"));
+    let row = following.next().await.unwrap();
+    assert!(row.contains("★ 1") && !row.contains("Kindred"), "{row}");
+
+    let sent = said_of("One album of twenty is starred");
+    let (list, row) = (kilobytes(&list), kilobytes(&row));
+    assert_eq!(sent.0, format!("The list is sent, {list}"));
+    assert_eq!(sent.1, format!("Its `<li>` is sent, {row}"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn what_was_missed_is_sent_when_a_page_connects_again() {
+    let (_, by_hand, app) = both();
+    let page = text(ask(&app, "/artists/Burial", &[]).await).await;
+    send(&app, "/albums/5/star", "", &[]).await;
+
+    let answer = ask(&by_hand, "/artists/Burial/stream", &[]).await;
+    let mut stream = answer.into_body().into_data_stream();
+    let quiet = std::time::Duration::from_secs(5);
+    assert!(tokio::time::timeout(quiet, stream.next()).await.is_err());
+    let mut following = Following::of(&app, "/artists/Burial", version(&page)).await;
+    assert!(following.next().await.unwrap().contains("★ 1"));
+}
+
+#[tokio::test]
+async fn another_site_cannot_star_an_album() {
+    let (shelf, by_hand, app) = both();
+    let (one, other) = said_of("Another site posts to `/albums/3/star`");
+    let elsewhere = [("sec-fetch-site", "cross-site")];
+    send(&by_hand, "/albums/3/star", "", &elsewhere).await;
+    assert_eq!(shelf.album(3).await.unwrap().stars, 1, "{one}");
+    let answer = send(&app, "/albums/3/star", "", &elsewhere).await;
+    assert_eq!(answer.status().as_str(), other);
+    assert_eq!(shelf.album(3).await.unwrap().stars, 1);
+}
+
+#[tokio::test]
+async fn an_action_leads_back_or_to_what_it_did() {
+    let (_, _, app) = both();
+    let from = [
+        ("referer", "http://here/artists/Burial?q=un"),
+        ("host", "here"),
+    ];
+    let answer = send(&app, "/albums/5/star", "", &from).await;
+    assert_eq!(answer.headers()["location"], "/artists/Burial?q=un");
+    let answer = send(&app, "/albums/5/rename", "title=Untrue+(2007)", &[]).await;
+    assert_eq!(answer.headers()["location"], "/albums/5");
+    let answer = send(&app, "/albums/5/rename", "title=+", &[]).await;
+    assert_eq!(answer.status(), 400);
+    assert_eq!(text(answer).await, "An album has a title.");
+
+    let there = [("referer", "http://here/albums/5"), ("host", "here")];
+    let answer = send(&app, "/albums/6/remove", "", &there).await;
+    assert_eq!(answer.headers()["location"], "/albums/5");
+    let answer = send(&app, "/albums/5/remove", "", &there).await;
+    assert_eq!(answer.headers()["location"], "/");
+    let answer = ask(&app, "/albums/5", &[]).await;
+    assert_eq!(answer.status(), 404);
+    assert!(text(answer).await.contains("There is no album 5"));
+}
+
+#[tokio::test]
+async fn an_action_says_what_it_did_and_signing_out_loads_the_page_afresh() {
+    let (_, _, app) = both();
+    let answer = text(send(&app, "/ban", "user=Mallory", &[IN_PLACE]).await).await;
+    assert!(answer.contains("Banned Mallory"), "{answer}");
+    let answer = send(&app, "/sign-out", "", &[]).await;
+    assert!(answer.headers().contains_key("set-cookie"));
+    assert_eq!(answer.headers()["location"], "/");
+    let answer = text(send(&app, "/sign-out", "", &[IN_PLACE]).await).await;
+    assert!(answer.contains("afresh"), "{answer}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_card_is_loaded_by_itself() {
+    let (_, _, app) = both();
+    let page = text(ask(&app, "/?sort=year", &[]).await).await;
+    assert!(page.find("South London Boroughs") < page.find("Untrue"));
+    let mut following = Following::of(&app, "/?sort=year", version(&page)).await;
+    send(&app, "/albums/5/star", "", &[]).await;
+    let said = following.next().await.unwrap();
+    assert!(
+        said.contains("card-5") && !said.contains("card-6"),
+        "{said}"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_album_that_is_renamed_goes_where_its_title_is() {
+    let (_, _, app) = both();
+    let page = text(ask(&app, "/", &[]).await).await;
+    assert!(page.find("card-5\"") > page.find("card-4\""));
+    let mut following = Following::of(&app, "/", version(&page)).await;
+    send(&app, "/albums/5/rename", "title=Archangel", &[]).await;
+    let said = following.next().await.unwrap();
+
+    let page = text(ask(&app, "/", &[]).await).await;
+    assert!(page.find("card-5\"") < page.find("card-4\""));
+    let is = format!("\nid: {}\n", version(&page));
+    assert!(said.contains(&is), "it is not as it is loaded: {said}");
+}

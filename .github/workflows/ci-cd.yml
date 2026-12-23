@@ -62,7 +62,9 @@ jobs:
         #
         # Allowlists, so the question is "did any source of this domain
         # change?" rather than "was everything recognisably irrelevant?".
-        # Markdown is documentation wherever it sits.
+        # The README and docs/ are among them: they are compiled into the
+        # crate's documentation, and the tests read their code, their links and
+        # their figures.
         #
         # Steps run under `bash -e`, where grep finding nothing is a failing
         # command rather than an answer, so every question is asked in a
@@ -105,7 +107,7 @@ jobs:
           if [ "$version" = 0.0.0 ]; then
             release=false
           fi
-          touches() { printf '%s\n' "$files" | grep -E "$1" | grep -qvE '\.md$'; }
+          touches() { printf '%s\n' "$files" | grep -qE "$1"; }
           # A workflow change counts for every job on main, and on a pull request
           # only for the workflow lint: a full run for every CI edit buys nothing
           # main's own run does not catch.
@@ -114,7 +116,7 @@ jobs:
             echo "changes against the base:"
             printf '%s\n' "$files" | sed 's/^/  /'
             # Anything cargo compiles or packages, or that decides how.
-            touches '^LICENSE|^src/|^macros/|^tests/|^examples/|^benches/|^templates/|^Cargo\.(toml|lock)$|^\.cargo/|^rust-toolchain'"$github" || rust=false
+            touches '^LICENSE|^README\.md$|^docs/|^src/|^macros/|^tests/|^examples/|^benches/|^templates/|^Cargo\.(toml|lock)$|^\.cargo/|^rust-toolchain'"$github" || rust=false
             # What the advisory audit reads.
             touches '^(macros/)?Cargo\.toml$|^Cargo\.lock$|^deny\.toml$'"$github" || deps=false
           fi
@@ -255,8 +257,7 @@ jobs:
   # request adds fragments without regenerating it, so only its fragments and
   # the released versions are checked; one that writes CHANGELOG.md, as a
   # release does, must write exactly what the fragments make. It runs on every
-  # change: the fragments are Markdown, which no domain counts, and the check
-  # takes seconds.
+  # change: no domain counts the fragments, and the check takes seconds.
   changelog:
     name: Changelog
     runs-on: ubuntu-latest
@@ -292,6 +293,17 @@ jobs:
           install_args: actionlint shellcheck
       - run: actionlint -color
       - run: find mise-tasks -type f -exec shellcheck {} +
+
+  # What the README and the docs lead to on other sites. `Checks` does not wait
+  # for it, since another site being down is no reason to hold a release.
+  links:
+    name: Links
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request'
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: ./mise-tasks/links
 
   # The one status the ruleset requires. Skipped jobs are domains the change
   # does not touch and pass; anything failed or cancelled fails it.

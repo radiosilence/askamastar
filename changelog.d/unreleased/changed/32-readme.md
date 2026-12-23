@@ -1,0 +1,1 @@
+- **The README is an evening in a kitchen.** Each thing that happens in it is one thing that the crate does, with a picture drawn from a run of `examples/kitchen` and the code for it.

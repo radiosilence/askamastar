@@ -1,9 +1,173 @@
-What changes when an application wired to Datastar by hand moves to askamastar.
+What changes when an application wired to Datastar by hand moves to askamastar: one page written both ways, and then the
+steps that a larger application took. For somebody starting one, the [tutorial](crate::tutorial) begins with a single page
+and ends with several that share their parts, each of which is read, drawn and sent by itself.
+
+# One page, twice
+
+Datastar on its own leaves an application to keep several things in step: the route and every address written to it, the
+page and the stream that updates it, and what a change touched with what is drawn again. Nothing checks that they agree.
+Here is a page of an artist's albums, searched, paged and live, with a button that stars one.
+
+By hand, with axum, Askama and `askama_datastar`:
+
+```rust,ignore
+#[derive(Clone, Deserialize)]
+struct Search {
+    #[serde(default)]
+    q: String,
+    #[serde(default = "first")]
+    page: u32,
+}
+
+fn first() -> u32 {
+    1
+}
+
+#[derive(Template)]
+#[template(path = "albums/by_hand.html", blocks = ["list"])]
+struct AlbumsPage {
+    artist: String,
+    search: Search,
+    albums: Vec<Record>,
+}
+```
+
+```rust,ignore
+async fn albums(
+    State(app): State<App>,
+    Path(artist): Path<String>,
+    Query(search): Query<Search>,
+) -> impl IntoResponse {
+    Html::render(&AlbumsPage::load(&app, artist, search).await)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+}
+
+async fn albums_stream(
+    State(app): State<App>,
+    Path(artist): Path<String>,
+    Query(search): Query<Search>,
+) -> impl IntoResponse {
+    let changes = WatchStream::from_changes(app.changed.subscribe());
+    stream(paced(changes, Pace::default()).filter_map(move |()| {
+        let (app, artist, search) = (app.clone(), artist.clone(), search.clone());
+        async move {
+            let page = AlbumsPage::load(&app, artist, search).await;
+            Some(Html::render(&page.as_list()).ok()?.patch())
+        }
+    }))
+}
+
+async fn star(State(app): State<App>, Path(id): Path<u32>) -> StatusCode {
+    app.star(id).await;
+    StatusCode::NO_CONTENT
+}
+```
+
+```rust,ignore
+Router::new()
+    .route("/artists/{artist}", get(albums))
+    .route("/artists/{artist}/stream", get(albums_stream))
+    .route("/albums/{id}/star", post(star))
+```
+
+```html
+<ul id="albums" data-init="@get('/artists/{{ artist|urlencode_strict }}/stream?q={{ search.q|urlencode_strict }}&page={{ search.page }}')">
+  {% for album in albums %}
+  <li>{{ album.title }} <button data-on:click="@post('/albums/{{ album.id }}/star')">★ {{ album.stars }}</button></li>
+  {% endfor %}
+</ul>
+```
+
+```html
+<a href="/artists/{{ artist|urlencode_strict }}?q={{ search.q|urlencode_strict }}&page={{ search.page + 1 }}">More</a>
+```
+
+With askamastar, in [`examples/albums`](https://github.com/radiosilence/askamastar/tree/main/examples/albums), which has
+the other beside it:
+
+```rust,ignore
+#[get("/artists/{artist}")]
+struct Albums {
+    artist: String,
+    q: String,
+    #[default(1)]
+    page: u32,
+}
+```
+
+```rust,ignore
+#[view("albums/artist.html")]
+struct AlbumsView {
+    at: Albums,
+    albums: Vec<Record>,
+}
+
+impl Page for Albums {
+    type Cx = State<App>;
+    type View = AlbumsView;
+
+    async fn load(&self, app: &State<App>) -> Result<AlbumsView> {
+        let albums = app.albums(&self.artist, &self.q, self.page).await;
+        let at = self.clone();
+        Ok(AlbumsView { at, albums })
+    }
+
+    fn changes(&self, app: &State<App>) -> Option<Changes> {
+        Some(watch(app.changed.subscribe()))
+    }
+}
+```
+
+```rust,ignore
+#[post("/albums/{id}/star")]
+struct Star {
+    id: u32,
+}
+
+async fn star(State(app): State<App>, back: Back, Star { id }: Star) -> Back {
+    app.star(id).await;
+    back
+}
+```
+
+```html
+<ul id="albums">
+  {% for album in albums %}
+  <li id="album-{{ album.id }}">{{ album.title }}
+    <form{{ Star::at(album.id).form() }}><button>★ {{ album.stars }}</button></form></li>
+  {% endfor %}
+</ul>
+<a{{ at.page(at.page + 1).link() }}>More</a>
+```
+
+The router is given `Albums` and `star`, and has their paths from them. There is no stream to write and no address in the
+template. The rest of the difference is in what happens next:
+
+| | By hand | askamastar |
+|---|---|---|
+| The action's path or a field of the search is renamed | It compiles, and the buttons and links lead nowhere | The links and forms follow, or it does not compile |
+| `?page=x` | 400 | The first page |
+| One album of twenty is starred | The list is sent, 2.5 kB | Its `<li>` is sent, 0.3 kB |
+| Something else on the page comes to depend on the stars | It is stale until somebody adds it to the stream | It is sent |
+| "More" is pressed | The browser loads a page | The page changes in place, and Back works |
+| The connection drops and a change is missed | The page is stale until the next change | It is sent the current page when it reconnects |
+| Datastar has not loaded, or scripts are off | The button does nothing | It posts, and leads back to the page |
+| Another site posts to `/albums/3/star` | It is starred | 403 |
+
+Each on the left can be put right by hand, in every page and every action. Here they are how a page works, and an
+application grows by adding addresses and pages without another way to update one.
+
+What it asks for in return is server time and a larger first load, both measured in the
+[reference](crate::reference#what-it-costs), and that a row which changes has an `id`. For a page with one region to update
+and nothing to navigate, `askama_datastar` by itself is less.
+
+# An application that moved
 
 The code under "Before" is from [séanced](https://github.com/radiosilence/seanced), a Soulseek client whose whole web UI
-was [moved](https://github.com/radiosilence/seanced/pull/401), shortened where it says `…`. The code under "After" is the
-same thing in a small wishlist,
-[`examples/wishes.rs`](https://github.com/radiosilence/askamastar/blob/main/examples/wishes.rs), which runs.
+was [moved](https://github.com/radiosilence/seanced/pull/401) from the arrangement on the left, shortened where it says
+`…`. Its eleven stream modules went, and 88 hand-written routes became 8. The code under "After" is the same thing in a
+small wishlist, [`examples/wishes.rs`](https://github.com/radiosilence/askamastar/blob/main/examples/wishes.rs), which
+runs.
 
 # Keeping a page live
 
@@ -34,9 +198,9 @@ After, the page says when to look again. [`load`](crate::Page::load), which answ
 again, and what differs is sent:
 
 ```rust,ignore
-    fn changes(&self, app: &State<App>) -> Option<Changes> {
-        Some(watch(app.changed.subscribe()))
-    }
+fn changes(&self, app: &State<App>) -> Option<Changes> {
+    Some(watch(app.changed.subscribe()))
+}
 ```
 
 An `id` on each item of a list is what lets one be sent without the rest:
@@ -94,9 +258,9 @@ struct Remove {
 ```
 
 ```rust,ignore
-        .page::<Wishlist>()
-        .handle(add)
-        .handle(remove)
+.page::<Wishlist>()
+.handle(add)
+.handle(remove)
 ```
 
 # Answering a form
@@ -126,11 +290,11 @@ async fn add(State(app): State<App>, Add { title, lossless }: Add) -> Result<Red
 `data-failed`, and the page is otherwise left as it is:
 
 ```rust,ignore
-            Self::Empty => (StatusCode::BAD_REQUEST, "Say what to look for.").into_response(),
+Self::Empty => (StatusCode::BAD_REQUEST, "Say what to look for.").into_response(),
 ```
 
 ```html
-    form[data-failed]::after { content: attr(data-failed) }
+form[data-failed]::after { content: attr(data-failed) }
 ```
 
 Both answers are also right for a browser with scripts turned off, which the list of patches was not.
