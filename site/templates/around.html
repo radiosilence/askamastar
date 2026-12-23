@@ -1,9 +1,0 @@
-<div class="printout">
-  {{ around.queries }}
-  <section>
-    <h2>What this window was sent</h2>
-    {# Written by assets/sent.js. #}
-    <ol{{ askamastar::keep("sent") }}></ol>
-  </section>
-</div>
-<div class="stations">{% for station in around.stations %}{{ station }}{% endfor %}</div>

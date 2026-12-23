@@ -6,6 +6,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Result};
 
 use crate::docs::{self, Doc};
+use crate::pass::cover::{self, Slip};
 use crate::pass::kitchen::Kitchen;
 use crate::pass::{Kit, Window};
 use crate::search::{Found, find};
@@ -23,6 +24,12 @@ pub struct Chapter {
 #[get("/search")]
 pub struct Search {
     q: String,
+}
+
+#[view("story.html")]
+pub struct StoryView {
+    doc: &'static Doc,
+    cover: &'static [Slip],
 }
 
 #[view("chapter.html")]
@@ -43,12 +50,12 @@ struct Missing {}
 
 impl Page for Story {
     type Cx = ();
-    type View = ChapterView;
+    type View = StoryView;
 
-    async fn load(&self, (): &()) -> Result<ChapterView> {
-        Ok(ChapterView {
+    async fn load(&self, (): &()) -> Result<StoryView> {
+        Ok(StoryView {
             doc: docs::named("").expect("the README is always there"),
-            kit: None,
+            cover: cover::slips().await,
         })
     }
 }

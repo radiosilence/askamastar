@@ -1,31 +1,32 @@
-// Lists what this window is sent, beside the kitchen, and shows each thing in red as it comes.
+// Shows what this window is sent as it comes. It is printed in red, the ticket that it is on sways, and its name goes on
+// the list beside the kitchen. A ticket also stirs as the pointer goes past it. Nothing moves otherwise.
 //
 // Datastar tells the document of whatever it puts on the page, in an event of its own. The list is under `keep` in the
-// template, so the server leaves it alone and this can write to it. Nothing else on the site has a script: this is only
-// here to show what goes on.
+// template, so the server leaves it alone and this can write to it.
 
 const RED = "#e8001c";
-const MOST = 12;
+const MOST = 8;
+const HANGING = ".rail > *, header.hang nav a, .stations a";
+const still = matchMedia("(prefers-reduced-motion: reduce)");
 
 document.addEventListener("datastar-fetch", ({ detail }) => {
-  const list = document.getElementById("sent");
-  if (!list || detail.type !== "datastar-patch-elements") return;
+  if (detail.type !== "datastar-patch-elements") return;
+  const sent = names(detail.argsRaw);
 
-  for (const name of names(detail.argsRaw)) {
-    // The list of what was asked follows every press, and says so itself.
-    if (name === "queries") continue;
+  // By the next frame, Datastar has put it on the page.
+  requestAnimationFrame(() => {
+    for (const name of sent) {
+      if (name === "queries") {
+        asked();
+        continue;
+      }
+      list(name);
 
-    const item = document.createElement("li");
-    item.textContent = name;
-    list.prepend(item);
-    list.children[MOST]?.remove();
-
-    // By the next frame, Datastar has put it on the page.
-    requestAnimationFrame(() => {
-      redden(item);
-      redden(document.getElementById(name));
-    });
-  }
+      const element = document.getElementById(name);
+      print(element);
+      sway(element?.closest(HANGING), 11);
+    }
+  });
 });
 
 /** The `id` of each element that was sent, or of the one that was taken away. */
@@ -41,6 +42,65 @@ function names({ elements = "", selector = "", mode }) {
   return Array.from(sent.content.children, (element) => element.id);
 }
 
-function redden(element) {
-  element?.animate([{ color: RED }, { color: RED, offset: 0.8 }, {}], 2500);
+function list(name) {
+  const lines = document.getElementById("sent");
+  if (!lines) return;
+
+  const line = document.createElement("li");
+  line.textContent = name;
+  lines.prepend(line);
+  lines.children[MOST]?.remove();
+  feed(lines);
+  print(line);
 }
+
+let count = document.querySelector("#queries ol")?.start;
+
+/** What the database was asked follows every press, and only the lines that are new are printed. */
+function asked() {
+  const lines = document.querySelector("#queries ol");
+  if (!lines) return;
+
+  feed(lines);
+  Array.from(lines.children).slice(0, Math.max(0, lines.start - (count ?? 0))).forEach(print);
+  count = lines.start;
+}
+
+/** From left to right in red, which is ink again a little later. */
+function print(element) {
+  element?.animate([{ color: RED }, { color: RED, offset: 0.8 }, {}], 2500);
+  if (still.matches) return;
+  element?.animate({ clipPath: ["inset(0 100% 0 0)", "inset(0)"] }, { duration: 320, easing: "steps(9)" });
+}
+
+/** The paper goes up by a line. */
+function feed(lines) {
+  if (still.matches) return;
+  for (const line of lines?.children ?? []) {
+    line.animate({ translate: ["0 100%", "0 0"] }, { duration: 160, easing: "steps(3)" });
+  }
+}
+
+const swaying = new WeakMap();
+
+/** A push of so many degrees, which comes to rest as a sheet of paper that hangs by its top does. */
+function sway(element, push, aside = 0) {
+  if (!element || still.matches) return;
+  // One that still moves is not pushed again by less.
+  const before = swaying.get(element);
+  if (before?.playState === "running" && push * (1 - before.currentTime / 3000) < 6) return;
+
+  const swing = Array.from({ length: 41 }, (_, step) => {
+    const much = Math.exp(-step / 9) * Math.sin(step / 2.1);
+    return { transform: `perspective(60rem) rotateX(${push * much}deg) rotateZ(${aside * much}deg)` };
+  });
+  swaying.set(element, element.animate(swing, 3000));
+}
+
+// The air that a hand moves on its way past.
+document.addEventListener("pointerover", ({ target, relatedTarget, movementX, pointerType }) => {
+  const element = target.closest?.(HANGING);
+  if (pointerType !== "mouse" || !element || element.contains(relatedTarget)) return;
+  const speed = Math.max(-12, Math.min(12, movementX));
+  sway(element, 3 + Math.abs(speed) / 3, -speed / 6);
+});

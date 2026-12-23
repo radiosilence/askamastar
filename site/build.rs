@@ -30,6 +30,7 @@ fn main() {
         "../docs",
         "../examples",
         "../templates",
+        "assets/scene",
         "build.rs",
     ] {
         println!("cargo::rerun-if-changed={path}");
@@ -55,7 +56,15 @@ fn main() {
         }
         list + "];\n"
     });
-    write(out.join("embedded.rs"), embedded.concat()).unwrap();
+    let mut pictures = Vec::new();
+    files(Path::new("assets/scene"), "webp", &mut pictures);
+    let mut scene = "pub const SCENE: &[(&str, &[u8])] = &[\n".to_owned();
+    for picture in pictures {
+        let name = picture.file_name().unwrap().display().to_string();
+        let path = picture.canonicalize().unwrap().display().to_string();
+        writeln!(scene, "    ({name:?}, include_bytes!({path:?})),").unwrap();
+    }
+    write(out.join("embedded.rs"), embedded.concat() + &scene + "];\n").unwrap();
 }
 
 /// Every file of a kind in a folder, in an order that is always the same.

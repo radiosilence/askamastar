@@ -6,7 +6,7 @@ use super::SOURCES;
 pub const API: &str = "https://docs.rs/askamastar/latest/askamastar/";
 pub const REPOSITORY: &str = "https://github.com/radiosilence/askamastar/blob/main/";
 /// Where this is, as the README says it.
-const HERE: &str = "https://askamastar.radiosilence.dev";
+pub const HERE: &str = "https://askamastar.radiosilence.dev";
 
 /// Where docs.rs has each item that the docs name. A test compares them with what `cargo doc` writes.
 const ITEMS: [(&str, &str); 12] = [

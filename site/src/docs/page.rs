@@ -38,11 +38,12 @@ fn options() -> Options<'static> {
     options
 }
 
-/// Takes the title off a file that begins with one, since the page has it from the site. Whether there was one.
+/// Takes the title off a file that begins with one, or with a picture over one, since the page has it from the site.
+/// Whether there was one.
 fn take_title<'a>(root: &'a AstNode<'a>) -> bool {
     let is_title =
         |node: &&AstNode| matches!(&node.data().value, NodeValue::Heading(h) if h.level == 1);
-    let title = root.first_child().filter(is_title);
+    let title = root.children().take(2).find(is_title);
     title.inspect(|title| title.detach()).is_some()
 }
 
@@ -190,6 +191,11 @@ mod tests {
         let doc = drawn("# Changelog\n\n## 0.1.0\n").unwrap();
         assert!(doc.body.starts_with("<h2 id="), "{}", doc.body);
         assert!(!doc.body.contains("Changelog"));
+
+        let under_a_picture = drawn(
+            "<img src=\"https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/logo.svg\">\n\n# A\n\nb\n",
+        );
+        assert_eq!(under_a_picture.unwrap().body.trim(), "<p>b</p>");
     }
 
     #[test]

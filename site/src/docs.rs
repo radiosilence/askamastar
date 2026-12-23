@@ -8,8 +8,8 @@ mod page;
 
 use std::sync::LazyLock;
 
-pub use links::API;
 use links::Leads;
+pub use links::{API, HERE};
 
 /// What a page is made from.
 struct Source {

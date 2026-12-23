@@ -5,26 +5,26 @@ use crate::assets::{self, FIGURES};
 /// Where the README and the docs have them from.
 const RAW: &str = "https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/";
 
+/// The star, and the name on ten tickets. The first page has the one in its navigation and the other as tickets.
+const HEAD: [&str; 2] = ["logo.svg", "cover.svg"];
+
 /// An `<img>` of the docs as it is shown here. It has its size, so that nothing moves when it comes.
 pub fn figure(html: &str) -> Result<String, String> {
     let Some((before, rest)) = html.split_once(RAW) else {
         return Err(format!("there is HTML that is not a figure: {html}"));
     };
     let (name, after) = rest.split_once('"').ok_or("a figure has no end")?;
+    if HEAD.contains(&name) {
+        return Ok(String::new());
+    }
     let (width, height) = size(name)?;
     let url = assets::find(name).ok_or_else(|| format!("there is no {name}"))?;
-    let image = |loading| {
-        format!(
-            r#"{before}{url}" width="{width}" height="{height}" loading="{loading}"{}"#,
-            after.trim_end()
-        )
-    };
-    // The cover is at the top of the first page. The others are asked for, and begin to move, as they come into sight.
-    // Where one does not fit it can be moved along, and stays large enough to read.
-    Ok(match name {
-        "cover.svg" => image("eager"),
-        _ => format!("<div class=\"figure\">{}</div>\n", image("lazy")),
-    })
+    // It is asked for, and begins to move, as it comes into sight. Where it does not fit it can be moved along, and
+    // stays large enough to read.
+    let after = after.trim_end();
+    Ok(format!(
+        "<div class=\"figure\">{before}{url}\" width=\"{width}\" height=\"{height}\" loading=\"lazy\"{after}</div>\n"
+    ))
 }
 
 /// How wide and how high a figure says that it is.
@@ -46,15 +46,21 @@ mod tests {
 
     #[test]
     fn a_figure_is_the_sites_own_and_has_its_size() {
-        let html = figure(&format!(r#"<img alt="a rail" src="{RAW}cover.svg">"#)).unwrap();
+        let html = figure(&format!(r#"<img alt="parts" src="{RAW}tree.svg">"#)).unwrap();
         assert!(
-            html.starts_with(r#"<img alt="a rail" src="/assets/cover.svg?v="#),
+            html.contains(r#"<img alt="parts" src="/assets/tree.svg?v="#),
             "{html}"
         );
         assert!(
-            html.ends_with(r#"" width="840" height="300" loading="eager">"#),
+            html.contains(r#"" width="840" height="470" loading="lazy">"#),
             "{html}"
         );
+    }
+
+    #[test]
+    fn the_head_of_the_readme_is_left_to_the_first_page() {
+        let html = figure(&format!(r#"<img alt="a star" src="{RAW}logo.svg">"#)).unwrap();
+        assert_eq!(html, "");
     }
 
     #[test]

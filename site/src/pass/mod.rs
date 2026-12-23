@@ -1,6 +1,7 @@
 //! The kitchen, which everybody who has the site open shares. What it knows and what its pages are made of are the
 //! example's own files, and only the addresses and what is around them are the site's.
 
+pub mod cover;
 #[path = "../../../examples/kitchen/kitchen.rs"]
 pub mod kitchen;
 #[path = "../../../examples/kitchen/parts.rs"]

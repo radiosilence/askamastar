@@ -4,7 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width">
   <title>{% block title %}{% endblock %}</title>
+  <meta property="og:title" content="{% block name %}askamastar{% endblock %}">
   {% block says %}{% endblock %}
+  <meta property="og:image" content="{{ crate::docs::HERE }}{{ crate::assets::url("card.jpg") }}">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="{{ crate::assets::url("icon.svg") }}">
   <link rel="preload" href="{{ crate::assets::url("dots.ttf") }}" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="{{ crate::assets::url("style.css") }}">
@@ -13,9 +16,9 @@
 </head>
 <body{{ askamastar::body() }}>
   <a class="skip" href="#main">Skip to the page</a>
-  <header>
+  <header class="{% block header %}hang{% endblock %}">
     <nav aria-label="Pages">
-      <a{{ crate::pages::Story::at().link() }}>askamastar</a>
+      <a{{ crate::pages::Story::at().link() }}>{{ crate::assets::LOGO.as_str()|safe }}askamastar</a>
       {% for doc in crate::docs::chapters() %}
       <a{{ crate::pages::Chapter::at(doc.name).link() }}>{{ doc.title }}</a>
       {% endfor %}

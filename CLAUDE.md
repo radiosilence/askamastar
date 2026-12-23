@@ -59,7 +59,8 @@ None of it is written twice, so none of it can go stale unseen:
 The README tells one evening at the pass of a kitchen, and each thing that happens in it is one thing that the crate does.
 It says what happens and leaves what it means alone. All that is there to be looked up goes in `docs/reference.md`.
 
-In a figure, red is what has just changed and nothing else is red.
+In a figure, and on the site, red is what has just changed and nothing else is red. The logo has one slip of five in it,
+which is the same thing said once. `tests/figures/logo.rs` draws it, for the README and for the site's tab.
 
 ## The site
 
@@ -72,6 +73,12 @@ the API that the docs begin to link to is added to `ITEMS` in `site/src/docs/lin
 It runs `examples/kitchen/kitchen.rs` and `parts.rs` themselves, with addresses of its own, so a change to either is a
 change to the site. Its font is made by `site/build.rs` from `tests/figures/letters.txt`, with which the figures are
 lettered.
+
+The kitchen that it is set in is pictures of what light does there, which `site/scene/` counts and `mise run scene` draws,
+in Chrome and on a graphics processor. They are files in `site/assets/scene/`, so a page has no scene to run. `kitchen.glsl`
+says where everything is and what it is made of, and all light comes from the lamps in it. What is live stays HTML: a
+ticket is white paper, and the light that falls where it hangs is multiplied over it. A page is as complete without
+scripts and with reduced motion; `sent.js` moves only what has changed or what the pointer goes past.
 
 `site.yml` publishes an image for each commit on `main`, and jaritanet deploys it.
 
@@ -131,14 +138,14 @@ mise run fast    # Cargo.lock and format, in seconds; the pre-push hook
 | `docs/tutorial.md` | `askamastar::tutorial`: from `examples/pass.rs` to `examples/kitchen/`; `tests/tutorial.rs` checks its code against theirs |
 | `docs/how-it-works.md` | `askamastar::how_it_works`, from a press to the screen |
 | `docs/*.svg` | The figures, as `tests/figures/` draws them |
-| `tests/figures/` | Draws them: `service.rs` runs the kitchen, `tickets.rs` has the README's, `mechanism.rs` the docs', `sheet.rs` the paper and the lettering |
+| `tests/figures/` | Draws them: `service.rs` runs the kitchen, `logo.rs` has the logo, `tickets.rs` the README's, `mechanism.rs` the docs', `sheet.rs` the paper and the lettering |
 | `tests/docs.rs` | Checks the code, the links and the costs in the README and the docs |
 | `examples/albums/` | What the reference's code is cut from, and in `by_hand.rs` the page that the guide compares; `tests/albums.rs` runs both |
 | `examples/wishes.rs` | What the guide's code is cut from; `tests/guide.rs` runs it and checks that the two agree |
 | `examples/downloads/` | A larger one, for what a live queue asks of a page; `tests/downloads.rs` runs it |
 | `examples/pass.rs` | A page that is loaded whole at each change, where the tutorial starts |
 | `examples/kitchen/` | The same made of parts, over a database that is slow and says what it was asked; `tests/kitchen.rs` runs it |
-| `site/` | The site: `docs/` draws the docs, `pass/` runs the kitchen, `search.rs` finds words in the docs, and `assets/sent.js` lists what a window was sent |
+| `site/` | The site: `docs/` draws the docs, `pass/` runs the kitchen, `search.rs` finds words in the docs, `scene/` draws the kitchen that it is set in, and `assets/sent.js` shows what a window was sent |
 | `benches/plain.rs` | The downloads example's list beside the same page wired by hand, for the README's figures |
 | `benches/rows.rs` | One change among ten thousand rows, the same way, as one view and with each row a part |
 | `tests/client/` | A browser with a page open, as far as a server can tell, for both |

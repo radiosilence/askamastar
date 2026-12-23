@@ -1,0 +1,17 @@
+<div class="bench">
+  <div class="printout">
+    {{ around.queries }}
+    <section>
+      <h2>What this window was sent</h2>
+      {# Written by assets/sent.js. #}
+      <ol{{ askamastar::keep("sent") }}></ol>
+    </section>
+  </div>
+  <div class="printer" id="does">
+    {% if let Some(has_room) = has_room %}
+    {% if has_room %}<form{{ crate::pass::Order::at().form() }}><button>Another order</button></form>{% else %}<p>The rail is full.</p>{% endif %}
+    <form{{ crate::pass::Begin::at().form() }}><button>New evening</button></form>
+    {% endif %}
+  </div>
+</div>
+<div class="stations">{% for station in around.stations %}{{ station }}{% endfor %}</div>
