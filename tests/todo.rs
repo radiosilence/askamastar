@@ -139,6 +139,10 @@ async fn what_says_nothing_is_refused_and_what_has_gone_says_so() {
     let refused = send(&app, "/sections/day/tasks", "title=+", &[]).await;
     assert_eq!(refused.status(), StatusCode::BAD_REQUEST);
     assert_eq!(text(refused).await, "Say what has to be done.");
+    let long = format!("title={}", "a".repeat(81));
+    let refused = send(&app, "/sections/day/tasks", &long, &[]).await;
+    assert_eq!(refused.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(text(refused).await, "Say it in 80 letters or fewer.");
 
     db.remove(6);
     let gone = ask(&app, "/tasks/6", &[]).await;

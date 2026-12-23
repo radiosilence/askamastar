@@ -3,7 +3,7 @@
 {% block main %}
 <h1>{{ task.title }}</h1>
 <form{{ Edit::at(task.id).form() }} class="edit">
-  <input name="{{ Edit::TITLE }}" value="{{ task.title }}" aria-label="What" maxlength="80" required>
+  <input name="{{ Edit::TITLE }}" value="{{ task.title }}" aria-label="What" maxlength="{{ LONGEST }}" required>
   <fieldset>
     <legend>Who</legend>
     <label><input type="radio" name="{{ Edit::WHO }}" value=""{% if task.who.is_none() %} checked{% endif %}> Either</label>
@@ -17,7 +17,7 @@
   <h2>Steps</h2>
   <ul id="steps">{% for step in steps %}{{ step }}{% endfor %}</ul>
   <form{{ AddStep::at(task.id).form() }}>
-    <input name="{{ AddStep::TITLE }}" aria-label="Another step" placeholder="Another step" maxlength="80" required>
+    <input name="{{ AddStep::TITLE }}" aria-label="Another step" placeholder="Another step" maxlength="{{ LONGEST }}" required>
     <button>Add</button>
   </form>
 </section>

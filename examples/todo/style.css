@@ -41,7 +41,7 @@ nav a[aria-current] { color: inherit; border-color: currentColor }
 [id^=task-] > a { padding: .25rem 0; text-decoration: none; overflow-wrap: anywhere }
 [id^=task-] > a:hover { text-decoration: underline }
 [id^=task-] > span { color: var(--muted) }
-[id^=task-] > ul { grid-column: 2 / -1 }
+[id^=task-] > ul { grid-column: 1 / -1; margin-inline-start: 1.85rem }
 [id^=task-]:has(> form [aria-checked=true]) > a { color: var(--muted); text-decoration: line-through }
 
 [role=checkbox] { display: flex; align-items: center; gap: .6rem; min-height: 2rem; border: 0; padding: 0; background: none; text-align: start }
