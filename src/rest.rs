@@ -44,7 +44,8 @@ pub fn rest(id: impl Display) -> Html {
 /// - A list is `held` by the address of its page and the `id` of its element: its pieces, each with the hash that it was
 ///   sent with and its height, and the version that it was all there at. One is held beside those of the page shown, since
 ///   thousands of elements each is a lot for a phone.
-/// - `look` is called after each patch and as a visit ends, and may be at any other time. A list that the page has no link
+/// - `look` is called after each patch and as a visit ends, and may be at any other time. It finds the elements, and
+///   everything else goes by those that were `shown` then, since looking through a page this long takes a while. A list that the page has no link
 ///   to any more is taken off it. An element that is new to the page has what is held put in it, an empty copy of each
 ///   piece as high as that was, before the page is scrolled to where it was left. Those in sight are put in place of
 ///   theirs before anything is drawn. A page that comes without what was in it, as one that is loaded again does, is as
@@ -69,7 +70,7 @@ pub fn rest(id: impl Display) -> Html {
 /// - What was typed or opened in a piece is not there as it comes `back`, as with a page.
 const ATTRIBUTES: &str = concat!(
     r#" data-init="document.body.rest ??= ((body, rest, held, seen) => {"#,
-    r#" const boxes = () => Array.from(body.querySelectorAll('[data-pieces]')), at = box => body.dataset.at + ' ' + box.id;"#,
+    r#" let shown = []; const boxes = () => shown.filter(box => box.isConnected), at = box => body.dataset.at + ' ' + box.id;"#,
     r#" const paced = (many = 1, left = 1, last = 0) => async () => { if (--left > 0) return;"#,
     r#" const now = await new Promise(requestAnimationFrame), took = now - last;"#,
     r#" left = many = last && took > 60 ? Math.ceil(many / 2) : took < 40 ? Math.min(20, many + 1) : many; last = now; };"#,
@@ -130,8 +131,9 @@ const ATTRIBUTES: &str = concat!(
     r#" rest.after = () => { const changed = seen.takeRecords(); changed.length && boxes().forEach(({list}) => list?.pieces.forEach(piece =>"#,
     r#" changed.some(({target}) => piece.at.contains(target)) && (piece.hash = ''))); };"#,
     r#" rest.press = link => { const list = document.getElementById(link.dataset.rest)?.list; if (list) list.failed = null, rest.look(); return !!list; };"#,
-    r#" rest.look = () => { const links = new Map(Array.from(body.querySelectorAll('a[data-visit=rest]'), link => [link.dataset.rest, link]));"#,
-    r#" boxes().forEach(box => { const link = links.get(box.id);"#,
+    r#" rest.look = () => { const found = Array.from(body.querySelectorAll('[data-pieces], a[data-visit=rest]'));"#,
+    r#" shown = found.filter(one => 'pieces' in one.dataset); const links = new Map(found.filter(one => one.dataset.rest).map(link => [link.dataset.rest, link]));"#,
+    r#" shown.forEach(box => { const link = links.get(box.id);"#,
     r#" if (!link) { if (box.list) halt(box.list), box.list = null, box.style.minHeight = '', 'keep' in box.dataset && box.replaceChildren(); return; }"#,
     r#" const list = box.list ?? held.get(at(box)) ?? {pieces: []}; list.link = link; held.delete(at(box)); held.set(at(box), list);"#,
     r#" if (!box.list) list.failed = null, put(box, list); says(box, list); work(box, list); });"#,
