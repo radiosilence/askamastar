@@ -77,8 +77,9 @@ impl<P: Page> Open<P> {
 
     /// Keeps what it shows for the stream that is opened next.
     fn leave(self) {
-        let Stream { asked, is_whole } = self.stream;
-        let (drawn, size) = (self.drawn, self.drawn.size());
+        let Self { stream, drawn, .. } = self;
+        let Stream { asked, is_whole } = stream;
+        let size = drawn.size();
         keep(asked, size, pending(), Was::Shown(Left { drawn, is_whole }));
     }
 
