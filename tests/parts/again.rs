@@ -1,5 +1,6 @@
 //! A page whose stream has ended, as each does after a minute, and which is followed by another.
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use axum::Router;
@@ -8,8 +9,6 @@ use tokio::time::sleep;
 use crate::app::{App, Topic};
 use crate::client::{Following, IN_PLACE, ask, text, ticket, version};
 use crate::{loaded, sent};
-
-const MINE: &[(&str, &str)] = &[("cookie", "mine")];
 
 /// A page that somebody has open.
 struct Page {
@@ -25,12 +24,10 @@ impl Page {
     async fn open(address: &'static str) -> Self {
         let app = App::of(2);
         let router = app.router();
-        let html = text(ask(&router, address, MINE).await).await;
-        let headers = [&[IN_PLACE, ticket(&html)][..], MINE].concat();
-        let stream = ask(&router, address, &headers).await;
+        let html = text(ask(&router, address, &[]).await).await;
         let mut page = Self {
             version: version(&html).to_owned(),
-            stream: Following(stream.into_body().into_data_stream()),
+            stream: Following::of(&router, address, &html).await,
             app,
             router,
             address,
@@ -49,11 +46,11 @@ impl Page {
     }
 
     fn change(&self) {
-        let change = |rows: &mut std::collections::BTreeMap<_, _>| *rows.get_mut(&2).unwrap() += 1;
+        let change = |rows: &mut BTreeMap<_, _>| *rows.get_mut(&2).unwrap() += 1;
         self.app.change(Topic::Row(2), change);
     }
 
-    /// What it is sent as the next stream of it is opened with these headers.
+    /// What it is sent as the next stream of it is opened, by somebody who says this of who they are.
     async fn again(&mut self, who: &[(&str, &str)]) -> Vec<String> {
         let seen = ("last-event-id", self.version.as_str());
         let headers = [&[IN_PLACE, seen, ticket(&self.html)][..], who].concat();
@@ -70,10 +67,10 @@ async fn it_is_sent_what_has_changed_since() {
     let mut page = Page::open("/?how=plain").await;
     for _ in 0..2 {
         page.change();
-        assert_eq!(page.again(MINE).await, ["row-2"]);
+        assert_eq!(page.again(&[]).await, ["row-2"]);
         assert_eq!(loaded(&page.app.did()), ["load all", "load 1", "load 2"]);
         page.ends().await;
-        assert_eq!(page.again(MINE).await, [""; 0]);
+        assert_eq!(page.again(&[]).await, [""; 0]);
         page.ends().await;
     }
 }
@@ -84,12 +81,12 @@ async fn it_is_sent_whole_if_it_is_not_known_to_show_what_was_kept() {
     for case in ["", "somebody else", "later", "missed the last", "twice"] {
         let mut page = Page::open("/?how=plain").await;
         page.change();
-        let (mut who, mut expected) = (MINE, "page");
+        let (mut who, mut expected) = (&[][..], "page");
         match case {
-            "somebody else" => who = &[("cookie", "another's")],
+            "somebody else" => who = &[("cookie", "session=theirs")],
             "later" => sleep(Duration::from_secs(11)).await,
             "missed the last" => page.version = "0123456789abcdef".to_owned(),
-            "twice" => drop(page.again(MINE).await),
+            "twice" => drop(page.again(&[]).await),
             _ => expected = "row-2",
         }
         assert_eq!(page.again(who).await, [expected], "{case}");
@@ -104,7 +101,7 @@ async fn it_is_sent_whole_once_it_is_followed_otherwise() {
     page.app.change(Topic::Rows, |rows| {
         rows.insert(3, 0);
     });
-    assert_eq!(page.again(MINE).await, ["page"]);
+    assert_eq!(page.again(&[]).await, ["page"]);
 }
 
 #[tokio::test(start_paused = true)]
