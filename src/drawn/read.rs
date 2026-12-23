@@ -200,8 +200,9 @@ impl<'a> Reading<'a> {
 
 #[cfg(test)]
 mod tests {
-    use super::Element;
+    use super::{Element, Read};
     use crate::drawn::browser::read;
+    use crate::drawn::markup::Markup;
 
     /// Each element's `id`, and those of the ones directly inside it.
     fn tree(html: &str) -> String {
@@ -278,7 +279,9 @@ mod tests {
 
     #[test]
     fn a_drawing_goes_on_after_what_ends_in_it() {
-        assert!(read("<svg><g><path/></g><path/></svg>").is_whole);
+        let html = "<svg><g><path/></g><path/></svg>";
+        let page = Markup::plain(html.to_owned());
+        assert!(Read::of(&page, &(0..html.len())).whole().is_some());
     }
 
     /// Datastar would not find these, or would put back something else.
