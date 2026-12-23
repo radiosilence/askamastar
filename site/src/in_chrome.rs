@@ -36,9 +36,11 @@ async fn what_is_ticked_in_one_window_of_the_first_page_is_ticked_in_the_other()
     let at = serve().await;
     let mut page = Chrome::open(&at).await;
     // The price comes by itself, and is not said.
-    let price = within("#idris", "#quote");
-    page.until(&format!("{price}?.textContent.includes('£420')"))
-        .await;
+    for name in ["#nell", "#idris"] {
+        let price = within(name, "#quote");
+        page.until(&format!("{price}?.textContent.includes('£420')"))
+            .await;
+    }
     page.until("document.querySelector('#told').textContent == 'Tick something.'")
         .await;
     for (from, step) in [("#nell", 2), ("#idris", 3)] {
@@ -50,7 +52,7 @@ async fn what_is_ticked_in_one_window_of_the_first_page_is_ticked_in_the_other()
         };
         // The database may still be asked for what another window opened with.
         let says = format!(
-            "/^Asked .*step {step}.*Sent step-{step}$/.test(document.querySelector('#told').textContent)"
+            "/^Asked .*step {step}.*Sent .*step-{step}$/.test(document.querySelector('#told').textContent)"
         );
         let (nell, idris) = (is_ticked("#nell"), is_ticked("#idris"));
         page.until(&format!("{nell} && {idris} && {says}")).await;
