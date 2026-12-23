@@ -8,7 +8,7 @@ use askama::Values;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::Result;
-use futures_util::future::{BoxFuture, FutureExt as _};
+use futures_util::future::{BoxFuture, FutureExt as _, try_join_all};
 use tokio::sync::watch::Sender;
 
 use super::style::{STYLES, Style};
@@ -85,15 +85,16 @@ impl App {
     fn block(&self, (id, is_kept): Key) -> BoxFuture<'_, Result<Block>> {
         async move {
             let item = self.read(id).await.ok_or(StatusCode::NOT_FOUND)?;
-            let mut inside = Vec::new();
-            for &id in &item.inside {
-                let key = (id, is_kept || item.style == Style::Kept);
-                inside.push(if id % 2 == 0 {
-                    Block::live(key, self).await?
+            let is_kept_there = is_kept || item.style == Style::Kept;
+            let inside = item.inside.iter().map(async |&id| {
+                let key = (id, is_kept_there);
+                if id % 2 == 0 {
+                    Block::live(key, self).await
                 } else {
-                    self.block(key).await?.into_live(self)
-                });
-            }
+                    Ok(self.block(key).await?.into_live(self))
+                }
+            });
+            let mut inside = try_join_all(inside).await?;
             let mut early = String::new();
             if item.style == Style::Early {
                 early.extend(inside.drain(..).map(|part| format!("\n {part}")));
@@ -107,6 +108,16 @@ impl App {
             })
         }
         .boxed()
+    }
+
+    /// Has a block be this from now on.
+    pub fn put(&self, id: usize, style: Style, inside: &[usize]) {
+        self.items.lock().unwrap()[id] = Some(Item {
+            text: 0,
+            style,
+            inside: inside.to_vec(),
+        });
+        self.topics.changed([id]);
     }
 
     /// Changes something, and tells of it.

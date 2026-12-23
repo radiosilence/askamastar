@@ -26,6 +26,8 @@ struct Kept {
     html: String,
     /// Every `id` in it. An element with one of these is not the only one on the page.
     ids: Vec<String>,
+    /// Whether parts were in it. Nothing is known of them from then on.
+    has_parts: bool,
     /// How much shorter this and those before it have made the page.
     shorter: usize,
 }
@@ -49,40 +51,48 @@ impl Markup {
 
     /// What was written, and which of the parts that were `found` are in what is left of it.
     pub fn of(html: String, mut found: Vec<Found>) -> (Self, Vec<Found>) {
-        let (markup, holes) = Self::without(html);
+        let (mut markup, holes) = Self::without(html);
         if holes.is_empty() {
             return (markup, found);
         }
-        // `Err` for a place in one of the holes, with what is nearest to it.
-        let moved = |at: usize| {
+        // `Err` for a place in one of the holes, with which it is.
+        let moved = |kept: &[Kept], at: usize| {
             let last = holes.partition_point(|hole| hole.start <= at);
             match last.checked_sub(1) {
                 None => Ok(at),
-                Some(last) if holes[last].contains(&at) => Err(markup.kept[last].place.at.start),
-                Some(last) => Ok(at - markup.kept[last].shorter),
+                Some(last) if holes[last].contains(&at) => Err(last),
+                Some(last) => Ok(at - kept[last].shorter),
             }
         };
         let mut gone = Vec::new();
         let mut next = 0;
         while let Some(part) = found.get_mut(next) {
+            let kept = &mut markup.kept;
             let place = &mut part.place;
+            let start = moved(kept, place.at.start);
             if part.is_gathered {
                 // It could be anywhere, and so outside.
-                let (Ok(at) | Err(at)) = moved(place.at.start);
+                let at = start.unwrap_or_else(|hole| kept[hole].place.at.start);
                 place.at = at..at;
                 next += 1;
-            } else if let (Ok(start), Ok(end)) = (moved(place.at.start), moved(place.at.end)) {
-                place.at = start..end;
-                next += 1;
-            } else {
-                gone.push(Swap {
-                    at: 0..0,
-                    len: 0,
-                    old: next..place.next,
-                    around: place.around,
-                    new: Vec::new(),
-                });
-                next = place.next;
+                continue;
+            }
+            match start.and_then(|start| Ok(start..moved(kept, place.at.end)?)) {
+                Ok(at) => {
+                    place.at = at;
+                    next += 1;
+                }
+                Err(hole) => {
+                    kept[hole].has_parts = true;
+                    gone.push(Swap {
+                        at: 0..0,
+                        len: 0,
+                        old: next..place.next,
+                        around: place.around,
+                        new: Vec::new(),
+                    });
+                    next = place.next;
+                }
             }
         }
         nested::swap(&mut found, gone);
@@ -124,6 +134,7 @@ impl Markup {
                 },
                 html: html[start..end].to_owned(),
                 ids,
+                has_parts: false,
                 shorter: 0,
             });
             left.push('>');
@@ -159,6 +170,13 @@ impl Markup {
             .iter()
             .flat_map(|kept| &kept.ids);
         ids.map(String::as_str)
+    }
+
+    /// Whether parts were in what was taken out of part of it.
+    pub fn has_parts_kept(&self, at: &Range<usize>) -> bool {
+        self.kept[self.kept_in(at)]
+            .iter()
+            .any(|kept| kept.has_parts)
     }
 
     /// Where a place in it was as it was drawn.

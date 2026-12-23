@@ -18,6 +18,7 @@ mod blocks;
 mod style;
 
 use blocks::{App, BLOCKS, Blocks};
+use style::Style;
 
 async fn ask(router: &Router, headers: &[(&str, &str)]) -> Response {
     let mut request = Request::get("/");
@@ -63,6 +64,10 @@ struct Browser {
 }
 
 impl Browser {
+    async fn of(app: &App) -> Self {
+        Self::open(&Router::new().page::<Blocks>().with_state(app.clone())).await
+    }
+
     async fn open(router: &Router) -> Self {
         let html = page(router).await;
         let version = compared(&html).1;
@@ -102,13 +107,19 @@ impl Browser {
         }
         said
     }
+
+    /// Whether it shows the page as it would be if it were opened now.
+    async fn is_right(&self, about: &str) {
+        let is = compared(&page(&self.router).await);
+        let shown = (compared(&self.html).0, self.version.clone());
+        assert_eq!(shown, is, "{about}");
+    }
 }
 
 /// Tries what a `seed` makes of it.
 async fn ends_as_it_is(seed: u64, is_slow: bool, names: usize) {
     let app = App::new(seed, is_slow, names);
-    let router = Router::new().page::<Blocks>().with_state(app.clone());
-    let mut browser = Browser::open(&router).await;
+    let mut browser = Browser::of(&app).await;
     for step in 0..60 {
         let was = compared(&browser.html).0.replace("foot ", "");
         let changing = app.clone();
@@ -120,9 +131,8 @@ async fn ends_as_it_is(seed: u64, is_slow: bool, names: usize) {
         });
         let said = browser.settle().await;
         changing.await.unwrap();
-        let is = compared(&page(&router).await);
-        let shown = (compared(&browser.html).0, browser.version.clone());
-        assert_eq!(shown, is, "after {step} of {seed}: {was}\n{said}");
+        let about = format!("after {step} of {seed}: {was}\n{said}");
+        browser.is_right(&about).await;
     }
 }
 
@@ -144,5 +154,21 @@ async fn a_page_ends_as_it_is_whatever_changes_while_it_loads() {
 async fn a_page_ends_as_it_is_where_an_id_is_on_it_more_than_once() {
     for seed in 200..260 {
         ends_as_it_is(seed, false, 5).await;
+    }
+}
+
+/// Nobody followed it while it was only in there.
+#[tokio::test(start_paused = true)]
+async fn a_part_in_what_is_kept_is_followed_once_that_is_written_elsewhere() {
+    let app = App::new(0, false, BLOCKS);
+    app.put(0, Style::Plain, &[1]);
+    app.put(1, Style::Plain, &[2]);
+    app.put(2, Style::Kept, &[4]);
+    app.put(4, Style::Plain, &[]);
+    let mut browser = Browser::of(&app).await;
+    for (id, style, inside) in [(1, Style::Sourced, vec![2]), (4, Style::Bare, vec![])] {
+        app.put(id, style, &inside);
+        let said = browser.settle().await;
+        browser.is_right(&said).await;
     }
 }

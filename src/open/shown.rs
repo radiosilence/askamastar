@@ -102,9 +102,10 @@ impl Shown {
         told.is_some_and(|at| *at >= node.began)
     }
 
-    /// Whether nothing that this part follows itself has changed.
+    /// Whether nothing that this part follows itself has changed, and all the parts inside it are known.
     ///
     /// If one inside it is being loaded, and that has come to ask for this one, then this has, and has not been told yet.
+    /// One in what is kept is not known, and this may be about to be written where that shows.
     fn is_as_it_was(&self, node: usize, loading: Option<&Loading>) -> bool {
         let mut loading = std::iter::successors(loading, |of| of.within.as_deref());
         let inside = self.drawn.inside(Some(node));
@@ -112,6 +113,7 @@ impl Shown {
         node.followed.can_be_asked
             && !node.is_gathered
             && !self.has_changed(node)
+            && !self.drawn.markup.has_parts_kept(&node.place.at)
             && !loading.any(|inner| inside.contains(&inner.node))
     }
 
