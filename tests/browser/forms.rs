@@ -253,7 +253,7 @@ async fn what_was_typed_does_not_wait_outside_a_form() {
     page.close().await;
 }
 
-/// The browser takes the choice from the one that the form had as the other joins it.
+/// The browser takes the choice from what the form had as the other joins it.
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn a_choice_that_joins_a_form_leaves_what_was_chosen_there() {
@@ -287,7 +287,7 @@ async fn what_failed_is_still_said_where_a_search_took_its_place() {
     page.close().await;
 }
 
-/// The one that they become was typed in, and the other was sent.
+/// The one that they become has the element of the one that was typed in, and the other was sent.
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn two_forms_that_become_one_are_both_told_of() {
@@ -300,7 +300,7 @@ async fn two_forms_that_become_one_are_both_told_of() {
         holds("typed", "mine too")
     );
     page.write("#sent", "mine").await;
-    page.press("#merged button").await;
+    page.press("#sent + button").await;
     page.write("#typed", "mine too").await;
     server.app.act("meanwhile");
     page.until(&format!("{form}.ariaBusy == 'true' && {texts}"))
@@ -310,5 +310,17 @@ async fn two_forms_that_become_one_are_both_told_of() {
         "{form}.ariaBusy == null && {form}.dataset.failed?.includes('Two') && {texts}"
     ))
     .await;
+    page.close().await;
+}
+
+/// Another form has its element by the time that the search would be made, and leads to another page.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_search_that_has_gone_is_not_made() {
+    let (server, mut page) = at("/mixed").await;
+    page.write("#seek", "typed").await;
+    server.app.act("meanwhile");
+    page.settles(&format!("{} && location.pathname == '/mixed'", shown(1)))
+        .await;
     page.close().await;
 }

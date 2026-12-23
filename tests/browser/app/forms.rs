@@ -6,6 +6,7 @@ use axum::response::Result;
 
 use super::App;
 use super::actions::Do;
+use super::pages::Plain;
 use Field::{Box, Number, Pick, Radio, Select, Text};
 
 #[get("/mixed")]
@@ -30,6 +31,9 @@ struct Sheet {
 enum Form {
     /// One that fails when the test has it answered, and posts a number that tells it from the others.
     Action(u64),
+    /// One that searches this page as it is typed in.
+    Live,
+    /// One that leads to another page.
     Search,
     None,
 }
@@ -96,16 +100,17 @@ fn lists(done: usize) -> Vec<(&'static str, Vec<Sheet>)> {
             (
                 "chosen",
                 vec![
-                    sheet(16, &[Radio("one", false)]),
                     sheet(17, &[Radio("two", true)]),
+                    sheet(16, &[Radio("one", false)]),
                 ],
             ),
-            ("lost", vec![sheet(18, &[Text("late")])]),
             ("found", vec![]),
+            ("lost", vec![sheet(18, &[Text("late")])]),
             (
                 "merged",
-                vec![sheet(19, &[Text("sent")]), sheet(19, &[Text("typed")])],
+                vec![sheet(19, &[Text("typed")]), sheet(19, &[Text("sent")])],
             ),
+            ("sought", vec![outside(Form::Live, &[Text("seek")])]),
         ],
         1 => vec![
             ("ready", vec![sheet(1, &[Text("note")])]),
@@ -142,9 +147,10 @@ fn lists(done: usize) -> Vec<(&'static str, Vec<Sheet>)> {
                 "chosen",
                 vec![sheet(17, &[Radio("one", false), Radio("two", true)])],
             ),
-            ("lost", vec![outside(Form::Search, &[])]),
             ("found", vec![sheet(18, &[Text("late")])]),
+            ("lost", vec![outside(Form::Search, &[])]),
             ("merged", vec![sheet(19, &[Text("sent"), Text("typed")])]),
+            ("sought", vec![outside(Form::Search, &[])]),
         ],
         _ => vec![
             ("ready", vec![sheet(3, &[Text("note")])]),

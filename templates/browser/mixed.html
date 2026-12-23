@@ -40,8 +40,10 @@
         {%- call fields(sheet.fields) %}{% endcall %}
         <button>Send</button>
       </form>
+      {%- when Form::Live %}
+      <form{{ Mixed::at().live_form() }}>{% call fields(sheet.fields) %}{% endcall %}</form>
       {%- when Form::Search %}
-      <form{{ Mixed::at().form() }}><button>Find</button></form>
+      <form{{ Plain::at().form() }}><button>Find</button></form>
       {%- when Form::None %}
       {%- call fields(sheet.fields) %}{% endcall %}
       {%- endmatch %}
