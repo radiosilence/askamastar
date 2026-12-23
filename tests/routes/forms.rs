@@ -125,7 +125,6 @@ fn an_action_is_read_from_json_as_any_struct_is() {
 #[tokio::test]
 async fn a_default_is_for_what_is_left_out() {
     #[post("/one")]
-    #[derive(Debug)]
     struct One {
         #[default(Some(3))]
         hours: Option<u32>,
@@ -133,7 +132,6 @@ async fn a_default_is_for_what_is_left_out() {
         files: Vec<u32>,
     }
     #[post("/all")]
-    #[derive(Debug)]
     #[serde(default)]
     struct All {
         who: Option<Person>,
@@ -152,17 +150,13 @@ async fn a_default_is_for_what_is_left_out() {
         vec![1]
     }
     let app: Router = Router::new()
-        .handle(async |one: One| format!("{one:?}"))
-        .handle(async |all: All| format!("{all:?}"));
+        .handle(async |One { hours, files }: One| format!("{hours:?} {files:?}"))
+        .handle(async |All { who, files }: All| format!("{who:?} {files:?}"));
     for (action, form, said) in [
-        ("/one", "", "One { hours: Some(3), files: [1] }"),
-        ("/one", "hours=&files=2", "One { hours: None, files: [2] }"),
-        ("/all", "", "All { who: Some(Nell), files: [1] }"),
-        (
-            "/all",
-            "files=2&who=idris",
-            "All { who: Some(Idris), files: [2] }",
-        ),
+        ("/one", "", "Some(3) [1]"),
+        ("/one", "hours=&files=2", "None [2]"),
+        ("/all", "", "Some(Nell) [1]"),
+        ("/all", "files=2&who=idris", "Some(Idris) [2]"),
     ] {
         let answer = send(&app, action, form).await;
         assert_eq!(answer, (StatusCode::OK, said.to_owned()), "{form}");
