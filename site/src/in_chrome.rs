@@ -64,6 +64,26 @@ async fn a_press_says_beside_the_page_what_was_asked_and_sent() {
 
 #[tokio::test]
 #[ignore = "needs Chrome"]
+async fn what_is_sent_is_listed_once_after_going_from_page_to_page() {
+    let (_, at) = serve().await;
+    let mut page = Chrome::open(&format!("{at}/reference")).await;
+    page.read("window.loaded = 'once'").await;
+    for to in ["/kitchen", "/reference", "/kitchen"] {
+        page.press(&format!("header a[href='{to}']")).await;
+        page.settles(&format!("location.pathname == '{to}'")).await;
+    }
+    let sent = "[...document.querySelectorAll('#sent li')].map(li => li.textContent).join()";
+    let before = page.read(sent).await;
+    page.press("#step-5 button").await;
+    let before = before.as_str().unwrap();
+    let after = ["dish-5", before].join(if before.is_empty() { "" } else { "," });
+    page.settles(&format!("{sent} == '{after}' && window.loaded == 'once'"))
+        .await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
 async fn what_is_typed_is_found_and_leads_to_where_it_is_said() {
     let (_, at) = serve().await;
     let mut page = Chrome::open(&format!("{at}/search")).await;

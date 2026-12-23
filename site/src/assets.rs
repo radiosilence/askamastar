@@ -1,4 +1,4 @@
-//! The figures, the stylesheet and the font, each at an address with what is in it, so a browser asks for one once.
+//! The figures, the stylesheet, the script and the font, each at an address with what is in it, so a browser asks for one once.
 
 use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 use std::sync::LazyLock;
@@ -19,31 +19,36 @@ struct Asset {
     version: String,
 }
 
-static ASSETS: LazyLock<Vec<Asset>> = LazyLock::new(|| {
-    let asset = |name, kind, body: Vec<u8>| {
+impl Asset {
+    fn new(name: &'static str, kind: &'static str, body: impl Into<Vec<u8>>) -> Self {
+        let body = body.into();
         let mut hash = DefaultHasher::new();
         body.hash(&mut hash);
-        let version = format!("{:016x}", hash.finish());
-        Asset {
+        Self {
             name,
             kind,
             body,
-            version,
+            version: format!("{:016x}", hash.finish()),
         }
-    };
+    }
+}
+
+static ASSETS: LazyLock<Vec<Asset>> = LazyLock::new(|| {
     let font = include_bytes!(concat!(env!("OUT_DIR"), "/dots.ttf"));
-    let font = asset("dots.ttf", "font/ttf", font.to_vec());
+    let font = Asset::new("dots.ttf", "font/ttf", *font);
     let style = include_str!("../assets/style.css");
     let style = style.replace("dots.ttf", &format!("dots.ttf?v={}", font.version));
-    let icon = include_bytes!("../assets/icon.svg");
+    let script = include_str!("../assets/sent.js");
+    let icon = include_str!("../assets/icon.svg");
     let mut all = vec![
-        asset("style.css", "text/css", style.into_bytes()),
-        asset("icon.svg", "image/svg+xml", icon.to_vec()),
         font,
+        Asset::new("style.css", "text/css", style),
+        Asset::new("sent.js", "text/javascript", script),
+        Asset::new("icon.svg", "image/svg+xml", icon),
     ];
-    all.extend(FIGURES.iter().map(|(path, drawn)| {
+    all.extend(FIGURES.iter().map(|(path, svg)| {
         let name = path.trim_start_matches("docs/");
-        asset(name, "image/svg+xml", drawn.as_bytes().to_vec())
+        Asset::new(name, "image/svg+xml", *svg)
     }));
     all
 });

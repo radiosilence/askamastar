@@ -42,11 +42,11 @@ fn main() {
 
     let mut figures = Vec::new();
     files(Path::new("../docs"), "svg", &mut figures);
-    let mut sources = Vec::new();
-    files(Path::new("../examples"), "rs", &mut sources);
-    files(Path::new("../examples"), "css", &mut sources);
-    files(Path::new("../templates"), "html", &mut sources);
-    let embedded = [("FIGURES", figures), ("SOURCES", sources)].map(|(name, files)| {
+    let mut examples = Vec::new();
+    files(Path::new("../examples"), "rs", &mut examples);
+    files(Path::new("../examples"), "css", &mut examples);
+    files(Path::new("../templates"), "html", &mut examples);
+    let embedded = [("FIGURES", figures), ("EXAMPLES", examples)].map(|(name, files)| {
         let mut list = format!("pub const {name}: &[(&str, &str)] = &[\n");
         for file in files {
             let name = file.strip_prefix("..").unwrap().display().to_string();
