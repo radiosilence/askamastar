@@ -1,0 +1,1 @@
+- **A long list stays where it was left each time somebody goes back to it.** From 0.3.4 on, Chrome scrolled a list that was shown at once by itself as well, and some moved up a little with each visit. A page that is loaded again is still where the browser puts it.

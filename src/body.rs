@@ -115,8 +115,11 @@ const SEEN: &str = "data-seen=\"\"";
 ///   visit under way at once, so an answer never puts back what the field held before it; `typing` is that form until
 ///   its search is sent, and a visit anywhere else forgets it.
 /// - Going back shows the page as it was left, at once where that is `store`d, `y` down it, which is kept in the history
-///   as the page scrolls. Going back and forward again before the page came is staying. A page that is `gone` is not
-///   shown as it was left.
+///   as the page scrolls. The browser is not to scroll as well, which Chrome does once the page is there, to a place of
+///   its own in it. That is said of each entry as it is left, and taken back as the document goes or while it is out of
+///   sight, since a page that is loaded again is the browser's to scroll. So going back from a fragment is scrolled here
+///   too; pressing one has no `y` yet. Going back and forward again before the page came is staying. A page that is
+///   `gone` is not shown as it was left.
 /// - Before Datastar acts on an answer: an error that came in an event, for the `text` it has to say, is made the one
 ///   Datastar would have told of, so that whatever listens for those hears both. What an answer to a form says is noted
 ///   for `send`, with the words beside it, a whole page being what a login in front of the action answers with, which
@@ -231,7 +234,8 @@ const ATTRIBUTES: &str = concat!(
     r#" el.ours = to => to.origin == location.origin && !to.href.includes('#');"#,
     r#" el.query = (form, by) => (to => (to.search = new URLSearchParams(new FormData(form, by)), to))"#,
     r#"(new URL(form.getAttribute('action') || location, document.baseURI));"#,
-    r#" el.keep = () => el.here() == el.dataset.at && history.replaceState({...history.state, y: scrollY}, '');"#,
+    r#" el.scrolls = () => history.scrollRestoration = document.hidden ? 'auto' : 'manual';"#,
+    r#" el.keep = () => el.here() == el.dataset.at && (el.scrolls(), history.replaceState({...history.state, y: scrollY}, ''));"#,
     r#" el.absent = answer => [502, 503, 504].includes(answer.status) && !answer.headers.has('askamastar-page');"#,
     r#" el.read = (url, signal) => fetch(url, {mode: 'same-origin', cache: 'no-store', headers: {'datastar-request': 'true'}, signal})"#,
     r#".then(answer => (answer.redirected && el.pages.clear(), answer.headers.get('askamastar-page') == el.dataset.under && (el.by != 'grow' || answer.ok && new URL(answer.url).pathname == location.pathname)"#,
@@ -312,8 +316,10 @@ const ATTRIBUTES: &str = concat!(
     r#" data-on:input="el.touch(evt.target), el.typed.add(evt.target), (form => form && (el.visiting?.abort(), el.moves++, el.typing = form))"#,
     r#"(evt.target.closest('form[data-visit=live]'))""#,
     r#" data-on:input__debounce.200ms="el.typing?.isConnected && el.visit(el.query(el.typing).href, 'typing')""#,
-    r#" data-on:popstate__window="el.here() == el.dataset.at ? (el.visiting?.abort(), el.mark())"#,
+    r#" data-on:popstate__window="el.here() == el.dataset.at ? (el.visiting?.abort(), el.mark(), evt.state?.y >= 0 && scrollTo(0, evt.state.y))"#,
     r#" : (el.y = evt.state?.y, el.visit(el.here(), 'back'))""#,
+    r#" data-on:pagehide__window="history.scrollRestoration = 'auto'""#,
+    r#" data-on:visibilitychange__window="el.scrolls()""#,
     r#" data-on:pageshow__window="evt.persisted && el.gone && location.reload()""#,
     r#" data-on:scroll__window__debounce.200ms="el.keep()""#,
     r#" data-on:datastar-fetch__capture="evt.detail.type == 'datastar-failed' && (evt.detail.type = 'error'), (({type, argsRaw}, sent, page) => (type == 'datastar-patch-elements'"#,
