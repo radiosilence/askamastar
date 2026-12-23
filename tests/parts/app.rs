@@ -233,6 +233,8 @@ enum Follows {
     None,
     /// A stream that is over before the page is loaded.
     Over,
+    /// The rows, while there are two.
+    Two,
 }
 
 impl Rows {
@@ -295,6 +297,8 @@ impl Page for Rows {
             Follows::Nothing => Changes::default(),
             Follows::None => app.topics.follow([]),
             Follows::Over => empty().into(),
+            Follows::Two if app.rows.lock().unwrap().len() == 2 => app.topics.follow([Topic::Rows]),
+            Follows::Two => Changes::default(),
         }
     }
 }

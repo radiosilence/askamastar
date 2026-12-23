@@ -1,5 +1,6 @@
 //! What is loaded, drawn and sent of a page for each way that a part can be on it.
 
+mod again;
 mod app;
 #[path = "../client/mod.rs"]
 #[expect(dead_code, reason = "nothing is posted here")]
