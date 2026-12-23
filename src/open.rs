@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use askama_datastar::{Pace, events, paced};
+use askama_datastar::{Pace, PatchElements, events, paced};
 use axum::http::StatusCode;
 use axum::response::sse::Event;
 use axum::response::{IntoResponse as _, Response};
@@ -95,6 +95,17 @@ impl<P: Page> Open<P> {
     /// loaded.
     async fn again(&mut self) -> Option<Vec<Event>> {
         let was = self.drawn.version();
+        let patches = self.change().await?;
+        let version = self.drawn.version();
+        if patches.is_empty() && version != was {
+            // It says the same in other parts. A browser that did not know would be sent all of it when it connects again.
+            return Some(vec![Event::default().event("datastar-version").id(version)]);
+        }
+        Some(patches.into_iter().map(Event::from).collect())
+    }
+
+    /// Makes the page what it is now, by loading no more of it than has changed, and says how that differs from what it was.
+    async fn change(&mut self) -> Option<Vec<PatchElements>> {
         let told = lock(&self.follows).take();
         let shown = Arc::new(Shown::new(Arc::clone(&self.drawn), told));
         let here = Here {
@@ -128,12 +139,7 @@ impl<P: Page> Open<P> {
         if !has_the_same {
             lock(&self.follows).retain(self.drawn.numbers(None));
         }
-        let version = self.drawn.version();
-        if patches.is_empty() && version != was {
-            // It says the same in other parts. A browser that did not know would be sent all of it when it connects again.
-            return Some(vec![Event::default().event("datastar-version").id(version)]);
-        }
-        Some(patches.into_iter().map(Event::from).collect())
+        Some(patches)
     }
 
     fn number(&self, written: Written, of: usize, shown: &Shown) -> Drawn {
