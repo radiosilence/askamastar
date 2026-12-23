@@ -67,13 +67,14 @@ which is the same thing said once. `tests/figures/logo.rs` draws it, for the REA
 
 `site/` is askamastar.radiosilence.dev, an application of this crate in a workspace of its own. It draws the README,
 `docs/` and `CHANGELOG.md` as they are, and has no text about the crate that is not in them, but for the command that
-adds it and, while `changelog.d/unreleased/` has anything in it, that `main` is ahead of the last release. A link, a figure or a language of code that it cannot make sense of is an error, which stops its tests and
-stops it from starting. An item of the API that the docs begin to link to is added to `ITEMS` in
-`site/src/docs/links.rs`, which a test compares with what `cargo doc` writes.
+adds it and, while `changelog.d/unreleased/` has anything in it, that `main` is ahead of the last release. A link, a
+figure or a language of code that it cannot make sense of is an error, which stops its tests and stops it from starting.
+An item of the API that the docs begin to link to is added to `ITEMS` in `site/src/docs/links.rs`, which a test compares
+with what `cargo doc` writes.
 
 It runs `examples/kitchen/kitchen.rs` and `parts.rs` themselves, with addresses of its own, so a change to either is a
-change to the site. The kitchen is everybody's, and what its database was asked is listed for each visitor. Its font is made by `site/build.rs` from `tests/figures/letters.txt`, with which the figures are
-lettered.
+change to the site. The kitchen is everybody's, and what its database was asked is listed for each visitor. Its font is
+made by `site/build.rs` from `tests/figures/letters.txt`, with which the figures are lettered.
 
 The kitchen that it is set in is pictures of what light does there, which `site/scene/` counts and `mise run scene` draws,
 in Chrome and on a graphics processor. They are files in `site/assets/scene/`, so a page has no scene to run. `kitchen.glsl`

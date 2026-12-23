@@ -141,8 +141,8 @@ mod tests {
     #[test]
     fn only_so_many_different_words_are_looked_for() {
         assert_eq!(words("Dish dish  ticket DISH"), ["dish", "ticket"]);
-        let many: String = (0..30_000).map(|word| format!("{word} ")).collect();
-        assert_eq!(words(&many).len(), WORDS);
+        let many: Vec<_> = (0..30_000).map(|word| word.to_string()).collect();
+        assert_eq!(words(&many.join(" ")).len(), WORDS);
         assert_eq!(words(&"é".repeat(30_000))[0].len(), TYPED);
     }
 
