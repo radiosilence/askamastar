@@ -1,5 +1,8 @@
 //! What the browser is given: attributes, and Datastar to read them. There is no other script.
 
+use std::fmt::Write as _;
+use std::sync::Arc;
+
 use askama_datastar::{Html, script};
 use axum::http::HeaderName;
 
@@ -46,7 +49,8 @@ const SEEN: &str = "data-seen=\"\"";
 ///   again when it ends, with the version the last event brought. It returns nothing, since what waits for a visit
 ///   would otherwise wait for the stream.
 /// - `told` is whether the page's own stream shows what an action did, so that an answer leading to the page the person is
-///   on needs no visit. Not when the stream is between tries, or has been quiet for longer than its heartbeat.
+///   on needs no visit. Not when that is told only of the page's parts, is between tries, or has been quiet for longer than
+///   its heartbeat.
 /// - `leave` goes where an answer says. If that is `afresh`, because the answer set a cookie or was a whole page, the
 ///   browser loads it. The page may have been somebody's who has just signed out, and nothing they typed, opened or were
 ///   sent should outlast that, which only another document is sure of. It is then `gone`: nothing is read into it, and it
@@ -96,12 +100,13 @@ const SEEN: &str = "data-seen=\"\"";
 /// - After it has: a whole page brings its address in `data-at`. If that is another, the history and the scroll go
 ///   there, no popover is open, and every form, and every field that is in none, is as the server wrote it, not as the
 ///   page before left the same element, unless the visit `stays`: it was typed, or is `near`, to the same path with
-///   something else searched for. One still waiting for its answer gives its place to a copy, so that the answer is not
-///   taken for the copy's. A field bound to a signal is left to say what that holds. One in something the application
+///   something else searched for. One still waiting for its answer gives its place, and the focus, to a copy, so that the
+///   answer is not taken for the copy's. A field bound to a signal is left to say what that holds. One in something the application
 ///   has Datastar ignore, such as a player that goes on from page to page, is not the page's. A live search is as the
 ///   server wrote it after any visit to where a link leads, the address being all that is searched for. Part of a page
 ///   leaves it at no version `data-seen` can name. Datastar knows the version for the stream it has open; one opened
-///   afresh asks for the whole page.
+///   afresh asks for the whole page. A page that is no longer live ends the stream that brought it, which Datastar would open
+///   again.
 /// - Whatever is put on the page, a form that `posts` something else than before, by its action, a hidden field or a
 ///   button of its own that has a name, is as the server wrote it. Datastar matches what has no `id` by where it is, so the form of one row can
 ///   become the form of another, and what was typed for the first would be sent for the second. Only those `touched`
@@ -114,7 +119,8 @@ const ATTRIBUTES: &str = concat!(
     r#" data-init="el.moves = el.waiting = 0; el.sent = new WeakMap(); el.spent = new Set(); el.touched = new Set(); el.here = () => location.pathname + location.search;"#,
     r#" el.reset = form => HTMLFormElement.prototype.reset.call(form);"#,
     r#" el.renew = form => (el.reset(form), el.touched.delete(form), form.ariaBusy = null, form.removeAttribute('data-failed'),"#,
-    r#" el.sent.has(form) && form.replaceWith(form.cloneNode(true)));"#,
+    r#" el.sent.has(form) && ((copy, at) => (form.replaceWith(copy), copy.querySelectorAll('*')[at]?.focus({preventScroll: true})))"#,
+    r#"(form.cloneNode(true), Array.from(form.querySelectorAll('*')).indexOf(document.activeElement)));"#,
     r#" el.blank = field => field.form || field.closest('[data-ignore-morph]') || Array.from(field.attributes).some(({name}) => name.startsWith('data-bind'))"#,
     r#" || (field.options ? Array.from(field.options).forEach(option => option.selected = option.defaultSelected)"#,
     r#" : ['checkbox', 'radio'].includes(field.type) ? field.checked = field.defaultChecked"#,
@@ -158,7 +164,7 @@ const ATTRIBUTES: &str = concat!(
     r#" : to.protocol == 'javascript:' || (el.visiting?.abort(), el.gone = afresh,"#,
     r#" to.origin == location.origin && (to.hash = ''), location.assign(to.href));"#,
     r#" el.told = to => to.href == new URL(el.dataset.at, location) && el.here() == el.dataset.at"#,
-    r#" && 'live' in el.dataset && !el.ariaBusy && !el.lost && Date.now() - el.heard < 20000;"#,
+    r#" && el.dataset.live == 'page' && !el.ariaBusy && !el.lost && Date.now() - el.heard < 20000;"#,
     r#" el.send = (form, post) => form.ariaBusy == 'true' || ((sent, checks) => (el.visiting?.abort(), el.waiting++,"#,
     r#" el.sent.set(form, sent), el.touched.add(form), form.ariaBusy = true, form.removeAttribute('data-failed'),"#,
     r#" form.noValidate = true, post({contentType: 'form', retry: 'never', requestCancellation: 'disabled'})"#,
@@ -198,7 +204,7 @@ const ATTRIBUTES: &str = concat!(
     r#" data-on:datastar-fetch="(({type, el: from, argsRaw}) => (from == el && (type.startsWith('datastar-')"#,
     r#" ? (el.heard = Date.now(), el.lost = false) : type == 'retrying' && (el.lost = true)), type == 'datastar-patch-elements' && (el.hold(), el.free(), el.look(),"#,
     r#" el.forms?.forEach(([form, posts]) => posts == el.posts(form) || el.renew(form)), !argsRaw.elements?.includes('</body>')"#,
-    r#" ? el.dataset.seen = '' : (el.shown === false && !['typing', 'grow', 'answer'].includes(el.by)"#,
+    r#" ? el.dataset.seen = '' : ('live' in el.dataset || el.following?.abort(), el.shown === false && !['typing', 'grow', 'answer'].includes(el.by)"#,
     r#" && el.querySelectorAll('form[data-visit=live]').forEach(el.renew), el.shown = true, el.dataset.at == el.at ||"#,
     r#" (stays => (stays || (el.moves++, el.typing = null, el.querySelectorAll('form').forEach(el.renew),"#,
     r#" el.querySelectorAll('input, select, textarea').forEach(el.blank),"#,
@@ -249,17 +255,34 @@ pub fn body() -> Html {
         // Drawn by something other than its route, such as a test of the template.
         return Html::new();
     };
-    let at = here.address.replace('&', "&#38;");
-    // The second is `askama_datastar`'s mark of what opens its own stream again, so that a failure of it is not told of.
-    let live = if here.live {
-        format!(" data-live data-reopen-url=\"{at}\"")
-    } else {
-        String::new()
-    };
-    Html::trusted(format!(r#" data-at="{at}" {SEEN}{live}{ATTRIBUTES}"#))
+    let at = escaped(&here.address);
+    Html::trusted(format!(r#" data-at="{at}" {SEEN}{ATTRIBUTES}"#))
 }
 
-/// `page` with its version written in.
-pub fn versioned(page: &str, version: &str) -> Html {
-    Html::trusted(page.replacen(SEEN, &format!("data-seen=\"{version}\""), 1))
+fn escaped(address: &str) -> String {
+    address.replace('&', "&#38;")
+}
+
+/// Where an open page asks for what changes on it.
+pub struct Stream {
+    pub address: Arc<str>,
+    /// Whether that is all that changes, by the page's own [`changes`](crate::Page::changes), or only what its parts show.
+    pub is_whole: bool,
+}
+
+/// `page` with what is only known once it is drawn: its version and, if what it shows can change, its stream.
+pub fn versioned(page: &str, version: &str, stream: Option<&Stream>) -> Html {
+    let mut seen = format!("data-seen=\"{version}\"");
+    if let Some(Stream { address, is_whole }) = stream {
+        let live = if *is_whole { "page" } else { "parts" };
+        // The second is `askama_datastar`'s mark of what opens its own stream again, so that a failure of it is not told
+        // of.
+        write!(
+            seen,
+            " data-live=\"{live}\" data-reopen-url=\"{}\"",
+            escaped(address)
+        )
+        .expect("a string takes it");
+    }
+    Html::trusted(page.replacen(SEEN, &seen, 1))
 }

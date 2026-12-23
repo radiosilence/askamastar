@@ -1,0 +1,1 @@
+- **`Topics` tells the open pages what changed.** It goes beside the data, with a type of the application's own for what there is to say, and `changed([Topic::Job(7)])` reaches the pages and parts that follow that and no others. `every` follows the time.

@@ -33,6 +33,14 @@ pub fn expand(path: &LitStr, item: &ItemStruct) -> TokenStream {
             fn draw(&self) -> ::askamastar::__private::askama::Result<::std::string::String> {
                 ::askamastar::__private::askama::Template::render(self)
             }
+
+            fn write(
+                &self,
+                page: &mut dyn ::std::fmt::Write,
+                values: &dyn ::askamastar::__private::askama::Values,
+            ) -> ::askamastar::__private::askama::Result<()> {
+                ::askamastar::__private::askama::Template::render_into_with_values(self, page, values)
+            }
         }
 
         impl #generics ::askamastar::__private::askama::filters::HtmlSafe for #name #types #bounds {}

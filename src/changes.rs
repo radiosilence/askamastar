@@ -1,0 +1,81 @@
+//! When what is shown may have changed.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use futures_util::stream::{BoxStream, Stream, StreamExt as _, unfold};
+use smallvec::{SmallVec, smallvec};
+use tokio::sync::watch::Receiver;
+
+use crate::topics::Bus;
+
+/// When what a page shows, or a [`Part`](crate::Part) of one, may have changed, and so is to be loaded again.
+///
+/// It is made of the [topics](crate::Topics::follow) that an application announces, of a stream, or of either:
+///
+/// ```
+/// use std::time::Duration;
+///
+/// use askamastar::{Changes, Topics, every, watch};
+/// use tokio::sync::watch::Receiver;
+///
+/// fn changes(topics: &Topics<&'static str>, speed: Receiver<u32>) -> Changes {
+///     topics
+///         .follow(["queue"])
+///         .or(watch(speed))
+///         .or(every(Duration::from_secs(60)))
+/// }
+/// ```
+///
+/// Any stream of `()` can be made into one with `into`. Several that come while a page is being loaded are one, and so are
+/// several that come sooner than it is loaded again.
+pub struct Changes(pub(crate) SmallVec<[Source; 1]>);
+
+/// Where some of them come from.
+pub(crate) enum Source {
+    /// Topics on a bus, by the number that has for each.
+    Topics(Arc<Bus>, SmallVec<[u64; 1]>),
+    Every(Duration),
+    Stream(BoxStream<'static, ()>),
+}
+
+impl Changes {
+    pub(crate) fn of(source: Source) -> Self {
+        Self(smallvec![source])
+    }
+
+    /// These and `other`.
+    #[must_use]
+    pub fn or(mut self, other: impl Into<Self>) -> Self {
+        self.0.append(&mut other.into().0);
+        self
+    }
+
+    /// Whether they can be asked if any has come since a moment. A stream only says so as it comes.
+    pub(crate) fn can_be_asked(&self) -> bool {
+        let is_stream = |source: &Source| matches!(source, Source::Stream(_));
+        !self.0.iter().any(is_stream)
+    }
+}
+
+impl<S: Stream<Item = ()> + Send + 'static> From<S> for Changes {
+    fn from(stream: S) -> Self {
+        Self::of(Source::Stream(stream.boxed()))
+    }
+}
+
+/// The changes of a [`watch`](tokio::sync::watch) channel: one for each value sent, or for several sent at once.
+#[must_use]
+pub fn watch<T: Send + Sync + 'static>(changed: Receiver<T>) -> Changes {
+    Changes::from(unfold(changed, |mut changed| async {
+        changed.changed().await.ok()?;
+        Some(((), changed))
+    }))
+}
+
+/// A change each time this much has passed, for what cannot say that it changed: another service that has to be asked, or
+/// how long ago something was.
+#[must_use]
+pub fn every(period: Duration) -> Changes {
+    Changes::of(Source::Every(period))
+}

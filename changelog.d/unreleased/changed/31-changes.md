@@ -1,0 +1,1 @@
+- **`Changes` is a type of its own.** It was a boxed stream. `Some(watch(rx))` is as it was, a stream of an application's own becomes `Some(stream.into())`, and several are joined with `or`.

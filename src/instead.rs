@@ -1,13 +1,15 @@
 //! A page drawn in place of the one that was asked for.
 
+use std::time::Instant;
+
 use askama_datastar::Html;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 
 use crate::View;
 use crate::body::PAGE;
+use crate::drawn::{Drawn, draw};
 use crate::here::{Drawing, Here, here, within};
-use crate::keep::Markup;
 use crate::page::undrawn;
 
 /// What [`Page::load`](crate::Page::load) fails with for `view` to be drawn in place of the page, with `status`: that
@@ -58,12 +60,13 @@ impl<V: View> IntoResponse for Instead<V> {
             });
         };
         let here = Here {
-            live: false,
             drawing: Drawing::Whole,
             ..here
         };
-        within(here, || view.draw()).map_or_else(undrawn, |html| {
-            (status, [(PAGE, "")], Markup::new(html).whole()).into_response()
+        let drawn = within(here, || draw(&view, &[], Instant::now(), 0));
+        drawn.map_or_else(undrawn, |written| {
+            let page = Drawn::once(written).whole(None);
+            (status, [(PAGE, "")], page).into_response()
         })
     }
 }

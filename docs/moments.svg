@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 252" width="760" height="252" role="img">
+  <title>A part is loaded again if a change was told since it began to be loaded</title>
+  <desc>Three timelines of a part being read and drawn, with the moment that a change to it was told. A change told before the reading began is in what was read, so there is nothing to do. One told during the reading may have come too late to be in it, so the part is loaded again. One told afterwards is not in it, so the part is loaded again.</desc>
+  <style>
+    svg { --ground: #fff; --ink: #161616; --muted: #5f5f5f; --rule: #c4c4c4; --soft: #f0f0f0; --accent: #b3400b; --wash: #fbe7dd }
+    @media (prefers-color-scheme: dark) {
+      svg { --ground: #161616; --ink: #ededed; --muted: #a3a3a3; --rule: #4a4a4a; --soft: #2e2e2e; --accent: #ff9a62; --wash: #43291b }
+    }
+    .ground { fill: var(--ground) }
+    text { font: 13px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: var(--ink) }
+    .code { font: 12px ui-monospace, "SF Mono", Menlo, Consolas, monospace }
+    .muted { fill: var(--muted) }
+    .accent { fill: var(--accent) }
+    .strong { font-weight: 600 }
+    .mid { text-anchor: middle }
+    .end { text-anchor: end }
+    .box { fill: var(--ground); stroke: var(--rule) }
+    .still { fill: var(--soft) }
+    .hit { fill: var(--wash); stroke: var(--accent) }
+    .full { fill: var(--accent) }
+    .line { fill: none; stroke: var(--rule) }
+    .go { fill: none; stroke: var(--accent); stroke-width: 1.5 }
+    .way { fill: none; stroke: var(--muted) }
+    .head { fill: var(--accent) }
+    .tip { fill: var(--muted) }
+  </style>
+  <rect class="ground" width="760" height="252"/>
+  <!-- When the part was loaded, the same for all three -->
+  <text class="mid muted" x="250" y="28">began</text>
+  <text class="mid muted" x="400" y="28">drawn</text>
+  <path class="line" d="M250 36V236"/>
+  <path class="line" d="M400 36V236"/>
+  <text x="20" y="80.5">Told before it began</text>
+  <path class="line" d="M170 76H530"/>
+  <rect class="still" x="250" y="67" width="150" height="18" rx="2"/>
+  <path class="go" d="M190 58V94"/>
+  <path class="head" d="M190 62m-5 -5h10l-5 7z"/>
+  <text x="552" y="72">It is in what was read.</text>
+  <text class="muted" x="552" y="90">Nothing to do.</text>
+  <text x="20" y="144.5">Told while it was read</text>
+  <path class="line" d="M170 140H530"/>
+  <rect class="still" x="250" y="131" width="150" height="18" rx="2"/>
+  <path class="go" d="M322 122V158"/>
+  <path class="head" d="M322 126m-5 -5h10l-5 7z"/>
+  <text x="552" y="136">It may have come too late.</text>
+  <text class="strong accent" x="552" y="154">Loaded again.</text>
+  <text x="20" y="208.5">Told since</text>
+  <path class="line" d="M170 204H530"/>
+  <rect class="still" x="250" y="195" width="150" height="18" rx="2"/>
+  <path class="go" d="M470 186V222"/>
+  <path class="head" d="M470 190m-5 -5h10l-5 7z"/>
+  <text x="552" y="200">It cannot be in it.</text>
+  <text class="strong accent" x="552" y="218">Loaded again.</text>
+</svg>

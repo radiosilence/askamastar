@@ -10,14 +10,32 @@
 use std::cell::RefCell;
 use std::future::{Future, poll_fn};
 use std::pin::pin;
+use std::sync::Arc;
+use std::thread::LocalKey;
+
+use crate::open::{Loading, Shown};
 
 /// The page being drawn.
 #[derive(Clone)]
 pub struct Here {
-    pub address: String,
-    /// Whether it has changes to follow.
-    pub live: bool,
+    pub address: Arc<str>,
     pub drawing: Drawing,
+    /// What it shows already, if it is open and is loaded again.
+    pub shown: Option<Arc<Shown>>,
+    /// Which part of that is being loaded, if it is by itself.
+    pub loading: Option<Arc<Loading>>,
+}
+
+impl Here {
+    /// The page at `address`, of which nothing is shown yet.
+    pub fn new(address: impl Into<Arc<str>>, drawing: Drawing) -> Self {
+        Self {
+            address: address.into(),
+            drawing,
+            shown: None,
+            loading: None,
+        }
+    }
 }
 
 /// What is drawn of a page.
@@ -46,15 +64,23 @@ thread_local! {
 
 /// Runs `draw` with `here` as the page being drawn.
 pub fn within<T>(here: Here, draw: impl FnOnce() -> T) -> T {
-    /// Puts back what was there, a panic in a template included.
-    struct Restore(Option<Here>);
-    impl Drop for Restore {
+    holding(&HERE, here, draw)
+}
+
+/// Runs `run` with this in a thread's own `place`, and then puts back what was there, after a panic in a template too.
+pub fn holding<T: 'static, R>(
+    place: &'static LocalKey<RefCell<Option<T>>>,
+    this: T,
+    run: impl FnOnce() -> R,
+) -> R {
+    struct Restore<T: 'static>(&'static LocalKey<RefCell<Option<T>>>, Option<T>);
+    impl<T> Drop for Restore<T> {
         fn drop(&mut self) {
-            HERE.set(self.0.take());
+            self.0.set(self.1.take());
         }
     }
-    let _restore = Restore(HERE.replace(Some(here)));
-    draw()
+    let _restore = Restore(place, place.replace(Some(this)));
+    run()
 }
 
 /// Runs `future` with `here` as the page being drawn, whichever thread it is on.
@@ -101,14 +127,8 @@ mod tests {
 
     #[test]
     fn a_link_knows_where_the_page_is_from_it() {
-        let from = |address: &str, to: &str| {
-            let here = Here {
-                address: address.into(),
-                live: false,
-                drawing: Drawing::Whole,
-            };
-            within(here, || relation(to))
-        };
+        let from =
+            |address: &str, to: &str| within(Here::new(address, Drawing::Whole), || relation(to));
         assert_eq!(from("/a?q=1", "/a?q=1"), Relation::Same);
         assert_eq!(from("/a?q=1", "/a"), Relation::Inside);
         assert_eq!(from("/a?q=1&page=2", "/a?q=1"), Relation::Inside);

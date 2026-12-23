@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Ends</title>
+    {{ askamastar::head() }}
+  </head>
+  <body{{ askamastar::body() }}>
+    <h1 id="heading">Ends</h1>
+    {% if let Some(count) = count %}{{ count }}{% endif %}
+    <p id="drawn">{{ drawn }}</p>
+  </body>
+</html>

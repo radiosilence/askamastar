@@ -12,28 +12,32 @@ A typed router for axum, Askama and Datastar, published to crates.io as `askamas
 
 - **The address is the page's state.** What a page draws depends on its address and what it loads. Nothing is kept in signals, cookies or the stream's own memory that a reload would lose.
 - **A page is drawn one way.** A load, a visit in place and a live update all go through `Page::load` and `View::draw`; tested in `tests/notes.rs`.
-- **An address round-trips.** What `Display` writes, the extractor reads back as the same value, whatever the text; tested in `tests/routes.rs`.
-- **What is sent makes the page as it is.** The page is drawn whole at each change, and `Drawn::next` sends elements only if doing what it says to the old page makes the new one, space left by what was removed aside; tested in `src/view.rs` against thousands of generated pages.
+- **An address round-trips.** What `Display` writes, the extractor reads back as the same value, whatever the text; tested in `tests/routes/`.
+- **What is sent makes the page as it is.** Elements are sent only if doing what is said to the old page makes the new one, space left by what was removed aside; tested in `src/drawn/tests.rs` and `src/open/tests.rs` against thousands of generated pages.
+- **An open page is what loading it again would give**, for an application that tells of what it changes. At a change, each part told of since it *began* to be loaded is loaded again, or what is around it is. One is taken as the page has it only if all that it follows can be asked whether it changed, as `Topics` and `every` can and a stream cannot. A stream that connects loads the whole page and takes nothing from an earlier one, which is what puts right a change nobody told of. Tested in `src/open/tests.rs` against generated trees of parts, and in `tests/parts/` and `tests/kitchen.rs`.
+- **What is inside what is found, not declared.** A part is where it was written in this drawing of the page, and no API asks for its parent, its children or its place; tested in `tests/parts/`.
+- **What is around a part does not depend on what the part says**, or a part drawn again in its place would not make the page as it is. One that something else has first, as a filter has what is in its block, is followed only if that passes on an empty text and a single character as they were made. Nothing does that looks at the text, unless it was written to, which `Part` says not to. Otherwise it is loaded with what is around it; tested in `src/drawn/sheet/tests.rs`, `src/open/tests.rs` and `tests/parts/filters.rs`.
+- **A change costs what changed.** What is loaded, drawn, compared, named and sent for a part does not grow with the page around it, but for moving text; tested by its queries in `tests/kitchen.rs` and measured by `benches/rows.rs`.
 - **No address and no text reaches an expression.** The attributes in `src/body.rs` are constant, and read `data-at`, `action` and `href`; tested in `tests/notes.rs`.
 - **A view is escaped before it is markup.** One is written into another as it is, so `#[view]` refuses a template that Askama does not escape; tested in `src/lib.rs`.
-- **What is kept is the browser's.** An element under `keep()` is not compared, and is not touched while its page is open; tested in `src/keep.rs` and `tests/browser/`.
+- **What is kept is the browser's.** An element under `keep()` is not compared, and is not touched while its page is open; tested in `src/drawn/markup.rs` and `tests/browser/`.
 - **A visit reads only a page.** What comes back from an address is given to Datastar only if `serve` or `instead` marked it as a page of this site, since Datastar acts on whatever it is given; tested in `tests/browser/`.
 - **What an action's error says is text.** It reaches the page as `data-failed` and in the `error` event's `argsRaw.text`, and is never markup or an expression; tested in `tests/browser/`.
-- **What an action says it did is text, and is kept nowhere.** It goes from the answer to one `datastar-said` event, after the page it leads to is shown, and never into a header, a cookie, markup or an expression; tested in `tests/routes.rs` and `tests/browser/`.
+- **What an action says it did is text, and is kept nowhere.** It goes from the answer to one `datastar-said` event, after the page it leads to is shown, and never into a header, a cookie, markup or an expression; tested in `tests/routes/` and `tests/browser/`.
 - **It works without scripts.** Every link has an `href` and every form an `action`; tested in `tests/notes.rs`.
-- **The page goes where an action's answer says as it goes anywhere else.** An action sent in place is told its redirect in an event, not redirected, since `fetch` would hide where it ended and could not leave the site; tested in `tests/routes.rs`.
+- **The page goes where an action's answer says as it goes anywhere else.** An action sent in place is told its redirect in an event, not redirected, since `fetch` would hide where it ended and could not leave the site; tested in `tests/routes/`.
 - **The browser is sent no script but Datastar.** Behaviour is attributes on `<body>` and on forms.
 
 ## Changing the attributes
 
 `mise run browser` checks what a browser does with them, in Chrome with a real mouse and keyboard, and CI runs it on every
-change. Each test in `tests/browser/main.rs` is something that has been wrong or could be. A change to `src/body.rs`,
+change. Each test in `tests/browser/` is something that has been wrong or could be. A change to `src/body.rs`,
 `src/keep.rs` or `Action::form` that no test there would notice breaking adds one.
 
 Use its `press`, `write` and `go`, not a script's `.click()` or `history.back()`: Chrome skips history entries made
 without a real click.
 
-The attributes depend on the `evt.detail` of `datastar-fetch` events, on Datastar passing on events of its own prefix that it does not know (`datastar-go`, `datastar-failed`, `datastar-said`) to `document`, the last of which applications hear as Datastar sends it, on it patching from a `datastar-fetch` event it did not send itself, with `{type: 'datastar-patch-elements', el, argsRaw: {elements}}` as its `detail`, and on its `retry` and `requestCancellation` options. Check those against the release notes when `askama_datastar` moves to a new Datastar.
+The attributes depend on the `evt.detail` of `datastar-fetch` events, on Datastar passing on events of its own prefix that it does not know (`datastar-go`, `datastar-failed`, `datastar-said`) to `document`, the last of which applications hear as Datastar sends it, on it keeping the `id` of an event that says nothing else (`datastar-version`) for when it connects again, on it patching from a `datastar-fetch` event it did not send itself, with `{type: 'datastar-patch-elements', el, argsRaw: {elements}}` as its `detail`, and on its `retry` and `requestCancellation` options. Check those against the release notes when `askama_datastar` moves to a new Datastar.
 
 ## Macros
 
@@ -54,6 +58,7 @@ askama-analyzer reads `#[view("…")]` by its name and has its generated code re
 ```sh
 mise run check   # format, clippy, tests, docs, changelog, actionlint, shellcheck
 mise run browser # what a browser does with a page, in Chrome
+mise run pages   # thousands of generated pages, after a change to how one is compared or followed
 mise run fast    # Cargo.lock and format, in seconds; the pre-push hook
 ```
 
@@ -66,19 +71,34 @@ mise run fast    # Cargo.lock and format, in seconds; the pre-push hook
 | `src/route.rs` | `Route` and `Address`: reading and writing addresses |
 | `src/action.rs` | `Action`: a form that posts |
 | `src/back.rs` | `Back`: the page a form was sent from |
-| `src/page.rs` | `Page`: loading, serving and following a page |
+| `src/page.rs` | `Page`: loading a page, serving it and handing it on to be followed |
+| `src/part.rs` | `Part` and `Live`: a view that can load itself, and one written into what is around it |
 | `src/instead.rs` | `instead`: a page drawn in place of one that cannot be loaded |
-| `src/view.rs` | `View` and `Drawn`: comparing two drawings, and what an open page is sent |
-| `src/parts.rs` | Reading the elements with an `id` out of a drawing |
+| `src/view.rs` | `View`: what a page draws, or part of one |
+| `src/changes.rs`, `src/topics.rs` | `Changes` and `Topics`: what says when, whom that is for, and what changed since a moment |
+| `src/open.rs` | A page that somebody has open: its stream, and what one round of it does |
+| `src/open/follows.rs` | Which of its parts follows what, and who has been told |
+| `src/open/shown.rs` | Which of them to load at a change, and which to take as the page has them |
+| `src/drawn.rs` | A page as it was drawn: putting a part of it in place of what it was, and what the page is sent for that. Nothing in `src/drawn/` loads or waits |
+| `src/drawn/sheet.rs`, `written.rs` | Drawing a view, and where in what was written each part is |
+| `src/drawn/markup.rs`, `html.rs`, `read.rs`, `elements.rs` | Reading what was drawn: its text without what is kept, its tags, and which elements can be sent alone |
+| `src/drawn/same.rs`, `diff.rs`, `patch.rs` | What two drawings have in common, what makes one the other, and how Datastar is told |
+| `src/drawn/nested.rs`, `digest.rs` | Lists of things inside one another, kept in step as some are swapped, and a page's version, made of its parts' |
+| `src/drawn/browser.rs` | For the tests: a page to which what was sent is done as Datastar does it |
 | `src/body.rs` | `head` and `body`: everything the browser is given |
-| `src/keep.rs` | `keep`, and a page's markup without what is kept |
+| `src/keep.rs` | `keep`: what the browser owns |
 | `src/here.rs` | The page being drawn, for `aria-current` and `body` |
-| `src/router.rs` | `RouterExt`: pages and handlers on axum's router, the origin check, and how an action sent in place is told where to go and says what it did |
+| `src/router.rs` | `RouterExt`: pages and handlers on axum's router, and the origin check |
+| `src/answer.rs` | `afresh` and `said`, and how an action sent in place is told where to go, what it did and why it failed |
 | `examples/notes.rs` | A whole application in one file; `tests/notes.rs` runs it |
 | `docs/guide.md` | `askamastar::guide`: séanced before and after its move |
+| `docs/tutorial.md` | `askamastar::tutorial`: from `examples/pass.rs` to `examples/kitchen/`; `tests/tutorial.rs` checks its code against theirs |
+| `docs/how-it-works.md` | `askamastar::how_it_works`, with the figures that it and the README show in `docs/*.svg` |
 | `examples/wishes.rs` | What the guide's code is cut from; `tests/guide.rs` runs it and checks that the two agree |
 | `examples/downloads/` | A larger one, for what a live queue asks of a page; `tests/downloads.rs` runs it |
+| `examples/pass.rs` | A page that is loaded whole at each change, where the tutorial starts |
+| `examples/kitchen/` | The same made of parts, over a database that is slow and says what it was asked; `tests/kitchen.rs` runs it |
 | `benches/plain.rs` | The downloads example's list beside the same page wired by hand, for the README's figures |
-| `benches/rows.rs` | One change among ten thousand rows, the same way |
+| `benches/rows.rs` | One change among ten thousand rows, the same way, as one view and with each row a part |
 | `tests/client/` | A browser with a page open, as far as a server can tell, for both |
 | `tests/browser/` | Chrome, and an application with something on it for each thing a browser could get wrong |

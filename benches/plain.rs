@@ -18,7 +18,6 @@ use std::time::{Duration, Instant};
 
 use askama::Template;
 use askama_datastar::{Html, Pace, paced, stream};
-use askamastar::watch;
 use axum::Router;
 use axum::body::{Body, BodyDataStream, to_bytes};
 use axum::extract::{Path, State};
@@ -28,6 +27,7 @@ use axum::routing::{get, post};
 use downloads::Jobs;
 use downloads::jobs::{self, Job};
 use futures_util::StreamExt as _;
+use futures_util::stream::unfold;
 use tower::ServiceExt as _;
 
 const VIEWERS: u32 = 200;
@@ -71,7 +71,11 @@ async fn page(State(jobs): State<Jobs>) -> Response {
 }
 
 fn follow(jobs: Jobs, draw: fn(&Plain) -> askama::Result<String>) -> Response {
-    let changes = paced(watch(jobs.changes()), Pace::default());
+    let changes = unfold(jobs.changes(), |mut changed| async {
+        changed.changed().await.ok()?;
+        Some(((), changed))
+    });
+    let changes = paced(changes, Pace::default());
     stream(changes.then(move |()| {
         let jobs = jobs.clone();
         async move {

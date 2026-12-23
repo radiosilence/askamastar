@@ -3,24 +3,19 @@
 use std::convert::Infallible;
 use std::future::Future;
 use std::sync::Arc;
+use std::time::Instant;
 
-use askama_datastar::{Html, Pace, address, events, go, is_datastar, paced};
+use askama_datastar::{Html, address, events, go, is_datastar};
 use axum::extract::{FromRequestParts, OriginalUri, State};
 use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::{IntoResponse, Response};
-use futures_util::StreamExt as _;
-use futures_util::stream::{self, BoxStream, unfold};
-use tokio::sync::watch::Receiver;
 
-use crate::body::PAGE;
+use crate::body::{PAGE, Stream};
+use crate::drawn::{Drawn, Written, draw, gather};
 use crate::here::{Drawing, Here, during, within};
-use crate::keep::Markup;
-use crate::view::Drawn;
-use crate::{Address, View};
-
-/// When to look at a page's data again.
-pub type Changes = BoxStream<'static, ()>;
+use crate::open::follow;
+use crate::{Address, Changes, View};
 
 /// What is at an [`Address`].
 ///
@@ -62,24 +57,15 @@ pub trait Page: Address + Send + Sync + 'static {
 
     /// When what it shows may have changed. An open page is loaded again at each, four times a second at most, and sent
     /// what differs; a change that touches nothing on the page sends nothing. `None`, the default, is a page that stays
-    /// as it was loaded.
+    /// as it was loaded, but for the [parts](crate::Part) of it.
     ///
     /// They have to include what the page's own actions change. An action that leads to the page it is on is not followed
-    /// by another load, unless its answer sets a cookie: these are what show what it did. `cx` is read from the request
-    /// once, when the page opens, so what an action may change is read in [`load`](Self::load) instead.
+    /// by another load, unless its answer sets a cookie or this is `None`: these are what show what it did. `cx` is read
+    /// from the request once, when the page opens, so what an action may change is read in [`load`](Self::load) instead.
     fn changes(&self, cx: &Self::Cx) -> Option<Changes> {
         let _ = cx;
         None
     }
-}
-
-/// The changes of a [`watch`](tokio::sync::watch) channel: one for each value sent, or for several sent at once.
-pub fn watch<T: Send + Sync + 'static>(changed: Receiver<T>) -> Changes {
-    unfold(changed, |mut changed| async {
-        changed.changed().await.ok()?;
-        Some(((), changed))
-    })
-    .boxed()
 }
 
 /// Why a template could not be drawn. It is not for whoever asked for the page, who is answered with a bare 500. It is in
@@ -88,21 +74,23 @@ pub fn watch<T: Send + Sync + 'static>(changed: Receiver<T>) -> Changes {
 pub struct DrawError(pub Arc<askama::Error>);
 
 /// The answer in place of a page that could not be drawn.
-type Instead = Box<Response>;
+pub type Instead = Box<Response>;
 
-async fn draw<P: Page>(page: &P, cx: &P::Cx, live: bool) -> Result<Markup, Instead> {
-    let mut here = Here {
-        address: page.to_string(),
-        live,
-        drawing: Drawing::Loading,
+/// Loads `page` and draws it, whole. It is about `room` long.
+pub async fn write<P: Page>(
+    page: &P,
+    cx: &P::Cx,
+    here: Here,
+    room: usize,
+) -> Result<Written, Instead> {
+    let began = Instant::now();
+    let (view, gathered) = during(here.clone(), gather(page.load(cx))).await;
+    let view = view.map_err(|e| Box::new(Err::<Infallible, _>(e).into_response()))?;
+    let here = Here {
+        drawing: Drawing::Whole,
+        ..here
     };
-    let view = during(here.clone(), page.load(cx))
-        .await
-        .map_err(|e| Box::new(Err::<Infallible, _>(e).into_response()))?;
-    here.drawing = Drawing::Whole;
-    within(here, || view.draw())
-        .map(Markup::new)
-        .map_err(|e| Box::new(undrawn(e)))
+    within(here, || draw(&view, &gathered, began, room)).map_err(|e| Box::new(undrawn(e)))
 }
 
 pub fn undrawn(e: askama::Error) -> Response {
@@ -160,35 +148,13 @@ where
     let cx = P::Cx::from_request_parts(parts, state)
         .await
         .map_err(|e| Box::new(e.into_response()))?;
-    // Before the page is loaded, so that a change while it loads is drawn after it, not missed.
-    let changes = page.changes(&cx);
-    let Some(seen) = seen else {
-        let markup = draw(&page, &cx, changes.is_some()).await?;
-        return Ok(([(PAGE, "")], markup.whole()).into_response());
-    };
-    let Some(changes) = changes else {
-        // Which Datastar takes for the end of it, where it asks again after anything else.
-        return Ok(StatusCode::NO_CONTENT.into_response());
-    };
-    let markup = draw(&page, &cx, true).await?;
-    let version = markup.version();
-    let first = (version != seen).then(|| markup.whole().patch().id(version));
-    let changes = Box::pin(paced(changes, Pace::default()));
-    let following = (page, cx, Drawn::new(markup), changes);
-    let rest = unfold(following, |following| async {
-        let (page, cx, drawn, mut changes) = following;
-        loop {
-            changes.next().await?;
-            // Datastar opens the stream again in a second, and is told why then. Whoever deleted what the page shows is
-            // on their way to another by that time, and should not be sent back to see it gone.
-            let markup = draw(&page, &cx, true).await.ok()?;
-            let Some((now, events)) = drawn.next(markup) else {
-                continue;
-            };
-            return Some((stream::iter(events), (page, cx, now, changes)));
-        }
-    });
-    Ok(askama_datastar::stream(
-        stream::iter(first).chain(rest.flatten()),
-    ))
+    let address: Arc<str> = page.to_string().into();
+    if let Some(seen) = seen {
+        return follow(page, cx, address, seen).await;
+    }
+    let here = Here::new(Arc::clone(&address), Drawing::Loading);
+    let drawn = Drawn::once(write(&page, &cx, here, 0).await?);
+    let is_whole = page.changes(&cx).is_some();
+    let stream = (is_whole || !drawn.nodes.is_empty()).then_some(Stream { address, is_whole });
+    Ok(([(PAGE, "")], drawn.whole(stream.as_ref())).into_response())
 }
