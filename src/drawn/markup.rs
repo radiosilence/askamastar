@@ -5,10 +5,11 @@ use std::ops::Range;
 
 use memchr::memmem;
 
-use super::html::{self, Inner, inside, tag_around};
+use super::html::{self, Inner, elements, inside, tag_around};
 use super::nested::{self, Nested, Place, Swap};
 use super::written::{Found, Way};
-use crate::keep::KEEP;
+use crate::keep::{KEEP, keep};
+use crate::rest::PIECES;
 
 /// A page as it was drawn, or part of one, with what is kept taken out of it.
 #[derive(Clone, Debug)]
@@ -100,14 +101,24 @@ impl Markup {
     }
 
     /// `html` without what is kept, and every place in it that was in one of those.
-    fn without(html: String) -> (Self, Vec<Range<usize>>) {
+    fn without(mut html: String) -> (Self, Vec<Range<usize>>) {
         let (mut left, mut kept) = (String::new(), Vec::new());
         let mut holes = Vec::new();
         let mut from = 0;
         while let Some(found) = memmem::find(&html.as_bytes()[from..], KEEP.as_bytes()) {
             let start = from + found + KEEP.len();
-            left.push_str(&html[from..start]);
             let element = tag_around(&html, start).and_then(|tag| inside(&html, tag));
+            // A page that has all of a list is told of what changes in it, as of anything else.
+            if html[start..].starts_with(PIECES)
+                && let Some(Inner::Between(inner)) = &element
+                && elements(&html[inner.clone()]).next().is_some()
+            {
+                html.replace_range(from + found..start, &" ".repeat(KEEP.len()));
+                left.push_str(&html[from..start]);
+                from = start;
+                continue;
+            }
+            left.push_str(&html[from..start]);
             let (end, ids) = match element {
                 // Its end is not written, so there is no saying what is in it.
                 None => {
@@ -230,6 +241,15 @@ impl AsRef<str> for Markup {
     }
 }
 
+/// What is inside the element of `html` that is kept as `id`.
+pub fn kept<'a>(html: &'a str, id: &str) -> Option<&'a str> {
+    let at = html.find(keep(id).as_str())?;
+    match inside(html, tag_around(html, at)?)? {
+        Inner::Between(inner) => Some(&html[inner]),
+        Inner::Nothing(_) => None,
+    }
+}
+
 /// Puts each of `new`, which are in order and apart from one another, where the text at that place is.
 pub fn splice(html: &mut String, new: &[(Range<usize>, impl AsRef<str>)]) {
     let is_level = new.iter().all(|(at, new)| at.len() == new.as_ref().len());
@@ -253,8 +273,8 @@ pub fn splice(html: &mut String, new: &[(Range<usize>, impl AsRef<str>)]) {
 
 #[cfg(test)]
 mod tests {
-    use super::Markup;
-    use crate::keep::keep;
+    use super::{KEEP, Markup, keep};
+    use crate::rest::rest;
 
     fn markup(html: String) -> Markup {
         Markup::without(html).0
@@ -312,6 +332,23 @@ mod tests {
         ] {
             assert_eq!(markup(html.clone()).html, html);
         }
+    }
+
+    #[test]
+    fn a_list_that_the_page_has_all_of_is_not_kept() {
+        let of = |inside: &str| {
+            let list = rest("a");
+            let html = format!("<p{}>1</p><ul{list}>{inside}</ul><p>2</p>", keep("b"));
+            Markup::of(html, Vec::new()).0
+        };
+        let (empty, whole) = (of(" "), of(" <li>1</li>"));
+        assert_eq!(empty.html.matches(KEEP).count(), 2);
+        assert!(
+            whole
+                .html
+                .ends_with(" data-pieces=\"\"> <li>1</li></ul><p>2</p>")
+        );
+        assert_eq!(whole.html.matches(KEEP).count(), 1);
     }
 
     #[test]

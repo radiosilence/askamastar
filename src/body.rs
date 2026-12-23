@@ -107,6 +107,11 @@ const SEEN: &str = "data-seen=\"\"";
 ///   way, a search is being typed, or a form is `waiting`: its answer may name the page as it was when it was sent. A
 ///   press asks again, and leaves a visit that fails to the browser as any other does.
 ///
+/// Where the page has a list whose [`rest`](crate::Address::rest) comes by itself, the link to that gives the element a
+/// `rest`, which `src/rest.rs` describes. It is told before a patch and after it, as the page is left, scrolled or
+/// followed, and when its link is pressed. Its element goes before a page of any other address is put on, also one that
+/// is near, since what is in it was the list of the address before.
+///
 /// And the listeners, in order:
 ///
 /// - Links and searches become visits, whoever wrote them, where the address is `ours` and nothing about them asks for
@@ -227,18 +232,18 @@ const ATTRIBUTES: &str = concat!(
     r#" el.path = at => el.near() ? at.split('?')[0] : at;"#,
     r#" el.eye = new IntersectionObserver(seen => seen.forEach(({isIntersecting, target: a}) => isIntersecting && !el.ariaBusy"#,
     r#" && !el.typing && !el.waiting && !el.spent.has(a.href) && el.visit(a.href, 'grow')), {rootMargin: '50%'});"#,
-    r#" el.look = () => (el.eye.disconnect(), el.querySelectorAll('a[data-visit=more]').forEach(a => el.eye.observe(a)));"#,
-    r#" el.guard = (elements, page) => !page || el.path(el.dataset.at)"#,
-    r#" == el.path(elements.split(' data-at=&quot;')[1].split('&quot;')[0].replaceAll('&amp;' + '#38;', '&amp;'))"#,
+    r#" el.look = () => (el.eye.disconnect(), el.querySelectorAll('a[data-visit=more]').forEach(a => el.eye.observe(a)), el.rest?.look());"#,
+    r#" el.guard = (elements, page, to = page ? elements.split(' data-at=&quot;')[1].split('&quot;')[0].replaceAll('&amp;' + '#38;', '&amp;') : el.dataset.at) =>"#,
+    r#" (el.rest?.before(page), to == el.dataset.at || document.querySelectorAll('[data-pieces]').forEach(list => list.remove()), el.path(el.dataset.at) == el.path(to))"#,
     r#" ? (page && el.old.splice(0).forEach(one => one.remove()), elements?.includes(' data-keep=') && el.hold(elements)) : (el.old = [], document.querySelectorAll('[data-keep]').forEach(kept => kept.remove()));"#,
     r#" el.ours = to => to.origin == location.origin && !to.href.includes('#');"#,
     r#" el.query = (form, by) => (to => (to.search = new URLSearchParams(new FormData(form, by)), to))"#,
     r#"(new URL(form.getAttribute('action') || location, document.baseURI));"#,
     r#" el.scrolls = () => history.scrollRestoration = document.hidden ? 'auto' : 'manual';"#,
-    r#" el.keep = () => el.here() == el.dataset.at && (el.scrolls(), history.replaceState({...history.state, y: scrollY}, ''));"#,
+    r#" el.keep = () => el.here() == el.dataset.at && (el.scrolls(), history.replaceState({...history.state, y: scrollY, ...el.rest?.high()}, ''));"#,
     r#" el.absent = answer => [502, 503, 504].includes(answer.status) && !answer.headers.has('askamastar-page');"#,
     r#" el.read = (url, signal) => fetch(url, {mode: 'same-origin', cache: 'no-store', headers: {'datastar-request': 'true'}, signal})"#,
-    r#".then(answer => (answer.redirected && el.pages.clear(), answer.headers.get('askamastar-page') == el.dataset.under && (el.by != 'grow' || answer.ok && new URL(answer.url).pathname == location.pathname)"#,
+    r#".then(answer => (answer.redirected && (el.pages.clear(), el.rest?.clear()), answer.headers.get('askamastar-page') == el.dataset.under && (el.by != 'grow' || answer.ok && new URL(answer.url).pathname == location.pathname)"#,
     r#" && !(answer.redirected && answer.url == new URL(el.dataset.at, location))"#,
     r#" ? answer.text().then(elements => void (signal.aborted || el.put(elements))) : (answer.body?.cancel(), el.absent(answer))))"#,
     r#".catch(() => signal.aborted || fetch(location.origin + el.dataset.under + '/datastar.js', {method: 'HEAD', redirect: 'manual',"#,
@@ -254,8 +259,10 @@ const ATTRIBUTES: &str = concat!(
     r#" el.note = () => document.querySelectorAll('[data-keep]').forEach(kept => el.drawn.has(kept) || el.drawn.set(kept, kept.outerHTML));"#,
     r#" el.note();"#,
     r#" el.store = () => {"#,
-    r#" const page = document.documentElement, copy = document.implementation.createHTMLDocument('').importNode(page, true);"#,
-    r#" const each = (what, change) => { const shown = page.querySelectorAll(what);"#,
+    r#" const page = document.documentElement, to = document.implementation.createHTMLDocument('');"#,
+    r#" const bare = one => { const is_kept = one.matches?.('[data-keep]'), is_all = !is_kept && !one.querySelector?.('[data-keep]'), copy = to.importNode(one, is_all);"#,
+    r#" is_kept || is_all || copy.append(...Array.from(one.childNodes, bare)); return copy; };"#,
+    r#" const copy = bare(page), each = (what, change) => { const shown = page.querySelectorAll(':is(' + what + '):not([data-keep] *)');"#,
     r#" copy.querySelectorAll(what).forEach((one, nth) => change(one, shown[nth])); };"#,
     r#" each('img', (img, shown) => shown.complete && shown.naturalWidth && (img.removeAttribute('loading'), img.setAttribute('decoding', 'sync')));"#,
     r#" each('body, a, form', one => (one.removeAttribute('aria-busy'), one.removeAttribute('data-failed')));"#,
@@ -268,10 +275,10 @@ const ATTRIBUTES: &str = concat!(
     r#" el.apart = () => Array.from(document.querySelectorAll('[data-keep], [data-ignore-morph]'));"#,
     r#" el.recall = at => { if (!el.pages.has(at)) return;"#,
     r#" const before = new Set(el.apart());"#,
-    r#" el.put(el.pages.get(at)); el.at = el.dataset.at; el.old = el.apart().filter(one => !before.has(one)); el.mark(); };"#,
+    r#" el.put(el.pages.get(at)); el.at = el.dataset.at; el.old = el.apart().filter(one => !before.has(one) && !one.list); el.mark(); };"#,
     r#" el.press = on => { if (el.pressed) el.pressed.ariaBusy = null; el.pressed = on; if (on) on.ariaBusy = true; };"#,
     r#" el.visit = (url, by, from = el) => el.gone ? location.assign(url) : (['typing', 'more', 'grow'].includes(by) || url == new URL(el.dataset.at, location) || el.store(),"#,
-    r#" el.visiting?.abort(), el.following?.abort(), el.visiting = new AbortController(),"#,
+    r#" el.visiting?.abort(), el.following?.abort(), el.rest?.stop(), el.visiting = new AbortController(),"#,
     r#" by == 'grow' ? el.spent.add(url) : el.spent.clear(), by == 'grow' || by == 'answer' || (el.typing = null),"#,
     r#" ['grow', 'answer', 'typing'].includes(by) || el.moves++, el.by = by, by == 'back' && el.recall(url), el.shown = false, el.ariaBusy = true, el.press(), by == 'back' || el.keep(),"#,
     r#" (visiting => el.read(url, visiting.signal).then(is_absent => (visiting.signal.aborted && el.spent.delete(url),"#,
@@ -307,7 +314,7 @@ const ATTRIBUTES: &str = concat!(
     r#" data-on:click="(a => a?.href && el.ours(a) && !evt.defaultPrevented"#,
     r#" && !(evt.button || evt.metaKey || evt.ctrlKey || evt.shiftKey || evt.altKey)"#,
     r#" && a.matches('a[href]:not([target], [download], [rel~=external])') && !a.isContentEditable"#,
-    r#" && (evt.preventDefault(), el.visit(a.href, a.dataset.visit == 'more' ? 'more' : a.closest('[data-visit=stay]') && 'stay'), el.press(a)))(evt.target.closest('a[href], button, input, select, textarea, label, summary'))""#,
+    r#" && (evt.preventDefault(), a.dataset.visit == 'rest' && el.rest?.press(a) || (el.visit(a.href, a.dataset.visit == 'more' ? 'more' : a.closest('[data-visit=stay]') && 'stay'), el.press(a))))(evt.target.closest('a[href], button, input, select, textarea, label, summary'))""#,
     r#" data-on:submit="((form, by) => !evt.defaultPrevented && (form.getAttribute('method') || 'get').toLowerCase() == 'get'"#,
     r#" && Element.prototype.matches.call(form, ':not([target], [rel~=external])')"#,
     r#" && !by?.matches('[formaction], [formmethod], [formtarget]') && (to => el.ours(to)"#,
@@ -334,7 +341,7 @@ const ATTRIBUTES: &str = concat!(
     r#" data-on:datastar-fetch="(({type, el: from, argsRaw}) => (from == el && (type == 'datastar-over' ? (delete el.dataset.live, el.following.abort()) : type.startsWith('datastar-')"#,
     r#" ? (el.heard = Date.now(), el.lost = false) : type == 'retrying' && (el.lost = true)),"#,
     r#" type == 'started' && !el.sent.has(from) && el.typed.forEach(field => el.of(field) == el.of(from) && el.typed.delete(field)),"#,
-    r#" type == 'datastar-patch-elements' && (el.hear(), el.hold(), el.note(), el.shut(), el.look(),"#,
+    r#" type == 'datastar-patch-elements' && (el.rest?.after(), el.hear(), el.hold(), el.note(), el.shut(), el.look(),"#,
     r#" el.forms && el.settle(el.forms),"#,
     r#" !argsRaw.elements?.includes('</body>')"#,
     r#" ? el.dataset.seen = '' : ('live' in el.dataset || el.following?.abort(), el.shown === false && !['typing', 'grow', 'answer'].includes(el.by)"#,

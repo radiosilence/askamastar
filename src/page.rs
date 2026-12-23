@@ -16,7 +16,7 @@ use crate::drawn::{Written, draw, gather};
 use crate::here::{Drawing, Here, during, within};
 use crate::open::{Asked, Open, Was, take};
 use crate::under::start;
-use crate::{Address, Changes, View};
+use crate::{Address, Changes, View, rest};
 
 /// What is at an [`Address`].
 ///
@@ -134,7 +134,10 @@ where
     let in_place = is_datastar(&parts.headers);
     let seen = parts.headers.get("last-event-id").filter(|_| in_place);
     let Some(seen) = seen.map(|seen| seen.to_str().unwrap_or_default().to_owned()) else {
-        let answer = answer::<P, S>(&state, &mut parts, None).await;
+        let answer = match rest::Asked::of(&parts.headers).filter(|_| in_place) {
+            Some(asked) => piece_by_piece::<P, S>(&state, &mut parts, asked).await,
+            None => answer::<P, S>(&state, &mut parts, None).await,
+        };
         return answer.unwrap_or_else(|instead| {
             let mut error = *instead;
             // Tells it from what a proxy says while the application is away. It is no page of any path.
@@ -157,7 +160,8 @@ where
     }
 }
 
-async fn answer<P, S>(state: &S, parts: &mut Parts, seen: Option<&str>) -> Result<Response, Instead>
+/// The page that is asked for, and what it needs of the request.
+async fn read<P, S>(state: &S, parts: &mut Parts) -> Result<(P, P::Cx), Instead>
 where
     P: Page + FromRequestParts<S, Rejection: IntoResponse>,
     P::Cx: FromRequestParts<S, Rejection: IntoResponse>,
@@ -166,11 +170,37 @@ where
     let page = P::from_request_parts(parts, state)
         .await
         .map_err(|e| Box::new(e.into_response()))?;
-    let asked = Asked::of(&parts.headers, page.to_string());
-    // A page that was kept has one, and goes on with that. This may still refuse whoever has been signed out meanwhile.
     let cx = P::Cx::from_request_parts(parts, state)
         .await
         .map_err(|e| Box::new(e.into_response()))?;
+    Ok((page, cx))
+}
+
+/// Answers with part of the page, which nobody follows.
+async fn piece_by_piece<P, S>(
+    state: &S,
+    parts: &mut Parts,
+    asked: rest::Asked,
+) -> Result<Response, Instead>
+where
+    P: Page + FromRequestParts<S, Rejection: IntoResponse>,
+    P::Cx: FromRequestParts<S, Rejection: IntoResponse>,
+    S: Send + Sync,
+{
+    let (page, cx) = read::<P, S>(state, parts).await?;
+    let here = Here::new(page.to_string(), Drawing::Loading);
+    Ok(asked.answer(&write(&page, &cx, here, 0).await?.html))
+}
+
+async fn answer<P, S>(state: &S, parts: &mut Parts, seen: Option<&str>) -> Result<Response, Instead>
+where
+    P: Page + FromRequestParts<S, Rejection: IntoResponse>,
+    P::Cx: FromRequestParts<S, Rejection: IntoResponse>,
+    S: Send + Sync,
+{
+    // A page that was kept has a `Cx`, and goes on with that. This may still refuse whoever has been signed out meanwhile.
+    let (page, cx) = read::<P, S>(state, parts).await?;
+    let asked = Asked::of(&parts.headers, page.to_string());
     let Some(seen) = seen else {
         let open = Open::load(page, cx, asked).await?;
         return Ok(([(PAGE, start())], open.show()).into_response());

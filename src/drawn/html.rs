@@ -3,6 +3,7 @@
 //! This is not all of an HTML parser: it knows what a tag, a comment and a text are, and nothing of where the end of an
 //! element is that is left to be implied.
 
+use std::iter;
 use std::ops::Range;
 
 use memchr::{memchr, memchr3, memmem};
@@ -233,6 +234,24 @@ pub fn inside(html: &str, start: usize) -> Option<Inner> {
     None
 }
 
+/// Each element that is directly in `html`, which is what is inside another. Text beside them is left out.
+pub fn elements(html: &str) -> impl Iterator<Item = &str> {
+    let mut at = 0;
+    iter::from_fn(move || {
+        let Some(Token::Start(tag)) = Tokens::of(html, at).next() else {
+            return None;
+        };
+        let start = tag.at.start;
+        at = match inside(html, start) {
+            Some(Inner::Nothing(end)) => end,
+            Some(Inner::Between(inner)) => inner.end + html[inner.end..].find('>')? + 1,
+            // Where it ends is not written, so what comes next may be in it.
+            None => html.len(),
+        };
+        Some(&html[start..at])
+    })
+}
+
 /// Every `id` in `html`.
 pub fn ids(html: &str) -> impl Iterator<Item = &str> {
     Tokens::of(html, 0).filter_map(|token| match token {
@@ -250,5 +269,28 @@ pub fn read_inside(html: &str) -> &'static str {
         "tbody" | "thead" | "tfoot" | "caption" | "colgroup" => "table",
         "col" => "colgroup",
         _ => "",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::elements;
+
+    #[test]
+    fn each_element_is_whole_whatever_is_in_it() {
+        let each = [
+            "<li>a<ul><li>b</li></ul></li>",
+            "<img alt=\">\">",
+            "<li><!-- </li> --><svg><path/></svg></LI >",
+            "<li></li>",
+        ];
+        assert!(elements(&each.join("\n  ")).eq(each));
+        assert_eq!(elements(" text &amp; no more ").count(), 0);
+    }
+
+    #[test]
+    fn one_whose_end_is_implied_has_what_comes_after_it() {
+        let html = "<li>a</li><li>b<li>c";
+        assert!(elements(html).eq(["<li>a</li>", "<li>b<li>c"]));
     }
 }

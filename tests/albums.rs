@@ -197,3 +197,47 @@ async fn an_album_that_is_renamed_goes_where_its_title_is() {
     let is = format!("\nid: {}\n", version(&page));
     assert!(said.contains(&is), "it is not as it is loaded: {said}");
 }
+
+/// The first of a long list, and then what the browser asks for by itself.
+#[tokio::test]
+async fn the_rest_of_the_index_is_what_the_page_does_not_have() {
+    let (shelf, _, app) = both();
+    for n in 0..200 {
+        shelf.add("Various", &format!("Volume {n:03}"), 1999);
+    }
+    let page = text(ask(&app, "/index", &[]).await).await;
+    let titles = |html: &str| html.matches("<li>").count();
+    assert_eq!(titles(&page), 72);
+    assert!(page.contains(" href=\"/index?whole=true\" data-visit=\"rest\" data-rest=\"rest\""));
+
+    // Without scripts it is a page like any other.
+    let all = text(ask(&app, "/index?whole=true", &[]).await).await;
+    assert_eq!(titles(&all), 223);
+    assert!(!all.contains("data-visit=\"rest\""));
+
+    let rest = async |has: &str| {
+        let headers = [
+            IN_PLACE,
+            ("askamastar-rest", "rest"),
+            ("askamastar-has", has),
+        ];
+        text(ask(&app, "/index?whole=true", &headers).await).await
+    };
+    let first = rest("").await;
+    let (hashes, pieces) = first.split_once('\u{c}').unwrap();
+    assert_eq!(hashes.split(' ').count(), 7);
+    assert_eq!(pieces.matches('\u{c}').count(), 7);
+    assert_eq!(titles(pieces), 223 - 72);
+    assert_eq!(rest(hashes).await, format!("{hashes}\u{c}"));
+
+    // Those after it in the alphabet are where they were.
+    shelf.rename(124, "Volume 100a").await.ok().unwrap();
+    let second = rest(hashes).await;
+    let (now, pieces) = second.split_once('\u{c}').unwrap();
+    assert_eq!(pieces.matches('\u{c}').count(), 1);
+    let had: Vec<_> = hashes.split(' ').collect();
+    assert_eq!(now.split(' ').filter(|hash| had.contains(hash)).count(), 6);
+
+    let nowhere = [IN_PLACE, ("askamastar-rest", "other")];
+    assert_eq!(ask(&app, "/index?whole=true", &nowhere).await.status(), 404);
+}

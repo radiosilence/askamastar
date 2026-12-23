@@ -1,0 +1,8 @@
+{% extends "albums/layout.html" %}
+{% block title %}Index{% endblock %}
+{% block main %}
+<h1>Every title</h1>
+{% for piece in first %}<ul class="piece">{% for title in piece %}<li>{{ title }}</li>{% endfor %}</ul>{% endfor %}
+<div{{ askamastar::rest("rest") }}>{% for piece in others %}<ul class="piece">{% for title in piece %}<li>{{ title }}</li>{% endfor %}</ul>{% endfor %}</div>
+{% if !at.whole && total > Index::FIRST %}<a{{ at.whole(true).rest("rest", version) }}>All {{ total }}</a>{% endif %}
+{% endblock %}

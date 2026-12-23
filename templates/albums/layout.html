@@ -11,6 +11,7 @@
     nav, form { display: flex; gap: .5rem; align-items: center }
     ul { list-style: none; margin: 1rem 0; padding: 0 }
     li { display: flex; gap: 1rem; justify-content: space-between; padding: .5rem 0; border-top: 1px solid var(--rule) }
+    .piece { content-visibility: auto; contain-intrinsic-block-size: auto 60rem; margin: 0 }
     input, button { font: inherit; min-width: 0; padding: .3rem .6rem; border: 1px solid var(--rule); border-radius: 4px }
     :is(a, form)[aria-busy="true"] { opacity: 0.6; transition: opacity 0.15s 0.2s }
     form[data-failed]::after { content: "That did not work. Try again." }
@@ -21,6 +22,7 @@
 <body{{ askamastar::body() }}>
   <nav>
     <a{{ All::at().link() }}>Albums</a>
+    <a{{ Index::at().link() }}>Index</a>
     <button type="button" data-on:click="document.querySelector('#about').showModal()">About</button>
     <form{{ SignOut::at().form() }}><button>Sign out</button></form>
   </nav>

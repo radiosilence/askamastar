@@ -1,0 +1,225 @@
+//! The rest of a long list, which a page asks for by itself once it is shown.
+
+use std::fmt::Display;
+use std::hash::BuildHasher as _;
+
+use askama_datastar::Html;
+use axum::http::{HeaderMap, HeaderName, StatusCode, header};
+use axum::response::{IntoResponse as _, Response};
+use foldhash::fast::FixedState;
+use percent_encoding::percent_decode;
+
+use crate::body::PAGE;
+use crate::drawn::{elements, kept};
+use crate::keep::keep;
+use crate::under::start;
+
+/// The header that asks for what is inside an element of a page, and has its `id`.
+const REST: HeaderName = HeaderName::from_static("askamastar-rest");
+
+/// The header that says which pieces of it the browser has.
+const HAS: HeaderName = HeaderName::from_static("askamastar-has");
+
+/// What [`rest`] writes after what [`keep()`](crate::keep()) does.
+pub const PIECES: &str = " data-pieces=\"\"";
+
+/// What comes after each thing that the answer says. In HTML it is a space, and as such it is written in what is drawn.
+const END: char = '\u{c}';
+
+/// The attributes of the element that the rest of a long list is put in: `<div{{ askamastar::rest("rest") }}>`, where
+/// `rest` becomes its `id`. [`Address::rest`](crate::Address::rest) has what it is for.
+///
+/// Each element that is directly in it is a piece of the list. It is [kept](crate::keep()), but for no longer than the
+/// page has the same address, and so a search that is typed or a link that stays on the page has it drawn again.
+///
+/// Something in a piece can be kept as well, but not the piece itself, which would not be brought up to date then.
+#[must_use]
+pub fn rest(id: impl Display) -> Html {
+    Html::trusted(format!("{}{PIECES}", keep(id)))
+}
+
+/// What the link to a page with all of its list has, once it says where that is. The address, the `id` and the version are
+/// data, which this reads.
+///
+/// It gives the `<body>` its `rest`, which has what follows. A page without such a link never does.
+///
+/// - A list is `held` by the address of its page and the `id` of its element: its pieces, each with the hash that it was
+///   sent with and its height, and the version that it was all there at. One is held beside those of the page shown, since
+///   thousands of elements each is a lot for a phone.
+/// - `look` is called after each patch and as a visit ends, and may be at any other time. It finds the elements, and
+///   everything else goes by those that were `shown` then, since looking through a page this long takes a while. A list
+///   that the page has no link to any more is taken off it. An element that is new to the page has what is held put in
+///   it, an empty element for each piece as high as that was, before the page is scrolled to where it was left. Those in
+///   sight are put in place of theirs before anything is drawn. A page that comes without what was in it, as one that is
+///   loaded again does, is as high as it was at once. The link says how the list stands, whatever it was drawn with.
+/// - `work` puts the others back, the nearest first, and then asks for what there is of a version that the page has not
+///   had. It does one thing at a time. What is asked for is not given up for a newer version, which may come faster than
+///   the answer does; that is asked for next, a while later. A visit has it `stop`, since the connection is wanted for
+///   that, but for a visit back: somebody who scrolls would see the empty copies.
+/// - `ask` says which pieces are held. The answer begins with the hash of every piece in order, and then has those that
+///   are not. So one that was cut short is known from one that is whole, and a piece that is still wanted further down is
+///   not written over. One that is not is given to Datastar with what takes its place, for what is focused and typed in it
+///   to stay. Any other is put in as it is, and compared with nothing. The hashes that count are those that were `sent`:
+///   one that is patched meanwhile stays where the answer has it as it was, and is asked for once more after that, since
+///   the answer may be older than the patch. What is in the element and no piece, as something that an action put
+///   there, is taken out first: the answer has it, if it is of the list. A piece that something took out while the answer
+///   comes has all of it asked for once more.
+/// - One that did not come waits for a press, or for the page to be in sight or connected `again`: a phone that is locked
+///   breaks what is on its way. The browser may say so only after that, so one that is on its way then is tried once more
+///   if it fails. Where the answer `leads` elsewhere, as to sign in, or is a refusal, asking again would have the same
+///   answer, so a press is a visit like any other.
+/// - `turn` is waited for before each, for as many to be put in between two frames as leave those short. What a piece
+///   takes is mostly the browser's to do after it is there, so the frames are timed and not this.
+/// - A piece that something was patched in is not as it was sent, so its hash is dropped. Datastar writes in it as well,
+///   by its attributes, and that is no such change. So what is `seen` counts only if it is from `before` a patch to
+///   `after` it, which are in one task.
+/// - What was typed or opened in a piece is not there as it comes `back`, as with a page.
+const ATTRIBUTES: &str = concat!(
+    r#" data-init="document.body.rest ??= ((body, rest, held, seen) => {"#,
+    r#" let shown = []; const boxes = () => shown.filter(box => box.isConnected), at = box => body.dataset.at + ' ' + box.id;"#,
+    r#" const paced = (many = 1, left = 1, last = 0) => async () => { if (--left > 0) return;"#,
+    r#" const now = await new Promise(requestAnimationFrame), took = now - last;"#,
+    r#" left = many = last && took > 60 ? Math.ceil(many / 2) : took < 40 ? Math.min(20, many + 1) : many; last = now; };"#,
+    r#" const back = piece => {"#,
+    r#" piece.at.querySelectorAll('form').forEach(body.renew); piece.at.querySelectorAll('input, select, textarea').forEach(body.blank);"#,
+    r#" piece.at.querySelectorAll('dialog[open]').forEach(dialog => dialog.removeAttribute('open'));"#,
+    r#" piece.at.style.containIntrinsicBlockSize = 'auto ' + piece.high + 'px'; piece.copy.replaceWith(piece.at); piece.copy = null; };"#,
+    r#" const away = list => list.pieces.filter(piece => piece.copy).map(piece => (({top, bottom}) =>"#,
+    r#" [Math.max(0, top - innerHeight, -bottom), piece])(piece.copy.getBoundingClientRect())).sort(([a], [b]) => a - b);"#,
+    r#" const halt = list => { list?.stop?.abort(); if (list) list.stop = list.asking = null; };"#,
+    r#" const put = (box, list) => { halt(list); box.list = list;"#,
+    r#" box.replaceChildren(...list.pieces.map(piece => { const copy = piece.copy = document.createElement(piece.at.localName);"#,
+    r#" copy.className = piece.at.className; copy.style.cssText = piece.at.style.cssText; copy.style.boxSizing = 'border-box'; copy.style.height = piece.high + 'px'; return copy; }));"#,
+    r#" const was = (!body.by || body.by == 'back') && !list.is_whole && history.state?.rest?.[box.id];"#,
+    r#" if (was) { box.style.minHeight = was + 'px'; body.by || scrollTo(0, history.state.y); }"#,
+    r#" seen.observe(box, {subtree: true, childList: true, attributes: true, characterData: true});"#,
+    r#" Promise.resolve().then(() => away(list).forEach(([far, piece]) => far || back(piece))); };"#,
+    r#" const says = (box, {link, is_whole, asking, failed}) => { const has_failed = failed == link.dataset.version;"#,
+    r#" link.hidden = !!is_whole && !has_failed; link.ariaBusy = asking ? true : null; link.toggleAttribute('data-failed', has_failed);"#,
+    r#" if (is_whole || has_failed) box.style.minHeight = ''; };"#,
+    r#" const ask = async (box, list, signal, turn) => {"#,
+    r#" list.retry = list.leads = false; const pieces = list.pieces = list.pieces.filter(piece => piece.at.parentNode == box); let text = '';"#,
+    r#" const known = new Set(pieces.map(({at}) => at)); Array.from(box.children).forEach(one => known.has(one) || one.remove());"#,
+    r#" pieces.slice(600).forEach(piece => piece.hash = ''); pieces.forEach(piece => piece.sent = piece.hash);"#,
+    r#" const answer = await fetch(list.link.href, {mode: 'same-origin', cache: 'no-store', priority: 'low', signal, headers: {'datastar-request': 'true',"#,
+    r#" 'askamastar-rest': encodeURIComponent(box.id), 'askamastar-has': pieces.map(({hash}) => hash).join(' ')}});"#,
+    r#" if (answer.redirected) { body.pages.clear(); held.clear(); }"#,
+    r#" if (answer.redirected || !answer.ok || answer.headers.get('askamastar-page') != body.dataset.under) {"#,
+    r#" list.leads = answer.redirected || answer.status < 500; throw 0; }"#,
+    r#" const reader = answer.body.pipeThrough(new TextDecoderStream()).getReader();"#,
+    r#" const next = async () => { for (;;) { const end = text.indexOf('\f');"#,
+    r#" if (end >= 0) { const one = text.slice(0, end); text = text.slice(end + 1); return one; }"#,
+    r#" const {done, value} = await reader.read(); if (done) throw 0; text += value; } };"#,
+    r#" const all = (await next()).split(' ').filter(Boolean), wanted = new Set(all); list.version = null;"#,
+    r#" for (const [nth, hash] of all.entries()) { const now = pieces[nth]; if (now && now.at.parentNode != box) { list.retry = true; throw 0; }"#,
+    r#" if (now?.sent == hash) continue;"#,
+    r#" const from = pieces.findIndex((piece, at) => at > nth && piece.sent == hash);"#,
+    r#" if (from > 0) { const [piece] = pieces.splice(from, 1); pieces.splice(nth, 0, piece); now.at.before(piece.at); continue; }"#,
+    r#" const html = await next(); await turn(); signal.throwIfAborted();"#,
+    r#" const place = now ? Array.from(box.children).indexOf(now.at) : 0; if (place < 0) { list.retry = true; throw 0; }"#,
+    r#" if (now && !wanted.has(now.sent)) { const version = body.dataset.seen; body.deafen();"#,
+    r#" document.dispatchEvent(new CustomEvent('datastar-fetch', {detail: {type: 'datastar-patch-elements', el: box,"#,
+    r#" argsRaw: {elements: html, selector: '#' + CSS.escape(box.id) + ' > :nth-child(' + (place + 1) + ')'}}}));"#,
+    r#" body.dataset.seen = version; now.at = box.children[place]; now.hash = now.sent = hash; }"#,
+    r#" else { const template = document.createElement('template'); template.innerHTML = html;"#,
+    r#" template.content.querySelectorAll('[data-keep]').forEach(kept => kept.removeAttribute('data-ignore-morph'));"#,
+    r#" const at = template.content.firstElementChild; now ? now.at.before(at) : box.append(at); pieces.splice(nth, 0, {at, hash, sent: hash}); } }"#,
+    r#" pieces.splice(all.length).forEach(({at}) => at.remove()); };"#,
+    r#" const work = async (box, list) => { if (list.stop) return;"#,
+    r#" const stop = list.stop = new AbortController(), {signal} = stop, turn = paced(); let version;"#,
+    r#" try { await null; for (const [, piece] of away(list)) { await turn(); if (signal.aborted || box.list != list) return; piece.copy && back(piece); }"#,
+    r#" for (;;) { if (signal.aborted || box.list != list || body.ariaBusy || [list.version, list.failed].includes(list.link.dataset.version)) return;"#,
+    r#" if (version != null) { version = null; await new Promise(done => setTimeout(done, 2000)); continue; }"#,
+    r#" version = list.link.dataset.version; list.asking = true; says(box, list); await ask(box, list, signal, turn);"#,
+    r#" list.version = list.pieces.every(({hash}) => hash) ? version : null; list.is_whole = true; list.asking = false; says(box, list); } }"#,
+    r#" catch { if (!signal.aborted) stop.abort(), list.retry || (list.failed = version), setTimeout(rest.look); }"#,
+    r#" finally { if (list.stop == stop) { list.stop = null; list.asking = false; box.list == list && says(box, list); } } };"#,
+    r#" rest.stop = () => boxes().forEach(({list}) => halt(list));"#,
+    r#" rest.clear = () => held.clear();"#,
+    r#" rest.high = () => { const high = boxes().filter(box => box.list).map(box => [box.id, box.offsetHeight]); return high.length ? {rest: Object.fromEntries(high)} : {}; };"#,
+    r#" rest.before = page => { seen.takeRecords(); page && boxes().forEach(({list}) => list?.pieces.forEach(piece =>"#,
+    r#" piece.copy || (piece.high = piece.at.getBoundingClientRect().height))); };"#,
+    r#" rest.after = () => { const changed = seen.takeRecords(); changed.length && boxes().forEach(({list}) => list?.pieces.forEach(piece =>"#,
+    r#" changed.some(({target}) => piece.at.contains(target)) && (piece.hash = ''))); };"#,
+    r#" rest.press = link => { const list = document.getElementById(link.dataset.rest)?.list; if (!list || list.leads) return false;"#,
+    r#" list.failed = null; rest.look(); return true; };"#,
+    r#" rest.look = () => { const found = Array.from(body.querySelectorAll('[data-pieces], a[data-visit=rest]'));"#,
+    r#" shown = found.filter(one => 'pieces' in one.dataset); const links = new Map(found.filter(one => one.dataset.rest).map(link => [link.dataset.rest, link]));"#,
+    r#" shown.forEach(box => { const link = links.get(box.id);"#,
+    r#" if (!link) { if (box.list) halt(box.list), box.list = null, box.style.minHeight = '', 'keep' in box.dataset && box.replaceChildren(); return; }"#,
+    r#" const list = box.list ?? held.get(at(box)) ?? {pieces: []}; list.link = link; held.delete(at(box)); held.set(at(box), list);"#,
+    r#" if (!box.list) list.failed = null, put(box, list); says(box, list); work(box, list); });"#,
+    r#" [...held.keys()].slice(0, -links.size - 1).forEach(one => held.delete(one)); };"#,
+    r#" const again = () => { if (document.hidden) return; boxes().forEach(({list}) => list && (list.failed = null, list.retry = !!list.stop)); rest.look(); };"#,
+    r#" addEventListener('online', again); document.addEventListener('visibilitychange', again);"#,
+    r#" return rest; })(document.body, {}, new Map(), new MutationObserver(() => {})); document.body.rest.look()""#,
+);
+
+/// The attributes of a link to a page with all of its list, for the rest of that to be put in the element `id`.
+pub fn link(to: &str, id: impl Display, version: impl Display) -> Html {
+    let quoted = |text: String| text.replace('&', "&#38;").replace('"', "&#34;");
+    let (to, id) = (to.replace('&', "&#38;"), quoted(id.to_string()));
+    let version = quoted(version.to_string());
+    Html::trusted(format!(
+        r#" href="{to}" data-visit="rest" data-rest="{id}" data-version="{version}"{ATTRIBUTES}"#
+    ))
+}
+
+/// What a page is asked for in place of all of it.
+pub struct Asked {
+    /// The `id` of the element.
+    id: String,
+    /// The hash of each piece that the browser has.
+    has: Vec<String>,
+}
+
+impl Asked {
+    /// `None` if it is asked for all of it.
+    pub fn of(headers: &HeaderMap) -> Option<Self> {
+        let id = percent_decode(headers.get(REST)?.as_bytes());
+        let has = headers.get(HAS).and_then(|has| has.to_str().ok());
+        let has = has.unwrap_or_default().split_ascii_whitespace();
+        Some(Self {
+            id: id.decode_utf8_lossy().into_owned(),
+            has: has.map(str::to_owned).collect(),
+        })
+    }
+
+    /// Answers with that, of the page that was drawn as `html`.
+    pub fn answer(mut self, html: &str) -> Response {
+        let Some(inside) = kept(html, &self.id) else {
+            let nowhere = "This page keeps no such list.";
+            return (StatusCode::NOT_FOUND, nowhere).into_response();
+        };
+        let pieces: Vec<_> = elements(inside).map(|piece| (hash(piece), piece)).collect();
+        let hashes: Vec<_> = pieces.iter().map(|(hash, _)| hash.as_str()).collect();
+        let mut answer = hashes.join(" ");
+        answer.push(END);
+        for (hash, piece) in &pieces {
+            // Two that are the same are two that the browser has.
+            if let Some(had) = self.has.iter().position(|has| has == hash) {
+                self.has.swap_remove(had);
+                continue;
+            }
+            answer.extend(piece.chars().map(|c| if c == END { ' ' } else { c }));
+            answer.push(END);
+        }
+        let headers = [
+            (PAGE, start()),
+            // It is at the address of a page, which it is not.
+            (header::CACHE_CONTROL, "no-store".to_owned()),
+        ];
+        (headers, Html::trusted(answer)).into_response()
+    }
+}
+
+/// Eight letters for what `piece` says, since the browser sends those of a long list back in one header.
+fn hash(piece: &str) -> String {
+    const LETTERS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let hash = FixedState::default().hash_one(piece).to_le_bytes();
+    let six = |bits: u32| char::from(LETTERS[(bits & 63) as usize]);
+    let three = |of: &[u8]| of.iter().fold(0, |bits, &byte| bits << 8 | u32::from(byte));
+    let four = |bits: u32| [bits, bits >> 6, bits >> 12, bits >> 18].map(six);
+    let halves = [three(&hash[..3]), three(&hash[3..6])];
+    halves.into_iter().flat_map(four).collect()
+}

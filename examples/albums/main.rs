@@ -33,6 +33,12 @@ struct All {
     shown: usize,
 }
 
+/// The title of every album, from A to Z.
+#[get("/index")]
+struct Index {
+    whole: bool,
+}
+
 /// An artist's albums, searched.
 #[get("/artists/{artist}")]
 struct Albums {
@@ -116,6 +122,42 @@ impl Page for All {
 
     fn changes(&self, app: &State<App>) -> Changes {
         app.topics.follow([Topic::Albums])
+    }
+}
+
+#[view("albums/index.html")]
+struct IndexView {
+    at: Index,
+    total: usize,
+    version: u64,
+    first: Vec<Vec<String>>,
+    others: Vec<Vec<String>>,
+}
+
+impl Index {
+    /// How many are in a piece, and on the page as it opens.
+    const PIECE: usize = 24;
+    const FIRST: usize = 3 * Self::PIECE;
+}
+
+impl Page for Index {
+    type Cx = State<App>;
+    type View = IndexView;
+
+    async fn load(&self, app: &State<App>) -> Result<IndexView> {
+        let shown = if self.whole { usize::MAX } else { Index::FIRST };
+        let (titles, total, version) = app.titles(shown).await;
+        let mut pieces = titles.chunks(Index::PIECE).map(<[_]>::to_vec);
+        let first = pieces.by_ref().take(3).collect();
+        let others = pieces.collect();
+        let at = self.clone();
+        Ok(IndexView {
+            at,
+            total,
+            version,
+            first,
+            others,
+        })
     }
 }
 
@@ -241,6 +283,7 @@ pub(crate) fn app(app: App) -> Router {
         .page::<All>()
         .page::<Albums>()
         .page::<Album>()
+        .page::<Index>()
         .handle(star)
         .handle(rename)
         .handle(remove)

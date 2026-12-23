@@ -1,0 +1,1 @@
+- **A field of a search can no longer be called `rest`.** It is now a method of every address, which such a field would hide, so `#[get]` refuses the struct as it compiles. Another name for the field mends it, and changes the name in the address as well.

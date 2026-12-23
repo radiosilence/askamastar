@@ -18,6 +18,7 @@ mod others;
 mod pages;
 mod saving;
 mod server;
+mod shelf;
 
 pub use actions::WORDS;
 pub use server::{Server, serve};
@@ -27,6 +28,7 @@ use forms::{Mixed, Shared};
 use others::{POSTED, large, leads_away};
 use pages::{Album, Closed, Ends, Feed, First, Home, Moved, Plain, Slow, Still, Third};
 use saving::{Saving, choose};
+use shelf::{Shelf, mark};
 
 #[derive(Clone)]
 pub struct App {
@@ -107,7 +109,9 @@ fn router(app: App) -> Router {
         .page::<Shared>()
         .page::<Album>()
         .page::<Saving>()
+        .page::<Shelf>()
         .handle(choose)
+        .handle(mark)
         .handle(act)
         .handle(step)
         .handle(note)

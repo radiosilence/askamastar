@@ -12,6 +12,7 @@ mod forms;
 mod kept;
 mod lists;
 mod live;
+mod rest;
 mod said;
 mod strangers;
 mod typing;

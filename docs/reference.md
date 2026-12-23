@@ -64,6 +64,39 @@ address searches for. Back undoes a `stay`. A `more` is followed by itself as it
 of the address in the history, so Back leaves the list; one that fails, or leads to another path, waits to be pressed, and
 none is followed while a form waits for its answer.
 
+Where the whole of a long list belongs on the page, `more` would have somebody scroll for what is coming anyway, and all
+of it at once stops the page for as long as the browser takes to lay it out. `rest` has the page open with the first of
+it, and the others come by themselves, a piece at a time:
+
+```html
+{% for piece in first %}<ul class="piece">{% for title in piece %}<li>{{ title }}</li>{% endfor %}</ul>{% endfor %}
+<div{{ askamastar::rest("rest") }}>{% for piece in others %}<ul class="piece">{% for title in piece %}<li>{{ title }}</li>{% endfor %}</ul>{% endfor %}</div>
+{% if !at.whole && total > Index::FIRST %}<a{{ at.whole(true).rest("rest", version) }}>All {{ total }}</a>{% endif %}
+```
+
+```rust,ignore
+let shown = if self.whole { usize::MAX } else { Index::FIRST };
+let (titles, total, version) = app.titles(shown).await;
+let mut pieces = titles.chunks(Index::PIECE).map(<[_]>::to_vec);
+let first = pieces.by_ref().take(3).collect();
+let others = pieces.collect();
+```
+
+The link leads to the same page with all of it, which is what somebody without scripts gets. With them it is asked for
+once the page is shown, and what is in the element with that `id` is put in this page's. A press is heard between two
+pieces, and gives up what is on its way for the page that it leads to. Going back has the list as it was left, at the same
+place, and goes on with it.
+
+- `version` is another whenever the list is, also by an action that answers with one item of it. The list is asked for
+  again then, and only the pieces that the page does not have are sent.
+- A piece is an element by itself with `content-visibility: auto`, which has the browser pass over it while it is out of
+  sight, and with about its own height in `contain-intrinsic-block-size`. A page that is loaded again is scrolled by
+  those heights. Two dozen items each is a good size, and in a grid the columns have to divide it. Its end tag has to be written.
+- The link is `hidden` once all of it is there. It has `aria-busy` until then, and `data-failed` if it does not come. A press
+  asks again then, and the page does so by itself when it comes back into sight or is connected again. Where the answer
+  led elsewhere, as to sign in, or was a refusal, the press goes to the page of the link.
+- What an action puts among the pieces is taken out as the list is next asked for, which has it where it belongs.
+
 Any other link or search form on the page is followed in place as well, so a component that writes its own `<a href>`
 needs nothing added. One with a `target`, a `download`, a fragment or `rel="external"` is the browser's.
 
@@ -411,6 +444,7 @@ Router::new()
     .page::<All>()
     .page::<Albums>()
     .page::<Album>()
+    .page::<Index>()
     .handle(star)
     .handle(rename)
     .handle(remove)
@@ -599,7 +633,11 @@ skip. `start_paused` passes over the waiting where nothing that is loaded needs 
 - A field that is left empty is sent as an empty text. An `Option` without a default is `None` then, as for
   `<option value="">`, unless an empty text is a value of its type: an `Option<String>` is `Some("")`, and so is one of a
   type that takes any text.
-- A search has no field called `link`, `stay`, `more`, `form`, `live_form` or `redirect`, which are methods of every address.
+- A search has no field called `link`, `stay`, `more`, `rest`, `form`, `live_form` or `redirect`, which are methods of every address.
+- On a page of thousands of elements, a style rule that asks of any element whether it is the last, such as
+  `.panel > :last-child` or what Tailwind writes for `space-y`, `divide-y` and `last:`, has Safari work out every style again
+  whenever anything is patched: for 5,000 tiles that is a quarter of a second. Datastar puts an element after the
+  `<body>` as it patches, and the rule asks it of the `<body>` as well. One that names its element, `li:last-child`, does not.
 - What is inside an `<svg>`, a `<math>`, a `<pre>` or a `<template>` is not sent alone, and neither is an element whose
   end tag is left out or whose `id` is anything but ASCII letters, digits and `-_.:`. What is around it is.
 - A list whose items change places is sent whole.

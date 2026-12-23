@@ -1,5 +1,6 @@
 //! The albums, and who has something to say about them. It knows nothing of the web but what to answer when it refuses.
 
+use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use askamastar::Topics;
@@ -104,6 +105,19 @@ impl App {
         let more = albums.len() > shown;
         albums.truncate(shown);
         (albums, more)
+    }
+
+    /// The first `shown` titles, how many there are, and a number that is another whenever they are.
+    #[expect(clippy::unused_async, reason = "it stands for a query")]
+    pub async fn titles(&self, shown: usize) -> (Vec<String>, usize, u64) {
+        let data = self.data();
+        let mut titles: Vec<_> = data.albums.iter().map(|a| a.title.clone()).collect();
+        titles.sort();
+        let mut version = DefaultHasher::new();
+        titles.hash(&mut version);
+        let total = titles.len();
+        titles.truncate(shown);
+        (titles, total, version.finish())
     }
 
     #[expect(clippy::unused_async, reason = "it stands for a query")]
