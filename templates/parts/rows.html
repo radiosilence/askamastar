@@ -4,7 +4,7 @@
 <body{{ askamastar::body() }}>
 <h1 id="heading">{{ rows.len() }} rows</h1>
 <ul{% if at.how == How::Kept %}{{ askamastar::keep("rows") }}{% else %} id="rows"{% endif %}>
-  {% for row in rows %}{% if at.how == How::Passed %}{% filter boxed %} {{ row }} {% endfilter %}{% else if at.how == How::Gathered %}{% filter trim|safe %} {{ row }} {% endfilter %}{% else if at.how == How::Beside %}<input{{ askamastar::keep(loop.index) }}>{{ row }}{% else %}{{ row }}{% endif %}{% endfor %}{{ early|safe }}
+  {% for row in rows %}{% if at.through.is_some() %}{% filter through(at.filter(*loop.first)) %} {{ row }} {% endfilter %}{% else if at.how == How::Beside %}<input{{ askamastar::keep(loop.index) }}>{{ row }}{% else %}{{ row }}{% endif %}{% endfor %}{{ early|safe }}
 </ul>
 {% if let Some(row) = again %}{{ row }}{% endif %}
 </body>

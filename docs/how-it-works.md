@@ -29,10 +29,15 @@ was when it began to be written and when it ended. One that began and ended with
 one that the templates made this time, so a part that an `{% if %}` leaves out is not in it, and one that has moved to
 another list is in that.
 
-What writes a block of its own around a part, as a component or a filter does, can pass it straight on, and the part is
-then where it lands. If it makes a string of the block first, it could do anything with that, so nothing says where the
-part is or if it will be there next time. Such a part, like one that is made into a string while its page is loaded, is
-loaded with what is around it, and the log names it, at `debug`.
+A filter, or a component that is written as one, has a say in what becomes of its block. One that writes something before
+it and something after it, and the block itself straight on to the page, writes the same whatever a part in there says. The
+part is noted where it came to, and can be loaded and sent by itself. A part can tell, because its first character is
+written as a character: it comes to the page as one unless there is something on the way that looks at the text.
+
+One that makes a string of its block, to trim it, write it twice or look for something in it, may write something else once
+the part says something else. The part is then loaded with what is around it. So is one that is made into a string while
+its page is loaded. One in a block that says nothing when the page is drawn is loaded by itself until it says something,
+and what is around it once then, to find where that goes. The log names each of these, at `debug`.
 
 A part is asked once what it [follows](crate::Part::changes), when it first appears on a page. The page keeps an index
 from each topic to the parts that follow it, and is the only thing that the application tells, however many parts it has.
@@ -70,6 +75,9 @@ What is inside a part that is loaded depends on how it was made:
 - [`live`](crate::Part::live) is for what a part reads for itself. If the page has it, and nothing that it follows has
   changed since it was loaded, its markup is taken as it is. Serving a ticket loads the list of tickets and finds all the
   others where they were.
+
+If many of those that one load read have changed at once, more than 32 and more than one in 32, that is loaded in their
+place. Marking a thousand messages as read is one query for each open page.
 
 `tests/kitchen.rs` has each of these presses and its queries.
 
@@ -113,7 +121,7 @@ One row of ten thousand changes, on one core of an M1 Pro (`cargo bench --bench 
 | | server | sent |
 |---|--:|--:|
 | The page as one view | 5.5 ms | 0.4 kB |
-| The row as a part | 0.08 ms | 0.4 kB |
+| The row as a part | 0.09 ms | 0.4 kB |
 
 As one view, all of the rows are read, drawn and compared to find the one. As a part, the cost is the row's, and that of
 moving what comes after it where it is longer or shorter than it was. A new row is 6 to 7 ms either way, since it is the
@@ -128,6 +136,8 @@ window that is open, and ten thousand are 8 MB.
 
 - A change is told once it can be read, so after a transaction is committed.
 - A part follows all that it shows. Told of less, it is wrong until its page connects again.
+- A part that only some people may see checks in its own `load` who this is for. What the page checks is not checked again
+  for it.
 - What is drawn from the data of several parts is a part as well, and follows what they do. The tally under each ticket
   is one: it counts the dishes, and is told when any of them is ready. A heading in the page itself that said how many
   dishes are ready would keep saying it as they changed.

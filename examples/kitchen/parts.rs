@@ -53,14 +53,14 @@ impl Part for TicketCard {
         self.ticket.id
     }
 
-    /// One query reads all that is on it, so the parts inside it are made from that.
+    /// One query reads its dishes with it, so what shows those is made from that.
     async fn load(id: u32, kitchen: &Kitchen) -> Result<Self> {
         let (ticket, dishes) = kitchen.ticket(id).await.ok_or(StatusCode::NOT_FOUND)?;
         let since = ticket.ordered;
         let tally = dishes.iter().collect();
         let dishes = dishes.into_iter();
         Ok(Self {
-            waited: Waited { ticket: id, since }.into_live(kitchen),
+            waited: Waited::live((id, since), kitchen).await?,
             tally: TallyLine { ticket: id, tally }.into_live(kitchen),
             dishes: dishes
                 .map(|dish| DishRow { dish }.into_live(kitchen))

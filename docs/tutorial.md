@@ -205,8 +205,9 @@ had for a dish. It is one element, with an `id` that no other has, which is how 
 
 # A ticket and what is on it
 
-A ticket is a part with others in it. One query reads all of them, so they are made from that with
-[`into_live`](crate::Part::into_live):
+A ticket is a part with others in it. One query reads its dishes with it, so they and their tally are made from that, with
+[`into_live`](crate::Part::into_live). How long it has waited [takes no reading](#what-changes-by-itself). That is made with
+[`live`](crate::Part::live), as the tickets themselves are below:
 
 ```rust,ignore
 /// A ticket on the pass, and its dishes.
@@ -226,14 +227,14 @@ impl Part for TicketCard {
         self.ticket.id
     }
 
-    /// One query reads all that is on it, so the parts inside it are made from that.
+    /// One query reads its dishes with it, so what shows those is made from that.
     async fn load(id: u32, kitchen: &Kitchen) -> Result<Self> {
         let (ticket, dishes) = kitchen.ticket(id).await.ok_or(StatusCode::NOT_FOUND)?;
         let since = ticket.ordered;
         let tally = dishes.iter().collect();
         let dishes = dishes.into_iter();
         Ok(Self {
-            waited: Waited { ticket: id, since }.into_live(kitchen),
+            waited: Waited::live((id, since), kitchen).await?,
             tally: TallyLine { ticket: id, tally }.into_live(kitchen),
             dishes: dishes
                 .map(|dish| DishRow { dish }.into_live(kitchen))

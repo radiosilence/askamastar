@@ -105,7 +105,8 @@ const SEEN: &str = "data-seen=\"\"";
 ///   has Datastar ignore, such as a player that goes on from page to page, is not the page's. A live search is as the
 ///   server wrote it after any visit to where a link leads, the address being all that is searched for. Part of a page
 ///   leaves it at no version `data-seen` can name. Datastar knows the version for the stream it has open; one opened
-///   afresh asks for the whole page.
+///   afresh asks for the whole page. A page that is no longer live ends the stream that brought it, which Datastar would open
+///   again.
 /// - Whatever is put on the page, a form that `posts` something else than before, by its action, a hidden field or a
 ///   button of its own that has a name, is as the server wrote it. Datastar matches what has no `id` by where it is, so the form of one row can
 ///   become the form of another, and what was typed for the first would be sent for the second. Only those `touched`
@@ -203,7 +204,7 @@ const ATTRIBUTES: &str = concat!(
     r#" data-on:datastar-fetch="(({type, el: from, argsRaw}) => (from == el && (type.startsWith('datastar-')"#,
     r#" ? (el.heard = Date.now(), el.lost = false) : type == 'retrying' && (el.lost = true)), type == 'datastar-patch-elements' && (el.hold(), el.free(), el.look(),"#,
     r#" el.forms?.forEach(([form, posts]) => posts == el.posts(form) || el.renew(form)), !argsRaw.elements?.includes('</body>')"#,
-    r#" ? el.dataset.seen = '' : (el.shown === false && !['typing', 'grow', 'answer'].includes(el.by)"#,
+    r#" ? el.dataset.seen = '' : ('live' in el.dataset || el.following?.abort(), el.shown === false && !['typing', 'grow', 'answer'].includes(el.by)"#,
     r#" && el.querySelectorAll('form[data-visit=live]').forEach(el.renew), el.shown = true, el.dataset.at == el.at ||"#,
     r#" (stays => (stays || (el.moves++, el.typing = null, el.querySelectorAll('form').forEach(el.renew),"#,
     r#" el.querySelectorAll('input, select, textarea').forEach(el.blank),"#,

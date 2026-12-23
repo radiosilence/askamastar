@@ -1,8 +1,8 @@
 //! A page that is changed a little at a time, in every way that one can be, and some of which is parts.
 
-use super::pages::Pages;
 use crate::drawn::Written;
 use crate::drawn::browser::Numbers;
+use crate::drawn::pages::Pages;
 use crate::keep::keep;
 
 /// How an item is written, with the others that are inside it after its text.
@@ -204,7 +204,7 @@ impl Item {
 
     fn write(&self, to: &mut Pages, is_kept: bool) {
         if self.is_part {
-            to.start_part();
+            to.start_part(true);
         }
         self.write_inner(to, is_kept);
         if self.is_part {

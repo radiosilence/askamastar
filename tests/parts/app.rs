@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use std::{fmt, mem};
 
-use askamastar::{Changes, Live, Page, Part, RouterExt as _, Topics, get, view, watch};
+use askamastar::{Changes, Live, Page, Part, RouterExt as _, Topics, get, post, view, watch};
 use axum::Router;
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -13,6 +13,15 @@ use futures_util::future::try_join_all;
 use serde::{Deserialize, Serialize};
 use tokio::sync::watch::Sender;
 
+#[expect(
+    clippy::inline_always,
+    clippy::unnecessary_wraps,
+    reason = "what Askama makes of a filter"
+)]
+mod filters;
+
+use filters::Filter;
+
 /// Rows by their numbers, and what is done to show them.
 #[derive(Clone, Default)]
 pub struct App {
@@ -20,8 +29,8 @@ pub struct App {
     topics: Topics<Topic>,
     any: Sender<()>,
     did: Arc<Mutex<Vec<String>>>,
-    /// The row to change as the next thing is loaded.
-    meanwhile: Arc<Mutex<Option<u32>>>,
+    /// The row to change as something is next loaded.
+    meanwhile: Arc<Mutex<Option<(&'static str, u32)>>>,
 }
 
 #[derive(Hash)]
@@ -45,15 +54,17 @@ impl App {
 
     /// It is loading `what`.
     fn loads(&self, what: impl fmt::Display) {
+        let what = what.to_string();
         self.does(format!("load {what}"));
-        if let Some(id) = self.meanwhile.lock().unwrap().take() {
+        let mut meanwhile = self.meanwhile.lock().unwrap();
+        if let Some((_, id)) = meanwhile.take_if(|(loading, _)| *loading == what) {
             self.change(Topic::Row(id), |rows| *rows.get_mut(&id).unwrap() += 1);
         }
     }
 
-    /// Changes this row as the next thing is loaded.
-    pub fn change_meanwhile(&self, id: u32) {
-        *self.meanwhile.lock().unwrap() = Some(id);
+    /// Changes a row as this is next loaded.
+    pub fn change_as_it_loads(&self, loading: &'static str, id: u32) {
+        *self.meanwhile.lock().unwrap() = Some((loading, id));
     }
 
     /// How many follow the stream that says when anything has changed.
@@ -74,8 +85,12 @@ impl App {
 
     /// Reads every row at once.
     fn read(&self, how: How) -> Vec<Live<Row>> {
-        let rows = self.rows.lock().unwrap().clone();
-        let rows = rows.into_iter().map(|(id, value)| Row {
+        let mut rows = self.rows.lock().unwrap();
+        if how == How::Others {
+            let next = rows.keys().max().map_or(0, |last| last + 1);
+            *rows = (next..).zip(rows.values().copied()).collect();
+        }
+        let rows = rows.clone().into_iter().map(|(id, value)| Row {
             id,
             how,
             value,
@@ -98,6 +113,7 @@ impl App {
             .page::<Rows>()
             .page::<Grouped>()
             .page::<Nested>()
+            .handle(bump)
             .route("/answer", axum::routing::get(answer))
             .with_state(self.clone())
     }
@@ -114,12 +130,12 @@ enum How {
     Plain,
     /// With no `id`.
     Bare,
+    /// As nothing at all, until it has changed twice.
+    Late,
     /// The first of them once more after the others.
     Twice,
-    /// Through a filter that passes on what is in its block.
-    Passed,
-    /// Through one that makes a string of it.
-    Gathered,
+    /// Read in a task of its own.
+    Spawned,
     /// Made into markup as the page is loaded.
     Early,
     /// In something that is kept.
@@ -130,6 +146,18 @@ enum How {
     Watched,
     /// The same, from what the page has read.
     ReadWatched,
+    /// The same, where that is other rows each time.
+    Others,
+}
+
+/// Something to do with a row.
+#[post("/rows/{id}")]
+struct Bump {
+    id: u32,
+}
+
+async fn bump(Bump { id }: Bump, State(app): State<App>) {
+    app.change(Topic::Row(id), |rows| *rows.get_mut(&id).unwrap() += 1);
 }
 
 #[view("parts/one.html")]
@@ -168,49 +196,29 @@ impl Part for Row {
 
     fn changes((id, how): (u32, How), app: &App) -> Changes {
         app.does(format!("follow {id}"));
-        if matches!(how, How::Watched | How::ReadWatched) {
+        if matches!(how, How::Watched | How::ReadWatched | How::Others) {
             return watch(app.any.subscribe());
         }
         app.topics.follow([Topic::Row(id)])
     }
 }
 
-#[expect(
-    clippy::inline_always,
-    clippy::unnecessary_wraps,
-    clippy::unused_self,
-    reason = "what Askama makes of a filter"
-)]
-mod filters {
-    use std::fmt::{self, Display, Formatter};
-
-    use askama::filters::{HtmlSafe, Safe};
-
-    /// What is in a block, written where it goes in the box.
-    pub struct Boxed<T>(T);
-
-    impl<T: Display> Display for Boxed<T> {
-        fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-            write!(f, "<div class=\"box\">{}</div>", self.0)
-        }
-    }
-
-    impl<T: Display> HtmlSafe for Boxed<T> {}
-
-    #[askama::filter_fn]
-    pub fn boxed<T: Display + Copy>(
-        content: &Safe<T>,
-        _: &dyn askama::Values,
-    ) -> askama::Result<Boxed<T>> {
-        Ok(Boxed(content.0))
-    }
-}
-
 #[get("/")]
 struct Rows {
     how: How,
+    /// What each row goes through, if it is in the block of a filter.
+    through: Option<Filter>,
+    /// What the first does, if that is something else.
+    first: Option<Filter>,
     /// Whether it follows nothing itself.
     still: bool,
+}
+
+impl Rows {
+    fn filter(&self, is_first: bool) -> Filter {
+        let first = self.first.filter(|_| is_first);
+        first.or(self.through).unwrap_or_default()
+    }
 }
 
 #[view("parts/rows.html")]
@@ -228,11 +236,20 @@ impl Page for Rows {
     async fn load(&self, app: &State<App>) -> Result<RowsView> {
         app.loads("all");
         let how = self.how;
-        let mut rows = if matches!(how, How::Read | How::ReadWatched) {
+        let mut rows = if matches!(how, How::Read | How::ReadWatched | How::Others) {
             app.read(how)
         } else {
             let ids: Vec<u32> = app.rows.lock().unwrap().keys().copied().collect();
-            try_join_all(ids.into_iter().map(|id| Row::live((id, how), app))).await?
+            let rows = ids.into_iter().map(|id| {
+                let row = Row::live((id, how), app);
+                async move {
+                    if how == How::Spawned {
+                        return tokio::spawn(row).await.unwrap();
+                    }
+                    row.await
+                }
+            });
+            try_join_all(rows).await?
         };
         let again = if how == How::Twice {
             Some(Row::live((1, how), app).await?)

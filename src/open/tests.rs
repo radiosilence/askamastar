@@ -12,11 +12,13 @@ use tower::ServiceExt as _;
 
 use crate::RouterExt as _;
 use crate::drawn::Markup;
-use crate::drawn::browser::{apply, spaced};
+use crate::drawn::browser::{apply, pages, spaced};
 
 mod blocks;
+mod style;
 
 use blocks::{App, BLOCKS, Blocks};
+use style::Style;
 
 async fn ask(router: &Router, headers: &[(&str, &str)]) -> Response {
     let mut request = Request::get("/");
@@ -62,6 +64,10 @@ struct Browser {
 }
 
 impl Browser {
+    async fn of(app: &App) -> Self {
+        Self::open(&Router::new().page::<Blocks>().with_state(app.clone())).await
+    }
+
     async fn open(router: &Router) -> Self {
         let html = page(router).await;
         let version = compared(&html).1;
@@ -101,13 +107,19 @@ impl Browser {
         }
         said
     }
+
+    /// Whether it shows the page as it would be if it were opened now.
+    async fn is_right(&self, about: &str) {
+        let is = compared(&page(&self.router).await);
+        let shown = (compared(&self.html).0, self.version.clone());
+        assert_eq!(shown, is, "{about}");
+    }
 }
 
 /// Tries what a `seed` makes of it.
 async fn ends_as_it_is(seed: u64, is_slow: bool, names: usize) {
     let app = App::new(seed, is_slow, names);
-    let router = Router::new().page::<Blocks>().with_state(app.clone());
-    let mut browser = Browser::open(&router).await;
+    let mut browser = Browser::of(&app).await;
     for step in 0..60 {
         let was = compared(&browser.html).0.replace("foot ", "");
         let changing = app.clone();
@@ -119,29 +131,81 @@ async fn ends_as_it_is(seed: u64, is_slow: bool, names: usize) {
         });
         let said = browser.settle().await;
         changing.await.unwrap();
-        let is = compared(&page(&router).await);
-        let shown = (compared(&browser.html).0, browser.version.clone());
-        assert_eq!(shown, is, "after {step} of {seed}: {was}\n{said}");
+        let about = format!("after {step} of {seed}: {was}\n{said}");
+        browser.is_right(&about).await;
     }
 }
 
 #[tokio::test(start_paused = true)]
 async fn a_page_ends_as_it_is_whatever_changes_in_it() {
-    for seed in 0..60 {
-        ends_as_it_is(seed, false, BLOCKS).await;
+    for page in pages(60) {
+        ends_as_it_is(3 * page, false, BLOCKS).await;
     }
 }
 
 #[tokio::test(start_paused = true)]
 async fn a_page_ends_as_it_is_whatever_changes_while_it_loads() {
-    for seed in 100..160 {
-        ends_as_it_is(seed, true, BLOCKS).await;
+    for page in pages(60) {
+        ends_as_it_is(3 * page + 1, true, BLOCKS).await;
     }
 }
 
 #[tokio::test(start_paused = true)]
 async fn a_page_ends_as_it_is_where_an_id_is_on_it_more_than_once() {
-    for seed in 200..260 {
-        ends_as_it_is(seed, false, 5).await;
+    for page in pages(60) {
+        ends_as_it_is(3 * page + 2, false, 5).await;
     }
+}
+
+/// Opens a page of these blocks, and then has some be something else, one after another.
+async fn ends_right(blocks: &[(usize, Style, &[usize])], changes: &[(usize, Style, &[usize])]) {
+    let app = App::new(0, false, BLOCKS);
+    for (id, style, inside) in blocks {
+        app.put(*id, *style, inside);
+    }
+    let mut browser = Browser::of(&app).await;
+    for (id, style, inside) in changes {
+        app.put(*id, *style, inside);
+        let said = browser.settle().await;
+        browser.is_right(&said).await;
+    }
+}
+
+/// Nobody followed it while it was only in there.
+#[tokio::test(start_paused = true)]
+async fn a_part_in_what_is_kept_is_followed_once_that_is_written_elsewhere() {
+    let blocks: [(_, _, &[_]); 4] = [
+        (0, Style::Plain, &[1]),
+        (1, Style::Plain, &[2]),
+        (2, Style::Kept, &[4]),
+        (4, Style::Plain, &[]),
+    ];
+    ends_right(&blocks, &[(1, Style::Sourced, &[2]), (4, Style::Bare, &[])]).await;
+}
+
+/// Nothing is sent for it but the version that this makes.
+#[tokio::test(start_paused = true)]
+async fn a_page_that_says_the_same_in_other_parts_is_known_by_what_it_is_now() {
+    let blocks: [(_, _, &[_]); 3] = [
+        (0, Style::Plain, &[1]),
+        (1, Style::Nothing, &[]),
+        (2, Style::Nothing, &[]),
+    ];
+    ends_right(&blocks, &[(1, Style::Nothing, &[2])]).await;
+}
+
+/// Neither says anything until the last, which the block does something to.
+#[tokio::test(start_paused = true)]
+async fn a_part_in_one_that_said_nothing_in_a_block_comes_to_what_the_block_makes_of_it() {
+    let blocks: [(_, _, &[_]); 4] = [
+        (0, Style::Plain, &[1]),
+        (1, Style::Altered, &[2]),
+        (2, Style::Nothing, &[4]),
+        (4, Style::Nothing, &[]),
+    ];
+    ends_right(
+        &blocks,
+        &[(2, Style::Nothing, &[4]), (4, Style::Plain, &[])],
+    )
+    .await;
 }

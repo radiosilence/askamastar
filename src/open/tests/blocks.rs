@@ -4,76 +4,23 @@ use std::fmt;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use askama::{FastWritable as _, NO_VALUES, Values};
+use askama::Values;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::Result;
-use futures_util::future::{BoxFuture, FutureExt as _};
+use futures_util::future::{BoxFuture, FutureExt as _, try_join_all};
 use tokio::sync::watch::Sender;
 
+use super::style::{STYLES, Style};
 use crate::drawn::browser::Numbers;
-use crate::{Changes, Live, Page, Part, Topics, View, body, get, keep, watch};
-
-/// How a block is written. No two write the same, as no two templates do.
-#[derive(Clone, Copy, PartialEq)]
-enum Style {
-    Plain,
-    /// With no `id`.
-    Bare,
-    /// As two elements.
-    Two,
-    Nothing,
-    /// With text beside its element.
-    Beside,
-    /// What is inside is the browser's.
-    Kept,
-    /// Each of those inside is right after a field that is the browser's, and right before another.
-    Fields,
-    /// What is inside is written through something that passes it on.
-    Passed,
-    /// What is inside is gathered by something else first.
-    Gathered,
-    /// The same, and that changes it.
-    Altered,
-    /// The same, and that is written here twice.
-    Echoed,
-    /// Each of those inside is gathered, and they are here from the last to the first.
-    Turned,
-    /// What is inside is written as this is loaded.
-    Early,
-    /// What is inside is in an element where space shows, and nothing is sent alone.
-    Pre,
-    /// The end of its element is left to be implied.
-    Open,
-}
-
-const STYLES: [Style; 18] = [
-    Style::Plain,
-    Style::Plain,
-    Style::Plain,
-    Style::Passed,
-    Style::Passed,
-    Style::Bare,
-    Style::Two,
-    Style::Nothing,
-    Style::Beside,
-    Style::Kept,
-    Style::Fields,
-    Style::Gathered,
-    Style::Altered,
-    Style::Echoed,
-    Style::Turned,
-    Style::Early,
-    Style::Pre,
-    Style::Open,
-];
+use crate::{Changes, Live, Page, Part, Topics, View, body, get, watch};
 
 pub const BLOCKS: usize = 9;
 
 #[derive(Clone)]
-struct Item {
-    text: usize,
-    style: Style,
+pub struct Item {
+    pub text: usize,
+    pub style: Style,
     /// Each has a larger number, and may be in several, or in one twice.
     inside: Vec<usize>,
 }
@@ -98,10 +45,11 @@ pub struct App {
 
 pub struct Block {
     key: Key,
-    name: String,
-    item: Item,
-    inside: Vec<Live<Self>>,
-    early: String,
+    pub name: String,
+    pub item: Item,
+    pub inside: Vec<Live<Self>>,
+    /// What is inside, where that is written as this is loaded.
+    pub early: String,
 }
 
 impl App {
@@ -137,15 +85,16 @@ impl App {
     fn block(&self, (id, is_kept): Key) -> BoxFuture<'_, Result<Block>> {
         async move {
             let item = self.read(id).await.ok_or(StatusCode::NOT_FOUND)?;
-            let mut inside = Vec::new();
-            for &id in &item.inside {
-                let key = (id, is_kept || item.style == Style::Kept);
-                inside.push(if id % 2 == 0 {
-                    Block::live(key, self).await?
+            let is_kept_there = is_kept || item.style == Style::Kept;
+            let inside = item.inside.iter().map(async |&id| {
+                let key = (id, is_kept_there);
+                if id % 2 == 0 {
+                    Block::live(key, self).await
                 } else {
-                    self.block(key).await?.into_live(self)
-                });
-            }
+                    Ok(self.block(key).await?.into_live(self))
+                }
+            });
+            let mut inside = try_join_all(inside).await?;
             let mut early = String::new();
             if item.style == Style::Early {
                 early.extend(inside.drain(..).map(|part| format!("\n {part}")));
@@ -159,6 +108,16 @@ impl App {
             })
         }
         .boxed()
+    }
+
+    /// Has a block be this from now on.
+    pub fn put(&self, id: usize, style: Style, inside: &[usize]) {
+        self.items.lock().unwrap()[id] = Some(Item {
+            text: 0,
+            style,
+            inside: inside.to_vec(),
+        });
+        self.topics.changed([id]);
     }
 
     /// Changes something, and tells of it.
@@ -230,74 +189,6 @@ impl Part for Block {
             5 => own.or(watch(app.any.subscribe())),
             _ => own,
         }
-    }
-}
-
-impl View for Block {
-    fn draw(&self) -> askama::Result<String> {
-        let mut html = String::new();
-        self.write(&mut html, NO_VALUES)?;
-        Ok(html)
-    }
-
-    fn write(&self, page: &mut dyn fmt::Write, values: &dyn Values) -> askama::Result<()> {
-        let (id, text) = (&self.name, self.item.text);
-        let tag = |name: &str| (format!("<{name} id=\"{id}\">{text}"), format!("</{name}>"));
-        let (start, end) = match self.item.style {
-            Style::Plain => tag("div"),
-            Style::Fields => tag("form"),
-            Style::Passed => tag("ul"),
-            Style::Gathered => tag("ol"),
-            Style::Altered => tag("menu"),
-            Style::Echoed => tag("nav"),
-            Style::Turned => tag("aside"),
-            Style::Early => tag("main"),
-            Style::Pre => tag("pre"),
-            Style::Nothing => return Ok(()),
-            Style::Bare => (format!("<div>{text}"), "</div>".into()),
-            Style::Two => (
-                format!("<i id=\"{id}\">{text}</i><b id=\"{id}-2\">"),
-                "</b>".into(),
-            ),
-            Style::Beside => (format!("{text} <div id=\"{id}\">"), "</div> after".into()),
-            Style::Kept => (format!("<div{}>{text}", keep(id)), "</div>".into()),
-            Style::Open => (format!("<div><p id=\"{id}\">{text}"), "</div>".into()),
-        };
-        page.write_str(&start)?;
-        let inside = || self.inside.iter().map(|part| format!("\n {part}"));
-        match self.item.style {
-            Style::Passed => {
-                for part in &self.inside {
-                    write!(page, "\n {part}")?;
-                }
-            }
-            Style::Gathered => page.write_str(&inside().collect::<String>())?,
-            Style::Altered => {
-                page.write_str(&inside().collect::<String>().replace("</div>", "!</div>"))?;
-            }
-            Style::Echoed => page.write_str(&inside().collect::<String>().repeat(2))?,
-            Style::Turned => {
-                let inside: Vec<String> = inside().collect();
-                page.write_str(&inside.into_iter().rev().collect::<String>())?;
-            }
-            Style::Early => page.write_str(&self.early)?,
-            Style::Fields => {
-                let field = |nth: usize| format!("<input{}>", keep(format!("{id}-field-{nth}")));
-                for (nth, part) in self.inside.iter().enumerate() {
-                    page.write_str(&field(nth))?;
-                    part.write_into(page, values)?;
-                }
-                page.write_str(&field(self.inside.len()))?;
-            }
-            _ => {
-                for part in &self.inside {
-                    page.write_str("\n ")?;
-                    part.write_into(page, values)?;
-                }
-            }
-        }
-        page.write_str(&end)?;
-        Ok(())
     }
 }
 

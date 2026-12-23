@@ -200,8 +200,9 @@ impl<'a> Reading<'a> {
 
 #[cfg(test)]
 mod tests {
-    use super::Element;
+    use super::{Element, Read};
     use crate::drawn::browser::read;
+    use crate::drawn::markup::Markup;
 
     /// Each element's `id`, and those of the ones directly inside it.
     fn tree(html: &str) -> String {
@@ -253,6 +254,34 @@ mod tests {
         ] {
             assert_eq!(tree(html), expected, "{html}");
         }
+    }
+
+    /// Outside of one, an element does not end in `/>`, and what comes next is in it.
+    #[test]
+    fn a_drawing_ends_with_what_it_is_in() {
+        for (html, expected) in [
+            (
+                "<p><svg><g></p><div id=\"a\"/>1</div>",
+                "<div id=\"a\"/>1</div>",
+            ),
+            (
+                "<p><svg><svg><g/></svg><g></svg><div id=\"a\"/>1</div>",
+                "<div id=\"a\"/>1</div>",
+            ),
+            (
+                "<ul><li id=\"a\"><math></li><li>1</li></ul>",
+                "<li id=\"a\"><math></li>",
+            ),
+        ] {
+            assert_eq!(read(html).all[0].html(html), expected);
+        }
+    }
+
+    #[test]
+    fn a_drawing_goes_on_after_what_ends_in_it() {
+        let html = "<svg><g><path/></g><path/></svg>";
+        let page = Markup::plain(html.to_owned());
+        assert!(Read::of(&page, &(0..html.len())).whole().is_some());
     }
 
     /// Datastar would not find these, or would put back something else.
