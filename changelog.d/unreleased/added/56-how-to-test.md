@@ -1,0 +1,1 @@
+- **How a page is tested, open pages included.** `askamastar::reference` says which headers an open page asks for its changes with and what comes back, and has a test that reads one.

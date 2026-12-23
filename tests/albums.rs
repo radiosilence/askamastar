@@ -10,7 +10,7 @@ mod client;
 use albums::shelf::App;
 use albums::{by_hand, shelf};
 use axum::Router;
-use client::{Following, IN_PLACE, ask, send, text, version};
+use client::{Following, IN_PLACE, ask, attribute, send, text, version};
 use futures_util::StreamExt as _;
 
 /// The page of an artist's albums, both ways, over the same shelf.
@@ -81,6 +81,29 @@ async fn an_album_that_is_starred_is_sent_without_the_rest() {
     let (list, row) = (kilobytes(&list), kilobytes(&row));
     assert_eq!(sent.0, format!("The list is sent, {list}"));
     assert_eq!(sent.1, format!("Its `<li>` is sent, {row}"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_star_is_sent_to_a_page_that_is_open() {
+    let app = albums::app(shelf());
+    let page = text(ask(&app, "/artists/Burial", &[]).await).await;
+    let seen = attribute(&page, "data-seen").unwrap();
+    let ticket = attribute(&page, "data-ticket").unwrap();
+    let open = [
+        ("datastar-request", "true"),
+        ("last-event-id", seen),
+        ("askamastar-ticket", ticket),
+    ];
+    let mut stream = ask(&app, "/artists/Burial", &open)
+        .await
+        .into_body()
+        .into_data_stream();
+
+    send(&app, "/albums/5/star", "", &[]).await;
+
+    let sent = stream.next().await.unwrap().unwrap();
+    let sent = str::from_utf8(&sent).unwrap();
+    assert!(sent.contains(r#"<li id="album-5""#) && !sent.contains("album-6"));
 }
 
 #[tokio::test(start_paused = true)]
