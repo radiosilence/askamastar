@@ -1,0 +1,1 @@
+- **A list that grew while something was being done on it stays as long as it is.** An action that is sent by a button of Datastar's own, such as koan-kit-web's, and answers with `Back` led to the address from before the list grew, so the page became short again, at its top, with another entry in the history. That address is now taken for the one the page has.

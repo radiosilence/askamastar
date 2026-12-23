@@ -115,6 +115,33 @@ async fn an_action_answered_after_the_list_grew_leaves_it_as_long() {
 
 #[tokio::test]
 #[ignore = "needs Chrome"]
+async fn a_post_that_leads_back_to_the_list_before_it_grew_leaves_it_as_long() {
+    for is_live in [true, false] {
+        let (server, mut page) = at(&format!("/feed?shown=60&is_live={is_live}")).await;
+        page.until(IDLE).await;
+        let entries = page.read("history.length").await;
+        page.read(
+            "document.addEventListener('datastar-fetch', ({detail}) => detail.type == 'datastar-go' && (window.led = true))",
+        )
+        .await;
+        page.press("#plainly button").await;
+        page.read("scrollTo(0, document.body.scrollHeight)").await;
+        page.until(&format!("{ROWS} > 60 && {IDLE}")).await;
+        assert!(server.app.done().is_empty(), "it grew before the answer");
+        let loads = server.app.loads();
+        page.until("window.led").await;
+        page.settles(&format!(
+            "{ROWS} > 60 && scrollY > 3000 && history.length == {entries}"
+        ))
+        .await;
+        assert_eq!(server.app.done(), ["star"]);
+        assert!(server.app.loads() > loads, "what it did is shown");
+        page.close().await;
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
 async fn a_list_that_leads_elsewhere_waits_to_be_pressed() {
     let (_server, mut page) = at("/feed?leaves_at=10").await;
     page.settles(&format!(
