@@ -26,7 +26,8 @@ fn blocks(page: &str) -> Vec<(&str, &str, &str)> {
         .collect()
 }
 
-/// Everything in the examples, their templates and the site, which is an application as they are.
+/// Everything in the examples, their templates, the site, which is an application as they are, and the tests of the
+/// example that the reference is about.
 fn examples() -> String {
     fn add(folder: &Path, all: &mut String) {
         for entry in read_dir(folder).unwrap() {
@@ -42,6 +43,7 @@ fn examples() -> String {
     add(Path::new("examples"), &mut all);
     add(Path::new("templates"), &mut all);
     add(Path::new("site/src"), &mut all);
+    all.push_str(&read_to_string("tests/albums.rs").unwrap());
     all
 }
 

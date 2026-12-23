@@ -31,7 +31,7 @@ pub struct NoteOn {
     text: String,
 }
 
-/// Does `name` after `ms`, and leads to `to`, or fails.
+/// Does `name` after `ms`, and leads to `to`, or fails, which it does when the test says so if it is `held`.
 #[post("/do")]
 pub struct Do {
     name: String,
@@ -81,7 +81,10 @@ pub async fn act(State(app): State<App>, back: Back, Do { name, ms, to }: Do) ->
     if to == "fail" {
         return Err(StatusCode::INTERNAL_SERVER_ERROR.into());
     }
-    if to == "words" {
+    if to == "held" {
+        app.is_answered().await;
+    }
+    if to == "words" || to == "held" {
         return Err((StatusCode::CONFLICT, WORDS).into());
     }
     if to == "other words" {

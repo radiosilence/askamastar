@@ -489,6 +489,51 @@ that leads to the live page it is on takes one, and the page's stream shows what
 Links are links and forms are forms, so an application works before Datastar has loaded, and without it. A live form
 needs a button to be sent by, which can go in a `<noscript>`.
 
+# Testing
+
+A page and an action are tested as axum's handlers are, with `oneshot` and no browser. What an open page is sent is the
+answer to a GET of its own address with these headers:
+
+| Header | Its value |
+|---|---|
+| `datastar-request` | `true` |
+| `last-event-id` | `data-seen` of the `<body>`, the version that is shown |
+| `askamastar-ticket` | `data-ticket` of the `<body>`, by which a page that has just been loaded is not loaded again |
+
+```rust,ignore
+#[tokio::test(start_paused = true)]
+async fn a_star_is_sent_to_a_page_that_is_open() {
+    let app = albums::app(shelf());
+    let page = text(ask(&app, "/artists/Burial", &[]).await).await;
+    let seen = attribute(&page, "data-seen").unwrap();
+    let ticket = attribute(&page, "data-ticket").unwrap();
+    let open = [
+        ("datastar-request", "true"),
+        ("last-event-id", seen),
+        ("askamastar-ticket", ticket),
+    ];
+    let mut stream = ask(&app, "/artists/Burial", &open)
+        .await
+        .into_body()
+        .into_data_stream();
+
+    send(&app, "/albums/5/star", "", &[]).await;
+
+    let sent = stream.next().await.unwrap().unwrap();
+    let sent = str::from_utf8(&sent).unwrap();
+    assert!(sent.contains(r#"<li id="album-5""#) && !sent.contains("album-6"));
+}
+```
+
+`ask` and `send` are a GET and a POST with those headers, through `oneshot`. `attribute` reads what an attribute says.
+
+The answer is a `text/event-stream` of `datastar-patch-elements` events. For a change these are, in order: one with
+`mode remove` and a `selector` for all the elements that have gone, one with all those that differ, the rows of a table
+apart from the rest, and one for each that is new, which says where it goes. The last has the new version as its `id`.
+Where the whole page is sent, it is one event. The first change is sent at once, and those in the quarter of a second
+after it come together in the next. After 15 seconds without one comes an `event: datastar-heartbeat`, for a test to
+skip. `start_paused` passes over the waiting where nothing that is loaded needs a clock of its own.
+
 # Limits
 
 - An application at a path of a site is served with `under("/music")`, and not with axum's `nest`, so that its addresses
@@ -521,7 +566,10 @@ needs a button to be sent by, which can go in a `<noscript>`.
   An `Option<String>` reads `?q=` as `Some("")`.
 - A form sends nothing for a box that is not ticked. A `Vec` of several is empty then, and one by itself is a `bool` with
   `#[default(false)]`, whose box has `value="true"`. Anything else that a form leaves out is refused with a 422, unless
-  it has a default.
+  it is an `Option` or has a default.
+- A field that is left empty is sent as an empty text. An `Option` without a default is `None` then, as for
+  `<option value="">`, unless an empty text is a value of its type: an `Option<String>` is `Some("")`, and so is one of a
+  type that takes any text.
 - A search has no field called `link`, `stay`, `more`, `form`, `live_form` or `redirect`, which are methods of every address.
 - What is inside an `<svg>`, a `<math>`, a `<pre>` or a `<template>` is not sent alone, and neither is an element whose
   end tag is left out or whose `id` is anything but ASCII letters, digits and `-_.:`. What is around it is.

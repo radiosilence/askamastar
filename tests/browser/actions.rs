@@ -119,6 +119,52 @@ async fn an_action_empties_its_form_and_leaves_the_person_in_it() {
     page.close().await;
 }
 
+/// All that is around it is another element once what the action did is shown.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn an_action_empties_its_form_wherever_that_is_by_then() {
+    let (_server, mut page) = at("/moved").await;
+    for (nth, form) in ["named", "nameless"].into_iter().enumerate() {
+        page.write(&format!("#{form}-name"), "secret").await;
+        page.press(&format!("#{form}-send")).await;
+        page.until(&format!(
+            "{IDLE} && !!document.querySelector('#after-{}')",
+            nth + 1
+        ))
+        .await;
+        page.until(&format!(
+            "document.querySelector('#{form}-name').value == ''"
+        ))
+        .await;
+    }
+    page.close().await;
+}
+
+/// It is still the same action that is under way, which is not to be pressed again.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn an_action_that_fails_says_so_wherever_its_form_is_by_then() {
+    let (server, mut page) = at("/moved?is_live=true").await;
+    let form = "document.querySelector('#failing-name').form";
+    page.write("#failing-name", "mine").await;
+    page.press("#failing-send").await;
+    server.app.act("meanwhile");
+    page.until(&format!(
+        "!!document.querySelector('#after-1') && {form}.ariaBusy == 'true'"
+    ))
+    .await;
+    page.until(&format!(
+        "{form}.ariaBusy == null && {form}.dataset.failed?.includes('Two') && document.querySelector('#failing-name').value == 'mine'"
+    ))
+    .await;
+    server.app.act("later");
+    page.until(&format!(
+        "!document.querySelector('#after-1') && {form}.dataset.failed?.includes('Two')"
+    ))
+    .await;
+    page.close().await;
+}
+
 /// What a press did is shown before it is answered, and the button does something else by then. Its form gives way to one
 /// that is not waiting, and somebody who uses a keyboard is still on the button.
 #[tokio::test]

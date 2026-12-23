@@ -23,9 +23,19 @@ impl Action {
     /// `action`, a field of `type="hidden"`, or a button with a name. It is another thing's form then, as where the next
     /// row takes the place of one that has gone, and is as the server wrote it.
     ///
+    /// Give the form an `id`, or its fields, where what is around it may be another element the next time, such as one
+    /// whose own `id` has changed. It is found again by those as the page is shown. Without them what was typed goes with
+    /// the old element. It goes with it on a page that is open, too, which is told to take the one element away and then
+    /// to put the other there, so what is around a form on a live page keeps its `id`.
+    ///
     /// What they choose in it by pressing something is theirs as well, such as a folder for the link typed beside it. That
     /// goes in an ordinary field which is not shown, `<input name="folder" value="/films" hidden>`, and the link stays
-    /// as another folder is chosen.
+    /// as another folder is chosen. What may have a line break in it goes in a `<textarea hidden>`, since such an
+    /// `<input>` leaves those out.
+    ///
+    /// An action that redirects empties its form. One that answers with a view leaves it as it is, since the view may be
+    /// there to say what is wrong with what was typed. Where the form in that view is for the next thing, as where a key
+    /// was made and is shown this once, it says so in a hidden field, such as how many there are now.
     ///
     /// It may be in a part of a page that is drawn as the page is loaded, or by the handler that answers with it. Drawn
     /// where the page is not known, it is an ordinary form, which leaves the page to post: in `spawn_blocking`, in a task
