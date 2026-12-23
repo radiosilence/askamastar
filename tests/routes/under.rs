@@ -88,7 +88,7 @@ async fn star(State(app): State<App>, back: Back, _: Star) -> Result<Back> {
 /// Sends whoever is a stranger to where they can say who they are, unless they are there.
 async fn signed_in(OriginalUri(at): OriginalUri, request: Request, next: Next) -> Response {
     let first = Home::at().q("who?");
-    if request.headers().contains_key("stranger") && at != first.to_string() {
+    if request.headers().contains_key("stranger") && at != *first.to_string() {
         return first.redirect().into_response();
     }
     next.run(request).await
