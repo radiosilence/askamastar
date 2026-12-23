@@ -90,7 +90,7 @@ pub async fn write<P: Page>(
         drawing: Drawing::Whole,
         ..here
     };
-    within(here, || draw(&view, gathered, began, room)).map_err(|e| Box::new(undrawn(e)))
+    within(here, || draw(&view, &gathered, began, room)).map_err(|e| Box::new(undrawn(e)))
 }
 
 pub fn undrawn(e: askama::Error) -> Response {

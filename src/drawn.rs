@@ -9,6 +9,7 @@ use tracing::debug;
 
 use crate::Changes;
 use crate::body::{Stream, versioned};
+use crate::open::lock;
 use crate::part::AnyPart;
 
 #[cfg(test)]
@@ -19,9 +20,12 @@ mod elements;
 mod html;
 mod markup;
 pub mod nested;
+#[cfg(test)]
+pub mod pages;
 mod patch;
 mod read;
 mod same;
+mod sheet;
 #[cfg(test)]
 mod tests;
 mod written;
@@ -33,7 +37,8 @@ use nested::{Nested, Place, Swap};
 use patch::Patches;
 use read::Ids;
 use same::Same;
-pub use written::{Found, Hold, Loaded, Written, draw, gather, paste, place};
+pub use sheet::{draw, gather, paste, place};
+pub use written::{Found, Loaded, Way, Written};
 
 /// A page as it was drawn, or part of one.
 #[derive(Clone)]
@@ -55,7 +60,7 @@ pub struct Node {
     pub place: Place,
     /// When it began to be loaded. What it is told of from then on may be missing from it.
     pub began: Instant,
-    pub hold: Hold,
+    pub way: Way,
     pub followed: Followed,
     /// How many are before it, directly inside the same, that are where they were written.
     nth: usize,
@@ -107,7 +112,7 @@ impl Drawn {
             let around = found.place.around.map(|around| &nodes[around]);
             let (began, changes) = match found.loaded {
                 Loaded::Around => (around.map_or(began, |around| around.began), None),
-                Loaded::Alone(began, changes) => (began, changes),
+                Loaded::Alone(began, asked) => (began, asked.and_then(|asked| lock(&asked).take())),
             };
             let followed = follow(New {
                 part: &*found.part,
@@ -119,7 +124,7 @@ impl Drawn {
                 part: found.part,
                 place: found.place,
                 began,
-                hold: found.hold,
+                way: found.way,
                 followed,
                 nth: 0,
                 digest: 0,

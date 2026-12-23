@@ -6,15 +6,13 @@ use std::time::Instant;
 use askama_datastar::PatchElements;
 
 use super::browser::{apply, read, spaced};
+use super::pages::Pages;
 use super::{Drawn, Written};
 use crate::body::Stream;
 use crate::keep::keep;
 
 mod generated;
-mod pages;
 mod tree;
-
-use pages::Pages;
 
 /// A page with no parts.
 fn drawn(html: &str) -> Drawn {
@@ -332,6 +330,15 @@ fn a_row_that_was_twice_in_one_list_is_sent_alone_afterwards() {
 }
 
 /// What was sent for the second alone would be done to the first.
+#[test]
+fn a_row_with_the_id_of_one_whose_end_is_implied_is_not_sent_alone() {
+    let mut page = lists("<li id=\"x\">1", "");
+    swap(&mut page, &[(1, "<ul id=\"b\"><li id=\"x\">1</li></ul>")]);
+    let said = swap(&mut page, &[(1, "<ul id=\"b\"><li id=\"x\">2</li></ul>")]);
+    assert!(said[0].contains("elements <ul id=\"b\">"), "{said:?}");
+}
+
+/// The same goes for these.
 #[test]
 fn a_row_that_came_to_two_lists_at_once_is_not_sent_alone_afterwards() {
     let mut page = lists("", "");

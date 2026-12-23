@@ -8,11 +8,13 @@ use futures_util::future::BoxFuture;
 
 use crate::Changes;
 use crate::drawn::nested::surround;
-use crate::drawn::{Found, Hold, Loaded, Place, Written};
+use crate::drawn::{Found, Loaded, Place, Way, Written};
 use crate::part::AnyPart;
 
 /// A part that is never loaded.
-struct Unloaded;
+struct Unloaded {
+    is_read_with_others: bool,
+}
 
 impl AnyPart for Unloaded {
     fn hash(&self) -> u64 {
@@ -27,6 +29,10 @@ impl AnyPart for Unloaded {
         unreachable!("nobody follows it")
     }
 
+    fn is_read_with_others(&self) -> bool {
+        self.is_read_with_others
+    }
+
     fn load(self: Arc<Self>, _: usize) -> BoxFuture<'static, Result<Written>> {
         unreachable!("it is drawn already")
     }
@@ -34,6 +40,13 @@ impl AnyPart for Unloaded {
     fn name(&self) -> &'static str {
         "a part"
     }
+}
+
+/// A part of its own, that is like no other and has the hash of every other.
+pub fn unloaded(is_read_with_others: bool) -> Arc<dyn AnyPart> {
+    Arc::new(Unloaded {
+        is_read_with_others,
+    })
 }
 
 /// A page as it is written, with parts.
@@ -46,25 +59,26 @@ pub struct Pages {
 }
 
 impl Pages {
-    /// One with a part between every `{` and its `}`.
+    /// One with a part between every `{` and its `}`, and between every `[` and its `]` one that is read by itself.
     pub fn of(text: &str) -> Written {
         let mut page = Self::default();
         for c in text.chars() {
             match c {
-                '{' => page.start_part(),
-                '}' => page.end_part(),
+                '{' => page.start_part(true),
+                '[' => page.start_part(false),
+                '}' | ']' => page.end_part(),
                 _ => page.html.push(c),
             }
         }
         page.written()
     }
 
-    pub fn start_part(&mut self) {
+    pub fn start_part(&mut self, is_read_with_others: bool) {
         self.open.push(self.found.len());
         self.found.push(Found {
-            part: Arc::new(Unloaded),
+            part: unloaded(is_read_with_others),
             place: Place::new(self.html.len()..self.html.len()),
-            hold: Hold::Firm,
+            way: Way::Straight,
             loaded: Loaded::Around,
         });
     }

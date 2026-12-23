@@ -63,7 +63,7 @@ impl<V: View> IntoResponse for Instead<V> {
             drawing: Drawing::Whole,
             ..here
         };
-        let drawn = within(here, || draw(&view, Vec::new(), Instant::now(), 0));
+        let drawn = within(here, || draw(&view, &[], Instant::now(), 0));
         drawn.map_or_else(undrawn, |written| {
             let page = Drawn::once(written).whole(None);
             (status, [(PAGE, "")], page).into_response()

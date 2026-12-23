@@ -1,1 +1,1 @@
-{{ self.drawn() }}<li{% if how != How::Bare %} id="row-{{ id }}"{% endif %}>{{ value }}</li>
+{{ self.drawn() }}{% if how != How::Late || value > 1 %}<li{% if how != How::Bare %} id="row-{{ id }}"{% endif %}>{{ value }}{% if how == How::Spawned %}<form{{ Bump::at(id).form() }}></form>{% endif %}</li>{% endif %}
