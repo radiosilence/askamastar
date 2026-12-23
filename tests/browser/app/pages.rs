@@ -152,6 +152,7 @@ impl Screen {
                 button("json", 0, "/post.json"),
                 button("html", 0, "/post.html"),
                 button("out", 0, "/out"),
+                button("restarts", 0, "/restarting"),
             ],
             items: items.collect(),
             home,

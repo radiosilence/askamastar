@@ -109,6 +109,10 @@ fn router(app: App) -> Router {
         .route("/file", get(async || "a file"))
         .route("/sign-out", get(async || sign_out(SignOut {}).await))
         .route("/away", get(async move || Redirect::to(&away)))
+        .route(
+            "/restarting",
+            get(async || (StatusCode::BAD_GATEWAY, "a proxy says this")),
+        )
         .route("/out", get(async move || Redirect::to(&out)))
         .route(
             "/into",

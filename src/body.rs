@@ -40,7 +40,8 @@ const SEEN: &str = "data-seen=\"\"";
 ///   given up, so the last one asked for is the one shown, and the page being left is no longer followed. A visit that
 ///   brings no page, as when a login elsewhere or a file answers it, is left to the browser. One that an action's answer
 ///   led to the page shown is not, if that is live: the server may have stopped since, and the browser would have nothing
-///   to show, where the stream says what the action did once it is answered again.
+///   to show, where the stream says what the action did once it is answered again. For the same reason a page `stays` if
+///   nothing answered and something on it says so.
 /// - `read` asks for the page and hands it to Datastar as an answer to a `@get` of its own would be. Datastar is not
 ///   asked to read it, because it acts on whatever comes: it runs a script, takes JSON for signals and anything else for
 ///   events, and an address may lead to what somebody has posted. Only what says in [`PAGE`] that it is a page of this
@@ -49,7 +50,12 @@ const SEEN: &str = "data-seen=\"\"";
 ///   not there, except to a list that `grow`s, whose place that page would take. An address that leads to another site
 ///   is not read at all, since that could say the same. Nor is one that leads back to the page shown, which a link that
 ///   signs somebody out may do: the page would stay as it is, with what they typed and opened, so the browser loads it.
-///   It is not stored either, since going back could then load what one person was sent for the next.
+///   It is not stored either, since going back could then load what one person was sent for the next. It brings whether
+///   the server is `absent`, which a proxy in front of it may say. A request that fails says nothing of the kind, since
+///   it does so too where the address leads to another site, so it is asked once more without following it.
+/// - `stays` tells of a visit that nothing answered, and is whether something that heard it has the page stay. Going back
+///   has by then changed the address, so the browser is taken to the entry that the page had: `mark` keeps which that is.
+///   Where a browser cannot say, there is no staying.
 /// - `follow` keeps the page's stream open, saying in `Last-Event-ID` which version the page has, and with the page's
 ///   ticket which of those that were just loaded it is. Datastar opens it again when it ends, with the version the last
 ///   event brought. It returns nothing, since what waits for a visit would otherwise wait for the stream.
@@ -185,25 +191,32 @@ const ATTRIBUTES: &str = concat!(
     r#" el.query = (form, by) => (to => (to.search = new URLSearchParams(new FormData(form, by)), to))"#,
     r#"(new URL(form.getAttribute('action') || location, document.baseURI));"#,
     r#" el.keep = () => el.here() == el.dataset.at && history.replaceState({...history.state, y: scrollY}, '');"#,
+    r#" el.absent = answer => [502, 503, 504].includes(answer.status) && !answer.headers.has('askamastar-page');"#,
     r#" el.read = (url, signal) => fetch(url, {mode: 'same-origin', cache: 'no-store', headers: {'datastar-request': 'true'}, signal})"#,
     r#".then(answer => answer.headers.get('askamastar-page') == el.dataset.under && (el.by != 'grow' || answer.ok && new URL(answer.url).pathname == location.pathname)"#,
-    r#" && !(answer.redirected && answer.url == new URL(el.dataset.at, location)) ? answer.text() : answer.body?.cancel())"#,
-    r#".then(elements => elements && !signal.aborted && document.dispatchEvent(new CustomEvent('datastar-fetch',"#,
-    r#" {detail: {type: 'datastar-patch-elements', el, argsRaw: {elements}}})));"#,
-    r#" el.visit = (url, by) => el.gone ? location.assign(url) : (el.visiting?.abort(), el.following?.abort(), el.visiting = new AbortController(),"#,
+    r#" && !(answer.redirected && answer.url == new URL(el.dataset.at, location))"#,
+    r#" ? answer.text().then(elements => void (signal.aborted || document.dispatchEvent(new CustomEvent('datastar-fetch',"#,
+    r#" {detail: {type: 'datastar-patch-elements', el, argsRaw: {elements}}})))) : (answer.body?.cancel(), el.absent(answer)))"#,
+    r#".catch(() => signal.aborted || fetch(url, {method: 'HEAD', redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(5000)})"#,
+    r#".then(el.absent, () => true));"#,
+    r#" el.mark = () => el.here() == el.dataset.at && (el.entry = window.navigation?.currentEntry?.key);"#,
+    r#" el.stays = (to, by, from) => !document.dispatchEvent(new CustomEvent('datastar-fetch',"#,
+    r#" {cancelable: by != 'back' || !!el.entry, detail: {type: 'datastar-unreached', el: from, argsRaw: {to: new URL(to, location).href}}}))"#,
+    r#" && (by == 'back' && navigation.traverseTo(el.entry).finished.catch(() => {}), true);"#,
+    r#" el.visit = (url, by, from = el) => el.gone ? location.assign(url) : (el.visiting?.abort(), el.following?.abort(), el.visiting = new AbortController(),"#,
     r#" by == 'grow' ? el.spent.add(url) : el.spent.clear(), by == 'grow' || by == 'answer' || (el.typing = null),"#,
     r#" ['grow', 'answer', 'typing'].includes(by) || el.moves++, el.by = by, el.shown = false, el.ariaBusy = true, by == 'back' || el.keep(),"#,
-    r#" (visiting => el.read(url, visiting.signal).catch(() => {}).then(() => (visiting.signal.aborted && el.spent.delete(url),"#,
+    r#" (visiting => el.read(url, visiting.signal).then(is_absent => (visiting.signal.aborted && el.spent.delete(url),"#,
     r#" visiting == el.visiting && (el.ariaBusy = null,"#,
-    r#" el.shown || visiting.signal.aborted || by == 'typing' || by == 'grow'"#,
-    r#" || by == 'answer' && 'live' in el.dataset && url == new URL(el.dataset.at, location) || location.assign(url), el.follow()))))(el.visiting));"#,
-    r#" el.follow = () => (el.look(), el.following?.abort(), el.following = new AbortController(), el.at = el.dataset.at,"#,
+    r#" el.shown || visiting.signal.aborted || by == 'answer' && 'live' in el.dataset && url == new URL(el.dataset.at, location)"#,
+    r#" || is_absent && el.stays(url, by, from) || by == 'typing' || by == 'grow' || location.assign(url), el.follow()))))(el.visiting));"#,
+    r#" el.follow = () => (el.mark(), el.look(), el.following?.abort(), el.following = new AbortController(), el.at = el.dataset.at,"#,
     r#" el.heard = Date.now(), el.lost = false, 'live' in el.dataset && void @get(el.at, {headers: {'last-event-id': el.dataset.seen, 'askamastar-ticket': el.dataset.ticket || ''},"#,
     r#" retry: 'always', retryMaxCount: Infinity, requestCancellation: el.following}));"#,
     r#" el.say = (from, text) => text && document.dispatchEvent(new CustomEvent('datastar-fetch',"#,
     r#" {detail: {type: 'datastar-said', el: from, argsRaw: {text}}}));"#,
     r#" el.leave = (to, afresh, from, text) => to.origin == location.origin && !afresh"#,
-    r#" ? Promise.resolve(el.told(to) || el.visit(to.href, 'answer')).then(() => el.say(from, text))"#,
+    r#" ? Promise.resolve(el.told(to) || el.visit(to.href, 'answer', from)).then(() => el.say(from, text))"#,
     r#" : to.protocol == 'javascript:' || (el.visiting?.abort(), el.gone = afresh,"#,
     r#" to.origin == location.origin && (to.hash = ''), location.assign(to.href));"#,
     r#" el.told = to => to.href == new URL(el.dataset.at, location) && el.here() == el.dataset.at"#,
@@ -231,7 +244,7 @@ const ATTRIBUTES: &str = concat!(
     r#" data-on:input="el.touch(evt.target), (form => form && (el.visiting?.abort(), el.moves++, el.typing = form))"#,
     r#"(evt.target.closest('form[data-visit=live]'))""#,
     r#" data-on:input__debounce.200ms="el.typing?.isConnected && el.visit(el.query(el.typing).href, 'typing')""#,
-    r#" data-on:popstate__window="el.here() == el.dataset.at ? el.visiting?.abort()"#,
+    r#" data-on:popstate__window="el.here() == el.dataset.at ? (el.visiting?.abort(), el.mark())"#,
     r#" : (el.y = evt.state?.y, el.visit(el.here(), 'back'))""#,
     r#" data-on:pageshow__window="evt.persisted && el.gone && location.reload()""#,
     r#" data-on:scroll__window__debounce.200ms="el.keep()""#,
