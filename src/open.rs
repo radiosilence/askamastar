@@ -2,8 +2,9 @@
 
 use std::sync::{Arc, Mutex};
 
-use askama_datastar::{Pace, PatchElements, events, paced};
+use askama_datastar::{Pace, events, paced};
 use axum::http::StatusCode;
+use axum::response::sse::Event;
 use axum::response::{IntoResponse as _, Response};
 use futures_util::StreamExt as _;
 use futures_util::stream::{self, unfold};
@@ -62,7 +63,7 @@ pub async fn follow<P: Page>(
             StatusCode::NO_CONTENT.into_response()
         });
     }
-    let first = is_new.then(|| drawn.whole(Some(&stream)).patch().id(version));
+    let first = is_new.then(|| drawn.whole(Some(&stream)).patch().id(version).into());
     let open = Open {
         page,
         cx,
@@ -92,7 +93,8 @@ pub async fn follow<P: Page>(
 impl<P: Page> Open<P> {
     /// Loads what has changed, and says what the page is sent for it. `None` if it is over, since the page cannot be
     /// loaded.
-    async fn again(&mut self) -> Option<Vec<PatchElements>> {
+    async fn again(&mut self) -> Option<Vec<Event>> {
+        let was = self.drawn.version();
         let told = lock(&self.follows).take();
         let shown = Arc::new(Shown::new(Arc::clone(&self.drawn), told));
         let here = Here {
@@ -101,7 +103,7 @@ impl<P: Page> Open<P> {
         };
         // Whether the same parts are on it as were.
         let has_the_same;
-        let events = if let Some(parts) = shown.fresh(&here, None).await {
+        let patches = if let Some(parts) = shown.fresh(&here, None).await {
             let parts = parts.into_iter().map(|(node, written)| {
                 let of = shown.followed(node).id;
                 (node, self.number(written, of, &shown))
@@ -126,7 +128,12 @@ impl<P: Page> Open<P> {
         if !has_the_same {
             lock(&self.follows).retain(self.drawn.numbers(None));
         }
-        Some(events)
+        let version = self.drawn.version();
+        if patches.is_empty() && version != was {
+            // It says the same in other parts. A browser that did not know would be sent all of it when it connects again.
+            return Some(vec![Event::default().event("datastar-version").id(version)]);
+        }
+        Some(patches.into_iter().map(Event::from).collect())
     }
 
     fn number(&self, written: Written, of: usize, shown: &Shown) -> Drawn {

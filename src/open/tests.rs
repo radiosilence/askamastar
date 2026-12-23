@@ -183,18 +183,29 @@ async fn a_part_in_what_is_kept_is_followed_once_that_is_written_elsewhere() {
     ends_right(&blocks, &[(1, Style::Sourced, &[2]), (4, Style::Bare, &[])]).await;
 }
 
+/// Nothing is sent for it but the version that this makes.
+#[tokio::test(start_paused = true)]
+async fn a_page_that_says_the_same_in_other_parts_is_known_by_what_it_is_now() {
+    let blocks: [(_, _, &[_]); 3] = [
+        (0, Style::Plain, &[1]),
+        (1, Style::Nothing, &[]),
+        (2, Style::Nothing, &[]),
+    ];
+    ends_right(&blocks, &[(1, Style::Nothing, &[2])]).await;
+}
+
 /// Neither says anything until the last, which the block does something to.
 #[tokio::test(start_paused = true)]
 async fn a_part_in_one_that_said_nothing_in_a_block_comes_to_what_the_block_makes_of_it() {
     let blocks: [(_, _, &[_]); 4] = [
         (0, Style::Plain, &[1]),
         (1, Style::Altered, &[2]),
-        (2, Style::Nothing, &[3]),
-        (3, Style::Nothing, &[]),
+        (2, Style::Nothing, &[4]),
+        (4, Style::Nothing, &[]),
     ];
     ends_right(
         &blocks,
-        &[(2, Style::Nothing, &[3]), (3, Style::Plain, &[])],
+        &[(2, Style::Nothing, &[4]), (4, Style::Plain, &[])],
     )
     .await;
 }
