@@ -1,10 +1,6 @@
 /* The list, on a white sheet of glass before the wall, or alone in a frame that is as small as a phone. */
 :root { --done: light-dark(#0d6b52, #4fc3a1) }
 
-body {
-  background: url(wall.webp) 50% 0 / max(100%, 78rem) auto no-repeat;
-}
-
 .says {
   max-width: 64rem;
   margin: 0 auto;
@@ -254,6 +250,11 @@ form[data-failed]:not([data-failed=""])::after { content: attr(data-failed) }
 #sent { list-style: none }
 
 @media (width < 56rem) {
+  body {
+    --band: 26rem;
+    --drawn: 100rem;
+  }
+
   .list {
     grid-template-columns: minmax(0, 1fr);
     margin-inline: .5rem;

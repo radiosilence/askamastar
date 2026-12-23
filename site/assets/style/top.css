@@ -13,7 +13,7 @@
   flex: 1;
   min-width: 0;
   display: flex;
-  gap: clamp(1.1rem, 1.7vw, 1.7rem);
+  gap: clamp(.9rem, 1.7vw, 1.7rem);
   margin-inline: -.4rem;
   padding: .4rem;
   overflow-x: auto;
@@ -71,8 +71,8 @@ body:has(.on-the-wall)::before {
   position: absolute;
   z-index: -1;
   inset: 0 0 auto;
-  height: 18.5rem;
-  background: url(wall.webp) 50% 100% / max(100%, 78rem) auto no-repeat var(--wall);
+  height: var(--band, 18.5rem);
+  background: url(wall.webp) 50% 100% / max(100%, var(--drawn, 78rem)) auto no-repeat var(--wall);
 }
 
 @media (prefers-color-scheme: dark) {

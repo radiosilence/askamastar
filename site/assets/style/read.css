@@ -169,7 +169,7 @@ th:first-child, td:first-child {
 .chapter h1 { padding: 3.4rem 0 7.5rem }
 
 .contents {
-  margin: 0 0 2.5rem;
+  margin: 1rem 0 2.5rem;
   font-size: .9375rem;
   line-height: 1.4;
 }
