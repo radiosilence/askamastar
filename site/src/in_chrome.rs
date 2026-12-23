@@ -60,6 +60,10 @@ async fn what_is_ticked_in_one_window_of_the_first_page_is_ticked_in_the_other()
     page.close().await;
 }
 
+fn edges(of: &str) -> String {
+    format!("document.querySelector('{of}').getBoundingClientRect()")
+}
+
 /// The frames are laid out as they were drawn and scaled as the picture is. What is read has a least size, so it has the
 /// least room in the narrowest window that has each picture.
 #[tokio::test]
@@ -85,14 +89,16 @@ async fn what_stands_in_the_room_is_where_the_picture_has_it() {
         ))
         .await;
         // And what is read has room above them, or beside them, with what they stand in around them.
-        let read = "document.querySelector('.lead').getBoundingClientRect()";
-        for stands in ["#nell", "#told"] {
-            let there = format!("document.querySelector('{stands}').getBoundingClientRect()");
-            page.until(&format!(
-                "(edge => {read}.bottom <= {there}.top - edge || {read}.right <= {there}.left - edge)
-                    (document.querySelector('.room').clientWidth * .02)"
-            ))
-            .await;
+        for read in [".lead", ".lead code"] {
+            for stands in ["#nell", "#told"] {
+                page.until(&format!(
+                    "(edge => {read}.bottom <= {stands}.top - edge || {read}.right <= {stands}.left - edge)
+                        (document.querySelector('.room').clientWidth * .02)",
+                    read = edges(read),
+                    stands = edges(stands),
+                ))
+                .await;
+            }
         }
     }
     page.close().await;

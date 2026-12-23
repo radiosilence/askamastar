@@ -34,7 +34,10 @@
   line-height: 1.5;
 }
 
-.lead p { margin: 0 0 .85em }
+.lead p {
+  margin: 0 0 .85em;
+  text-wrap: pretty;
+}
 
 .lead p:first-child {
   font-size: 1.18em;
@@ -148,6 +151,8 @@ i.idris { offset-path: path("M1172 708L1105 702L1036 698L965 695L892 693L818 691
   .lead p { margin-bottom: .65em }
   .lead p:first-child { font-size: 1.06em }
   .lead .begin { margin-top: .9em }
+  /* On one line, as far as the first window. */
+  .lead code { font-size: min(.8em, 1cqw) }
 }
 
 @media (width < 68rem) {
@@ -166,6 +171,7 @@ i.idris { offset-path: path("M1172 708L1105 702L1036 698L965 695L892 693L818 691
   }
 
   .lead p:first-child { font-size: 1em }
+  .lead code { font-size: .8em }
 
   .things iframe {
     top: 449px;
