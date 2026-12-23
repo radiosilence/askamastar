@@ -3,7 +3,7 @@
 
 #[path = "../../tests/browser/chrome.rs"]
 #[expect(dead_code, reason = "the crate's own tests use more of it")]
-mod chrome;
+pub mod chrome;
 
 use serde_json::json;
 use tokio::net::TcpListener;
@@ -14,7 +14,7 @@ use crate::{app, docs};
 use chrome::Chrome;
 
 /// The site, and where it is.
-async fn serve() -> (Kitchen, String) {
+pub async fn serve() -> (Kitchen, String) {
     let kitchen = Kitchen::default();
     kitchen.begin();
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();

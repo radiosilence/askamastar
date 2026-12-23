@@ -9,6 +9,8 @@ mod docs;
 mod in_chrome;
 mod pages;
 mod pass;
+#[cfg(test)]
+mod scene;
 mod search;
 #[cfg(test)]
 mod tests;
