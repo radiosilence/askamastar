@@ -389,6 +389,19 @@ They are kept nowhere, so they are lost where the browser loads the page itself,
 cookie or leads off the site and without scripts, and on somebody who is on their way to another page when the answer
 comes. They are never the only place that says something that matters.
 
+A link that is pressed while the server is away, or while a phone has no signal, leads to what the browser shows then. A
+page with something on it that should go on, such as a player, can stay instead, if it says so itself. Another event
+tells of it, whose default is to leave:
+
+```html
+<output{{ askamastar::keep("away") }} data-on:datastar-fetch="evt.detail.type == 'datastar-unreached' && (evt.preventDefault(), el.textContent = 'That page cannot be reached just now.')"></output>
+```
+
+It is sent where nothing answers a visit, and where a proxy says so with a 502, a 503 or a 504. `detail.argsRaw.to` is
+the address that was asked for. `detail.el` is the `<body>`, or a form whose action was done and led there: words that say
+"try again" would have it done twice. An error of the application's own from `load` is none of these, whatever its status,
+and is shown by the browser.
+
 # The router
 
 ```rust,ignore
@@ -544,6 +557,8 @@ skip. `start_paused` passes over the waiting where nothing that is loaded needs 
 - What is typed in a form stays there while the page changes around it, unless the form comes to post something else: when
   its action, a hidden field or a button's value differs, it is taken for another row's and is as the server wrote it. A hidden field
   that differs at every drawing, such as the time, would empty it each time.
+- Where the server draws another value for a field than it did, that is what the field says, also while somebody is typing
+  in it.
 - A link or a redirect to something that is not a page, such as a file, or that leads back to the page shown, is asked
   for twice: by the page, which reads its headers and no more, and then by the browser. A link that should be asked for
   once, such as one that signs somebody in, has `rel="external"`.
