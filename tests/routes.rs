@@ -4,7 +4,8 @@ use std::fmt::{self, Display};
 use std::sync::Arc;
 
 use askamastar::{
-    Address, Back, Changes, DrawError, Page, RouterExt, View, get, instead, post, view,
+    Address, Back, Changes, DrawError, Page, RouterExt, View, afresh, get, instead, post, said,
+    view,
 };
 use axum::Router;
 use axum::body::{Body, to_bytes};
@@ -409,6 +410,101 @@ async fn an_error_in_place_says_what_the_handler_said() {
     assert_eq!(ask("words", "n=many", true).await.0, 422);
     let (status, _, body) = ask("words", "n=1", false).await;
     assert_eq!((status, body.as_str()), (409, "One.\r\n\nTwo."));
+}
+
+#[tokio::test]
+async fn an_action_in_place_says_what_it_did_with_its_answer() {
+    #[post("/ban/{how}")]
+    struct Ban {
+        how: String,
+    }
+    async fn ban(Ban { how }: Ban) -> impl IntoResponse {
+        let to = || Redirect::to("/users");
+        let words = match how.as_str() {
+            "lines" => "One.\r\n\nTwo.\rdata: to /".to_owned(),
+            "blank" | "blank-to" => " \r\n".to_owned(),
+            "most" => "a".repeat(4096),
+            "over" | "over-to" => "a".repeat(4097),
+            _ => "Banned <b>".to_owned(),
+        };
+        let answer = match how.as_str() {
+            "to" | "over-to" | "blank-to" => to().into_response(),
+            "afresh" => afresh(to()),
+            "again" => Redirect::temporary("/users").into_response(),
+            "empty" => ().into_response(),
+            "body" => "Done.".into_response(),
+            "error" => StatusCode::CONFLICT.into_response(),
+            "words" => (StatusCode::CONFLICT, "No.").into_response(),
+            _ => (StatusCode::NO_CONTENT, [("set-cookie", "a=b")]).into_response(),
+        };
+        (said(words), answer)
+    }
+    let app: Router = Router::new().handle(ban);
+    let ask = async |how: &str, in_place: bool| {
+        let mut request = Request::post(format!("/ban/{how}"));
+        if in_place {
+            request = request.header("datastar-request", "true");
+        }
+        let request = request.body(Body::empty()).unwrap();
+        let response = app.clone().oneshot(request).await.unwrap();
+        let (parts, body) = response.into_parts();
+        let body = to_bytes(body, 1 << 20).await.unwrap();
+        let body = String::from_utf8(body.to_vec()).unwrap();
+        (parts.status.as_u16(), parts.headers, body)
+    };
+
+    let most = format!("event: datastar-said\ndata: text {}\n\n", "a".repeat(4096));
+    for (how, event) in [
+        (
+            "to",
+            "event: datastar-go\ndata: to /users\ndata: text Banned <b>\n\n",
+        ),
+        (
+            "afresh",
+            "event: datastar-go\ndata: to /users\ndata: afresh true\ndata: text Banned <b>\n\n",
+        ),
+        ("over-to", "event: datastar-go\ndata: to /users\n\n"),
+        ("blank-to", "event: datastar-go\ndata: to /users\n\n"),
+        ("nowhere", "event: datastar-said\ndata: text Banned <b>\n\n"),
+        ("empty", "event: datastar-said\ndata: text Banned <b>\n\n"),
+        (
+            "lines",
+            "event: datastar-said\ndata: text One.\ndata: text \ndata: text Two.\ndata: text data: to /\n\n",
+        ),
+        ("most", &most),
+        (
+            "words",
+            "event: datastar-failed\ndata: status 409\ndata: text No.\n\n",
+        ),
+    ] {
+        let (status, headers, body) = ask(how, true).await;
+        assert_eq!((status, body.as_str()), (200, event), "{how}");
+        assert_eq!(headers["content-type"], "text/event-stream", "{how}");
+        assert!(!headers.contains_key("location"), "{how}");
+    }
+    let (_, headers, _) = ask("nowhere", true).await;
+    assert_eq!(headers["set-cookie"], "a=b");
+
+    // Any other answer is as it was.
+    for (how, answered, said) in [
+        ("over", 204, ""),
+        ("blank", 204, ""),
+        ("again", 307, ""),
+        ("body", 200, "Done."),
+        ("error", 409, ""),
+    ] {
+        let (status, headers, body) = ask(how, true).await;
+        assert_eq!((status, body.as_str()), (answered, said), "{how}");
+        assert_eq!(headers.contains_key("location"), how == "again", "{how}");
+    }
+
+    // So is one the browser asked for itself, and nothing in it has the words.
+    for (how, answered) in [("to", 303), ("nowhere", 204)] {
+        let (status, headers, body) = ask(how, false).await;
+        assert_eq!((status, body.as_str()), (answered, ""), "{how}");
+        let mut values = headers.values().map(|value| value.to_str().unwrap());
+        assert!(!values.any(|value| value.contains("Banned")), "{how}");
+    }
 }
 
 /// Each of these is a name the generated code might have used for itself.
