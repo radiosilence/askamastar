@@ -88,8 +88,8 @@ impl Page for Albums {
         Ok(AlbumsView { at, albums })
     }
 
-    fn changes(&self, app: &State<App>) -> Option<Changes> {
-        Some(watch(app.changed.subscribe()))
+    fn changes(&self, app: &State<App>) -> Changes {
+        watch(app.changed.subscribe())
     }
 }
 ```

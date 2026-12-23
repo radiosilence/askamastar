@@ -11,7 +11,7 @@ use axum::http::StatusCode;
 use axum::response::Result;
 use futures_util::StreamExt as _;
 use futures_util::future::try_join_all;
-use futures_util::stream::once;
+use futures_util::stream::{empty, once};
 use serde::{Deserialize, Serialize};
 use tokio::sync::watch::Sender;
 use tokio_stream::wrappers::WatchStream;
@@ -221,6 +221,8 @@ struct Rows {
     first: Option<Filter>,
     /// Whether it follows nothing itself.
     still: bool,
+    /// Following something that is over already.
+    over: bool,
 }
 
 impl Rows {
@@ -277,8 +279,14 @@ impl Page for Rows {
         })
     }
 
-    fn changes(&self, app: &State<App>) -> Option<Changes> {
-        (!self.still).then(|| app.topics.follow([Topic::Rows]))
+    fn changes(&self, app: &State<App>) -> Changes {
+        if self.still {
+            Changes::default()
+        } else if self.over {
+            empty().into()
+        } else {
+            app.topics.follow([Topic::Rows])
+        }
     }
 }
 
@@ -309,8 +317,8 @@ impl Page for Grouped {
         Ok(GroupedView { group })
     }
 
-    fn changes(&self, app: &State<App>) -> Option<Changes> {
-        Some(app.topics.follow([Topic::Group]))
+    fn changes(&self, app: &State<App>) -> Changes {
+        app.topics.follow([Topic::Group])
     }
 }
 
@@ -359,8 +367,8 @@ impl Page for Nested {
         Ok(NestedView { outermost })
     }
 
-    fn changes(&self, app: &State<App>) -> Option<Changes> {
-        Some(app.topics.follow([Topic::Row(0)]))
+    fn changes(&self, app: &State<App>) -> Changes {
+        app.topics.follow([Topic::Row(0)])
     }
 }
 

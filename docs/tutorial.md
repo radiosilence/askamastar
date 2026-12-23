@@ -43,8 +43,8 @@ impl Page for Pass {
         Ok(PassView { tickets })
     }
 
-    fn changes(&self, app: &State<App>) -> Option<Changes> {
-        Some(watch(app.changed.subscribe()))
+    fn changes(&self, app: &State<App>) -> Changes {
+        watch(app.changed.subscribe())
     }
 }
 ```
@@ -282,8 +282,8 @@ impl Page for Pass {
         })
     }
 
-    fn changes(&self, kitchen: &State<Kitchen>) -> Option<Changes> {
-        Some(kitchen.topics.follow([Topic::Tickets]))
+    fn changes(&self, kitchen: &State<Kitchen>) -> Changes {
+        kitchen.topics.follow([Topic::Tickets])
     }
 }
 ```
@@ -423,8 +423,8 @@ impl Page for Line {
         })
     }
 
-    fn changes(&self, kitchen: &State<Kitchen>) -> Option<Changes> {
-        Some(kitchen.topics.follow([Topic::Station(self.station)]))
+    fn changes(&self, kitchen: &State<Kitchen>) -> Changes {
+        kitchen.topics.follow([Topic::Station(self.station)])
     }
 }
 ```

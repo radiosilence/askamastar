@@ -28,9 +28,12 @@ use crate::topics::Bus;
 /// }
 /// ```
 ///
+/// `Changes::default()` is nothing, for what stays as it was loaded.
+///
 /// Any stream of `()` can be made into one with `into`. It is first polled just before what it is for is loaded, so it may begin
 /// to listen then, and what it says at once, as one does that starts with the value there is, is no change. Several that
 /// come while a page is being loaded are one, and so are several that come sooner than it is loaded again.
+#[derive(Default)]
 pub struct Changes(pub(crate) SmallVec<[Source; 1]>);
 
 /// Where some of them come from.
@@ -53,7 +56,12 @@ impl Changes {
         self
     }
 
-    /// Has each stream begin to listen, before what it is for is loaded.
+    /// Whether none can come.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// Has each stream begin to listen, before what it is for is loaded. One that is over is nothing.
     pub(crate) fn begun(mut self) -> Self {
         let mut cx = Context::from_waker(Waker::noop());
         self.0.retain(|source| match source {

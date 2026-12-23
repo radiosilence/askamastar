@@ -284,6 +284,8 @@ async fn a_page_says_if_it_follows_more_than_its_parts() {
     for (address, expected) in [
         ("/?how=plain", " data-live=\"page\" "),
         ("/?how=plain&still=true", " data-live=\"parts\" "),
+        // What it follows is over before it is loaded.
+        ("/?how=plain&over=true", " data-live=\"parts\" "),
     ] {
         let page = text(ask(&router, address, &[]).await).await;
         assert!(page.contains(expected), "{page}");

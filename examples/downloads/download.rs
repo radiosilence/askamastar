@@ -32,7 +32,7 @@ impl Page for Download {
         Ok(Detail { layout, job })
     }
 
-    fn changes(&self, jobs: &State<Jobs>) -> Option<Changes> {
-        Some(watch(jobs.changes()))
+    fn changes(&self, jobs: &State<Jobs>) -> Changes {
+        watch(jobs.changes())
     }
 }

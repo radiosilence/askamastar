@@ -1,0 +1,2 @@
+- **`Page::changes` answers `Changes`, and not an `Option` of one.** `fn changes(&self, app: &State<App>) -> Option<Changes> { Some(watch(app.changed.subscribe())) }` becomes `-> Changes { watch(app.changed.subscribe()) }`, as a part has it. `None` was a second way to say that nothing changes the page, which `Changes::default()` says where only some of its addresses change.
+- **A page whose only stream is over as it opens shows what an action on it did.** It counted as one that is told of its changes, so the action was not followed by a load.

@@ -44,15 +44,13 @@ impl<P: Page> Open<P> {
     pub async fn load(page: P, cx: P::Cx, address: Arc<str>) -> Result<Self, Instead> {
         let mut follows = Follows::default();
         // Before the page is loaded, so that a change while it loads is drawn after it, not missed.
-        let changes = page.changes(&cx).map(Changes::begun);
+        let changes = page.changes(&cx).begun();
         let stream = Stream {
             address: Arc::clone(&address),
-            is_whole: changes.is_some(),
+            is_whole: !changes.is_empty(),
             ticket: None,
         };
-        if let Some(changes) = changes {
-            follows.page(changes);
-        }
+        follows.page(changes);
         let here = Here::new(address, Drawing::Loading);
         let drawn = number(write(&page, &cx, here, 0).await?, PAGE, None, &mut follows);
         Ok(Self {

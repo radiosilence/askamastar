@@ -63,8 +63,8 @@ impl Page for Albums {
         Ok(AlbumsView { at, albums })
     }
 
-    fn changes(&self, app: &State<App>) -> Option<Changes> {
-        Some(watch(app.changed.subscribe()))
+    fn changes(&self, app: &State<App>) -> Changes {
+        watch(app.changed.subscribe())
     }
 }
 
@@ -90,8 +90,8 @@ impl Page for Album {
         Ok(AlbumView { album })
     }
 
-    fn changes(&self, app: &State<App>) -> Option<Changes> {
-        Some(watch(app.changed.subscribe()))
+    fn changes(&self, app: &State<App>) -> Changes {
+        watch(app.changed.subscribe())
     }
 }
 
@@ -114,8 +114,8 @@ impl Page for All {
         Ok(AllView { at, cards, more })
     }
 
-    fn changes(&self, app: &State<App>) -> Option<Changes> {
-        Some(app.topics.follow([Topic::Albums]))
+    fn changes(&self, app: &State<App>) -> Changes {
+        app.topics.follow([Topic::Albums])
     }
 }
 
