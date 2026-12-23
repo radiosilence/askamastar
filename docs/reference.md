@@ -350,10 +350,6 @@ A server that stops gracefully waits for what it has begun to answer, which an o
 the streams of open pages as the application begins to stop. Each page stays as it is, and its browser opens the stream
 again.
 
-A server that stops gracefully waits for what it has begun to answer, which an open page is. `open_until(stopping)` ends
-the streams of open pages as the application begins to stop. Each page stays as it is, and its browser opens the stream
-again.
-
 # How it works
 
 A page is loaded and drawn one way, whatever asked for it:

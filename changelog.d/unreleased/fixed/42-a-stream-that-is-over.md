@@ -1,0 +1,1 @@
+- **A page whose stream is over as it opens shows what an action on it did.** It counted as one that is told of its changes, so the action was not followed by a load.
