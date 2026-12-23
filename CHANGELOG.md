@@ -1,5 +1,56 @@
 # Changelog
 
+## 0.3.0
+
+### Added
+
+- **A view can be written inside another.** `{{ card }}` is its markup where `card` is a struct under `#[view]`, drawn as part of the page, so an application needs no trait of its own to draw it first. A handler can answer with one too, for a part that is loaded once the page is up.
+- **`Back` is an answer by itself.** A handler that leaves the person where they are returns it, with no other address to name. It is a redirect to the page they were on, or a 204 if the browser did not say which that was.
+- **An action can say what it did.** `(said("Banned them"), back)` answers as `back` does, and the page hears the words in a `datastar-fetch` event of the type `datastar-said` once the page the answer leads to is shown. It is for what no page shows, and used to be lost.
+- **A page for what is not there.** `load` can fail with `instead(StatusCode::NOT_FOUND, view)`, and that view is drawn in place of the page, in the site's layout and at its own address. A link that leads there shows it in place, and an open page whose subject is deleted ends on it. Such an address used to answer with the browser's empty page, or with a 200.
+- **A part of a page can be loaded, drawn and sent by itself.** `Part` is for a view that says which one it is, how to load that one and what it follows, and a page or another part writes it like any other value. A change to one row of a list reads that row, draws it and sends it, where it used to read, draw and compare all that the page shows. What is inside what is found as the page is drawn, through any component or filter that writes its block where it goes.
+- **`Topics` tells the open pages what changed.** It goes beside the data, with a type of the application's own for what there is to say, and `changed([Topic::Job(7)])` reaches the pages and parts that follow that and no others. `every` follows the time.
+- **A tutorial, and how it works.** The one builds a kitchen's screens, from a page that is loaded whole at each change to parts that each cost their own query. The other follows a change from the press to the screen, with figures.
+- **A reference, and an example with its code.** What an address, a page, a part and an action can do has moved from the README to `askamastar::reference`, and `examples/albums` runs what it shows. The guide begins with one page written by hand and with askamastar.
+- **A logo.** Five slips of paper on a spike make a star, and one of them is red. It is in `docs/logo.svg`.
+- **A site.** askamastar.radiosilence.dev has the README, the docs and this changelog, and runs the kitchen example beside them, with what each press asks of its database and sends to the page.
+- **An application can be at a path of its site.** `Router::new().page::<Album>().under("/music")` serves it there, and every address that is written while it answers begins with `/music`: in a page and what it is sent later, in a redirect, by a handler or a layer. Until now an address led to the root of the site, so an application that a proxy serves at a path could not use the crate.
+- **A server stops gracefully while pages are open.** `open_until(stopping)` on the router ends their streams as the application begins to stop, where `with_graceful_shutdown` waited for each of them. A browser opens its stream again by itself.
+- **How a page is tested, open pages included.** `askamastar::reference` says which headers an open page asks for its changes with and what comes back, and has a test that reads one.
+- **A page can stay where nothing answers a visit.** While the server is away or a phone has no signal, a link leads to what the browser shows then, which ends whatever was playing on the page. A listener for the new `datastar-fetch` event of the type `datastar-unreached` can call `preventDefault`, and the page stays as it is, also where somebody went back.
+
+### Changed
+
+- **The reference says how a field finds its place.** One that the path names is in the path, and the rest are the query or the form. It also says that a value the server changes takes the place of what is being typed there.
+- **A view's template has to be one that Askama escapes.** `#[view("note.txt")]` no longer compiles: a view is written into another as markup, and nothing in that one would have been escaped. `.html`, `.htm`, `.svg` and `.xml` are, with or without `.j2` and its like after them.
+- **`Changes` is a type of its own.** It was a boxed stream. A stream of an application's own becomes one with `into`, and several are joined with `or`.
+- **The README is an evening in a kitchen.** Each thing that happens in it is one thing that the crate does, with a picture drawn from a run of `examples/kitchen` and the code for it.
+- **A page is loaded once as it opens.** Its stream goes on from what was loaded to show it, where it loaded all of it again to find what had changed since. That is kept for ten seconds, for a browser that has the same cookies and `Authorization`. `Page::Cx` is kept as long, also for a page that nobody follows, so it holds nothing that there are few of, such as a connection to the database.
+- **`Page::changes` answers `Changes`, and not an `Option` of one.** `fn changes(&self, app: &State<App>) -> Option<Changes> { Some(watch(app.changed.subscribe())) }` becomes `fn changes(&self, app: &State<App>) -> Changes { watch(app.changed.subscribe()) }`, as a part has it. `None` was a second way to say that nothing changes the page, which `Changes::default()` says where only some of its addresses do.
+- **What a newcomer had to search the documentation for.** The reference has the two ways to refuse a form beside each other, with what each is without scripts, and a table of the queries that `live` and `into_live` take. The tutorial shows its imports, and the site names the commit that it describes.
+- **A page whose stream has lasted its minute is sent what has changed since.** The next stream began with the whole page if anything on it had changed in between. What it showed is kept for ten seconds and compared with the page as it is loaded for the new stream. A page that nothing can change any more is told so and asks for nothing more, where it was loaded again a second later and every forty seconds from then on. It and its parts are asked for their `changes` once more before that, so what waits for one thing, as with the first item of a stream, answers `Changes::default()` once it has it.
+
+### Fixed
+
+- **An element is not sent alone if its `id` is on the page twice, wherever the other one is.** One in a drawing, a `<pre>` or a `<template>`, or on an element whose end is left to be implied, was not counted, so the browser could change that one in place of the element that had changed.
+- **A button that was pressed keeps the focus.** If the page showed what the press did before it was answered, and the form posted something else from then on, the button was replaced and somebody using the keyboard was back at the top of the page.
+- **A stream of changes may begin to listen as it is first polled.** It is polled just before the page is loaded, so one made with `stream!` tells of what changes while the page loads. What it says at that moment is not a change, so one that starts with the value there is, as `WatchStream::new` does, no longer has the page loaded twice.
+- **A live page stays when its server stops as an action is answered.** The page asked for itself to show what the action did, and was left as the browser's error when nothing answered. It is kept now, and its stream shows that once it is answered again.
+- **A page that follows only what can no longer change shows what an action on it did.** One whose stream was over as it opened, or that followed a list of no topics, counted as one that is told of its changes, so the action was not followed by a load.
+- **An action whose answer cannot be drawn says so to the application alone.** What the crate says of that, "This page could not be drawn.", was told to the person as if the handler had said it.
+- **A form is another thing's wherever the field is that says so.** What was typed in a form is put back as the server wrote it once the form posts another hidden field. That was seen of fields inside the form and not of those that belong to it by `form="…"`, so what was typed for one thing could be posted for another.
+- **A form with nothing ticked has an empty list.** A `Vec` in a `#[post]` that the form sent nothing for was refused with a 422, so an action could not say that something has to be ticked. It is empty, as it is in an address.
+- **A form whose fields have an `id` is still the same one once the page is drawn anew around it.** Where an element around it had got another `id`, a password stayed in its field after it was saved, an action that failed did not say so on its form, and a search that was being typed was not made. What was typed for one thing could also be posted for another. A field now keeps it only in a form that posts what the one it was typed in did.
+- **A choice that is left empty is `None`.** An `Option` of an application's own type in a `#[post]`, such as an enum, was refused with a 422 where its field was sent empty, so `<option value="">` could not say that nobody was chosen. A type that an empty text is a value of, as it is of a `String`, still has that. A list in a `#[post]` can have a default from serde again, of its own or of the whole struct.
+
+### Internal
+
+- **The browser tests wait a minute for Chrome to start.** The first ones on a CI runner could give up on it, which held up a release.
+- **The site's stylesheet is in eight files.** Each is about one thing, such as what hangs from the rail or what is read, with one declaration to a line. `site/src/assets.rs` joins them, so a page still asks for one.
+- **An open page of the site is sent its changes compressed.** Each event is passed on as it is sent, and one that repeats what was sent before costs a few bytes. It is gzip, which keeps little for each open page. The reference has the lines that do it, and what each encoder costs.
+- **The site and the README's pictures can be read on a phone.** The story's six pictures are drawn a second time for a narrow window, with their parts under each other. What a press asked and sent is printed over the rail where the printout is out of sight, and how long a ticket has waited is no longer on it.
+- **The last that a stream said before its page connected is shown.** A page goes on from what was loaded to show it, and one whose only stream spoke and ended in that moment was answered as if nothing had changed.
+
 ## 0.2.1
 
 ### Added

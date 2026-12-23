@@ -141,7 +141,7 @@ do is in attributes on the `<body>`.
 
 ```toml
 [dependencies]
-askamastar = "0.2"
+askamastar = "0.3"
 axum = "0.8"
 serde = { version = "1", features = ["derive"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
