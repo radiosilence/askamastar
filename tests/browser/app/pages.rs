@@ -79,7 +79,18 @@ pub struct StillView {
     count: Live<Count>,
 }
 
-/// How much has been done.
+/// A page that follows nothing itself, and has something on it that does until there is nothing more to it. It is different
+/// each time it is drawn.
+#[get("/ends")]
+pub struct Ends {}
+
+#[view("browser/ends.html")]
+pub struct EndsView {
+    count: Option<Live<Count>>,
+    drawn: u32,
+}
+
+/// How much has been done, until that is `over`.
 #[view("browser/count.html")]
 pub struct Count {
     done: usize,
@@ -243,6 +254,18 @@ impl Page for Still {
     }
 }
 
+impl Page for Ends {
+    type Cx = State<App>;
+    type View = EndsView;
+
+    async fn load(&self, app: &State<App>) -> Result<EndsView> {
+        Ok(EndsView {
+            count: Count::live((), app).await.ok(),
+            drawn: app.drawn.fetch_add(1, Ordering::Relaxed),
+        })
+    }
+}
+
 impl Part for Count {
     type Key = ();
     type Cx = App;
@@ -250,9 +273,11 @@ impl Part for Count {
     fn key(&self) {}
 
     async fn load((): (), app: &App) -> Result<Self> {
-        Ok(Self {
-            done: app.done().len(),
-        })
+        let done = app.done();
+        if done.iter().any(|name| name == "over") {
+            return Err(StatusCode::NOT_FOUND.into());
+        }
+        Ok(Self { done: done.len() })
     }
 
     fn changes((): (), app: &App) -> Changes {

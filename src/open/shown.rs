@@ -1,21 +1,23 @@
 //! What an open page shows, while it or some of it is loaded again: which parts have changed, and which can be taken as they
 //! are.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, OnceLock};
 
-use axum::response::Result;
+use axum::response::{IntoResponse as _, Result};
 use foldhash::fast::FixedState;
 use futures_util::future::join_all;
 use smallvec::SmallVec;
 use tracing::debug;
 
 use super::follows::{Moments, PAGE};
-use crate::Changes;
 use crate::drawn::nested::Place;
-use crate::drawn::{Drawn, Followed, Found, Hold, Loaded, Node, Written};
+use crate::drawn::{Drawn, Followed, Found, Loaded, Node, Way, Written};
 use crate::here::{Here, during, here};
 use crate::part::AnyPart;
+
+#[cfg(test)]
+mod tests;
 
 /// What an open page shows.
 pub struct Shown {
@@ -36,26 +38,32 @@ pub struct Loading {
 /// A part, by its place among those of the page, that has been loaded by itself and drawn.
 pub type Fresh = (usize, Written);
 
-/// Loads a part by itself for the page that is being loaded, and says what it follows if that is new to it.
-///
-/// What an open page has of it is taken instead if nothing that the part follows has changed, but for what has in the parts
-/// inside it.
-pub async fn load(part: &Arc<dyn AnyPart>) -> Result<(Written, Option<Changes>)> {
-    let here = here();
-    if let Some(here) = &here
-        && let Some(shown) = &here.shown
-        && let Some(node) = shown.find(&**part, 0)
+/// Whether so many of `all` are to be loaded that reading them together takes less. One by itself takes about as long as 32
+/// that are read with others, and what reads those reads more than them.
+fn are_many(due: usize, all: usize) -> bool {
+    due > 32 && due > all / 32
+}
+
+/// What an open page has of a part, which it therefore follows.
+pub enum Had {
+    /// The part as it is now.
+    Now(Written),
+    /// The part as it was before something changed.
+    Before,
+}
+
+/// What the page that is being loaded again has of a part. It is as it is now if nothing that the part follows has changed,
+/// but for what has in the parts inside it, which are loaded for this.
+pub async fn had(part: &dyn AnyPart) -> Option<Had> {
+    let here = here()?;
+    let shown = here.shown.as_ref()?;
+    let node = shown.find(part, 0)?;
+    if shown.is_as_it_was(node, here.loading.as_deref())
+        && let Some(fresh) = shown.fresh(&here, Some(node)).await
     {
-        if shown.is_as_it_was(node, here.loading.as_deref())
-            && let Some(fresh) = shown.fresh(here, Some(node)).await
-        {
-            return Ok((shown.with(node, fresh), None));
-        }
-        return Ok((Arc::clone(part).load(0).await?, None));
+        return Some(Had::Now(shown.with(node, fresh)));
     }
-    // Before it is loaded, so that a change while it loads is not missed.
-    let changes = part.changes();
-    Ok((Arc::clone(part).load(0).await?, Some(changes)))
+    Some(Had::Before)
 }
 
 impl Shown {
@@ -94,16 +102,18 @@ impl Shown {
         told.is_some_and(|at| *at >= node.began)
     }
 
-    /// Whether nothing that this part follows itself has changed.
+    /// Whether nothing that this part follows itself has changed, and all the parts inside it are known.
     ///
     /// If one inside it is being loaded, and that has come to ask for this one, then this has, and has not been told yet.
+    /// One in what is kept is not known, and this may be about to be written where that shows.
     fn is_as_it_was(&self, node: usize, loading: Option<&Loading>) -> bool {
         let mut loading = std::iter::successors(loading, |of| of.within.as_deref());
         let inside = self.drawn.inside(Some(node));
         let node = &self.drawn.nodes[node];
         node.followed.can_be_asked
-            && node.hold == Hold::Firm
+            && node.way != Way::Gathered
             && !self.has_changed(node)
+            && !self.drawn.markup.has_parts_kept(&node.place.at)
             && !loading.any(|inner| inside.contains(&inner.node))
     }
 
@@ -127,8 +137,8 @@ impl Shown {
         some
     }
 
-    /// The parts to load for all that has changed inside that one, or on the page. For one that is not held firmly, this has
-    /// what is around it. `None` if it takes loading what they are all in.
+    /// The parts to load for all that has changed inside that one, or on the page. For one that something else had first, that
+    /// is what is around it. `None` if it takes loading what they are all in.
     fn changed(&self, around: Option<usize>) -> Option<Vec<usize>> {
         let page = self.told.get(&PAGE);
         if around.is_none() && page.is_some_and(|at| *at >= self.drawn.began) {
@@ -140,17 +150,35 @@ impl Shown {
             if !self.has_changed(&nodes[node]) {
                 continue;
             }
-            while nodes[node].hold != Hold::Firm {
+            while nodes[node].way == Way::Gathered {
                 debug!(
                     part = nodes[node].part.name(),
-                    "loaded with what is around it: it is written through something that may not pass on what it says \
-                     next, such as a filter that makes a string of its block"
+                    "loaded with what is around it: something had it first, such as a string or a filter that does more \
+                     than write its block where it goes"
                 );
                 node = self.outer(node, around)?;
             }
             changed.push(node);
         }
-        Some(self.outermost(changed))
+        self.fewer(self.outermost(changed), around)
+    }
+
+    /// The same as `due`, or what many of those are in and that read them together. `None` if it is what they are all in.
+    fn fewer(&self, mut due: Vec<usize>, around: Option<usize>) -> Option<Vec<usize>> {
+        // How many loads each takes, with all inside it that it would read. One comes after what it is in.
+        let mut loads: BTreeMap<_, _> = due.iter().map(|node| (Some(*node), 1)).collect();
+        while let Some((node, mut count)) = loads.pop_last() {
+            if are_many(count, self.drawn.inside(node.or(around)).len()) {
+                due.push(node?);
+                count = 1;
+            }
+            if let Some(node) = node
+                && self.drawn.nodes[node].part.is_read_with_others()
+            {
+                *loads.entry(self.outer(node, around)).or_default() += count;
+            }
+        }
+        Some(self.outermost(due))
     }
 
     /// Loads and draws what has changed inside that part, or on the page, all at once and nothing else. One that cannot be
@@ -162,9 +190,10 @@ impl Shown {
             let loads = due.iter().map(|node| self.load(*node, here));
             let mut failed = Vec::new();
             for (node, loaded) in due.iter().zip(join_all(loads).await) {
-                match loaded {
-                    Ok(written) => fresh.push((*node, written)),
-                    Err(_) => failed.push(self.outer(*node, around)?),
+                if let Some(written) = self.alone(*node, loaded) {
+                    fresh.push((*node, written));
+                } else {
+                    failed.push(self.outer(*node, around)?);
                 }
             }
             due = self.outermost(failed);
@@ -175,6 +204,31 @@ impl Shown {
         }
         fresh.sort_unstable_by_key(|(node, _)| *node);
         Some(fresh)
+    }
+
+    /// What a part that was loaded by itself says, if that can go where the part is.
+    fn alone(&self, node: usize, loaded: Result<Written>) -> Option<Written> {
+        let Node { part, way, .. } = &self.drawn.nodes[node];
+        let part = part.name();
+        let mut written = match loaded {
+            Ok(written) => written,
+            Err(error) => {
+                let status = Err::<(), _>(error).into_response().status();
+                debug!(part, %status, "loaded with what is around it: it cannot be by itself");
+                return None;
+            }
+        };
+        if *way == Way::Unknown && !written.html.is_empty() {
+            debug!(
+                part,
+                "loaded with what is around it: it had said nothing in its block, which may do more than pass this on"
+            );
+            return None;
+        }
+        for inner in &mut written.found {
+            inner.way = inner.way.max(*way);
+        }
+        Some(written)
     }
 
     async fn load(&self, node: usize, here: &Here) -> Result<Written> {
@@ -204,7 +258,7 @@ impl Shown {
                     next: next - inside.start,
                     around: around.and_then(|around| around.checked_sub(inside.start)),
                 },
-                hold: part.hold,
+                way: part.way,
                 loaded: Loaded::Alone(part.began, None),
             }
         });

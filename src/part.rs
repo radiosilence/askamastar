@@ -13,8 +13,8 @@ use axum::response::Result;
 use foldhash::fast::FixedState;
 use futures_util::future::{BoxFuture, FutureExt as _};
 
-use crate::drawn::{Loaded, Written, draw, gather, paste, place};
-use crate::open::{self, lock};
+use crate::drawn::{Found, Loaded, Written, draw, gather, paste, place};
+use crate::open::{Had, had};
 use crate::page::undrawn;
 use crate::{Changes, View};
 
@@ -85,10 +85,12 @@ use crate::{Changes, View};
 /// When something around it is loaded, a part is as well, by whichever of these it was made with:
 ///
 /// - [`into_live`](Self::into_live), for what the loader has read already. It is drawn again from that. This is the one
-///   for a list that one query can read.
+///   for a list that one query can read. If many of them change at once, more than 32 and more than one in 32, that is
+///   loaded in their place, and once.
 /// - [`live`](Self::live), for what the part reads itself. One that is on the page is taken as it is, and neither loaded
 ///   nor drawn, if all that it follows are [`Topics`](crate::Topics) and [`every`](crate::every()), and none has changed
-///   since. This is the one for what is slow to read, and for what every page has, such as a count in the layout.
+///   since. This is the one for what is slow to read, for what every page has, such as a count in the layout, and for
+///   what takes no reading, such as how long ago something was.
 ///
 /// A page that is opened, or that connects again as each does within a minute or so, is loaded whole.
 ///
@@ -96,6 +98,9 @@ use crate::{Changes, View};
 ///
 /// What it shows depends on its key and on what it loads, and nothing else. Two of a type with the same key are the same
 /// part, and one may be taken for the other.
+///
+/// The page is not loaded with it, so if only some people may see it, `load` checks that this is one of them, from what is
+/// true by then. [`Cx`](Self::Cx) is as old as the page's connection, which is up to about a minute.
 ///
 /// It is told only of what it follows, so that has to include all that it shows. The same goes for what is around it: a
 /// heading that says how many jobs have failed changes when a job does, so it is a part too, or in a page that follows
@@ -105,9 +110,12 @@ use crate::{Changes, View};
 /// It is sent by the `id` of the one element that it is. Without one, or with one that is on the page twice, the element
 /// around it that has one is sent, and in the end the page: it is right, and more than it had to be.
 ///
-/// One in the block of a filter is loaded by itself if the filter writes its block where that goes. One that is gathered
-/// first, as into a string or a variable, or that is written while something is loaded, may be changed before it is on the
-/// page. It is loaded with what is around it.
+/// One in the block of a filter, or of a component that is written as one, is loaded by itself as well if the filter
+/// writes its block straight to where it goes, as `write!(f, "<div>{block}</div>")` does. If it makes a string of the
+/// block, or has a writer of its own for it, what it writes may depend on what the part says, so the part is loaded with
+/// what is around it. So is one that is written while something is loaded, as into a string. What a part says comes to a
+/// writer in pieces, and one that passes on an empty text and a single character as they are is trusted to do so with all
+/// of them.
 ///
 /// One inside something [kept](crate::keep()) is the browser's with the rest of it, and is loaded with the page alone.
 ///
@@ -138,24 +146,46 @@ pub trait Part: View + Send + Sized + 'static {
     ///
     /// What it follows is asked for once it is on a page. [`Topics`](crate::Topics) can say what has changed since it was
     /// read, and a stream such as [`watch`](crate::watch()) cannot, so for one that follows a stream what is around it is
-    /// loaded once more.
+    /// loaded once more. Where that reads others each time, as a random choice does, follow topics: a change to one in the
+    /// moment between is not seen otherwise until the page connects again.
     fn into_live(self, cx: &Self::Cx) -> Live<Self> {
         Live {
-            part: Of::<Self>::part(self.key(), cx),
-            what: What::View(self),
+            part: Of::<Self>::new(self.key(), cx, true),
+            loaded: Loaded::Around,
+            what: What::Read(self, Vec::new()),
         }
     }
 
     /// The one with this key, loaded, unless the page has it already as it now is.
     ///
-    /// Several are loaded at once if they are waited for at once, as `try_join_all` does.
-    fn live(key: Self::Key, cx: &Self::Cx) -> impl Future<Output = Result<Live<Self>>> + Send {
-        let part = Of::<Self>::part(key, cx);
+    /// An error is one of [`load`](Self::load). It is drawn once it is written, so one of its template is an error of what
+    /// it is written into.
+    ///
+    /// Several are loaded at once if they are waited for at once, as `try_join_all` does. In a task of its own it is always
+    /// loaded, since what the page has is not known there.
+    fn live(
+        key: Self::Key,
+        cx: &Self::Cx,
+    ) -> impl Future<Output = Result<Live<Self>>> + Send + use<Self> {
+        let part = Of::<Self>::new(key, cx, false);
         async move {
-            let drawn = open::load(&part).await?;
+            // Before it is loaded, so that a change while it loads is not missed.
+            let changes = match had(&*part).await {
+                Some(Had::Now(drawn)) => {
+                    return Ok(Live {
+                        part,
+                        loaded: Loaded::Alone(drawn.began, None),
+                        what: What::Drawn(drawn),
+                    });
+                }
+                Some(Had::Before) => None,
+                None => Some(Arc::new(Mutex::new(Some(part.changes())))),
+            };
+            let (view, gathered, began) = part.read().await?;
             Ok(Live {
                 part,
-                what: What::Drawn(Mutex::new(drawn)),
+                loaded: Loaded::Alone(began, changes),
+                what: What::Read(view, gathered),
             })
         }
     }
@@ -168,27 +198,26 @@ pub trait Part: View + Send + Sized + 'static {
 /// task of its own while a page is loaded.
 pub struct Live<P: Part> {
     part: Arc<dyn AnyPart>,
+    loaded: Loaded,
     what: What<P>,
 }
 
 enum What<P> {
-    /// It was read with what is around it.
-    View(P),
-    /// It was loaded by itself, and this is what it follows if that is new to the page.
-    Drawn(Mutex<(Written, Option<Changes>)>),
+    /// It has been read, with these parts written meanwhile, and is drawn where it is written.
+    Read(P, Vec<Found>),
+    /// It is taken as the page has it.
+    Drawn(Written),
 }
 
 impl<P: Part> FastWritable for Live<P> {
     fn write_into(&self, dest: &mut dyn fmt::Write, values: &dyn Values) -> askama::Result<()> {
-        let part = Arc::clone(&self.part);
-        match &self.what {
-            What::View(view) => place(dest, part, Loaded::Around, |dest| view.write(dest, values)),
-            What::Drawn(drawn) => {
-                let (Written { html, found, began }, changes) = &mut *lock(drawn);
-                let loaded = Loaded::Alone(*began, changes.take());
-                place(dest, part, loaded, |dest| paste(dest, html, found))
+        place(dest, &self.part, &self.loaded, |dest| match &self.what {
+            What::Read(view, gathered) => {
+                paste(dest, "", gathered)?;
+                view.write(dest, values)
             }
-        }
+            What::Drawn(Written { html, found, .. }) => paste(dest, html, found),
+        })
     }
 }
 
@@ -206,6 +235,8 @@ pub trait AnyPart: Any + Send + Sync {
     fn hash(&self) -> u64;
     fn is(&self, other: &dyn AnyPart) -> bool;
     fn changes(&self) -> Changes;
+    /// Whether what it is in reads it, along with others.
+    fn is_read_with_others(&self) -> bool;
     /// Loads it and draws it. It is about `room` long.
     fn load(self: Arc<Self>, room: usize) -> BoxFuture<'static, Result<Written>>;
     /// The name of its type, for the log.
@@ -215,14 +246,23 @@ pub trait AnyPart: Any + Send + Sync {
 struct Of<P: Part> {
     key: P::Key,
     cx: P::Cx,
+    is_read_with_others: bool,
 }
 
 impl<P: Part> Of<P> {
-    fn part(key: P::Key, cx: &P::Cx) -> Arc<dyn AnyPart> {
+    fn new(key: P::Key, cx: &P::Cx, is_read_with_others: bool) -> Arc<Self> {
         Arc::new(Self {
             key,
             cx: cx.clone(),
+            is_read_with_others,
         })
+    }
+
+    /// Loads it, with the parts that are written meanwhile and when it began.
+    async fn read(&self) -> Result<(P, Vec<Found>, Instant)> {
+        let began = Instant::now();
+        let (view, gathered) = gather(P::load(self.key.clone(), &self.cx)).await;
+        Ok((view?, gathered, began))
     }
 }
 
@@ -240,11 +280,14 @@ impl<P: Part> AnyPart for Of<P> {
         P::changes(self.key.clone(), &self.cx)
     }
 
+    fn is_read_with_others(&self) -> bool {
+        self.is_read_with_others
+    }
+
     fn load(self: Arc<Self>, room: usize) -> BoxFuture<'static, Result<Written>> {
         async move {
-            let began = Instant::now();
-            let (view, gathered) = gather(P::load(self.key.clone(), &self.cx)).await;
-            draw(&view?, gathered, began, room).map_err(|e| undrawn(e).into())
+            let (view, gathered, began) = self.read().await?;
+            draw(&view, &gathered, began, room).map_err(|e| undrawn(e).into())
         }
         .boxed()
     }

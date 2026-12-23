@@ -3,7 +3,7 @@
 use std::fmt::Write as _;
 
 use super::{next, sent, stream, texts, tree};
-use crate::drawn::browser::{Numbers, apply, spaced};
+use crate::drawn::browser::{Numbers, apply, pages, spaced};
 use crate::drawn::elements::Elements;
 use crate::drawn::markup::Markup;
 use crate::drawn::{Drawn, Node};
@@ -40,7 +40,7 @@ fn whatever_changes_the_page_ends_as_it_is() {
         html
     }
     let mut numbers = Numbers(7);
-    let mut pages = (0..4000).map(|_| {
+    let mut pages = pages(4000).map(|_| {
         let inside = list(&mut numbers, &mut (0..12).collect(), 2);
         let foot = "long ".repeat(200);
         format!("<body><div id=\"all\">{inside}</div><p>{foot}</p></body>")
@@ -68,7 +68,7 @@ fn a_page_is_what_it_would_be_if_it_were_drawn_afresh() {
     let mut page = Drawn::once(all.page());
     let mut shown = all.page().html;
     let mut alone = 0;
-    for step in 0..6000 {
+    for step in pages(6000) {
         let was = page.markup.html.split("<p>foot").next().unwrap().to_owned();
         let changed = all.change(&mut numbers);
         let parts: Option<Vec<usize>> = changed.into_iter().collect();

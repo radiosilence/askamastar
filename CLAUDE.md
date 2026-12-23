@@ -15,7 +15,8 @@ A typed router for axum, Askama and Datastar, published to crates.io as `askamas
 - **An address round-trips.** What `Display` writes, the extractor reads back as the same value, whatever the text; tested in `tests/routes/`.
 - **What is sent makes the page as it is.** Elements are sent only if doing what is said to the old page makes the new one, space left by what was removed aside; tested in `src/drawn/tests.rs` and `src/open/tests.rs` against thousands of generated pages.
 - **An open page is what loading it again would give**, for an application that tells of what it changes. At a change, each part told of since it *began* to be loaded is loaded again, or what is around it is. One is taken as the page has it only if all that it follows can be asked whether it changed, as `Topics` and `every` can and a stream cannot. A stream that connects loads the whole page and takes nothing from an earlier one, which is what puts right a change nobody told of. Tested in `src/open/tests.rs` against generated trees of parts, and in `tests/parts/` and `tests/kitchen.rs`.
-- **What is inside what is found, not declared.** A part is where it was written in this drawing of the page, and no API asks for its parent, its children or its place. One whose text went through a string on the way could be anywhere, and is loaded with what is around it; tested in `tests/parts/`.
+- **What is inside what is found, not declared.** A part is where it was written in this drawing of the page, and no API asks for its parent, its children or its place; tested in `tests/parts/`.
+- **What is around a part does not depend on what the part says**, or a part drawn again in its place would not make the page as it is. One that something else has first, as a filter has what is in its block, is followed only if that passes on an empty text and a single character as they were made. Nothing does that looks at the text, unless it was written to, which `Part` says not to. Otherwise it is loaded with what is around it; tested in `src/drawn/sheet/tests.rs`, `src/open/tests.rs` and `tests/parts/filters.rs`.
 - **A change costs what changed.** What is loaded, drawn, compared, named and sent for a part does not grow with the page around it, but for moving text; tested by its queries in `tests/kitchen.rs` and measured by `benches/rows.rs`.
 - **No address and no text reaches an expression.** The attributes in `src/body.rs` are constant, and read `data-at`, `action` and `href`; tested in `tests/notes.rs`.
 - **A view is escaped before it is markup.** One is written into another as it is, so `#[view]` refuses a template that Askama does not escape; tested in `src/lib.rs`.
@@ -36,7 +37,7 @@ change. Each test in `tests/browser/` is something that has been wrong or could 
 Use its `press`, `write` and `go`, not a script's `.click()` or `history.back()`: Chrome skips history entries made
 without a real click.
 
-The attributes depend on the `evt.detail` of `datastar-fetch` events, on Datastar passing on events of its own prefix that it does not know (`datastar-go`, `datastar-failed`, `datastar-said`) to `document`, the last of which applications hear as Datastar sends it, on it patching from a `datastar-fetch` event it did not send itself, with `{type: 'datastar-patch-elements', el, argsRaw: {elements}}` as its `detail`, and on its `retry` and `requestCancellation` options. Check those against the release notes when `askama_datastar` moves to a new Datastar.
+The attributes depend on the `evt.detail` of `datastar-fetch` events, on Datastar passing on events of its own prefix that it does not know (`datastar-go`, `datastar-failed`, `datastar-said`) to `document`, the last of which applications hear as Datastar sends it, on it keeping the `id` of an event that says nothing else (`datastar-version`) for when it connects again, on it patching from a `datastar-fetch` event it did not send itself, with `{type: 'datastar-patch-elements', el, argsRaw: {elements}}` as its `detail`, and on its `retry` and `requestCancellation` options. Check those against the release notes when `askama_datastar` moves to a new Datastar.
 
 ## Macros
 
@@ -101,6 +102,7 @@ cd site && cargo test -- --ignored   # in Chrome
 ```sh
 mise run check   # format, clippy, tests, docs, changelog, actionlint, shellcheck
 mise run browser # what a browser does with a page, in Chrome
+mise run pages   # thousands of generated pages, after a change to how one is compared or followed
 mise run fast    # Cargo.lock and format, in seconds; the pre-push hook
 ```
 
@@ -122,7 +124,7 @@ mise run fast    # Cargo.lock and format, in seconds; the pre-push hook
 | `src/open/follows.rs` | Which of its parts follows what, and who has been told |
 | `src/open/shown.rs` | Which of them to load at a change, and which to take as the page has them |
 | `src/drawn.rs` | A page as it was drawn: putting a part of it in place of what it was, and what the page is sent for that. Nothing in `src/drawn/` loads or waits |
-| `src/drawn/written.rs` | Drawing a view, and finding where in it each part is |
+| `src/drawn/sheet.rs`, `written.rs` | Drawing a view, and where in what was written each part is |
 | `src/drawn/markup.rs`, `html.rs`, `read.rs`, `elements.rs` | Reading what was drawn: its text without what is kept, its tags, and which elements can be sent alone |
 | `src/drawn/same.rs`, `diff.rs`, `patch.rs` | What two drawings have in common, what makes one the other, and how Datastar is told |
 | `src/drawn/nested.rs`, `digest.rs` | Lists of things inside one another, kept in step as some are swapped, and a page's version, made of its parts' |

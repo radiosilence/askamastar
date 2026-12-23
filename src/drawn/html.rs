@@ -48,8 +48,8 @@ pub enum Token<'a> {
 pub struct Tokens<'a> {
     html: &'a str,
     at: usize,
-    /// How many drawings this is inside.
-    drawings: usize,
+    /// The drawing that this is inside, and what is open in that, by name. Nothing outside of one.
+    drawing: Vec<&'a str>,
 }
 
 impl<'a> Tokens<'a> {
@@ -58,18 +58,19 @@ impl<'a> Tokens<'a> {
         Self {
             html,
             at,
-            drawings: 0,
+            drawing: Vec::new(),
         }
     }
 
     fn start(&mut self, start: usize) -> Option<Token<'a>> {
         let mut tag = tag(self.html, start)?;
-        let starts_drawing = one_of(&DRAWING, tag.name);
-        let is_drawing = starts_drawing || self.drawings > 0;
+        let is_drawing = !self.drawing.is_empty() || one_of(&DRAWING, tag.name);
         tag.is_whole = one_of(&VOID, tag.name) || (tag.is_closed && is_drawing);
         self.at = tag.at.end;
         if !tag.is_whole {
-            self.drawings += usize::from(starts_drawing);
+            if is_drawing {
+                self.drawing.push(tag.name);
+            }
             if one_of(&TEXT, tag.name) {
                 self.at = text_end(self.html, self.at, tag.name);
             }
@@ -81,9 +82,10 @@ impl<'a> Tokens<'a> {
         let end = self.at + memchr(b'>', &self.html.as_bytes()[self.at..])?;
         let name = self.html[self.at + 1..end].trim_ascii();
         self.at = end + 1;
-        if one_of(&DRAWING, name) {
-            self.drawings = self.drawings.saturating_sub(1);
-        }
+        // The end of something around a drawing is the end of that as well.
+        let is = |open: &&str| open.eq_ignore_ascii_case(name);
+        let ended = self.drawing.iter().rposition(is);
+        self.drawing.truncate(ended.unwrap_or(0));
         let at = start..self.at;
         Some(Token::End { at, name })
     }

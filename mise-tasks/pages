@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Try fifty times as many generated pages, for a change to how one is compared or followed"
+#
+# The tests that make their own pages, in a minute or two. PAGES says how many times as many they make.
+set -euo pipefail
+PAGES=${PAGES:-50} cargo test --locked --release --lib -- ends_as_it_is drawn_afresh "$@"
