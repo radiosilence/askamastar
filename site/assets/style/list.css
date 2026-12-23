@@ -57,7 +57,8 @@
   border-bottom: 1px solid var(--rule);
 }
 
-.list > header a {
+.list > header :is(h1, a) {
+  margin: 0;
   font-size: 1.5rem;
   font-weight: 700;
   letter-spacing: -.02em;
@@ -292,7 +293,7 @@ form[data-failed]:not([data-failed=""])::after { content: attr(data-failed) }
   background: var(--ground);
 }
 
-.window .list > header a {
+.window .list > header :is(h1, a) {
   flex: none;
   font-size: 1.0625rem;
 }

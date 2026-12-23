@@ -1,1 +1,0 @@
-- **The site and the README's pictures can be read on a phone.** The story's six pictures are drawn a second time for a narrow window, with their parts under each other. What a press asked and sent is printed over the rail where the printout is out of sight, and how long a ticket has waited is no longer on it.

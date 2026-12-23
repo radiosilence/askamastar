@@ -1,1 +1,1 @@
-- **A tutorial, and how it works.** The one builds a kitchen's screens, from a page that is loaded whole at each change to parts that each cost their own query. The other follows a change from the press to the screen, with figures.
+- **A tutorial, and how it works.** The one builds a to-do list that a household shares, from a page that is loaded whole at each change to parts that each cost their own query. The other follows a tick from the browser to every window that shows it, with figures.

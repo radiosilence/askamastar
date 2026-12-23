@@ -9,7 +9,7 @@
 </head>
 <body{{ askamastar::body() }}>
   <header>
-    <a{{ List::at().link() }}>Moving house</a>
+    {% block heading %}<a{{ List::at().link() }}>Moving house</a>{% endblock %}
     {{ layout.progress }}
   </header>
   <main>{% block main %}{% endblock %}</main>

@@ -79,8 +79,8 @@ mod tests {
             "{html}"
         );
         for size in [
-            r#" width="480" height="952">"#,
-            r#" width="840" height="632">"#,
+            r#" width="340" height="950">"#,
+            r#" width="840" height="446">"#,
         ] {
             assert!(html.contains(size), "{html}");
         }
