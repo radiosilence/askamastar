@@ -6,7 +6,7 @@ use serde_json::json;
 use tokio::time::sleep;
 
 use crate::chrome::Chrome;
-use crate::{IDLE, app, at, did, example};
+use crate::{IDLE, app, at, did, example, shows};
 
 #[tokio::test]
 #[ignore = "needs Chrome"]
@@ -97,6 +97,23 @@ async fn a_page_catches_up_with_a_server_that_went_away() {
     page.until(&did("before,while away")).await;
     server.app.act("after");
     page.until(&did("before,while away,after")).await;
+    page.close().await;
+}
+
+/// As on each release of an application that is one program.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn an_action_that_is_answered_as_the_server_stops_leaves_the_page() {
+    let (mut server, mut page) = at("/").await;
+    page.press("#here button").await;
+    page.until("document.querySelector('#here').ariaBusy == 'true'")
+        .await;
+    server.finish();
+    page.settles(&format!("{} && {IDLE}", shows("Home", "/")))
+        .await;
+    assert_eq!(page.read(&did("here")).await, json!(false));
+    server.start_again();
+    page.until(&did("here")).await;
     page.close().await;
 }
 

@@ -1,13 +1,17 @@
 //! The application on a port, which can be stopped and started there again.
 
+use std::future::pending;
 use std::net::SocketAddr;
 use std::sync::Arc;
 
+use askamastar::RouterExt as _;
 use axum::Router;
 use axum::http::StatusCode;
 use axum::routing::get;
+use futures_util::FutureExt as _;
 use tokio::net::TcpListener;
 use tokio::runtime::Runtime;
+use tokio::sync::oneshot;
 use tokio::sync::watch::Sender;
 
 use super::others::pretend;
@@ -17,11 +21,22 @@ pub struct Server {
     pub app: App,
     at: SocketAddr,
     running: Option<Runtime>,
+    /// Has it stop gracefully as this is dropped.
+    goes_on: Option<oneshot::Sender<()>>,
     away: Option<Runtime>,
 }
 
 /// Runs `router` by itself, so that stopping it drops every connection it has.
 pub fn serve(at: SocketAddr, router: impl FnOnce(SocketAddr) -> Router) -> (SocketAddr, Runtime) {
+    serve_until(at, router, pending())
+}
+
+/// The same until `stopping` is done, and what it has begun to answer from then on.
+fn serve_until(
+    at: SocketAddr,
+    router: impl FnOnce(SocketAddr) -> Router,
+    stopping: impl Future<Output = ()> + Send + 'static,
+) -> (SocketAddr, Runtime) {
     let runtime = Runtime::new().unwrap();
     let listener = std::thread::scope(|scope| {
         let bound = scope.spawn(|| runtime.block_on(TcpListener::bind(at)));
@@ -29,7 +44,8 @@ pub fn serve(at: SocketAddr, router: impl FnOnce(SocketAddr) -> Router) -> (Sock
     });
     let at = listener.local_addr().unwrap();
     let router = router(at);
-    runtime.spawn(async move { axum::serve(listener, router).await.unwrap() });
+    let served = axum::serve(listener, router).with_graceful_shutdown(stopping);
+    runtime.spawn(async move { served.await.unwrap() });
     (at, runtime)
 }
 
@@ -50,13 +66,15 @@ impl Server {
             read: Arc::default(),
             away: format!("http://{away}/").into(),
         };
-        let (at, running) = serve(any, |_| router(app.clone()));
-        Self {
+        let mut server = Self {
             app,
-            at,
-            running: Some(running),
+            at: any,
+            running: None,
+            goes_on: None,
             away: Some(elsewhere),
-        }
+        };
+        server.start_again();
+        server
     }
 
     pub fn address(&self, path: &str) -> String {
@@ -69,6 +87,11 @@ impl Server {
         }
     }
 
+    /// Answers what it has been asked, and nothing from then on.
+    pub fn finish(&mut self) {
+        self.goes_on = None;
+    }
+
     /// Answers as a proxy does while what is behind it, which has been stopped, restarts.
     pub fn stand_in(&mut self) {
         let answer = async || StatusCode::SERVICE_UNAVAILABLE;
@@ -76,8 +99,14 @@ impl Server {
     }
 
     pub fn start_again(&mut self) {
-        let app = self.app.clone();
-        self.running = Some(serve(self.at, |_| router(app)).1);
+        self.stop();
+        let (goes_on, stopping) = oneshot::channel::<()>();
+        let stopping = stopping.map(drop).shared();
+        let router = router(self.app.clone()).open_until(stopping.clone());
+        let (at, running) = serve_until(self.at, |_| router, stopping);
+        self.at = at;
+        self.running = Some(running);
+        self.goes_on = Some(goes_on);
     }
 }
 
