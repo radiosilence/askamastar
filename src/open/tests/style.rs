@@ -142,7 +142,8 @@ impl Block {
             Style::Echoed => page.write_str(&inside().collect::<String>().repeat(2))?,
             Style::Sourced => {
                 let inside: String = inside().collect();
-                write!(page, "{inside}<pre>{}</pre>", escape(&inside, Html)?)?;
+                let Ok(source) = escape(&inside, Html);
+                write!(page, "{inside}<pre>{source}</pre>")?;
             }
             Style::Turned => {
                 let inside: Vec<String> = inside().collect();

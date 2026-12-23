@@ -219,6 +219,21 @@ async fn one_that_is_written_as_the_page_loads_is_loaded_with_it() {
     }
 }
 
+/// The page is not known there, and is once it is drawn.
+#[tokio::test(start_paused = true)]
+async fn one_that_is_loaded_in_a_task_of_its_own_is_as_any_other() {
+    let mut page = open(2, "spawned").await;
+    let shown = text(ask(&page.app.router(), "/?how=spawned", &[]).await).await;
+    assert!(
+        shown.contains("action=\"/rows/2\" data-on:submit"),
+        "in place: {shown}"
+    );
+    page.app.did();
+    let (did, sent) = page.changes(2).await;
+    assert_eq!(did, ["load 2", "draw 2"]);
+    assert_eq!(sent, ["row-2"]);
+}
+
 #[tokio::test(start_paused = true)]
 async fn one_that_is_kept_is_the_browsers() {
     let mut page = open(3, "kept").await;

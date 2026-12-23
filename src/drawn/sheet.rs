@@ -28,6 +28,9 @@ use crate::View;
 use crate::here::holding;
 use crate::part::AnyPart;
 
+#[cfg(test)]
+mod tests;
+
 /// What is being written on.
 #[derive(Default)]
 struct Sheet {

@@ -42,6 +42,13 @@ impl AnyPart for Unloaded {
     }
 }
 
+/// A part of its own, that is like no other and has the hash of every other.
+pub fn unloaded(is_read_with_others: bool) -> Arc<dyn AnyPart> {
+    Arc::new(Unloaded {
+        is_read_with_others,
+    })
+}
+
 /// A page as it is written, with parts.
 #[derive(Default)]
 pub struct Pages {
@@ -69,9 +76,7 @@ impl Pages {
     pub fn start_part(&mut self, is_read_with_others: bool) {
         self.open.push(self.found.len());
         self.found.push(Found {
-            part: Arc::new(Unloaded {
-                is_read_with_others,
-            }),
+            part: unloaded(is_read_with_others),
             place: Place::new(self.html.len()..self.html.len()),
             is_gathered: false,
             loaded: Loaded::Around,

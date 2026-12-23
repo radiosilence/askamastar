@@ -37,7 +37,10 @@ impl<T: Display> Display for Through<T> {
             Filter::Trim => f.write_str(block.trim()),
             Filter::Double => f.write_str(&block.repeat(2)),
             Filter::Lines => f.write_str(&block.replace('\n', "<br>\n")),
-            Filter::Source => write!(f, "{block}<pre>{}</pre>", escape(&block, Html)?),
+            Filter::Source => {
+                let Ok(source) = escape(&block, Html);
+                write!(f, "{block}<pre>{source}</pre>")
+            }
         }
     }
 }

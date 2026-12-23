@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::{fmt, mem};
 
 use askamastar::{
-    Action as _, Changes, Live, Page, Part, RouterExt as _, Topics, get, post, view, watch,
+    Action, Changes, Live, Page, Part, RouterExt as _, Topics, get, post, view, watch,
 };
 use axum::Router;
 use axum::extract::State;
@@ -114,6 +114,7 @@ impl App {
             .page::<Rows>()
             .page::<Grouped>()
             .page::<Nested>()
+            .handle(bump)
             .route("/answer", axum::routing::get(answer))
             .with_state(self.clone())
     }
@@ -152,6 +153,10 @@ enum How {
 #[post("/rows/{id}")]
 struct Bump {
     id: u32,
+}
+
+async fn bump(Bump { id }: Bump, State(app): State<App>) {
+    app.change(Topic::Row(id), |rows| *rows.get_mut(&id).unwrap() += 1);
 }
 
 #[view("parts/one.html")]

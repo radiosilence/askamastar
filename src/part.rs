@@ -156,7 +156,10 @@ pub trait Part: View + Send + Sized + 'static {
     ///
     /// Several are loaded at once if they are waited for at once, as `try_join_all` does. In a task of its own it is always
     /// loaded, since what the page has is not known there.
-    fn live(key: Self::Key, cx: &Self::Cx) -> impl Future<Output = Result<Live<Self>>> + Send {
+    fn live(
+        key: Self::Key,
+        cx: &Self::Cx,
+    ) -> impl Future<Output = Result<Live<Self>>> + Send + use<Self> {
         let part = Of::<Self>::new(key, cx, false);
         async move {
             // Before it is loaded, so that a change while it loads is not missed.
