@@ -71,6 +71,39 @@ async fn every_page_is_there_with_all_that_it_leads_to() {
 }
 
 #[tokio::test]
+async fn the_first_page_has_the_name_on_tickets_and_one_of_them_is_new() {
+    let (_, app) = site();
+    let page = text(ask(&app, "/", &[]).await).await;
+    let (_, name) = page.split_once("<h1").unwrap();
+    let (name, _) = name.split_once("</h1>").unwrap();
+    let letters = name.split("<b>").skip(1).map(|rest| &rest[..1]);
+    assert_eq!(letters.collect::<String>(), "askamastar");
+    assert_eq!(name.matches("class=\"new\"").count(), 1);
+    assert!(name.contains("aria-label=\"askamastar\""));
+}
+
+#[tokio::test]
+async fn what_the_stylesheet_and_a_link_to_the_site_show_is_there() {
+    let (_, app) = site();
+    let page = text(ask(&app, "/how-it-works", &[]).await).await;
+    let style = attributes(&page, "href");
+    let style = style.iter().find(|to| to.contains("style.css")).unwrap();
+    let style = text(ask(&app, style, &[]).await).await;
+    let pictures: BTreeSet<_> = style.split("url(").skip(1).collect();
+    assert!(pictures.len() > 5);
+    for picture in pictures {
+        let (to, _) = picture.split_once(')').unwrap();
+        assert!(to.contains("?v="), "{to} has no version");
+        let answer = ask(&app, &format!("/assets/{to}"), &[]).await;
+        assert_eq!(answer.status(), 200, "{to}");
+    }
+    let contents = attributes(&page, "content");
+    let card = contents.iter().find(|to| to.contains("card.jpg")).unwrap();
+    let (_, card) = card.split_once(docs::HERE).unwrap();
+    assert_eq!(ask(&app, card, &[]).await.status(), 200);
+}
+
+#[tokio::test]
 async fn an_address_that_leads_nowhere_says_so_on_a_page() {
     let (_, app) = site();
     for address in ["/nothing", "/docs/nothing", "/kitchen/bar/1"] {

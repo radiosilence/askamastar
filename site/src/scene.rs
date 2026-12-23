@@ -82,8 +82,8 @@ async fn the_card_is_drawn() {
     }
     let (_, site) = serve().await;
     let mut page = Chrome::open(&site).await;
-    let size = json!({"width": 1200, "height": 630, "deviceScaleFactor": 1, "mobile": false});
-    page.ask("Emulation.setDeviceMetricsOverride", size).await;
+    let window = json!({"width": 1200, "height": 630, "deviceScaleFactor": 1, "mobile": false});
+    page.ask("Emulation.setDeviceMetricsOverride", window).await;
     let still = json!({"features": [{"name": "prefers-reduced-motion", "value": "reduce"}]});
     page.ask("Emulation.setEmulatedMedia", still).await;
     page.read("document.querySelector('header').remove()").await;

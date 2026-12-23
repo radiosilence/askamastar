@@ -41,9 +41,11 @@ fn options() -> Options<'static> {
 /// Takes the title off a file that begins with one, or with a picture over one, since the page has it from the site.
 /// Whether there was one.
 fn take_title<'a>(root: &'a AstNode<'a>) -> bool {
+    let is_picture = |node: &&AstNode| matches!(&node.data().value, NodeValue::HtmlBlock(_));
     let is_title =
         |node: &&AstNode| matches!(&node.data().value, NodeValue::Heading(h) if h.level == 1);
-    let title = root.children().take(2).find(is_title);
+    let title = root.children().find(|node| !is_picture(node));
+    let title = title.filter(is_title);
     title.inspect(|title| title.detach()).is_some()
 }
 
