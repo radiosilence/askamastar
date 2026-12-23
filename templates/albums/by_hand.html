@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>{{ artist }}</title>
+  <script type="module" src="/datastar.js"></script>
+</head>
+<body>
+<h1>{{ artist }}</h1>
+{% block list %}
+<ul id="albums" data-init="@get('/artists/{{ artist|urlencode_strict }}/stream?q={{ search.q|urlencode_strict }}&page={{ search.page }}')">
+  {% for album in albums %}
+  <li>{{ album.title }} <button data-on:click="@post('/albums/{{ album.id }}/star')">★ {{ album.stars }}</button></li>
+  {% endfor %}
+</ul>
+{% endblock %}
+<a href="/artists/{{ artist|urlencode_strict }}?q={{ search.q|urlencode_strict }}&page={{ search.page + 1 }}">More</a>
+</body>
+</html>

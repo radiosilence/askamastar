@@ -1,0 +1,11 @@
+<div id="dish-{{ dish.id }}" class="{{ dish.stage }}">
+  <p>{{ dish.name }}</p>
+  {% match dish.stage %}
+  {% when Stage::Waiting %}
+  <form{{ Cancel::at(dish.id).form() }}><button class="quiet">Cancel</button></form>
+  <form{{ Step::at(dish.id).form() }} id="step-{{ dish.id }}"><button name="{{ Step::STAGE }}" value="{{ Stage::Cooking }}">Start</button></form>
+  {% when Stage::Cooking %}
+  <form{{ Step::at(dish.id).form() }} id="step-{{ dish.id }}"><button name="{{ Step::STAGE }}" value="{{ Stage::Ready }}">Ready</button></form>
+  {% when Stage::Ready %}
+  {% endmatch %}
+</div>

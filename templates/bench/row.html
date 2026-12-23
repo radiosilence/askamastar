@@ -1,0 +1,2 @@
+<li id="row-{{ row.id }}"><a{{ Row::at(row.id).link() }}>{{ row.label }}</a> <b>{{ row.count }}</b>
+    <form{{ Remove::at(row.id).form() }}><button>Remove</button></form></li>

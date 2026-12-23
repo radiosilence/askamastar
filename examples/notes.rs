@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use askamastar::{Address, Changes, Page, RouterExt, get, post, view, watch};
+use askamastar::{Address, Changes, Page, RouterExt, get, instead, post, view, watch};
 use axum::Router;
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -82,8 +82,8 @@ impl Page for Board {
         })
     }
 
-    fn changes(&self, notes: &State<Notes>) -> Option<Changes> {
-        Some(watch(notes.changed.subscribe()))
+    fn changes(&self, notes: &State<Notes>) -> Changes {
+        watch(notes.changed.subscribe())
     }
 }
 
@@ -94,20 +94,30 @@ struct NoteView {
     text: String,
 }
 
+/// In place of a note that has been deleted, or never was.
+#[view("notes/missing.html")]
+struct Missing {
+    layout: Layout,
+}
+
 impl Page for Note {
     type Cx = State<Notes>;
     type View = NoteView;
 
     async fn load(&self, notes: &State<Notes>) -> Result<NoteView> {
+        let layout = notes.layout().await;
+        let Some(text) = notes.get(self.id).await else {
+            return Err(instead(StatusCode::NOT_FOUND, Missing { layout }).into());
+        };
         Ok(NoteView {
-            layout: notes.layout().await,
+            layout,
             id: self.id,
-            text: notes.get(self.id).await.ok_or(StatusCode::NOT_FOUND)?,
+            text,
         })
     }
 
-    fn changes(&self, notes: &State<Notes>) -> Option<Changes> {
-        Some(watch(notes.changed.subscribe()))
+    fn changes(&self, notes: &State<Notes>) -> Changes {
+        watch(notes.changed.subscribe())
     }
 }
 

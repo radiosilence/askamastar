@@ -1,0 +1,10 @@
+{% extends "kitchen/layout.html" %}
+{% block title %}The pass{% endblock %}
+{% block main %}
+<h1>The pass</h1>
+<div id="tickets">
+  {% for ticket in tickets %}{{ ticket }}{% else %}<p>Nothing is on order.</p>{% endfor %}
+</div>
+<form{{ Order::at().form() }}><button>Take another order</button></form>
+<form{{ Begin::at().form() }}><button class="quiet">Start the evening again</button></form>
+{% endblock %}

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>{{ at.id }}</title>
+    {{ askamastar::head() }}
+  </head>
+  <body{{ askamastar::body() }}>
+    <h1 id="heading">Album</h1>
+    <a id="to-b"{{ Album::at("b").link() }}>b</a>
+    <a id="to-open"{{ at.is_open(true).stay() }}>Open</a>
+    <div{{ askamastar::keep("edit") }} data-init="window.inits = (window.inits ?? 0) + 1">
+      <textarea id="kept" aria-label="Kept"></textarea>
+    </div>
+    {#- None of these is in a form. -#}
+    <textarea id="text" aria-label="Text">as drawn</textarea>
+    <input id="line" aria-label="Line">
+    <input id="tick" type="checkbox" aria-label="Tick">
+    <select id="pick" aria-label="Pick"><option>one<option selected>two<option>three</select>
+    <input id="bound" data-bind:word aria-label="Bound"><output id="word" data-text="$word"></output>
+    <div data-ignore-morph><input id="volume" aria-label="Volume"></div>
+    <input id="unnamed" type="submit">
+  </body>
+</html>

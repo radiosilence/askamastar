@@ -1,0 +1,4 @@
+<li id="card-{{ album.id }}">
+  <span><a{{ Album::at(album.id).link() }}>{{ album.title }}</a>, <a{{ Albums::at(&album.artist).link() }}>{{ album.artist }}</a>, {{ album.year }}</span>
+  <form{{ Star::at(album.id).form() }}><button>★ {{ album.stars }}</button></form>
+</li>

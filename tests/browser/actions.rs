@@ -1,0 +1,160 @@
+//! An action that is sent in place.
+
+use serde_json::json;
+
+use crate::{IDLE, app, at, did, shows};
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_link_followed_during_an_action_is_where_the_page_stays() {
+    let (server, mut page) = at("/").await;
+    page.press("#here button").await;
+    page.press("#to-plain").await;
+    page.settles(&format!("{} && {IDLE}", shows("Plain", "/plain")))
+        .await;
+    assert_eq!(server.app.done(), ["here"]);
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn an_action_pressed_twice_is_done_once() {
+    let (server, mut page) = at("/").await;
+    page.press("#here button").await;
+    page.until("document.querySelector('#here').ariaBusy == 'true'")
+        .await;
+    page.press("#here button").await;
+    page.settles(&format!("{} && {IDLE}", did("here"))).await;
+    assert_eq!(server.app.done(), ["here"]);
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn an_action_that_fails_says_so_on_its_form() {
+    let (_server, mut page) = at("/").await;
+    page.press("#fails button").await;
+    page.settles("document.querySelector('#fails[data-failed]:not([aria-busy])') != null")
+        .await;
+    page.until(&shows("Home", "/")).await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_a_failed_action_says_is_text_on_its_own_form() {
+    let (_server, mut page) = at("/").await;
+    page.read(
+        "window.heard = []; document.addEventListener('datastar-fetch', ({detail: {type, el, argsRaw}}) => \
+         type == 'error' && window.heard.push([el.id, argsRaw.status, argsRaw.text ?? null]))",
+    )
+    .await;
+    let says = |form: &str, words: &str| {
+        let words = json!(words);
+        format!("document.querySelector('#{form}:not([aria-busy])')?.dataset.failed == {words}")
+    };
+    page.press("#says button").await;
+    page.settles(&says("says", app::WORDS)).await;
+    page.press("#says-too button").await;
+    page.settles(&format!(
+        "{} && {}",
+        says("says-too", "Say which."),
+        says("says", app::WORDS)
+    ))
+    .await;
+    page.press("#fails button").await;
+    page.settles(&says("fails", "")).await;
+    // As Datastar tells of any other error, for a component that shows them.
+    assert_eq!(
+        page.read("window.heard").await,
+        json!([
+            ["says", "409", app::WORDS],
+            ["says-too", "400", "Say which."],
+            ["fails", "500", null]
+        ])
+    );
+    page.until(&format!("{} && !window.ran", shows("Home", "/")))
+        .await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_form_does_not_give_up_another_that_posts_to_its_address() {
+    let (server, mut page) = at("/").await;
+    page.press("#here button").await;
+    page.press("#here-too button").await;
+    let are_done = "document.querySelectorAll('#done li').length == 2";
+    page.settles(&format!("{are_done} && {IDLE}")).await;
+    // They take as long as each other, so either may be done first.
+    let mut done = server.app.done();
+    done.sort();
+    assert_eq!(done, ["here", "here-too"]);
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn of_two_actions_the_later_says_where_the_page_ends() {
+    for (path, heading) in [("/", "Home"), ("/plain", "Plain")] {
+        let (_server, mut page) = at(path).await;
+        page.until(&shows(heading, path)).await;
+        page.press("#plain button").await;
+        page.press("#third button").await;
+        page.settles(&format!("{} && {IDLE}", shows("Third", "/third")))
+            .await;
+        page.close().await;
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn an_action_empties_its_form_and_leaves_the_person_in_it() {
+    let (_server, mut page) = at("/").await;
+    page.write("#say [name=name]", "said").await;
+    page.press("#say button").await;
+    page.until(&did("said")).await;
+    page.until("document.querySelector('#say [name=name]').value == ''")
+        .await;
+    page.close().await;
+}
+
+/// What a press did is shown before it is answered, and the button does something else by then. Its form gives way to one
+/// that is not waiting, and somebody who uses a keyboard is still on the button.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_button_that_changes_before_it_is_answered_keeps_the_focus_and_can_be_pressed_again() {
+    let (server, mut page) = at("/still").await;
+    page.read("document.querySelector('#step').focus()").await;
+    for done in 1..4 {
+        page.enter().await;
+        page.until(&format!(
+            "document.querySelector('#count').textContent == '{done}' && document.activeElement.id == 'step'"
+        ))
+        .await;
+    }
+    assert_eq!(server.app.done(), ["step 0", "step 1", "step 2"]);
+    page.settles("document.activeElement.id == 'step'").await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn an_action_can_lead_to_another_site() {
+    let (_server, mut page) = at("/").await;
+    page.press("#away button").await;
+    page.until("document.title == 'Away'").await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_login_that_answers_an_action_is_shown() {
+    for path in ["/", "/plain"] {
+        let (_server, mut page) = at(path).await;
+        page.press("#gate button").await;
+        page.until("location.pathname == '/login' && document.body.innerText == 'Log in'")
+            .await;
+        page.close().await;
+    }
+}

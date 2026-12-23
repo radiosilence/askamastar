@@ -1,0 +1,47 @@
+[package]
+name = "askamastar-site"
+description = "askamastar.radiosilence.dev: the README, the docs and the kitchen example, as an application of askamastar"
+version = "0.0.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# A workspace of its own, so the crate's tests and lockfile are no slower and no larger for it.
+[workspace]
+
+[dependencies]
+# For its `config`, by which the templates are the example's as well as the site's.
+askama = { version = "0.16.1", default-features = false, features = ["config"] }
+askama_datastar = "0.3.3"
+askamastar = { path = ".." }
+axum = "0.8.9"
+comrak = { version = "1.4.0", default-features = false }
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+serde = { version = "1.0.230", features = ["derive"] }
+syntect = { version = "5.3.0", default-features = false, features = ["html", "regex-fancy"] }
+tokio = { version = "1.55.0", features = ["macros", "net", "rt-multi-thread", "signal", "time"] }
+tower-http = { version = "0.7.1", features = ["compression-gzip", "set-header"] }
+two-face = { version = "0.5.3", default-features = false, features = ["syntect-fancy"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+# As the crate has it.
+unused_async_trait_impl = "allow"
+
+[profile.release]
+lto = "thin"
+strip = true
+
+[build-dependencies]
+kurbo = "0.13.2"
+write-fonts = "0.56.0"
+
+[dev-dependencies]
+flate2 = "1.1.11"
+serde_json = "1.0.154"
+tokio = { version = "1.55.0", features = ["process", "test-util"] }
+tokio-tungstenite = "0.30"
+tower = { version = "0.5.3", features = ["util"] }

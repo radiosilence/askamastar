@@ -1,0 +1,45 @@
+/* What a search finds. */
+.found {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 2.5rem 1.25rem 6rem;
+}
+
+.found form { margin: 1.5rem 0 2rem }
+.found input { font-size: 1.25rem }
+
+.found ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.found li {
+  padding: 1.25rem 0;
+  border-top: 1px solid var(--rule);
+}
+
+.found li a {
+  font: 1.375rem / 1.2 var(--dots);
+  text-decoration: none;
+}
+
+.found li a:hover { text-decoration: underline }
+
+.found li span {
+  color: var(--quiet);
+  margin-left: .75rem;
+}
+
+.found li p {
+  margin: .5rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+mark {
+  background: none;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+}

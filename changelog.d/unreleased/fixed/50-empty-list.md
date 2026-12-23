@@ -1,0 +1,1 @@
+- **A form with nothing ticked has an empty list.** A `Vec` in a `#[post]` that the form sent nothing for was refused with a 422, so an action could not say that something has to be ticked. It is empty, as it is in an address.

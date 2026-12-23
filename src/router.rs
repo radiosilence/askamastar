@@ -1,25 +1,24 @@
 //! Pages and actions on an axum router.
 
 use askama_datastar::{is_datastar, script};
-use axum::Router;
-use axum::body::{Body, to_bytes};
 use axum::extract::{FromRequestParts, Request};
 use axum::handler::Handler;
 use axum::http::uri::Authority;
-use axum::http::{HeaderName, HeaderValue, Method, StatusCode, header};
+use axum::http::{HeaderName, Method, StatusCode, header};
 use axum::middleware::{Next, from_fn};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, on};
+use axum::{Extension, Router};
 
+use crate::answer::in_place;
 use crate::body::SCRIPT;
-use crate::route::Unread;
-use crate::{Page, Route, page};
+use crate::here::{Drawing, Here, during};
+use crate::under::under;
+use crate::until::Until;
+use crate::{Back, Page, Route, page};
 
 /// What askamastar adds to axum's [`Router`]. The routes are axum's own, so they merge, take layers and share state
 /// with any others.
-///
-/// An address is written from the root of the site, so a router with these is merged into another, not nested under a
-/// prefix.
 pub trait RouterExt<S> {
     /// Puts page `P` at its address.
     #[must_use]
@@ -56,6 +55,76 @@ pub trait RouterExt<S> {
     /// Serves Datastar where [`head`](crate::head) loads it from.
     #[must_use]
     fn datastar(self) -> Self;
+
+    /// Serves all of this at a path of the site, such as `/music`, instead of at its root:
+    ///
+    /// ```
+    /// use askamastar::{RouterExt, get};
+    /// use axum::Router;
+    ///
+    /// #[get("/albums/{id}")]
+    /// struct Album {
+    ///     id: u32,
+    /// }
+    ///
+    /// // Leads to `/music/albums/3`.
+    /// async fn random(_: Random) -> String {
+    ///     Album::at(3).to_string()
+    /// }
+    ///
+    /// #[get("/random")]
+    /// struct Random;
+    ///
+    /// let app: Router = Router::new().handle(random).datastar().under("/music");
+    /// ```
+    ///
+    /// Every address that is written while it answers begins with that: in a page and its parts, in a stream, by a handler,
+    /// and by a layer that this has already. The routes are declared as they were, and take what is under the path. `/` is
+    /// where it is without this, and a `/` at the end makes no difference, so it can be the path of an address in a
+    /// configuration.
+    ///
+    /// Use it in place of axum's [`nest`](Router::nest), which what writes an address is not told of. A proxy in front has to
+    /// leave the path on what it passes on.
+    ///
+    /// As in a `nest`, the `Uri` that a layer or a handler of this reads is without the path. The one to compare with an
+    /// address, or to come back to after a login, is axum's [`OriginalUri`](axum::extract::OriginalUri), which has it.
+    ///
+    /// An address that is only text in a template, such as `/style.css`, still leads to the root of the site. One that a
+    /// route writes does not, and what is no page can have a route too. What is written outside a request, by a job or in
+    /// another thread as with `spawn_blocking`, has no path before it.
+    ///
+    /// # Panics
+    ///
+    /// If `path` does not begin with one `/`, or has something in it other than letters, digits, `-`, `.`, `_` and `~`.
+    #[must_use]
+    fn under(self, path: &str) -> Self;
+
+    /// Ends the streams of open pages once `stopping` is done. A server that stops gracefully waits for what it has begun to
+    /// answer, and would wait for as long as somebody has a page open:
+    ///
+    /// ```no_run
+    /// use askamastar::RouterExt;
+    /// use axum::Router;
+    /// use futures_util::FutureExt;
+    /// use tokio::net::TcpListener;
+    ///
+    /// # async fn asked_to_stop() {}
+    /// # async fn serve(app: Router, listener: TcpListener) -> std::io::Result<()> {
+    /// let stopping = asked_to_stop().shared();
+    /// axum::serve(listener, app.open_until(stopping.clone()))
+    ///     .with_graceful_shutdown(stopping)
+    ///     .await
+    /// # }
+    /// ```
+    ///
+    /// The page stays as it is meanwhile. Its browser opens the stream again by itself, and is sent what has changed by
+    /// whatever answers at its address then.
+    ///
+    /// It is for the pages that this has already. A stream that a handler of the application's own answers with is its own to
+    /// end.
+    #[doc(alias = "graceful shutdown")]
+    #[must_use]
+    fn open_until(self, stopping: impl Future<Output = ()> + Send + 'static) -> Self;
 }
 
 impl<S: Clone + Send + Sync + 'static> RouterExt<S> for Router<S> {
@@ -81,131 +150,35 @@ impl<S: Clone + Send + Sync + 'static> RouterExt<S> for Router<S> {
     fn datastar(self) -> Self {
         self.route(SCRIPT, get(script::serve))
     }
-}
 
-#[derive(Clone)]
-struct Afresh;
+    fn under(self, path: &str) -> Self {
+        under(self, path)
+    }
 
-/// The answer of an action after which nothing of the page it was sent from should be left: who is signed in has
-/// changed. The browser loads the page the answer leads to, where it would have been read in place, so what was typed,
-/// what is in signals and what is [kept](crate::keep()) are gone with the page they were on.
-///
-/// ```
-/// use askamastar::{afresh, post};
-/// use axum::response::{IntoResponse, Redirect};
-///
-/// #[post("/sign-out")]
-/// struct SignOut {}
-///
-/// async fn sign_out(SignOut {}: SignOut) -> impl IntoResponse {
-///     // The session ends here.
-///     afresh(Redirect::to("/"))
-/// }
-/// ```
-///
-/// An answer that sets a cookie is one already. This is for an application whose sessions are a layer around its router,
-/// which sets the cookie after the action has answered.
-///
-/// It says something only of a redirect with a 301, a 302 or a 303, as `Redirect::to` answers, from a handler added with
-/// [`handle`](RouterExt::handle). Any other answer is as it was. Pages the person was on before are the browser's, which
-/// may show one as it was left: a page with something private on it sends `Cache-Control: no-store`.
-pub fn afresh(answer: impl IntoResponse) -> Response {
-    let mut answer = answer.into_response();
-    answer.extensions_mut().insert(Afresh);
-    answer
+    fn open_until(self, stopping: impl Future<Output = ()> + Send + 'static) -> Self {
+        self.layer(Extension(Until::new(stopping)))
+    }
 }
 
 /// What every action goes through. One that another site's page asked for is refused.
+///
+/// What a handler draws for a page that asked in place is drawn as that page's own parts are.
 async fn act(request: Request, next: Next) -> Response {
-    if request.method() != Method::POST {
-        return next.run(request).await;
-    }
-    if !is_own(&request) {
+    let is_action = request.method() == Method::POST;
+    if is_action && !is_own(&request) {
         return (StatusCode::FORBIDDEN, "This came from another site.").into_response();
     }
-    let in_place = is_datastar(request.headers());
-    let response = next.run(request).await;
-    if !in_place {
-        return response;
+    if !is_datastar(request.headers()) {
+        return next.run(request).await;
     }
-    if response.status().is_client_error() || response.status().is_server_error() {
-        failed(response).await
+    let from = Back::of(request.headers()).address();
+    let here = Here::new(from.unwrap_or_default(), Drawing::Part);
+    let answer = during(here, next.run(request)).await;
+    if is_action {
+        in_place(answer).await
     } else {
-        told(response)
+        answer
     }
-}
-
-/// The most that is read of what an error says: some sentences, for a person.
-const WORDS: usize = 4096;
-
-/// An error as the page that asked is told of it, with what the handler said if that is plain text. Datastar drops the
-/// body of an error, and says only its status, so it is told in an event that `body` makes that error of.
-///
-/// The words are lines of the event's data, whatever is in them, and the page only ever sets them as text.
-async fn failed(response: Response) -> Response {
-    let kind = response.headers().get(header::CONTENT_TYPE);
-    let is_text = kind.is_some_and(|kind| kind.as_bytes().starts_with(b"text/plain"));
-    if !is_text || response.extensions().get::<Unread>().is_some() {
-        return response;
-    }
-    let (parts, body) = response.into_parts();
-    let status = parts.status.as_u16();
-    // One too long to be for a person is an error like any other, with nothing to say.
-    let said = to_bytes(body, WORDS).await.unwrap_or_default();
-    let said = std::str::from_utf8(&said).unwrap_or_default().trim();
-    let mut response = Response::from_parts(parts, Body::empty());
-    response.headers_mut().remove(header::CONTENT_LENGTH);
-    if said.is_empty() {
-        return response;
-    }
-    let mut event = format!("event: datastar-failed\ndata: status {status}\n");
-    // A carriage return ends a line of an event too.
-    for line in said.replace("\r\n", "\n").split(['\n', '\r']) {
-        event.push_str("data: text ");
-        event.push_str(line);
-        event.push('\n');
-    }
-    event.push('\n');
-    in_event(response, event)
-}
-
-/// `response` answering with `event`. The rest of it stands, a cookie it sets above all.
-fn in_event(mut response: Response, event: String) -> Response {
-    *response.status_mut() = StatusCode::OK;
-    *response.body_mut() = Body::from(event);
-    let headers = response.headers_mut();
-    headers.remove(header::LOCATION);
-    headers.remove(header::CONTENT_LENGTH);
-    let stream = HeaderValue::from_static("text/event-stream");
-    headers.insert(header::CONTENT_TYPE, stream);
-    response
-}
-
-/// A redirect as the page that asked is told of it, for its `<body>` to go there as it would to a link. The browser's
-/// `fetch` would follow the redirect itself, to a page Datastar cannot say the address of, and would fail if it left
-/// the site.
-///
-/// A 307 or a 308 asks for the form to be posted again, which `fetch` does and a visit would not.
-///
-/// Datastar passes on any event whose name starts with its own, and does nothing with those it does not know.
-fn told(response: Response) -> Response {
-    let is_redirect = matches!(
-        response.status(),
-        StatusCode::SEE_OTHER | StatusCode::FOUND | StatusCode::MOVED_PERMANENTLY
-    );
-    let to = response.headers().get(header::LOCATION);
-    let Some(to) = to
-        .filter(|_| is_redirect)
-        .and_then(|to| std::str::from_utf8(to.as_bytes()).ok())
-    else {
-        return response;
-    };
-    // A page's stream was opened with the cookies there were, and goes on drawing by those.
-    let is_afresh = response.extensions().get::<Afresh>().is_some()
-        || response.headers().contains_key(header::SET_COOKIE);
-    let afresh = if is_afresh { "data: afresh true\n" } else { "" };
-    let event = format!("event: datastar-go\ndata: to {to}\n{afresh}\n");
-    in_event(response, event)
 }
 
 /// Whether one of this site's own pages sent it. A browser says where a request comes from in `Sec-Fetch-Site`, and an

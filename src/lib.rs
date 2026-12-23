@@ -4,26 +4,42 @@
 extern crate self as askamastar;
 
 mod action;
+mod answer;
 mod arg;
 mod back;
 mod body;
+mod changes;
+mod drawn;
 pub mod guide;
 mod here;
+pub mod how_it_works;
+mod instead;
 mod keep;
+mod open;
 mod page;
-mod parts;
+mod part;
+pub mod reference;
 mod route;
 mod router;
+mod topics;
+pub mod tutorial;
+mod under;
+mod until;
 mod view;
 
 pub use action::Action;
+pub use answer::{Said, afresh, said};
 pub use arg::Arg;
 pub use back::Back;
 pub use body::{body, head};
+pub use changes::{Changes, every, watch};
+pub use instead::instead;
 pub use keep::keep;
-pub use page::{Changes, DrawError, Page, watch};
+pub use page::{DrawError, Page};
+pub use part::{Live, Part};
 pub use route::{Address, Refused, Route};
-pub use router::{Handles, RouterExt, afresh};
+pub use router::{Handles, RouterExt};
+pub use topics::Topics;
 pub use view::View;
 
 /// The address of a page.
@@ -87,14 +103,16 @@ pub use askamastar_macros::get;
 /// ```
 ///
 /// The path's parameters are read from it and the other fields from the form. A form that leaves one out, unless the
-/// field has a `#[default(…)]`, or sends one that does not parse, is answered with 422. A handler takes the struct, and
+/// field has a `#[default(…)]`, or sends one that does not parse, is answered with 422. An `Option` that it leaves out is
+/// `None`, and a `Vec`, a `VecDeque`, a `BTreeSet` or a `HashSet` is empty, since a form sends nothing for boxes that are
+/// not ticked. They are known by those names, so an alias of one is not. A handler takes the struct, and
 /// [`RouterExt::handle`] puts it at the path. A struct with fields for a form is its handler's last argument, as axum
 /// has it for anything that reads a body.
 ///
 /// `at` gives the [`Action`] a template writes on a `<form>`.
 pub use askamastar_macros::post;
 
-/// What a page draws: a struct and its Askama template, named by its path under `templates/`.
+/// What a page draws, or part of one: a struct and its Askama template, named by its path under `templates/`.
 ///
 /// ```ignore
 /// #[view("album.html")]
@@ -108,11 +126,56 @@ pub use askamastar_macros::post;
 /// It derives [`askama::Template`](https://docs.rs/askama). Give an `id` to what changes by itself, such as each item of a
 /// list: that is how Datastar finds what to change on an open page, so an element that has one is sent without what is
 /// around it.
+///
+/// # Parts
+///
+/// A part of a page with a template of its own is a view as well. Another view has it as a field and writes it as
+/// markup, `{{ player }}` or `{% for track in tracks %}{{ track }}{% endfor %}`, with what it was given escaped once. It is
+/// drawn as the page is, so a link in it knows where it leads from, and a form in it posts in place.
+///
+/// ```ignore
+/// #[view("track.html")]
+/// struct TrackView {
+///     track: Track,
+///     is_playing: bool,
+/// }
+///
+/// #[view("album.html")]
+/// struct AlbumView {
+///     layout: Layout,
+///     tracks: Vec<TrackView>,
+/// }
+/// ```
+///
+/// A handler can answer with one, for what is loaded once the page is up, such as a preview. Datastar puts it in place of
+/// the element with the same `id`:
+///
+/// ```ignore
+/// #[get("/albums/{id}/preview")]
+/// struct Preview {
+///     id: u32,
+/// }
+///
+/// async fn preview(State(app): State<App>, Preview { id }: Preview) -> Result<PreviewView, StatusCode> {
+///     app.preview(id).await.map(PreviewView::of).ok_or(StatusCode::NOT_FOUND)
+/// }
+/// ```
+///
+/// The template has to be one that Askama escapes, by its extension, since what is written as markup had better be:
+///
+/// ```compile_fail
+/// #[askamastar::view("note.txt")]
+/// struct Note {
+///     text: String,
+/// }
+/// ```
 pub use askamastar_macros::view;
 
 #[doc(hidden)]
 pub mod __private {
     pub use crate::action::action;
+    pub use crate::page::part;
     pub use crate::route::{address, from_address, from_form, segment};
+    pub use crate::under::start;
     pub use {askama, axum, serde};
 }

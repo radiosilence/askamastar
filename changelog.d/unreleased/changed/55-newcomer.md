@@ -1,0 +1,1 @@
+- **What a newcomer had to search the documentation for.** The reference has the two ways to refuse a form beside each other, with what each is without scripts, and a table of the queries that `live` and `into_live` take. The tutorial shows its imports, and the site names the commit that it describes.

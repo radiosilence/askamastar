@@ -1,0 +1,215 @@
+/* What is read. */
+article p, article ul, article ol { margin: 0 0 1.15rem }
+article ul, article ol { padding-left: 1.25rem }
+article li { margin-bottom: .35rem }
+
+article h2 {
+  font-size: 1.75rem;
+  margin: 3.5rem 0 1.25rem;
+}
+
+article h3 {
+  font-size: 1.375rem;
+  margin: 2.5rem 0 1rem;
+}
+
+article h4 {
+  font-size: 1.125rem;
+  margin: 2rem 0 .75rem;
+}
+
+article hr {
+  border: 0;
+  border-top: 2.5px dotted;
+  margin: 5rem auto 0;
+}
+
+article img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0 0 1.75rem;
+}
+
+.figure {
+  overflow-x: auto;
+  margin: 0 0 1.75rem;
+}
+
+/* Where one does not fit it can be moved along, and stays large enough to read. */
+.figure img {
+  min-width: 34rem;
+  margin: 0;
+}
+
+.figure picture img { min-width: 0 }
+
+.anchor {
+  text-decoration: none;
+  color: var(--quiet);
+  padding-inline: .5ch;
+  opacity: 0;
+}
+
+.anchor::before { content: "#" }
+:is(h2, h3, h4):hover .anchor, .anchor:focus { opacity: 1 }
+
+/* Code, and under it the file that it was cut from. */
+code, pre { font-family: var(--mono) }
+
+code {
+  font-size: .9em;
+  overflow-wrap: anywhere;
+}
+
+.code { margin: 0 0 1.5rem }
+
+pre {
+  margin: 0;
+  padding: .9rem 1.1rem;
+  background: var(--code);
+  font-size: .875rem;
+  line-height: 1.55;
+  overflow-x: auto;
+}
+
+pre code {
+  font-size: inherit;
+  overflow-wrap: normal;
+}
+
+.whence {
+  margin: .3rem 0 0;
+  font: .8125rem / 1.4 var(--mono);
+  text-align: right;
+}
+
+.whence a {
+  color: var(--quiet);
+  text-decoration: none;
+}
+
+.whence a:hover { text-decoration: underline }
+.c-comment { color: var(--quiet) }
+.c-keyword:not(.c-operator), .c-storage, .c-tag.c-entity { font-weight: 700 }
+
+.table {
+  overflow-x: auto;
+  margin: 0 0 1.75rem;
+}
+
+table {
+  border-collapse: collapse;
+  font-size: .9375rem;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+th, td {
+  padding: .5rem 0 .5rem 1.5rem;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--rule);
+}
+
+th { border-bottom: 2.5px dotted var(--ink) }
+
+th:first-child, td:first-child {
+  padding-left: 0;
+  min-width: 9rem;
+}
+
+[align=right] {
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* The story on the first page. */
+.story article {
+  font-size: 1.1875rem;
+  padding: 3.5rem 1.25rem 6rem;
+}
+
+.story article > * {
+  max-width: 40rem;
+  margin-inline: auto;
+}
+
+.story article > .figure { max-width: 52.5rem }
+
+.story h2 {
+  font-size: 2.5rem;
+  margin-top: 4.5rem;
+}
+
+/* A document, with what is in it: beside it where there is room, and always open there. */
+.chapter {
+  padding: 2.5rem 1.25rem 6rem;
+  max-width: 48rem;
+  margin: 0 auto;
+}
+
+.contents {
+  margin: 1.5rem 0 2.5rem;
+  font-size: .9375rem;
+  line-height: 1.4;
+}
+
+.contents summary {
+  font: 1.125rem / 1 var(--dots);
+  cursor: pointer;
+  padding: .5rem 0;
+}
+
+.contents ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.contents a {
+  display: block;
+  padding: .25rem 0;
+  text-decoration: none;
+}
+
+.contents a:hover { text-decoration: underline }
+
+@media (width >= 64rem) {
+  .chapter {
+    max-width: none;
+    display: grid;
+    justify-content: center;
+    align-items: start;
+    gap: 0 3rem;
+    grid-template:
+      "contents head" auto
+      "contents text" 1fr
+      / 12rem minmax(0, 46rem);
+  }
+
+  .chapter h1 {
+    grid-area: head;
+    margin-bottom: 2.5rem;
+  }
+
+  .chapter article { grid-area: text }
+
+  .contents {
+    grid-area: contents;
+    position: sticky;
+    top: 1.5rem;
+    margin: 0;
+    max-height: calc(100dvh - 3rem);
+    overflow-y: auto;
+  }
+
+  @supports selector(::details-content) {
+    .contents summary { display: none }
+
+    .contents::details-content {
+      content-visibility: visible;
+      display: block;
+    }
+  }
+}

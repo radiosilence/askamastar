@@ -97,7 +97,8 @@ impl Chrome {
         chrome
     }
 
-    async fn ask(&mut self, method: &str, params: Value) -> Value {
+    /// What the protocol answers.
+    pub async fn ask(&mut self, method: &str, params: Value) -> Value {
         self.asked += 1;
         let mut said = json!({"id": self.asked, "method": method, "params": params});
         if let Some(session) = &self.session {
@@ -178,14 +179,31 @@ impl Chrome {
         }
     }
 
+    /// Presses Enter, wherever the focus is.
+    pub async fn enter(&mut self) {
+        for kind in ["keyDown", "keyUp"] {
+            let event =
+                json!({"type": kind, "key": "Enter", "text": "\r", "windowsVirtualKeyCode": 13});
+            self.ask("Input.dispatchKeyEvent", event).await;
+        }
+    }
+
     /// Goes `by` entries through the history, without waiting for the page to be shown.
     pub async fn go(&mut self, by: i64) {
         let history = self.ask("Page.getNavigationHistory", json!({})).await;
         let to = history["currentIndex"].as_i64().unwrap() + by;
-        let entry = &history["entries"][usize::try_from(to).unwrap()]["id"];
+        let to = usize::try_from(to).unwrap();
+        let entry = &history["entries"][to]["id"];
         self.ask("Page.navigateToHistoryEntry", json!({"entryId": entry}))
             .await;
-        while self.ask("Page.getNavigationHistory", json!({})).await["currentIndex"] != to {
+        // The index is where Chrome is going, which a page that is busy has yet to do. Until then, going to where the page
+        // still is does nothing.
+        loop {
+            let history = self.ask("Page.getNavigationHistory", json!({})).await;
+            let at = self.read("location.href").await;
+            if history["currentIndex"] == to && history["entries"][to]["url"] == at {
+                break;
+            }
             sleep(Duration::from_millis(5)).await;
         }
     }

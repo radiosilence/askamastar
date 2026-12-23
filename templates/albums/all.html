@@ -1,0 +1,9 @@
+{% extends "albums/layout.html" %}
+{% block main %}
+<h1>Albums</h1>
+<a{{ at.sort(Sort::Title).stay() }}>By title</a>
+<a{{ at.sort(Sort::Year).stay() }}>By year</a>
+<ul id="albums">{% for card in cards %}{{ card }}{% endfor %}</ul>
+{% if more %}<a{{ at.shown(at.shown + 50).more() }}>More</a>{% endif %}
+<form{{ Ban::at().form() }}><input name="{{ Ban::USER }}" aria-label="Who"><button>Ban</button></form>
+{% endblock %}

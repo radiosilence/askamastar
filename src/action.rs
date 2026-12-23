@@ -19,15 +19,29 @@ impl Action {
     /// however the connection fares, and the page then goes where the answer redirects, on this site or another. If the
     /// person has followed a link by then, they stay where it leads.
     ///
+    /// What somebody has typed in it stays as the page changes, until what it posts beside that is something else: its
+    /// `action`, a field of `type="hidden"`, or a button with a name. It is another thing's form then, as where the next
+    /// row takes the place of one that has gone, and is as the server wrote it.
+    ///
+    /// What they choose in it by pressing something is theirs as well, such as a folder for the link typed beside it. That
+    /// goes in an ordinary field which is not shown, `<input name="folder" value="/films" hidden>`, and the link stays
+    /// as another folder is chosen.
+    ///
+    /// It may be in a part of a page that is drawn as the page is loaded, or by the handler that answers with it. Drawn
+    /// where the page is not known, it is an ordinary form, which leaves the page to post: in `spawn_blocking`, in a task
+    /// of its own, or in a stream, which goes on being drawn after its handler has returned.
+    ///
     /// The form is `aria-busy` until it is answered, which stops a second press. It has `data-failed` after an answer
     /// that is an error, or none, until it is sent again. Both are there for a stylesheet to show.
     ///
     /// Its value is what the handler said, if it answered with a line or two of plain text, as
     /// `(StatusCode::CONFLICT, "That name is taken.")` does: `content: attr(data-failed)` shows it. It is only ever text.
-    /// What the route itself says of a form it could not read is left out, as is anything over 4 kB.
+    /// What this crate says itself is left out, of a form that could not be read or a view that could not be drawn, as is
+    /// anything over 4 kB.
     ///
     /// A component that shows messages finds the same in the `datastar-fetch` event that Datastar sends for an error, of
-    /// the type `error`, as `evt.detail.argsRaw.text` beside `status`. It is there for whatever posts the action.
+    /// the type `error`, as `evt.detail.argsRaw.text` beside `status`. It is there for whatever posts the action. What an
+    /// action that succeeded has to say comes in another, from [`said`](crate::said()).
     #[must_use]
     pub fn form(&self) -> Html {
         let path = &self.path;

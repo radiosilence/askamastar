@@ -9,7 +9,7 @@ mod client;
 use axum::Router;
 use axum::http::StatusCode;
 use axum::response::Response;
-use client::{Following, ask, text, version};
+use client::{Following, ask, text};
 use downloads::Jobs;
 
 fn queue() -> (Jobs, Router) {
@@ -59,7 +59,7 @@ async fn progress_sends_only_what_moved() {
     jobs.tick().await;
 
     let list = page(&app, "/").await;
-    let mut following = Following::of(&app, "/", version(&list)).await;
+    let mut following = Following::of(&app, "/", &list).await;
     jobs.tick().await;
     let sent = following.next().await.unwrap();
     assert!(sent.contains("<li id=\"job-1\">") && sent.contains("4 of 90 MB"));
@@ -74,7 +74,7 @@ async fn progress_sends_only_what_moved() {
     }
 
     let detail = page(&app, "/downloads/1").await;
-    let mut following = Following::of(&app, "/downloads/1", version(&detail)).await;
+    let mut following = Following::of(&app, "/downloads/1", &detail).await;
     jobs.tick().await;
     let sent = following.next().await.unwrap();
     assert!(
@@ -97,6 +97,9 @@ async fn an_action_leaves_the_person_where_they_were() {
     // Its own page is gone, so there is no going back to it.
     let answer = send(&app, "/downloads/1/remove", "", "/downloads/1").await;
     assert_eq!(location(&answer), "/");
+    let gone = ask(&app, "/downloads/1", &[]).await;
+    assert_eq!(gone.status(), StatusCode::NOT_FOUND);
+    assert!(text(gone).await.contains("There is no such download."));
 }
 
 #[tokio::test]

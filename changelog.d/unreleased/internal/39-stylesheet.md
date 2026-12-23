@@ -1,0 +1,1 @@
+- **The site's stylesheet is in eight files.** Each is about one thing, such as what hangs from the rail or what is read, with one declaration to a line. `site/src/assets.rs` joins them, so a page still asks for one.

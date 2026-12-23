@@ -1,0 +1,1 @@
+- **A page that follows only what can no longer change shows what an action on it did.** One whose stream was over as it opened, or that followed a list of no topics, counted as one that is told of its changes, so the action was not followed by a load.

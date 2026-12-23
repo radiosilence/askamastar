@@ -1,0 +1,1 @@
+- **A restart is not told of as a failure.** The `<body>` of a live page has the `data-reopen-url` that marks a stream which opens again by itself, so that a listener which reports failed requests, such as koan-kit-web's `Flash`, leaves it out while the server restarts.

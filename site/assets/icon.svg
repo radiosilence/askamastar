@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<title>A star of five slips of paper, one of them red.</title>
+<style>path{fill:#000}@media (prefers-color-scheme:dark){path{fill:#fff}}path.r{fill:#e8001c}</style>
+<path d="M32.00 2.50L40.35 21.23L27.90 31.24L23.89 20.70Z"/>
+<path class="r" d="M62.91 24.96L47.68 38.68L34.31 29.94L43.09 22.87Z"/>
+<path d="M51.10 61.29L33.34 51.05L37.53 35.63L46.97 41.80Z"/>
+<path d="M12.90 61.29L17.15 41.24L33.11 40.45L30.16 51.34Z"/>
+<path d="M1.09 24.96L21.48 22.81L27.16 37.74L15.89 38.30Z"/>
+</svg>

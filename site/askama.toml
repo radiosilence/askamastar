@@ -1,0 +1,3 @@
+# The site's own templates, and the example's, which the parts of its kitchen are drawn with.
+[general]
+dirs = ["templates", "../templates"]

@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Saving</title>
+    {{ askamastar::head() }}
+  </head>
+  <body{{ askamastar::body() }}>
+    <h1 id="heading">Saving</h1>
+    <form{{ Do::at().form() }}>
+      <input id="typed" name="{{ Do::NAME }}" aria-label="Name">
+      {{ folder }}
+      <button id="send">Save</button>
+    </form>
+  </body>
+</html>

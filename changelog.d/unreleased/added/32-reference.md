@@ -1,0 +1,1 @@
+- **A reference, and an example with its code.** What an address, a page, a part and an action can do has moved from the README to `askamastar::reference`, and `examples/albums` runs what it shows. The guide begins with one page written by hand and with askamastar.
