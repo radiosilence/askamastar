@@ -234,7 +234,7 @@ self.tell([Topic::Album(id), Topic::Albums]);
 A part can have parts in it. What is inside what is found as the page is drawn, from where each is written, and is declared
 nowhere:
 
-<img alt="The kitchen's pass as papers inside one another. The page is the widest. In it are four stations and six tickets, and in the first ticket are how long it has waited, two dishes and a tally, each with what it follows. Below is the page's markup as one line of text, where dish 2 is a stretch of it, and new markup for that dish takes the stretch's place." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/tree.svg">
+<img alt="" src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/tree.svg">
 
 `into_live` is for what has been read already, as by one query for a whole list. A part that reads for itself is made with
 `Card::live(id, app).await?`, and when what is around it is loaded, it is neither loaded nor drawn unless it has changed.
@@ -429,12 +429,12 @@ with zstd, which is what a browser that accepts all three is given where neither
 
 A page is loaded and drawn one way, whatever asked for it:
 
-<img alt="A browser asking for an address, a link that is pressed and a change to what the page shows all lead to load, which reads what is shown, and then to the view, which draws it. The first is answered with the page, the second with the page in place of the one shown, and the third with what differs." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/one-drawing.svg">
+<img alt="" src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/one-drawing.svg">
 
 A change finds the parts that follow it in the windows that are open, and those are all that is loaded, drawn, compared and
 sent:
 
-<img alt="A window on the pass posts that dish 2 is cooking. The server writes that to the database, says that Dish(2) changed and finds who follows it: two windows, one on the pass and one on the grill. For each it reads dish 2, draws it, compares it with what is on the page and sends the one element." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/round.svg">
+<img alt="" src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/round.svg">
 
 [How it works](crate::how_it_works) has the rest, with a figure for
 each: how it is known what is inside what, what each kind of change loads, how none is missed, and how what to send is

@@ -1,57 +1,59 @@
-This builds a kitchen: a screen at the pass, where tickets wait for their dishes, and one at each station that cooks them.
-Whatever happens to a dish shows in every window that has it, and by the end a press costs the one query that reads it.
+This builds a to-do list that a household shares while it moves house. Whatever one of them ticks shows wherever the list
+is open, and by the end a tick costs the one query that reads what was ticked. [It is running
+here](https://askamastar.radiosilence.dev/list), to be opened in two windows.
 
-It starts as a single page, [`examples/pass.rs`](https://github.com/radiosilence/askamastar/blob/main/examples/pass.rs),
-and ends as [`examples/kitchen`](https://github.com/radiosilence/askamastar/tree/main/examples/kitchen). The code below is
-cut from the two, and both run:
+It starts as a single page,
+[`examples/one_page.rs`](https://github.com/radiosilence/askamastar/blob/main/examples/one_page.rs), and ends as
+[`examples/todo`](https://github.com/radiosilence/askamastar/tree/main/examples/todo). The code below is cut from the two,
+and both run:
 
 ```sh
-cargo run --example pass
-cargo run --example kitchen
+cargo run --example one_page
+cargo run --example todo
 ```
 
-They depend on `askamastar`, `axum`, `serde` with its `derive`, `tokio` and `futures-util`. They share `kitchen.rs`, which
-has the tickets and the dishes and knows nothing of the web, and `log.rs`, which remembers what the database was asked so
-that a page can list it. The database is a pretence that takes 20 ms over each query and prints it, since queries are what
-this keeps count of.
+They depend on `askamastar`, `axum`, `serde` with its `derive`, and `tokio`. They share four files that know nothing of the
+web: `list.rs` says what a task is, `start.rs` what is on the list to begin with, `db.rs` keeps it, and `log.rs` remembers
+what the database was asked, so that a page can show it. The database is a pretence that takes 20 ms over each query and
+prints it, since queries are what this keeps count of.
 
 # A page
 
 An address is a struct. A page is an address with what it loads and the view that draws it:
 
 ```rust,ignore
-use askamastar::{Back, Changes, Page, RouterExt, get, post, view, watch};
+use askamastar::{Address as _, Back, Changes, Page, RouterExt, get, post, view, watch};
 use axum::Router;
 use axum::extract::State;
 use axum::http::header::CONTENT_TYPE;
 use axum::response::{Redirect, Result};
 use tokio::sync::watch::Sender;
 
-use kitchen::{Dish, Kitchen, Stage, Ticket};
+use db::Db;
+use list::{Count, Section, Task};
 ```
 
 ```rust,ignore
-/// The open tickets, for whoever is putting them together.
+/// The list.
 #[get("/")]
-struct Pass {}
+struct List {}
 ```
 
 ```rust,ignore
-#[view("pass.html")]
-struct PassView {
-    tickets: Vec<(Ticket, Vec<Dish>)>,
+#[view("one_page.html")]
+struct ListView {
+    count: Count,
+    tasks: Vec<Task>,
 }
 
-impl Page for Pass {
+impl Page for List {
     type Cx = State<App>;
-    type View = PassView;
+    type View = ListView;
 
-    async fn load(&self, app: &State<App>) -> Result<PassView> {
-        let mut tickets = Vec::new();
-        for id in app.kitchen.tickets().await {
-            tickets.extend(app.kitchen.ticket(id).await);
-        }
-        Ok(PassView { tickets })
+    async fn load(&self, app: &State<App>) -> Result<ListView> {
+        let tasks = app.db.list(false, None).await;
+        let count = Count::of(&tasks);
+        Ok(ListView { count, tasks })
     }
 
     fn changes(&self, app: &State<App>) -> Changes {
@@ -77,29 +79,32 @@ window](#every-window), below. The view is an Askama template with two calls in 
 An action is an address that is posted to. What is not in its path is what its form sends:
 
 ```rust,ignore
-#[post("/dishes/{id}/stage")]
-struct Step {
+#[post("/steps/{id}/tick")]
+struct TickStep {
     id: u32,
-    stage: Stage,
+    done: bool,
 }
 ```
 
 ```rust,ignore
-async fn step(State(app): State<App>, back: Back, Step { id, stage }: Step) -> Redirect {
-    app.kitchen.step(id, stage);
+async fn tick_step(
+    State(app): State<App>,
+    back: Back,
+    TickStep { id, done }: TickStep,
+) -> Redirect {
+    app.db.tick_step(id, done);
     app.changed.send_replace(());
-    back.or(&Pass::at())
+    back.or(&List::at())
 }
 ```
 
-The form in the template is written by that address, with names that the compiler checks:
+The form in the template is written by that address, with names that the compiler checks. The box is a button that says
+which way it is ticked, so two people who press it at once do not undo each other:
 
 ```html
-<form{{ Step::at(dish.id).form() }}>
-```
-
-```html
-{% when Stage::Waiting %}<button name="{{ Step::STAGE }}" value="{{ Stage::Cooking }}">Start</button>
+<form{{ TickStep::at(step.id).form() }}>
+  <button role="checkbox" aria-checked="{{ step.done }}" name="{{ TickStep::DONE }}" value="{{ !step.done }}">{{ step.title }}</button>
+</form>
 ```
 
 The router takes a page by its type and an action by its handler, and finds the paths on them. `datastar` is the route
@@ -107,8 +112,9 @@ that the browser gets Datastar from:
 
 ```rust,ignore
 Router::new()
-    .page::<Pass>()
-    .handle(step)
+    .page::<List>()
+    .handle(tick)
+    .handle(tick_step)
     .datastar()
     .route("/style.css", axum::routing::get(style))
     .with_state(app)
@@ -120,317 +126,328 @@ works as it stands with scripts turned off. With them the form is sent in place,
 # Every window
 
 The page's `changes` says when it is to be loaded again, which is whenever something is sent to `changed`, a
-`tokio::sync::watch` channel. `step` does so once it has done what it has to:
+`tokio::sync::watch` channel. `tick_step` does so once it has done what it has to:
 
 ```rust,ignore
 pub(crate) struct App {
-    pub(crate) kitchen: Kitchen,
+    pub(crate) db: Db,
     /// Sent to whenever something is done.
     changed: Sender<()>,
 }
 ```
 
-With the page open in two windows, a press of Start in one changes the dish in both. The page is loaded again for each of
-them and compared with what that window has. One dish differs, so one dish is sent.
+With the page open in two windows, a tick in one is a tick in both. The page is loaded again for each of them and compared
+with what that window has. One step differs, so one step is sent.
 
 # What that costs
 
-The terminal has what the database was asked for the press, once for each window:
+The terminal has what the database was asked for the tick, once for each window:
 
 ```text
-open tickets
-ticket 1
-ticket 4
-ticket 8
-ticket 11
-…
+the list
+the list
 ```
 
-That is everything on the page. It is the least that can be written, it is always right, and for a page that a query or
-two can read there is no reason to do more. Here it is a query for each ticket whenever anybody presses anything, and with
-twenty tickets the press takes 420 ms to show.
+One query reads the whole list. It is the least that can be written, it is always right, and for a list of eleven tasks
+there is no reason to do more. It also reads, draws and compares all of it for one step, and whatever else is put on the
+page is read again with it: how much is done, what the removal firm asks for, who is signed in. Each of those is read at
+every tick, in every window, and the slowest of them is how long a tick takes to show.
 
-The page cannot tell that only one dish changed, but the kitchen can. It has a type for what there is to say:
+The page cannot tell that only one step changed, but whatever ticked it can. There is a type for what there is to say:
 
 ```rust,ignore
 /// What can change.
 #[derive(Hash)]
 pub enum Topic {
-    /// Which tickets are open.
-    Tickets,
-    /// Which dishes are on a ticket.
-    Ticket(u32),
-    /// How many of them are ready.
-    Tally(u32),
-    Dish(u32),
-    /// Which dishes a station has to cook.
-    Station(Station),
+    /// Which tasks there are.
+    List,
+    /// Which of them are done.
+    Done,
+    /// Who does which.
+    Whose,
+    /// What a task says, and which steps it has.
+    Task(u32),
+    Step(u32),
+    Price,
 }
 ```
 
 [`Topics`](crate::Topics) of those go beside the data. Whatever is done says what it changed, once that is there to be read:
 
 ```rust,ignore
-let mut changed = vec![Topic::Dish(id)];
-if stage == Stage::Ready {
-    changed.extend([Topic::Tally(dish.ticket), Topic::Station(dish.station)]);
+/// Ticks a task, or takes the tick away. Two people may press the same box, so it is said which.
+pub fn tick(&self, id: u32, done: bool) {
+    self.change(id, |task| task.done = done);
+    self.topics.changed([Topic::Task(id), Topic::Done]);
 }
-self.topics.changed(changed);
 ```
 
-# A dish by itself
+# A step by itself
 
-What follows a topic is a [`Part`](crate::Part), which is a view that can load itself. Those of the kitchen are in `parts.rs`:
+What follows a topic is a [`Part`](crate::Part), which is a view that can load itself. Those of the list are in `parts.rs`:
 
 ```rust,ignore
+use std::time::Duration;
+
 use askamastar::{Address as _, Changes, Live, Part, every, view};
 use axum::http::StatusCode;
 use axum::response::Result;
 use tokio::time::Instant;
 
-use super::kitchen::{Dish, Kitchen, Stage, Station, Tally, Ticket, Topic};
-use super::{Cancel, Line, Serve, Step};
+use super::db::{Db, Topic};
+use super::list::{Count, Price, Step, Task};
+use super::{AskPrice, Details, Tick, TickStep};
 ```
 
 ```rust,ignore
-/// A dish and what can be done with it, on its ticket and at its station.
-#[view("kitchen/dish.html")]
-pub struct DishRow {
-    pub dish: Dish,
+/// A step, in the list and on the page of its task.
+#[view("todo/step.html")]
+pub struct StepRow {
+    step: Step,
 }
+```
 
-impl Part for DishRow {
+```rust,ignore
+impl Part for StepRow {
     type Key = u32;
-    type Cx = Kitchen;
+    type Cx = Db;
 
     fn key(&self) -> u32 {
-        self.dish.id
+        self.step.id
     }
 
-    async fn load(id: u32, kitchen: &Kitchen) -> Result<Self> {
-        let dish = kitchen.dish(id).await.ok_or(StatusCode::NOT_FOUND)?;
-        Ok(Self { dish })
+    async fn load(id: u32, db: &Db) -> Result<Self> {
+        let step = db.step(id).await.ok_or(StatusCode::NOT_FOUND)?;
+        Ok(Self { step })
     }
 
-    fn changes(id: u32, kitchen: &Kitchen) -> Changes {
-        kitchen.topics.follow([Topic::Dish(id)])
+    fn changes(id: u32, db: &Db) -> Changes {
+        db.topics.follow([Topic::Step(id)])
     }
 }
 ```
 
-Its key says which dish it is, `load` reads that one, and `changes` is when to do so again. The template is what the page
-had for a dish. It is one element, with an `id` that no other has, which is how it is found in a window:
+Its key says which step it is, `load` reads that one, and `changes` is when to do so again. The template is what the page
+had for a step. It is one element, with an `id` that no other has, which is how it is found in a window:
 
 ```html
-<div id="dish-{{ dish.id }}" class="{{ dish.stage }}">
+<li id="step-{{ step.id }}">
 ```
 
-# A ticket and what is on it
+# A task and its steps
 
-A ticket is a part with others in it. One query reads its dishes with it, so they and their tally are made from that, with
-[`into_live`](crate::Part::into_live). How long it has waited [takes no reading](#what-changes-by-itself). That is made with
-[`live`](crate::Part::live), as the tickets themselves are below:
+A task is a part with others in it:
 
 ```rust,ignore
-/// A ticket on the pass, and its dishes.
-#[view("kitchen/ticket.html")]
-pub struct TicketCard {
-    ticket: Ticket,
-    waited: Live<Waited>,
-    dishes: Vec<Live<DishRow>>,
-    tally: Live<TallyLine>,
+/// A task on the list, and its steps.
+#[view("todo/task.html")]
+pub struct TaskRow {
+    task: Task,
+    steps: Vec<Live<StepRow>>,
 }
+```
 
-impl Part for TicketCard {
+```rust,ignore
+impl Part for TaskRow {
     type Key = u32;
-    type Cx = Kitchen;
+    type Cx = Db;
 
     fn key(&self) -> u32 {
-        self.ticket.id
+        self.task.id
     }
 
-    /// One query reads its dishes with it, so what shows those is made from that.
-    async fn load(id: u32, kitchen: &Kitchen) -> Result<Self> {
-        let (ticket, dishes) = kitchen.ticket(id).await.ok_or(StatusCode::NOT_FOUND)?;
-        let since = ticket.ordered;
-        let tally = dishes.iter().collect();
-        let dishes = dishes.into_iter();
-        Ok(Self {
-            waited: Waited::live((id, since), kitchen).await?,
-            tally: TallyLine { ticket: id, tally }.into_live(kitchen),
-            dishes: dishes
-                .map(|dish| DishRow { dish }.into_live(kitchen))
-                .collect(),
-            ticket,
-        })
+    async fn load(id: u32, db: &Db) -> Result<Self> {
+        let task = db.task(id).await.ok_or(StatusCode::NOT_FOUND)?;
+        Ok(Self::of(task, db))
     }
 
-    fn changes(id: u32, kitchen: &Kitchen) -> Changes {
-        kitchen.topics.follow([Topic::Ticket(id)])
+    fn changes(id: u32, db: &Db) -> Changes {
+        db.topics.follow([Topic::Task(id)])
     }
+}
+```
+
+The query for a task reads its steps with it, so they are made from that, with [`into_live`](crate::Part::into_live):
+
+```rust,ignore
+/// A task is read with its steps, so they are made from that.
+pub fn all_of(task: &Task, db: &Db) -> Vec<Live<Self>> {
+    let steps = task.steps.iter().cloned();
+    steps.map(|step| Self { step }.into_live(db)).collect()
 }
 ```
 
 The template writes each like any other value:
 
 ```html
-<ul>{% for dish in dishes %}<li>{{ dish }}</li>{% endfor %}</ul>
+<ul>{% for step in steps %}{{ step }}{% endfor %}</ul>
 ```
 
-That is all there is to say about what is in what. Where each part is written is noted as the page is drawn, so when dish 2
-changes it is known to be in ticket 1 on this page without either having been told, and [how it
-works](crate::how_it_works) has pictures of it. A ticket follows which dishes are on it. What becomes of them they follow
-themselves.
+That is all there is to say about what is in what. Where each part is written is noted as the page is drawn, so when step 5
+changes it is known to be in task 6 on this page without either having been told, and [how it works](crate::how_it_works)
+has pictures of it. A task follows what it says and which steps it has. What becomes of those they follow themselves.
 
 # The page itself
 
-`pages.rs` has this page and that of a station:
+`pages.rs` has the list and the page of a task:
 
 ```rust,ignore
-use askamastar::{Address as _, Changes, Live, Page, Part as _, view};
+use askamastar::{Address as _, Changes, Live, Page, Part as _, instead, view};
 use axum::extract::State;
+use axum::http::StatusCode;
 use axum::response::Result;
-use futures_util::future::{join_all, try_join_all};
 
-use super::kitchen::{Kitchen, Station, Topic};
-use super::parts::{DishRow, Queries, StationLink, TicketCard};
-use super::{Begin, Line, Order, Pass};
+use super::db::{Db, Topic};
+use super::list::{Person, Section, Task};
+use super::parts::{Progress, Queries, Quote, StepRow, TaskRow};
+use super::{Add, AddStep, Details, Edit, List, Remove};
+```
+
+What is on the list depends on its address:
+
+```rust,ignore
+/// The list, or what of it is asked for.
+#[get("/")]
+struct List {
+    /// Only what is not done.
+    #[default(false)]
+    left: bool,
+    /// Only what this one does.
+    whose: Option<Person>,
+}
 ```
 
 ```rust,ignore
-impl Page for Pass {
-    type Cx = State<Kitchen>;
-    type View = PassView;
+impl Page for List {
+    type Cx = State<Db>;
+    type View = ListView;
 
-    async fn load(&self, kitchen: &State<Kitchen>) -> Result<PassView> {
-        let tickets = async {
-            let ids = kitchen.tickets().await;
-            let tickets = ids.into_iter().map(|id| TicketCard::live(id, kitchen));
-            join_all(tickets).await
+    async fn load(&self, db: &State<Db>) -> Result<ListView> {
+        let tasks = db.list(self.left, self.whose);
+        let (layout, quote, tasks) = tokio::join!(Layout::of(db), Quote::live((), db), tasks);
+        let rows_in = |section| {
+            let tasks = tasks.iter().filter(|task| task.section == section);
+            let rows = tasks.map(|task| TaskRow::of(task.clone(), db).into_live(db));
+            (section, rows.collect())
         };
-        let (layout, tickets) = tokio::join!(Layout::of(kitchen), tickets);
-        Ok(PassView {
+        Ok(ListView {
             layout: layout?,
-            // One that was served since the list was read is left out.
-            tickets: tickets.into_iter().flatten().collect(),
+            at: self.clone(),
+            quote: quote?,
+            sections: Section::ALL.map(rows_in),
         })
     }
 
-    fn changes(&self, kitchen: &State<Kitchen>) -> Changes {
-        kitchen.topics.follow([Topic::Tickets])
+    /// What is done goes from the list of what is left, and what is given away from the list of whoever had it.
+    fn changes(&self, db: &State<Db>) -> Changes {
+        let left = self.left.then_some(Topic::Done);
+        let whose = self.whose.map(|_| Topic::Whose);
+        let topics = [Topic::List].into_iter().chain(left).chain(whose);
+        db.topics.follow(topics)
     }
 }
 ```
 
-[`live`](crate::Part::live) makes a part by its key. It loads the ticket, unless the window that this is for has it as it
-now is. When a table orders, the page reads which tickets there are and then the new one, and the others stay as they were.
-One query for them all and `into_live` would be fewer as the page opens, and would read every ticket again at each
-order. [The reference](crate::reference#parts) has the two side by side.
+One query reads the tasks, so they are made with `into_live`. The page is loaded again when a task is added or taken off,
+and a tick on a task is not for the page unless it shows only what is left. [The reference](crate::reference#parts) has
+what a list costs made this way and with [`live`](crate::Part::live), which is for what a part reads for itself.
 
 # What every page has
 
-Each page has the stations in its nav, with how much each has to cook. A count like that is on every page, so it would have
-every page loaded again whenever anything was cooked. As a part it is loaded alone:
+Each page says how much is done. As part of the page it would have every page loaded again whenever a task was ticked. As
+a part it is loaded alone:
 
 ```rust,ignore
-/// A station and how much it has on, in the nav of every page.
-#[view("kitchen/station.html")]
-pub struct StationLink {
-    station: Station,
-    on: usize,
+/// How much is done, on every page.
+#[view("todo/progress.html")]
+pub struct Progress {
+    count: Count,
 }
 
-impl Part for StationLink {
-    type Key = Station;
-    type Cx = Kitchen;
+impl Part for Progress {
+    type Key = ();
+    type Cx = Db;
 
-    fn key(&self) -> Station {
-        self.station
+    fn key(&self) {}
+
+    async fn load((): (), db: &Db) -> Result<Self> {
+        let count = db.count().await;
+        Ok(Self { count })
     }
 
-    async fn load(station: Station, kitchen: &Kitchen) -> Result<Self> {
-        let on = kitchen.count_at(station).await;
-        Ok(Self { station, on })
-    }
-
-    fn changes(station: Station, kitchen: &Kitchen) -> Changes {
-        kitchen.topics.follow([Topic::Station(station)])
+    fn changes((): (), db: &Db) -> Changes {
+        db.topics.follow([Topic::Done])
     }
 }
 ```
 
-```rust,ignore
-pub struct Layout {
-    stations: Vec<Live<StationLink>>,
-    queries: Live<Queries>,
-}
+There is one of it, so its key is `()`. The layout makes it with [`live`](crate::Part::live), by its key:
 
+```rust,ignore
 impl Layout {
-    async fn of(kitchen: &Kitchen) -> Result<Self> {
-        let stations = Station::ALL.map(|station| StationLink::live(station, kitchen));
+    async fn of(db: &Db) -> Result<Self> {
+        let (progress, queries) = tokio::join!(Progress::live((), db), Queries::live((), db));
         Ok(Self {
-            stations: try_join_all(stations).await?,
-            queries: Queries::live((), kitchen).await?,
+            progress: progress?,
+            queries: queries?,
         })
     }
 }
 ```
 
-Those that have not changed are found where they were when the page around them is loaded, so a layout made of parts costs a
-page nothing.
+`live` loads a part unless the window that it is for has it as it now is. When only the page around it is loaded again it
+is found where it was, so a layout made of parts costs a page nothing.
 
-# What is drawn from several parts
+# What takes its time
 
-Under each ticket is how much of it is ready, and the button to serve it once all of it is. Written into the ticket's own
-template, it would go on saying what it said, because a ticket is not loaded when one of its dishes is. It is a part as
-well, with a topic for when the dishes change it:
+The removal firm says what the move costs, and takes two seconds to. Nothing on the page can wait for that, so what is asked
+of them is not asked in a `load`. It is asked beside it, and written down when it comes:
 
 ```rust,ignore
-/// How much of a ticket is ready, and the button to serve it once all of it is.
-#[view("kitchen/tally.html")]
-pub struct TallyLine {
-    ticket: u32,
-    tally: Tally,
+/// Asks for a price, and writes it down when it comes.
+pub fn ask(db: &Db) {
+    db.set_price(Price::Asked);
+    let db = db.clone();
+    tokio::spawn(async move {
+        sleep(ANSWER).await;
+        db.set_price(Price::Pounds(420, Instant::now()));
+    });
 }
+```
 
-impl Part for TallyLine {
-    type Key = u32;
-    type Cx = Kitchen;
+`set_price` tells of `Topic::Price`, and a part follows it. It says that they have been asked until there is a price to
+show:
 
-    fn key(&self) -> u32 {
-        self.ticket
-    }
-
-    async fn load(ticket: u32, kitchen: &Kitchen) -> Result<Self> {
-        let tally = kitchen.tally(ticket).await;
-        Ok(Self { ticket, tally })
-    }
-
-    fn changes(ticket: u32, kitchen: &Kitchen) -> Changes {
-        kitchen.topics.follow([Topic::Tally(ticket)])
-    }
+```rust,ignore
+async fn load((): (), db: &Db) -> Result<Self> {
+    let price = db.price().await;
+    let ago = match price {
+        Price::Pounds(_, since) => Some(Ago::live(since, db).await?),
+        Price::Unknown | Price::Asked => None,
+    };
+    Ok(Self { price, ago })
 }
 ```
 
 # What changes by itself
 
-How long a ticket has waited changes without anything being done to it, so it follows the time. Its key is all that it
+How long ago the firm said so changes without anything being done to it, so it follows the time. Its key is all that it
 shows, and it has nothing to read:
 
 ```rust,ignore
-impl Part for Waited {
-    type Key = (u32, Instant);
-    type Cx = Kitchen;
+impl Part for Ago {
+    type Key = Instant;
+    type Cx = Db;
 
-    fn key(&self) -> (u32, Instant) {
-        (self.ticket, self.since)
+    fn key(&self) -> Instant {
+        self.since
     }
 
-    async fn load((ticket, since): (u32, Instant), _: &Kitchen) -> Result<Self> {
-        Ok(Self { ticket, since })
+    async fn load(since: Instant, _: &Db) -> Result<Self> {
+        Ok(Self { since })
     }
 
-    fn changes(_: (u32, Instant), _: &Kitchen) -> Changes {
+    fn changes(_: Instant, _: &Db) -> Changes {
         every(Duration::from_secs(20))
     }
 }
@@ -440,40 +457,44 @@ It is drawn every 20 seconds and sent when it says another minute.
 
 # The same part on another page
 
-A station's page is the dishes it has to cook. They are the part that the tickets are made of:
+A task has a page of its own, where it is renamed and given to somebody. Its steps are the part that the list has:
 
 ```rust,ignore
-impl Page for Line {
-    type Cx = State<Kitchen>;
-    type View = LineView;
+impl Page for Details {
+    type Cx = State<Db>;
+    type View = DetailsView;
 
-    async fn load(&self, kitchen: &State<Kitchen>) -> Result<LineView> {
-        let (layout, dishes) = tokio::join!(Layout::of(kitchen), kitchen.dishes_at(self.station));
-        let dishes = dishes.into_iter();
-        Ok(LineView {
-            layout: layout?,
-            station: self.station,
-            dishes: dishes
-                .map(|dish| (dish.table, DishRow { dish }.into_live(kitchen)))
-                .collect(),
+    async fn load(&self, db: &State<Db>) -> Result<DetailsView> {
+        let (layout, task) = tokio::join!(Layout::of(db), db.task(self.id));
+        let layout = layout?;
+        let Some(task) = task else {
+            return Err(instead(StatusCode::NOT_FOUND, Gone { layout }).into());
+        };
+        let steps = StepRow::all_of(&task, db);
+        Ok(DetailsView {
+            layout,
+            task,
+            steps,
         })
     }
 
-    fn changes(&self, kitchen: &State<Kitchen>) -> Changes {
-        kitchen.topics.follow([Topic::Station(self.station)])
+    fn changes(&self, db: &State<Db>) -> Changes {
+        db.topics.follow([Topic::Task(self.id)])
     }
 }
 ```
 
-A dish that is started at the pass changes here too, and nothing was written to have it do so.
+A step that is ticked on the list changes here too, and nothing was written to have it do so. A task that somebody takes off
+the list while its page is open is loaded again and is not there, so that window is shown `Gone`
+[instead](crate::instead()).
 
 # What each press costs
 
-<img alt="Five presses on the pass, each with the parts of the page that it loads, in red, and what it asks of the database. Start dish 2: dish 2. Cancel dish 3: pastry count and ticket 1. Ready dish 2: dish 2, grill count and tally 1. Serve ticket 1: open tickets. Take an order: open tickets, pastry count and ticket 22. Every other part is as it was." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/presses.svg">
+<img alt="" src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/presses.svg">
 
-Start asks for the dish, whether there are three tickets or three hundred, and shows 20 ms after the press. Ready asks for
-three things at once and takes as long. The list beside the page of what was asked is a part too, so each of these can be
-watched there. `tests/kitchen.rs` checks them all.
+A step asks for the step, whether there are eleven tasks or a thousand, and shows 20 ms after the press. A task asks for two
+things at once and takes as long. What was asked is listed beside the page, in a part as well, so each of these can be
+watched there. `tests/todo.rs` checks them all.
 
 [How it works](crate::how_it_works) goes on from here with how a change finds its parts, how none is missed, and what is
 sent. The [guide](crate::guide) is for moving an application that is wired to Datastar by hand.

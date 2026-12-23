@@ -2,168 +2,128 @@
 
 # askamastar
 
-<img alt="askamastar, a letter on each of ten kitchen tickets that hang from a steel rail. One of them is printed in red." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/cover.svg">
-
 A typed router for server-rendered applications on [axum](https://docs.rs/axum), [Askama](https://docs.rs/askama) and
 [Datastar](https://data-star.dev). A page that somebody has open is sent what changes on it, when it changes.
 
-Pauline had worked the pass for eleven years. It is the counter where plates wait until a ticket is complete. The room was
-on the other side of a door, and by six the window in the door had steamed over, so what she knew of a table was what was
-on its ticket.
+The example is a to-do list that two people share while they move house. [It is running
+here](https://askamastar.radiosilence.dev/list): open it in two windows and tick something in one. Or run your own:
 
-## 19:42
-
-The printer went. Table nine, a ribeye and an apple tart, wanted together. It was the first of the evening. She tore it
-off, read it out once from top to bottom, and hung it at the left of the rail. The grill said yes, and the pastry said
-yes.
-
-<picture>
-<source media="(max-width: 40rem)" srcset="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-1-narrow.svg">
-<img alt="An empty rail with one ticket on it, all in red: table 9, a ribeye and an apple tart, 0 of 2 ready. Under it the grill has the ribeye on its list and the pastry the tart, and beside them is a spike with nothing on it. In the margin, asked: grill count, open tickets, pastry count and ticket 1. Sent: station-grill, station-pastry and tickets." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-1.svg">
-</picture>
-
-The punched paper in each picture has what the page asked its database, and what the window that it is open in was sent. A
-page has an address, which is a struct, and a way to read what is at it:
-
-```rust,ignore
-/// The open tickets, for whoever is putting them together.
-#[get("/")]
-struct Pass {}
+```sh
+cargo run --example todo
 ```
 
+## How a tick travels
+
+Nell is at the old flat, giving out the new address. Idris is at the new house, waiting for somebody to come about the
+boiler. They have the same list open. Nell gets through to the doctor at the third try, and ticks it.
+
+<img alt="" src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/tick.svg">
+
+The box is a form, and what it posts to is a struct:
+
 ```rust,ignore
-async fn load(&self, app: &State<App>) -> Result<PassView> {
-    let mut tickets = Vec::new();
-    for id in app.kitchen.tickets().await {
-        tickets.extend(app.kitchen.ticket(id).await);
-    }
-    Ok(PassView { tickets })
+#[post("/steps/{id}/tick")]
+struct TickStep {
+    id: u32,
+    done: bool,
 }
 ```
 
-`PassView` is a template. Whoever asks, the page is read and drawn this one way: for a browser that loads it, for a link
-that is pressed, and for a window that was open already when table nine ordered.
-
-## 19:46
-
-By then there were five more beside it. The grill put the ribeye on and called it, and Pauline marked it on the ticket.
-The grill had the same dish on a list of their own, and marked it there. The fryer and the larder had nothing for nine
-and did not look up.
-
-<picture>
-<source media="(max-width: 40rem)" srcset="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-2-narrow.svg">
-<img alt="Six tickets on the rail. On table nine's, and on the grill's list, the word cooking is in red under the ribeye. All the rest is in black. In the margin, asked: dish 2. Sent: dish-2." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-2.svg">
-</picture>
-
-A dish is a part of the page. It has its own way to be read, and says what it listens for:
-
 ```rust,ignore
-async fn load(id: u32, kitchen: &Kitchen) -> Result<Self> {
-    let dish = kitchen.dish(id).await.ok_or(StatusCode::NOT_FOUND)?;
-    Ok(Self { dish })
-}
-
-fn changes(id: u32, kitchen: &Kitchen) -> Changes {
-    kitchen.topics.follow([Topic::Dish(id)])
+async fn tick_step(State(db): State<Db>, back: Back, TickStep { id, done }: TickStep) -> Redirect {
+    db.tick_step(id, done);
+    back.or(&List::at())
 }
 ```
 
-When dish 2 is called, each window that has it reads that dish, draws it and is sent it. The rest of the rail is not read
-out again, however long the rail is.
+`db.tick_step` writes the tick down, and then says what it changed:
 
-## 19:51
+```rust,ignore
+self.topics.changed([Topic::Step(id)]);
+```
 
-Every minute or so Pauline read the rail from left to right, whether anybody had called or not, because sooner or later
-somebody forgets to. If a call came while she was reading a ticket, she began that ticket again. The printer had died on
-her twice in the eleven years, and both nights they had gone on in pencil.
+A step is a part of the page. It can be read by itself, and says what it follows:
 
-A waiter came to the pass. Table nine did not want the tart after all. The pastry had not started it. Pauline put a line through it
-and said so, and the pastry said yes.
+```rust,ignore
+async fn load(id: u32, db: &Db) -> Result<Self> {
+    let step = db.step(id).await.ok_or(StatusCode::NOT_FOUND)?;
+    Ok(Self { step })
+}
 
-<picture>
-<source media="(max-width: 40rem)" srcset="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-3-narrow.svg">
-<img alt="The same rail. The apple tart is struck out in red on table nine's ticket and on the pastry's list, and the ticket says 0 of 1 ready. In the margin, asked: pastry count and ticket 1. Sent: station-pastry and ticket-1." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-3.svg">
-</picture>
+fn changes(id: u32, db: &Db) -> Changes {
+    db.topics.follow([Topic::Step(id)])
+}
+```
 
-A ticket is a part with others in it:
+Both windows have that step, so it is read, drawn and sent for each of them. That is one query and one element for a
+window, however long the list is.
+
+## Somebody else is typing
+
+Idris has thought of something, and is half way through writing *Measure the sofa* when Nell adds *Label the boxes*.
+
+<img alt="" src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/add.svg">
+
+A page is an address with what it loads and the Askama template that draws it. This is a section of the list, and the
+form under it:
 
 ```html
-<article id="ticket-{{ ticket.id }}">
-  <h2>Table {{ ticket.table }} {{ waited }}</h2>
-  <ul>{% for dish in dishes %}<li>{{ dish }}</li>{% endfor %}</ul>
-  {{ tally }}
-</article>
+<ul id="section-{{ loop.index }}">{% for task in tasks %}{{ task }}{% endfor %}</ul>
+<form{{ Add::at(section).form() }}>
+  <input name="{{ Add::TITLE }}" aria-label="What else: {{ section }}" placeholder="What else?" maxlength="80" required>
+  <button>Add</button>
+</form>
 ```
 
-That is the only place that says a dish is on it. The tart is off the ticket once it is no longer written there.
+Which tasks there are is what the page itself follows. It is read again, in one query, drawn, and compared with what each
+window has. The other eleven tasks are as they were, so what is sent is the new one and the count. What Idris has typed
+stays in the field.
 
-An open page is read whole about once a minute, when its connection is renewed, so whatever it was not told of is put
-right by then. A part that changes while it is being read is read again. Every link has an address and every form an action, so with
-scripts turned off all of this still works, a page at a time.
+## What is shown is in the address
 
-## 19:55
-
-The ribeye was ready. The grill called it once and slid it across. Pauline turned the plate, wiped the edge of it and
-looked at the ticket. One of one.
-
-<picture>
-<source media="(max-width: 40rem)" srcset="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-4-narrow.svg">
-<img alt="The same rail. Table nine's ticket has only the ribeye, and under it, in red, ready, and 1 of 1 ready. It is struck out on the grill's list. In the margin, asked: dish 2, grill count and tally 1. Sent: dish-2, station-grill and tally-1." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-4.svg">
-</picture>
-
-Whatever changes something calls it, once it is done:
+By the afternoon Idris only wants to see what is left:
 
 ```rust,ignore
-let mut changed = vec![Topic::Dish(id)];
-if stage == Stage::Ready {
-    changed.extend([Topic::Tally(dish.ticket), Topic::Station(dish.station)]);
-}
-self.topics.changed(changed);
-```
-
-The dish, the tally under it and the number that the grill has on are three parts of the page. They are read at the same
-time and sent together.
-
-## 19:56
-
-One plate went out. Pauline took the ticket down and put it on the spike. The other five hung where they were.
-
-<picture>
-<source media="(max-width: 40rem)" srcset="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-5-narrow.svg">
-<img alt="The same rail. Where table nine's ticket hung there is only its shape, in red. The ticket is on the spike. The other five have not moved. In the margin, asked: open tickets. Sent: no ticket-1." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-5.svg">
-</picture>
-
-A button is a form, and what it posts to is a struct as well:
-
-```rust,ignore
-#[post("/tickets/{id}/serve")]
-struct Serve {
-    id: u32,
+#[get("/")]
+struct List {
+    /// Only what is not done.
+    #[default(false)]
+    left: bool,
+    /// Only what this one does.
+    whose: Option<Person>,
 }
 ```
 
+```html
+<a{{ at.left(true).stay() }}>What is left</a>
+```
+
+The link is written from the struct, so one to a page that is not there does not compile. The address can be sent to
+somebody, and loading it again shows the same.
+
+## The price comes when it comes
+
+The removal firm's price is on their own service, which takes two seconds to answer. The list does not wait for it. It
+says that they have been asked, and the price is written down when it arrives, as a tick is:
+
 ```rust,ignore
-async fn serve(State(kitchen): State<Kitchen>, back: Back, Serve { id }: Serve) -> Redirect {
-    kitchen.serve(id);
-    back.or(&Pass::at())
+pub fn ask(db: &Db) {
+    db.set_price(Price::Asked);
+    let db = db.clone();
+    tokio::spawn(async move {
+        sleep(ANSWER).await;
+        db.set_price(Price::Pounds(420, Instant::now()));
+    });
 }
 ```
 
-The list of open tickets is read again. The five still on it have not changed, so they are neither read nor drawn, and
-the window is told to take down the first.
+Whoever has the list open is sent it then.
 
-## 20:09
+There is no signal in the cellar of the new house. When Idris comes up from it his phone connects again, and is sent the
+list as it is by then. A page that is open is also read whole about once a minute, which puts right whatever it was not
+told of. With scripts turned off every link and every button still works, a page at a time.
 
-The printer went. Table nine, one apple tart.
-
-She tore it off, read it out once from top to bottom, and hung it at the right of the rail. The pastry said yes.
-
-<picture>
-<source media="(max-width: 40rem)" srcset="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-6-narrow.svg">
-<img alt="The same rail, empty where the first ticket hung. At the other end is a new one in red: table 9, an apple tart, 0 of 1 ready. The old one is still on the spike. In the margin, asked: open tickets, pastry count and ticket 22. Sent: station-pastry and ticket-22." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-6.svg">
-</picture>
-
----
+At eight that evening the list says 11 of 12. The ladder is the neighbour's, and it went in the van with everything else.
 
 ## Using it
 
@@ -178,20 +138,14 @@ axum = "0.8"
 serde = { version = "1", features = ["derive"] }
 ```
 
-The kitchen is [an example](https://github.com/radiosilence/askamastar/tree/main/examples/kitchen), over a database that is
-slow on purpose, and lists what each press asks of it. [One is open](https://askamastar.radiosilence.dev/kitchen) to
-whoever comes by. For one of your own, in two windows:
-
-```sh
-cargo run --example kitchen
-```
-
-[`pass`](https://github.com/radiosilence/askamastar/blob/main/examples/pass.rs) is its first page without parts,
+The list is [`todo`](https://github.com/radiosilence/askamastar/tree/main/examples/todo), over a database that is slow on
+purpose, and shows what each tick asks of it.
+[`one_page`](https://github.com/radiosilence/askamastar/blob/main/examples/one_page.rs) is the same list without parts,
 [`notes`](https://github.com/radiosilence/askamastar/blob/main/examples/notes.rs) a whole application in one file, and
 [`downloads`](https://github.com/radiosilence/askamastar/tree/main/examples/downloads) a queue that moves by itself.
 
-- The [tutorial](https://github.com/radiosilence/askamastar/blob/main/docs/tutorial.md) builds the kitchen, from one page to its parts.
-- [How it works](https://github.com/radiosilence/askamastar/blob/main/docs/how-it-works.md) follows a change from the press to the screen.
+- The [tutorial](https://github.com/radiosilence/askamastar/blob/main/docs/tutorial.md) builds the list, from one page to its parts.
+- [How it works](https://github.com/radiosilence/askamastar/blob/main/docs/how-it-works.md) follows a change from the tick to the screen.
 - The [reference](https://github.com/radiosilence/askamastar/blob/main/docs/reference.md) has all that a page, a part and an action can
   do, and the limits.
 - The [guide](https://github.com/radiosilence/askamastar/blob/main/docs/guide.md) is for an application that is wired to Datastar by hand,
