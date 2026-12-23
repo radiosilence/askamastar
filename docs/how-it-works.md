@@ -30,15 +30,10 @@ was when it began to be written and when it ended. One that began and ended with
 one that the templates made this time, so a part that an `{% if %}` leaves out is not in it, and one that has moved to
 another list is in that.
 
-A filter, or a component that is written as one, has a say in what becomes of its block. One that writes something before
-it and something after it, and the block itself straight on to the page, writes the same whatever a part in there says. The
-part is noted where it came to, and can be loaded and sent by itself. A part can tell, because its first character is
-written as a character: it comes to the page as one unless there is something on the way that looks at the text.
-
-One that makes a string of its block, to trim it, write it twice or look for something in it, may write something else once
-the part says something else. The part is then loaded with what is around it. So is one that is made into a string while
-its page is loaded. One in a block that says nothing when the page is drawn is loaded by itself until it says something,
-and what is around it once then, to find where that goes. The log names each of these, at `debug`.
+A part in the block of a filter, or of a component that is written as one, is loaded and sent by itself if the filter writes
+its block straight on to the page. If it makes a string of the block first, to trim it or to look for something in it, the
+part is loaded with what is around it, and the log names it, at `debug`. The docs of [`Part`](crate::Part) have the rule in
+full.
 
 A part is asked once what it [follows](crate::Part::changes), when it first appears on a page. The page keeps an index
 from each topic to the parts that follow it, and is the only thing that the application tells, however many parts it has.
@@ -90,11 +85,10 @@ A part keeps the moment that it began to be loaded, and a change the moment that
 anything it follows was told at that moment or after it. A change that comes in the middle of a load may or may not have
 been read, so it counts. One that came before was read, and does not.
 
-The same comparison is how [`live`](crate::Part::live) knows that a part is as it was. It can be made for
-[topics](crate::Topics) and for [time](crate::every()), which remember. A stream, such as that of
-[`watch`](crate::watch()), says that something changed only as it changes, so a part that follows one is loaded whenever
-what is around it is. If that had read it already, by [`into_live`](crate::Part::into_live), it is loaded once more when
-the part is first followed, for what may have changed in between.
+The same comparison is how [`live`](crate::Part::live) knows that a part is as it was. [Topics](crate::Topics) and
+[`every`](crate::every()) can be asked what has changed since. A stream, such as that of [`watch`](crate::watch()), cannot,
+so a part that follows one is loaded whenever what is around it is, and what is around one that was made with
+[`into_live`](crate::Part::into_live) is loaded once more as it is first followed. Topics are the better choice for a part.
 
 # As a page opens
 

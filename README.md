@@ -2,8 +2,9 @@
 
 # askamastar
 
-A typed router for server-rendered applications on [axum](https://docs.rs/axum), [Askama](https://docs.rs/askama) and
-[Datastar](https://data-star.dev). A page that somebody has open is sent what changes on it, when it changes.
+A Rust library for web applications whose open pages keep themselves up to date. It is a typed router for
+[axum](https://docs.rs/axum). A page is drawn by an [Askama](https://docs.rs/askama) template, and when something on it
+changes, [Datastar](https://data-star.dev), a small script in the browser, puts the new HTML in place of the old.
 
 The example is a to-do list that two people share while they move house. [It is running
 here](https://askamastar.radiosilence.dev/list/): open it in two windows and tick something in one. Or run your
@@ -60,7 +61,7 @@ fn changes(id: u32, db: &Db) -> Changes {
 ```
 
 Both windows have that step, so it is read, drawn and sent for each of them. That is one query and one element for a
-window, however long the list is.
+window, however long the list is. (The example also shows what its database was asked, and sends that.)
 
 ## Somebody else is typing
 
@@ -130,19 +131,21 @@ There is no signal in the cellar of the new house. When Idris comes up from it h
 list as it is by then. A page that is open is also read whole about once a minute, which puts right whatever it was not
 told of. With scripts turned off every link and every button still works, a page at a time.
 
-At eight that evening the list says 11 of 12. The ladder is the neighbour's, and it went in the van with everything else.
+At eight that evening both phones say 11 of 12. What is left is *Give the ladder back*, and the ladder went in the van.
 
 ## Using it
 
 askamastar is a router for axum. An address is a struct, a page is an address with what it loads and the Askama template
 it is drawn by, and links, forms and handlers are checked against the struct when the application is compiled. The browser
-is sent HTML and Datastar, and no other script.
+is sent HTML and Datastar. What askamastar does there is written in attributes on the `<body>`, the same 12 kB on every
+page, or 4 kB compressed, and there is no other script.
 
 ```toml
 [dependencies]
 askamastar = "0.2"
 axum = "0.8"
 serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
 The list is [`todo`](https://github.com/radiosilence/askamastar/tree/main/examples/todo), over a database that is slow on
@@ -161,7 +164,8 @@ purpose, and shows what each tick asks of it.
 
 ## What it costs
 
-A change to a list of ten thousand rows, 2.7 MB of page, on one core of an M1 Pro:
+A change to a list of ten thousand rows, 2.7 MB of page, on one core of an M1 Pro. *By hand* is the same page wired to
+Datastar without askamastar, sending either the whole list or the row:
 
 | | sent | server |
 |---|--:|--:|

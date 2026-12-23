@@ -51,6 +51,7 @@ impl Page for List {
     type View = ListView;
 
     async fn load(&self, app: &State<App>) -> Result<ListView> {
+        // All of them, done or not and whoever does them.
         let tasks = app.db.list(false, None).await;
         let count = Count::of(&tasks);
         Ok(ListView { count, tasks })
@@ -247,7 +248,8 @@ impl Part for StepRow {
 ```
 
 Its key says which step it is, `load` reads that one, and `changes` is when to do so again. The template is what the page
-had for a step, the one element with its `id`.
+had for a step, the one element with its `id`. A part is given what the page hands to it, so its `Cx` is the database, where
+a page's is asked for as axum would and comes in a `State`.
 
 # A task and its steps
 
@@ -309,9 +311,9 @@ The template writes each like any other value:
 <ul>{% for step in steps %}{{ step }}{% endfor %}</ul>
 ```
 
-That is all there is to say about what is in what. Where each part is written is noted as the page is drawn, so when step 5
-changes it is known to be in task 6 on this page without either having been told, and [how it works](crate::how_it_works)
-has pictures of it. A task follows what it says and which steps it has. What becomes of those they follow themselves.
+Nothing else says that a step is in a task. Where each part is written is noted as the page is drawn, which [how it
+works](crate::how_it_works) has pictures of. A task follows what it says and which steps it has. Whether a step is ticked is
+for the step to follow.
 
 # The page itself
 
@@ -348,8 +350,11 @@ impl Page for List {
     type View = ListView;
 
     async fn load(&self, db: &State<Db>) -> Result<ListView> {
-        let tasks = db.list(self.left, self.whose);
-        let (layout, quote, tasks) = tokio::join!(Layout::of(db), Quote::live((), db), tasks);
+        let (layout, quote, tasks) = tokio::join!(
+            Layout::of(db),
+            Quote::live((), db),
+            db.list(self.left, self.whose),
+        );
         let rows_in = |section| {
             let tasks = tasks.iter().filter(|task| task.section == section);
             let rows = tasks.map(|task| TaskRow::of(task.clone(), db).into_live(db));
@@ -363,7 +368,7 @@ impl Page for List {
         })
     }
 
-    /// What is done goes from the list of what is left, and what is given away from the list of whoever had it.
+    /// A list of what is left changes as a task is done, and one person's as a task is given to somebody.
     fn changes(&self, db: &State<Db>) -> Changes {
         let left = self.left.then_some(Topic::Done);
         let whose = self.whose.map(|_| Topic::Whose);
@@ -436,8 +441,9 @@ impl Layout {
 Each page has one in its view, as `ListView` has above, and its template begins with `{% extends "todo/layout.html" %}`,
 which writes `{{ layout.progress }}` at the head of the page.
 
-`live` loads a part unless the window that it is for has it as it now is. When only the page around it is loaded again it
-is found where it was, so a layout made of parts costs a page nothing.
+`live` loads a part unless the window that it is for has it as it now is. When only the page around it is loaded again,
+while somebody has it open, it is found where it was and nothing is asked for it. A page that is being opened asks for all
+of its parts.
 
 # What takes its time
 
@@ -472,8 +478,9 @@ async fn load((): (), db: &Db) -> Result<Self> {
 
 # What changes by itself
 
-How long ago the firm said so changes without anything being done to it, so it follows the time. Its key is all that it
-shows, and it has nothing to read:
+How long ago the firm said so changes without anything being done to it, so it follows the time. Its key is when that was,
+and what it loads is how many minutes have passed. The clock is read there and not in the template, since what a view shows
+is what it was loaded with:
 
 ```rust,ignore
 impl Part for Ago {
@@ -485,7 +492,8 @@ impl Part for Ago {
     }
 
     async fn load(since: Instant, _: &Db) -> Result<Self> {
-        Ok(Self { since })
+        let minutes = since.elapsed().as_secs() / 60;
+        Ok(Self { since, minutes })
     }
 
     fn changes(_: Instant, _: &Db) -> Changes {
@@ -534,8 +542,8 @@ the list while its page is open is loaded again and is not there, so that window
 <img alt="Five things done to the list, each with the parts of the page that it loads, in red, and what it asks of the database. Tick step 2: step 2. Tick task 7: how many are done and task 7. Rename task 7: task 7. Add a task: how many are done and the list. Ask for a price: the price. Every other part is as it was." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/presses.svg">
 
 A step asks for the step, whether there are eleven tasks or a thousand, and shows 20 ms after the press. A task asks for two
-things at once and takes as long. What was asked is listed beside the page, in a part as well, so each of these can be
-watched there. `tests/todo.rs` checks them all, and [the reference](crate::reference#testing) says how a page that is open is
+things at once and takes as long. What was asked is listed on the page, in a part as well, so each of these can be
+watched there. That part is sent with each, and is left out here. `tests/todo.rs` checks them all, and [the reference](crate::reference#testing) says how a page that is open is
 tested.
 
 [How it works](crate::how_it_works) goes on from here with how a change finds its parts, how none is missed, and what is

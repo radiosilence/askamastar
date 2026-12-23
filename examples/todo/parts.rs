@@ -125,16 +125,11 @@ impl Part for Quote {
     }
 }
 
-/// How long ago the firm said so. Its key is all that it shows, so there is nothing to read.
+/// How long ago the firm said so. Its key is when that was, and what it loads is the time since.
 #[view("todo/ago.html")]
 pub struct Ago {
     since: Instant,
-}
-
-impl Ago {
-    fn minutes(&self) -> u64 {
-        self.since.elapsed().as_secs() / 60
-    }
+    minutes: u64,
 }
 
 impl Part for Ago {
@@ -146,7 +141,8 @@ impl Part for Ago {
     }
 
     async fn load(since: Instant, _: &Db) -> Result<Self> {
-        Ok(Self { since })
+        let minutes = since.elapsed().as_secs() / 60;
+        Ok(Self { since, minutes })
     }
 
     fn changes(_: Instant, _: &Db) -> Changes {

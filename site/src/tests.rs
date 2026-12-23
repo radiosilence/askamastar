@@ -77,12 +77,15 @@ async fn the_first_page_says_what_the_crate_is_and_has_the_list_open_twice() {
     let page = text(ask(&app, "/", &[]).await).await;
     let (_, after) = page.split_once("<h1>askamastar</h1>").unwrap();
     let (lead, story) = after.split_once("class=\"story\"").unwrap();
-    assert!(lead.contains("<p>A typed router for "), "{lead}");
+    assert!(
+        lead.contains("<p>A Rust library for web applications "),
+        "{lead}"
+    );
     assert!(lead.contains("to-do list"));
     assert!(lead.contains("href=\"/list/\"") && lead.contains("href=\"/tutorial\""));
     assert_eq!(attributes(lead, "src"), BTreeSet::from(["/window/"]));
     assert_eq!(lead.matches("<iframe").count(), 2);
-    assert!(!story.contains("A typed router for "));
+    assert!(!story.contains("A Rust library for "));
     assert!(story.contains("How a tick travels"));
 }
 

@@ -38,8 +38,11 @@ impl Page for List {
     type View = ListView;
 
     async fn load(&self, db: &State<Db>) -> Result<ListView> {
-        let tasks = db.list(self.left, self.whose);
-        let (layout, quote, tasks) = tokio::join!(Layout::of(db), Quote::live((), db), tasks);
+        let (layout, quote, tasks) = tokio::join!(
+            Layout::of(db),
+            Quote::live((), db),
+            db.list(self.left, self.whose),
+        );
         let rows_in = |section| {
             let tasks = tasks.iter().filter(|task| task.section == section);
             let rows = tasks.map(|task| TaskRow::of(task.clone(), db).into_live(db));
@@ -53,7 +56,7 @@ impl Page for List {
         })
     }
 
-    /// What is done goes from the list of what is left, and what is given away from the list of whoever had it.
+    /// A list of what is left changes as a task is done, and one person's as a task is given to somebody.
     fn changes(&self, db: &State<Db>) -> Changes {
         let left = self.left.then_some(Topic::Done);
         let whose = self.whose.map(|_| Topic::Whose);
