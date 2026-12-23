@@ -477,9 +477,13 @@ the browser laying ten thousand rows out again. A thousand changed at once are s
 An update is about the size of the smallest that could be written by hand, without anybody working out what a change
 touches. It costs the server more to find, because the whole page is drawn to be sure that nothing else on it moved: of
 the 5.5 ms, 4 are drawing ten thousand rows. A row that is a part is all that is drawn, and what is left of its 0.09 ms
-goes on moving the text after it. None of these has a database, whose queries are most of what parts save. The markup a load has over the page by hand is the `<body>`'s attributes,
-the same on every page. An action that leads to another page takes two requests, its own and one for that page. One
-that leads to the live page it is on takes one, and the page's stream shows what it did.
+goes on moving the text after it. None of these has a database, whose queries are most of what parts save.
+
+The markup a load has over the page by hand is the `<body>`'s attributes, 12 kB or 4 kB gzipped, the same on every page.
+They are expressions that Datastar reads, and all that askamastar has the browser do.
+
+An action that leads to another page takes two requests, its own and one for that page. One that leads to the live page
+it is on takes one, and the page's stream shows what it did.
 
 # Without scripts
 

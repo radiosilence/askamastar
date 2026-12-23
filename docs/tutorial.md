@@ -411,13 +411,25 @@ impl Part for Progress {
 }
 ```
 
-It says out of how many as well, so adding a task changes it and not the list alone. `add` tells of both:
+It says out of how many as well, so adding a task changes it, and not the list alone:
+
+```rust,ignore
+/// What is added to one person's list is theirs.
+async fn add(State(db): State<Db>, back: Back, form: Add) -> Result<Redirect, Refusal> {
+    let whose = back.at::<List>().and_then(|list| list.whose);
+    db.add(form.section, title(&form.title)?, whose);
+    Ok(back.or(&List::at()))
+}
+```
+
+`db.add` tells of both once the task is there:
 
 ```rust,ignore
 self.topics.changed([Topic::List, Topic::Done]);
 ```
 
-What is not told of there stays as it was in every window, until the page is next loaded whole.
+Without `Topic::Done` every window would have the new task under a count that is one short, until its page was next loaded
+whole. A topic is told of by whatever changes what it stands for, and not by what the action is called.
 
 There is one `Progress`, so its key is `()`. The layout makes it with [`live`](crate::Part::live), by its key:
 

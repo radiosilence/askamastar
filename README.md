@@ -136,9 +136,9 @@ At eight that evening both phones say 11 of 12. What is left is *Give the ladder
 ## Using it
 
 askamastar is a router for axum. An address is a struct, a page is an address with what it loads and the Askama template
-it is drawn by, and links, forms and handlers are checked against the struct when the application is compiled. The browser
-is sent HTML, and Datastar, a small script that puts new HTML in place of the old. What askamastar does there is written in
-attributes on the `<body>`, the same 12 kB on every page, or 4 kB compressed. There is no other script.
+it is drawn by, and links, forms and handlers are checked against the struct when the application is compiled. The only
+script file that the browser is sent is Datastar, a small one that puts new HTML in place of the old. What askamastar has it
+do is in attributes on the `<body>`.
 
 ```toml
 [dependencies]
