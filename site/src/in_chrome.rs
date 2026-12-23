@@ -60,8 +60,8 @@ async fn what_is_ticked_in_one_window_of_the_first_page_is_ticked_in_the_other()
     page.close().await;
 }
 
-/// The frames are laid out as they were drawn and scaled as the picture is, so this holds at every width if it does at
-/// each of these.
+/// The frames are laid out as they were drawn and scaled as the picture is. What is read has a least size, so it has the
+/// least room in the narrowest window that has each picture.
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn what_stands_in_the_room_is_where_the_picture_has_it() {
@@ -69,9 +69,12 @@ async fn what_stands_in_the_room_is_where_the_picture_has_it() {
     let mut page = Chrome::open(&at).await;
     for (width, left, wide) in [
         (1800, 723.0 / 1440.0, 294.0 / 1440.0),
-        (1200, 723.0 / 1440.0, 294.0 / 1440.0),
+        (1290, 723.0 / 1440.0, 294.0 / 1440.0),
+        (1090, 723.0 / 1440.0, 294.0 / 1440.0),
         (800, 47.0 / 768.0, 310.0 / 768.0),
+        (710, 47.0 / 768.0, 310.0 / 768.0),
         (390, 25.0 / 390.0, 340.0 / 390.0),
+        (320, 25.0 / 390.0, 340.0 / 390.0),
     ] {
         let window =
             json!({"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": false});

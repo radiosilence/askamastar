@@ -139,6 +139,13 @@ b.idris { left: 1167px }
 i.nell { offset-path: path("M810 709L768 704L727 700L687 697L646 694L607 693L568 693L530 694L492 695L455 698L418 701") }
 i.idris { offset-path: path("M1172 708L1105 702L1036 698L965 695L892 693L818 691L741 690L663 691L583 692L502 694L418 696") }
 
+/* The letters are as small as they get here, and the picture is not. */
+@media (width < 80rem) {
+  .lead p { margin-bottom: .65em }
+  .lead p:first-child { font-size: 1.06em }
+  .lead .begin { margin-top: .9em }
+}
+
 @media (width < 68rem) {
   .room {
     --wide: 768;
@@ -153,10 +160,6 @@ i.idris { offset-path: path("M1172 708L1105 702L1036 698L965 695L892 693L818 691
     width: calc(690 * var(--u));
     font-size: clamp(.875rem, 2cqw, 1.3125rem);
   }
-
-  .lead p { margin-bottom: .65em }
-  .lead p:first-child { font-size: 1.06em }
-  .lead .begin { margin-top: .9em }
 
   .things iframe {
     top: 449px;
