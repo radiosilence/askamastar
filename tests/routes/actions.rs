@@ -1,6 +1,6 @@
 //! What an action that is sent in place is answered with, and whose it may be.
 
-use askamastar::{RouterExt, afresh, get, post, said};
+use askamastar::{RouterExt, afresh, post, said};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
@@ -119,43 +119,6 @@ async fn an_error_in_place_says_what_the_handler_said() {
     assert_eq!(ask("words", "n=many", true).await.0, 422);
     let (status, _, body) = ask("words", "n=1", false).await;
     assert_eq!((status, body.as_str()), (409, "One.\r\n\nTwo."));
-}
-
-/// A piece of a page may lead to another, so where it leads is for `fetch` to go.
-#[tokio::test]
-async fn what_is_read_in_place_says_only_why_it_failed() {
-    #[get("/folder")]
-    struct Folder {
-        name: String,
-    }
-    async fn folder(Folder { name }: Folder) -> impl IntoResponse {
-        let answer = match name.as_str() {
-            "gone" => (StatusCode::NOT_FOUND, "There is no such folder.").into_response(),
-            "moved" => Redirect::to("/folder?name=films").into_response(),
-            _ => "Films".into_response(),
-        };
-        (said("Read"), answer)
-    }
-    let app: Router = Router::new().handle(folder);
-    let ask = async |name: &str, in_place: bool| {
-        let mut request = Request::get(format!("/folder?name={name}"));
-        if in_place {
-            request = request.header("datastar-request", "true");
-        }
-        let request = request.body(Body::empty()).unwrap();
-        let response = app.clone().oneshot(request).await.unwrap();
-        let status = response.status().as_u16();
-        let body = to_bytes(response.into_body(), 1 << 20).await.unwrap();
-        (status, String::from_utf8(body.to_vec()).unwrap())
-    };
-    let event = "event: datastar-failed\ndata: status 404\ndata: text There is no such folder.\n\n";
-    assert_eq!(ask("gone", true).await, (200, event.to_owned()));
-    let words = "There is no such folder.".to_owned();
-    assert_eq!(ask("gone", false).await, (404, words));
-    for in_place in [true, false] {
-        assert_eq!(ask("moved", in_place).await, (303, String::new()));
-        assert_eq!(ask("films", in_place).await, (200, "Films".to_owned()));
-    }
 }
 
 #[tokio::test]

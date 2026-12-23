@@ -115,9 +115,7 @@ const SEEN: &str = "data-seen=\"\"";
 /// - Whatever is put on the page, a form that `posts` something else than before, by its action, a hidden field or a
 ///   button of its own that has a name, is as the server wrote it. Datastar matches what has no `id` by where it is, so the form of one row can
 ///   become the form of another, and what was typed for the first would be sent for the second. Only those `touched`
-///   have anything to lose: typed in, sent, or failed. A page may have a form in each of thousands of rows. Not so the
-///   form that something `within` asked from, such as a button that chooses a folder for what is typed beside it. What
-///   that is answered with is the doing of whoever typed, unless it brings a form, which may be the next one's.
+///   have anything to lose: typed in, sent, or failed. A page may have a form in each of thousands of rows.
 /// - A stream that has said nothing for 40 seconds, against a heartbeat every 15, is taken for lost.
 ///
 /// A form's fields hide its own properties of the same names, and a field may be called `dataset` or `reset`. So nothing
@@ -133,7 +131,6 @@ const ATTRIBUTES: &str = concat!(
     r#" : ['checkbox', 'radio'].includes(field.type) ? field.checked = field.defaultChecked"#,
     r#" : field.type == 'file' ? field.value = '' : field.value == field.defaultValue || (field.value = field.defaultValue));"#,
     r#" el.posts = form => [form.getAttribute('action'), ...Array.from(form.querySelectorAll('[type=hidden], button, [type=submit]')).filter(field => field.name && field.form == form).map(field => [field.name, field.value])].join('\n');"#,
-    r#" el.within = (from, elements) => !elements?.includes('&lt;form') && (from.form ?? from.parentElement?.closest('form'));"#,
     r#" el.hold = elements => document.querySelectorAll('[data-keep]').forEach(kept => kept.toggleAttribute('data-ignore-morph',"#,
     r#" !!elements?.includes(' id=&quot;' + kept.getAttribute('id').replaceAll('&amp;', '&amp;' + '#38;')"#,
     r#".replaceAll('&quot;', '&amp;' + '#34;') + '&quot; data-keep=')));"#,
@@ -201,12 +198,11 @@ const ATTRIBUTES: &str = concat!(
     r#" : (el.y = evt.state?.y, el.visit(el.here(), 'back'))""#,
     r#" data-on:pageshow__window="evt.persisted && el.gone && location.reload()""#,
     r#" data-on:scroll__window__debounce.200ms="el.keep()""#,
-    r#" data-on:datastar-fetch__capture="evt.detail.type == 'datastar-failed' && (evt.detail.type = 'error'), (({type, el: from, argsRaw}, sent, page) => (type == 'datastar-patch-elements'"#,
-    r#" && (el.touched.forEach(form => el.contains(form) || el.touched.delete(form)),"#,
-    r#" el.forms = Array.from(el.touched).filter(form => form != el.within(from, argsRaw.elements)).map(form => [form, el.posts(form)])), sent)"#,
+    r#" data-on:datastar-fetch__capture="evt.detail.type == 'datastar-failed' && (evt.detail.type = 'error'), (({type, argsRaw}, sent, page) => (type == 'datastar-patch-elements'"#,
+    r#" && (el.touched.forEach(form => el.contains(form) || el.touched.delete(form)), el.forms = Array.from(el.touched, form => [form, el.posts(form)])), sent)"#,
     r#" ? type == 'error' ? sent.failed = argsRaw.text ?? '' : type == 'datastar-go' ? (sent.to = argsRaw.to, sent.afresh = argsRaw.afresh, sent.text = argsRaw.text)"#,
     r#" : page ? (sent.to = el.dataset.at, sent.afresh = true, evt.stopImmediatePropagation()) : el.guard(argsRaw.elements)"#,
-    r#" : type == 'datastar-go' ? el.leave(new URL(argsRaw.to, location), argsRaw.afresh, from, argsRaw.text)"#,
+    r#" : type == 'datastar-go' ? el.leave(new URL(argsRaw.to, location), argsRaw.afresh, evt.detail.el, argsRaw.text)"#,
     r#" : page && !argsRaw.elements.includes(' data-at=') ? evt.stopImmediatePropagation()"#,
     r#" : type == 'datastar-patch-elements' && el.guard(argsRaw.elements, page))"#,
     r#"(evt.detail, el.sent.get(evt.detail.el), evt.detail.type == 'datastar-patch-elements'"#,

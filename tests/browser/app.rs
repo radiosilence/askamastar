@@ -24,7 +24,7 @@ pub use server::{Server, serve};
 use actions::{LOGIN, SignOut, act, gate, note, note_on, sign_out, sign_out_layered, step, tell};
 use others::{POSTED, large};
 use pages::{Album, Ends, Feed, Home, Plain, Slow, Still, Third};
-use saving::{Saving, choose, next};
+use saving::{Saving, choose};
 
 #[derive(Clone)]
 pub struct App {
@@ -81,7 +81,6 @@ fn router(app: App) -> Router {
         .page::<Album>()
         .page::<Saving>()
         .handle(choose)
-        .handle(next)
         .handle(act)
         .handle(step)
         .handle(note)

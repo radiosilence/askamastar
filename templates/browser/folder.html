@@ -1,6 +1,4 @@
 <div id="folder">
-  <input type="hidden" name="{{ Do::TO }}" value="{{ to }}">
+  <input name="{{ Do::TO }}" value="{{ to }}" hidden>
   <button id="third" type="button" data-on:click="@get('{{ Choose::at().to("/third") }}')">Third</button>
-  <button id="nowhere" type="button" data-on:click="@get('{{ Choose::at().to("nowhere") }}')">Nowhere</button>
-  <button id="next" type="button" data-on:click="@get('{{ Next::at().to("/third") }}')">The next one</button>
 </div>

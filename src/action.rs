@@ -19,13 +19,13 @@ impl Action {
     /// however the connection fares, and the page then goes where the answer redirects, on this site or another. If the
     /// person has followed a link by then, they stay where it leads.
     ///
-    /// What somebody has typed in it stays as the page changes, until it posts something else beside that: another
-    /// `action`, hidden field or named button. It is another thing's form then, as where the next row takes the place of
-    /// one that has gone, and is as the server wrote it.
+    /// What somebody has typed in it stays as the page changes, until what it posts beside that is something else: its
+    /// `action`, a field of `type="hidden"`, or a button with a name. It is another thing's form then, as where the next
+    /// row takes the place of one that has gone, and is as the server wrote it.
     ///
-    /// Something inside it may ask for what changes a hidden field, such as a button that chooses a folder for the link
-    /// typed beside it. What was typed stays, unless the answer brings the form again. So a button that goes on to the
-    /// next thing to edit is answered with the whole form.
+    /// What they choose in it by pressing something is theirs as well, such as a folder for the link typed beside it. That
+    /// goes in an ordinary field which is not shown, `<input name="folder" value="/films" hidden>`, and the link stays
+    /// as another folder is chosen.
     ///
     /// It may be in a part of a page that is drawn as the page is loaded, or by the handler that answers with it. Drawn
     /// where the page is not known, it is an ordinary form, which leaves the page to post: in `spawn_blocking`, in a task
@@ -36,7 +36,8 @@ impl Action {
     ///
     /// Its value is what the handler said, if it answered with a line or two of plain text, as
     /// `(StatusCode::CONFLICT, "That name is taken.")` does: `content: attr(data-failed)` shows it. It is only ever text.
-    /// What the route itself says of a form it could not read is left out, as is anything over 4 kB.
+    /// What this crate says itself is left out, of a form that could not be read or a view that could not be drawn, as is
+    /// anything over 4 kB.
     ///
     /// A component that shows messages finds the same in the `datastar-fetch` event that Datastar sends for an error, of
     /// the type `error`, as `evt.detail.argsRaw.text` beside `status`. It is there for whatever posts the action. What an

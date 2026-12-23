@@ -7,6 +7,10 @@
   </head>
   <body{{ askamastar::body() }}>
     <h1 id="heading">Saving</h1>
-    {{ form }}
+    <form{{ Do::at().form() }}>
+      <input id="typed" name="{{ Do::NAME }}" aria-label="Name">
+      {{ folder }}
+      <button id="send">Save</button>
+    </form>
   </body>
 </html>

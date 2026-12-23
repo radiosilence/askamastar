@@ -111,57 +111,20 @@ async fn what_was_typed_on_a_row_is_not_sent_for_another() {
     page.close().await;
 }
 
-const FOLDER: &str = "document.querySelector('#folder [type=hidden]').value";
-
-/// As where a folder is chosen for a link that has been pasted.
+/// What is chosen is in a field that is not shown, where one of the hidden type would say what the form is for.
 #[tokio::test]
 #[ignore = "needs Chrome"]
-async fn what_was_typed_stays_as_something_beside_it_is_chosen() {
+async fn what_was_typed_stays_as_something_is_chosen_beside_it() {
     let (server, mut page) = at("/saving").await;
     page.write("#typed", "mine").await;
     page.press("#third").await;
-    page.settles(&format!(
-        "{FOLDER} == '/third' && document.querySelector('#typed').value == 'mine'"
-    ))
+    page.settles(
+        "document.querySelector('#folder input').value == '/third' && document.querySelector('#typed').value == 'mine'",
+    )
     .await;
     page.press("#send").await;
     page.until(&shows("Third", "/third")).await;
     assert_eq!(server.app.done(), ["mine"]);
-    page.close().await;
-}
-
-/// It has the same `id` and posts to the same address, so only a hidden field says that it is for another thing.
-#[tokio::test]
-#[ignore = "needs Chrome"]
-async fn what_was_typed_is_not_in_the_next_form_that_was_asked_for_from_inside_it() {
-    let (_server, mut page) = at("/saving").await;
-    page.write("#typed", "mine").await;
-    page.press("#next").await;
-    page.settles(&format!(
-        "{FOLDER} == '/third' && document.querySelector('#typed').value == ''"
-    ))
-    .await;
-    page.close().await;
-}
-
-#[tokio::test]
-#[ignore = "needs Chrome"]
-async fn what_a_form_asked_for_says_why_it_failed_to_what_asked() {
-    let (_server, mut page) = at("/saving").await;
-    page.read(
-        "window.heard = []; document.addEventListener('datastar-fetch', ({detail: {type, el, argsRaw}}) => \
-         type == 'error' && window.heard.push([el.id, argsRaw.status, argsRaw.text ?? null]))",
-    )
-    .await;
-    page.write("#typed", "mine").await;
-    page.press("#nowhere").await;
-    page.until("window.heard.length > 0").await;
-    page.settles(&format!(
-        "{FOLDER} == '/plain' && document.querySelector('#save:not([data-failed], [aria-busy]) #typed').value == 'mine'"
-    ))
-    .await;
-    let heard = json!([["nowhere", "404", "There is no such folder."]]);
-    assert_eq!(page.read("window.heard").await, heard);
     page.close().await;
 }
 
