@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.2
+
+### Fixed
+
+- **A press shows at once.** The link or the search form that was pressed is `aria-busy` until its page comes, for a stylesheet to show. Only the `<body>` was, so on a slow connection a press looked as if it had not been taken.
+
+### Internal
+
+- **The costs in the docs are those of 0.3.1.** The `<body>`'s attributes are 15 kB, or 5 kB gzipped, which a first load has over the same page wired by hand.
+- **`cargo bench --bench clicks` times a click among ten thousand rows in Chrome.** The reference's times are now those it gives, and what an open page takes in memory was weighed again at 0.3.1.
+- **Git hooks shared from repo-tools.** `hk.pkl` replaces `lefthook.yml` and amends the hooks every Rust repository uses, so a fix to them reaches this one without a pull request. Commits now set unstaged changes aside while formatting, and check staged workflows and scripts with actionlint and shellcheck. Run `mise run setup:hooks` to install them.
+
 ## 0.3.1
 
 ### Fixed
