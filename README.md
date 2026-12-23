@@ -170,10 +170,10 @@ Datastar without askamastar, sending either the whole list or the row:
 |---|--:|--:|
 | One row changed, by hand, the list | 2.7 MB | 2.4 ms |
 | One row changed, by hand, the row | 0.3 kB | under 0.01 ms |
-| One row changed | 0.4 kB | 5.5 ms |
+| One row changed | 0.4 kB | 5.6 ms |
 | One row changed, each a part | 0.4 kB | 0.09 ms |
 
-Measured at 91600a4 with `cargo bench`, without a database, whose queries are most of what parts save. The
+Measured at v0.3.1 with `cargo bench`, without a database, whose queries are most of what parts save. The
 [reference](https://github.com/radiosilence/askamastar/blob/main/docs/reference.md#what-it-costs) has the rest, a first load among them.
 
 ## Licence
