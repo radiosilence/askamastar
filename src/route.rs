@@ -1,7 +1,6 @@
 //! Routes and addresses: a struct read from a request, and written back as the address that would make it.
 
 use std::borrow::Cow;
-use std::collections::BTreeMap;
 use std::fmt;
 
 use askama_datastar::Html;
@@ -306,43 +305,35 @@ fn from_parts<T: Route + DeserializeOwned>(params: &Pairs, query: &str) -> Optio
     read(&kept).ok()
 }
 
-/// A field of a form that may be left empty: its name, whether its type can be, and what makes it `None`.
-type Optional<T> = (&'static str, fn() -> bool, fn(&mut T));
-
-/// Whether an empty text is a `T`, as it is a `String`.
-#[must_use]
-pub fn can_be_empty<T: DeserializeOwned>() -> bool {
-    serde_html_form::from_str::<BTreeMap<String, T>>("it=").is_ok()
-}
-
 /// A route from its path and the form posted to it, which must say everything. `P` is what the path says by itself. One of
-/// the `optional` fields that is left empty is `None`, unless its type can be.
+/// the `optional` fields that is empty is as if it was left out, unless an empty text is a value of its type.
 ///
 /// # Errors
 ///
 /// If the path does not parse, the form cannot be read, or the form leaves something out or says it wrongly.
-pub async fn from_form<T, P>(request: Request, optional: &[Optional<T>]) -> Result<T, Refused>
+pub async fn from_form<T, P>(request: Request, optional: &[&str]) -> Result<T, Refused>
 where
     T: Route + DeserializeOwned,
     P: DeserializeOwned,
 {
     let (mut parts, body) = request.into_parts();
     let params = params::<T>(&mut parts).await?;
-    read::<P>(&params.iter().collect::<Vec<_>>()).map_err(|_| Refused::nowhere())?;
+    let params: Vec<_> = params.iter().collect();
+    read::<P>(&params).map_err(|_| Refused::nowhere())?;
     let form = RawForm::from_request(Request::from_parts(parts, body), &()).await;
     let RawForm(form) = form.map_err(|e| Refused(e.status(), e.body_text().into()))?;
     let mut form = pairs(&form);
     form.retain(|(key, _)| T::KEYS.contains(&key.as_str()));
-    let is_empty = |(key, can_be, _): &&Optional<T>| {
-        let mut said = form.iter().filter(|(k, _)| k == key);
-        said.next().is_some_and(|(_, said)| said.is_empty()) && said.next().is_none() && !can_be()
-    };
-    let empty: Vec<_> = optional.iter().filter(is_empty).collect();
-    form.retain(|(key, _)| !empty.iter().any(|(empty, ..)| empty == key));
-    let mut route = read(&params.iter().chain(&form).collect::<Vec<_>>())
-        .map_err(|e| Refused(StatusCode::UNPROCESSABLE_ENTITY, e.to_string().into()))?;
-    for (.., clear) in empty {
-        clear(&mut route);
+
+    let with = |form: &[&(String, String)]| read(&[&params, form].concat());
+    if let Ok(route) = with(&form.iter().collect::<Vec<_>>()) {
+        return Ok(route);
     }
-    Ok(route)
+    let is_empty =
+        |(key, value): &(String, String)| value.is_empty() && optional.contains(&key.as_str());
+    let rest: Vec<_> = form.iter().filter(|said| !is_empty(said)).collect();
+    let is_value =
+        |said: &&(String, String)| !is_empty(said) || with(&[&rest[..], &[said]].concat()).is_ok();
+    with(&form.iter().filter(is_value).collect::<Vec<_>>())
+        .map_err(|e| Refused(StatusCode::UNPROCESSABLE_ENTITY, e.to_string().into()))
 }

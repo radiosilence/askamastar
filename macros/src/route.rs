@@ -28,8 +28,8 @@ struct Shape {
     params: Vec<(Ident, Type)>,
     /// The others, each with the expression that makes its default.
     rest: Vec<(Ident, Type, TokenStream)>,
-    /// Those of a form that are `None` where they are left empty.
-    optional: Vec<(Ident, Type)>,
+    /// The names of those that are `None` where a form leaves them out.
+    optional: Vec<String>,
     /// A function for each `#[default(…)]`, which serde calls by name.
     defaults: Vec<TokenStream>,
 }
@@ -96,7 +96,7 @@ fn shape(method: Method, path: &LitStr, params: &[String], item: &mut ItemStruct
         defaults: Vec::new(),
     };
     refuse_renames(&item.attrs)?;
-    let has_defaults = is_told(&item.attrs, &["default"])?;
+    let has_defaults = has_default(&item.attrs)?;
     if let Fields::Unnamed(fields) = &item.fields {
         return Err(Error::new_spanned(
             fields,
@@ -135,10 +135,6 @@ fn shape(method: Method, path: &LitStr, params: &[String], item: &mut ItemStruct
             shape.params.push((ident, ty));
             continue;
         }
-        let has_reader = ["with", "deserialize_with", "skip", "skip_deserializing"];
-        if method == Method::Post && is_option(&ty) && !is_told(&field.attrs, &has_reader)? {
-            shape.optional.push((ident.clone(), ty.clone()));
-        }
         if let Some(expr) = default {
             if method == Method::Get && is_one_of(&ty, &ABSENT) {
                 let why = "an address says nothing for `None` or an empty list, so that has to be the default";
@@ -154,9 +150,14 @@ fn shape(method: Method, path: &LitStr, params: &[String], item: &mut ItemStruct
         } else {
             // An address may leave out any of its search. A form says everything it was asked for, or is refused, but it
             // has nothing to say an empty list with.
-            let has_default = has_defaults || is_told(&field.attrs, &["default"])?;
+            let has_default = has_defaults || has_default(&field.attrs)?;
             if method == Method::Get || is_one_of(&ty, &LISTS) && !has_default {
                 field.attrs.push(parse_quote!(#[serde(default)]));
+            }
+            // An `Option` of another is there to tell what is left empty from what is left out.
+            let is_optional = of_option(&ty).is_some_and(|of| of_option(of).is_none());
+            if is_optional && !has_default {
+                shape.optional.push(ident.unraw().to_string());
             }
             let default = quote!(::core::default::Default::default());
             shape.rest.push((ident, ty, default));
@@ -183,24 +184,24 @@ fn is_one_of(ty: &Type, names: &[&str]) -> bool {
     last.is_some_and(|last| names.iter().any(|name| last.ident == name))
 }
 
-/// Whether a type is an `Option`. One of another is there to tell what is left empty from what is left out.
-fn is_option(ty: &Type) -> bool {
-    let Type::Path(path) = ty else { return false };
-    let Some(PathArguments::AngleBracketed(of)) =
-        path.path.segments.last().map(|last| &last.arguments)
-    else {
-        return false;
+/// What a type is an `Option` of, if it is one.
+fn of_option(ty: &Type) -> Option<&Type> {
+    let Type::Path(ty) = ty else { return None };
+    let last = ty.path.segments.last()?;
+    let PathArguments::AngleBracketed(of) = &last.arguments else {
+        return None;
     };
-    let is_option = |of: &GenericArgument| matches!(of, GenericArgument::Type(of) if is_one_of(of, &["Option"]));
-    is_one_of(ty, &["Option"]) && !of.args.iter().any(is_option)
+    match of.args.first() {
+        Some(GenericArgument::Type(of)) if last.ident == "Option" => Some(of),
+        _ => None,
+    }
 }
 
-/// Whether serde is told any of `these`.
-fn is_told(attrs: &[Attribute], these: &[&str]) -> Result<bool> {
+/// Whether serde is told of a default.
+fn has_default(attrs: &[Attribute]) -> Result<bool> {
     for attr in attrs.iter().filter(|attr| attr.path().is_ident("serde")) {
         let told = attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
-        let is_one = |told: &Meta| these.iter().any(|this| told.path().is_ident(this));
-        if told.iter().any(is_one) {
+        if told.iter().any(|told| told.path().is_ident("default")) {
             return Ok(true);
         }
     }
@@ -310,16 +311,7 @@ fn extract(item: &ItemStruct, shape: &Shape, reads_form: bool) -> TokenStream {
             let names = |(ident, _): &(Ident, Type)| Some(ident) == field.ident.as_ref();
             shape.params.iter().any(names)
         });
-        let optional = shape.optional.iter().map(|(ident, ty)| {
-            let key = ident.unraw().to_string();
-            quote! {
-                (
-                    #key,
-                    ::askamastar::__private::can_be_empty::<#ty>,
-                    |form: &mut Self| form.#ident = ::core::option::Option::None,
-                )
-            }
-        });
+        let optional = &shape.optional;
         quote! {
             const _: () = {
                 #[allow(dead_code)]

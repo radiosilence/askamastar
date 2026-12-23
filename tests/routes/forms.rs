@@ -53,6 +53,7 @@ enum Person {
 
 #[post("/assign")]
 #[derive(Debug, PartialEq)]
+#[allow(clippy::option_option)]
 struct Assign {
     who: Option<Person>,
     also: Option<Vec<Person>>,
@@ -87,7 +88,7 @@ async fn a_field_that_is_left_empty_is_none() {
             },
         ),
         (
-            "who=nell&also=nell&also=idris&hours=2&note=a&twice=idris",
+            "who=nell&also=&also=nell&also=idris&hours=2&note=a&twice=idris",
             Assign {
                 who: Some(Person::Nell),
                 also: Some(vec![Person::Nell, Person::Idris]),
@@ -126,8 +127,8 @@ async fn a_default_is_for_what_is_left_out() {
     #[post("/one")]
     #[derive(Debug)]
     struct One {
-        #[default(Some(Person::Nell))]
-        who: Option<Person>,
+        #[default(Some(3))]
+        hours: Option<u32>,
         #[serde(default = "first")]
         files: Vec<u32>,
     }
@@ -137,15 +138,13 @@ async fn a_default_is_for_what_is_left_out() {
     struct All {
         who: Option<Person>,
         files: Vec<u32>,
-        #[serde(skip)]
-        by: Option<Person>,
     }
     impl Default for All {
         fn default() -> Self {
+            let who = Some(Person::Nell);
             Self {
-                who: Some(Person::Nell),
+                who,
                 files: first(),
-                by: Some(Person::Nell),
             }
         }
     }
@@ -156,20 +155,19 @@ async fn a_default_is_for_what_is_left_out() {
         .handle(async |one: One| format!("{one:?}"))
         .handle(async |all: All| format!("{all:?}"));
     for (action, form, said) in [
-        ("/one", "", "One { who: Some(Nell), files: [1] }"),
-        ("/one", "who=&files=2", "One { who: None, files: [2] }"),
+        ("/one", "", "One { hours: Some(3), files: [1] }"),
+        ("/one", "hours=&files=2", "One { hours: None, files: [2] }"),
+        ("/all", "", "All { who: Some(Nell), files: [1] }"),
         (
             "/all",
-            "",
-            "All { who: Some(Nell), files: [1], by: Some(Nell) }",
-        ),
-        (
-            "/all",
-            "who=&files=2&by=",
-            "All { who: None, files: [2], by: Some(Nell) }",
+            "files=2&who=idris",
+            "All { who: Some(Idris), files: [2] }",
         ),
     ] {
         let answer = send(&app, action, form).await;
         assert_eq!(answer, (StatusCode::OK, said.to_owned()), "{form}");
     }
+    // Whoever chose nobody did not ask for the default.
+    let (status, said) = send(&app, "/all", "who=").await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{said}");
 }
