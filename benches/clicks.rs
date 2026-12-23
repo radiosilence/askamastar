@@ -11,7 +11,9 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use askamastar::{Back, Changes, Live, Page, Part, RouterExt, Topics, get, post, view};
+use askamastar::{
+    Address as _, Back, Changes, Live, Page, Part, RouterExt, Topics, get, post, view,
+};
 use axum::Router;
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -23,9 +25,27 @@ const ROWS: u32 = 10_000;
 const CLICKS: usize = 21;
 
 #[derive(Clone)]
+struct Item {
+    id: u32,
+    label: String,
+    count: u32,
+}
+
+impl Item {
+    fn new(id: u32) -> Self {
+        let label = format!("Row number {id}");
+        Self {
+            id,
+            label,
+            count: 0,
+        }
+    }
+}
+
+#[derive(Clone)]
 struct App {
-    /// How often each row was changed, by its number. The page has the last first.
-    rows: Arc<Mutex<BTreeMap<u32, u32>>>,
+    /// By their number. The page has the last first.
+    rows: Arc<Mutex<BTreeMap<u32, Item>>>,
     topics: Topics<Topic>,
 }
 
@@ -36,31 +56,41 @@ enum Topic {
 }
 
 impl App {
-    fn all(&self) -> Vec<Row> {
-        let rows = self.rows.lock().expect("nobody panicked");
-        let rows = rows.iter().rev();
-        rows.map(|(&id, &count)| Row { id, count }).collect()
+    fn all(&self) -> impl Iterator<Item = OneRow> {
+        let rows = self.rows.lock().expect("nobody panicked").clone();
+        rows.into_values().rev().map(|row| OneRow { row })
     }
 }
 
-#[view("bench/clicked.html")]
+#[get("/rows/{id}")]
 struct Row {
     id: u32,
-    count: u32,
 }
 
-impl Part for Row {
+/// Only written, not answered.
+#[expect(dead_code)]
+#[post("/rows/{id}/remove")]
+struct Remove {
+    id: u32,
+}
+
+#[view("bench/row.html")]
+struct OneRow {
+    row: Item,
+}
+
+impl Part for OneRow {
     type Key = u32;
     type Cx = App;
 
     fn key(&self) -> u32 {
-        self.id
+        self.row.id
     }
 
     async fn load(id: u32, app: &App) -> axum::response::Result<Self> {
         let rows = app.rows.lock().expect("nobody panicked");
-        let count = *rows.get(&id).ok_or(StatusCode::NOT_FOUND)?;
-        Ok(Self { id, count })
+        let row = rows.get(&id).cloned().ok_or(StatusCode::NOT_FOUND)?;
+        Ok(Self { row })
     }
 
     fn changes(id: u32, app: &App) -> Changes {
@@ -73,7 +103,7 @@ struct Whole;
 
 #[view("bench/clicks.html")]
 struct WholeView {
-    rows: Vec<Row>,
+    rows: Vec<OneRow>,
 }
 
 impl Page for Whole {
@@ -81,7 +111,9 @@ impl Page for Whole {
     type View = WholeView;
 
     async fn load(&self, app: &State<App>) -> axum::response::Result<WholeView> {
-        Ok(WholeView { rows: app.all() })
+        Ok(WholeView {
+            rows: app.all().collect(),
+        })
     }
 
     fn changes(&self, app: &State<App>) -> Changes {
@@ -95,7 +127,7 @@ struct Parts;
 
 #[view("bench/clicks.html")]
 struct PartsView {
-    rows: Vec<Live<Row>>,
+    rows: Vec<Live<OneRow>>,
 }
 
 impl Page for Parts {
@@ -103,7 +135,7 @@ impl Page for Parts {
     type View = PartsView;
 
     async fn load(&self, app: &State<App>) -> axum::response::Result<PartsView> {
-        let rows = app.all().into_iter().map(|row| row.into_live(app));
+        let rows = app.all().map(|row| row.into_live(app));
         Ok(PartsView {
             rows: rows.collect(),
         })
@@ -124,8 +156,8 @@ async fn change(State(app): State<App>, back: Back, Change { many }: Change) -> 
     let mut rows = app.rows.lock().expect("nobody panicked");
     let before = (rows.len() - many) / 2;
     let changed = rows.iter_mut().skip(before).take(many);
-    let changed = changed.map(|(id, count)| {
-        *count += 1;
+    let changed = changed.map(|(id, row)| {
+        row.count += 1;
         Topic::Row(*id)
     });
     app.topics.changed(changed);
@@ -138,7 +170,7 @@ struct Add;
 async fn add(State(app): State<App>, back: Back, _: Add) -> Back {
     let mut rows = app.rows.lock().expect("nobody panicked");
     let id = u32::try_from(rows.len()).expect("few") + 1;
-    rows.insert(id, 0);
+    rows.insert(id, Item::new(id));
     app.topics.changed([Topic::List]);
     back
 }
@@ -156,7 +188,9 @@ const WATCH: &str = "
 #[tokio::main]
 async fn main() {
     let app = App {
-        rows: Arc::new(Mutex::new((1..=ROWS).map(|id| (id, 0)).collect())),
+        rows: Arc::new(Mutex::new(
+            (1..=ROWS).map(|id| (id, Item::new(id))).collect(),
+        )),
         topics: Topics::default(),
     };
     let router = Router::new()
