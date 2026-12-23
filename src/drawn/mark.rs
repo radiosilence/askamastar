@@ -117,15 +117,29 @@ mod tests {
     use crate::drawn::pages::Pages;
 
     #[test]
-    fn a_mark_is_found_and_so_is_one_that_was_changed() {
+    fn a_mark_is_found_wherever_it_is() {
         for part in [0, 7, u64::MAX] {
             let mark = mark(part);
-            let escaped = escape(&mark, Html).unwrap().to_string();
-            let html = format!("é{mark}{escaped}{mark}{}", mark.to_uppercase());
-            let whole = |start: usize| Some(start..start + mark.len());
-            let second = "é".len() + mark.len() + escaped.len();
-            let expected = [whole("é".len()), None, whole(second), None];
-            assert!(find(&html).eq(expected.map(|at| (part, at))), "{html}");
+            let html = format!("é{mark}{mark} {mark}");
+            let at = [0, mark.len(), 2 * mark.len() + 1].map(|at| at + "é".len());
+            let expected = at.map(|at| (part, Some(at..at + mark.len())));
+            assert!(find(&html).eq(expected), "{html}");
+        }
+    }
+
+    /// As it would what the part says.
+    #[test]
+    fn what_changes_text_changes_a_mark() {
+        let mark = mark(7);
+        let changed = [
+            escape(&mark, Html).unwrap().to_string(),
+            mark.replace('<', ""),
+            mark.replace('\n', " "),
+            mark.to_lowercase(),
+            mark.to_uppercase(),
+        ];
+        for changed in changed {
+            assert!(find(&changed).eq([(7, None)]), "{changed}");
         }
     }
 

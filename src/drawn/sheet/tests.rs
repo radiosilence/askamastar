@@ -41,6 +41,17 @@ fn it_is_wherever_its_mark_came_to() {
 }
 
 #[test]
+fn it_may_come_after_what_was_written_since() {
+    let (html, parts) = written(|page| {
+        let one = given("one");
+        part(page, "two")?;
+        Ok(page.write_str(&one)?)
+    });
+    assert_eq!(html, "twoone");
+    assert_eq!(parts, ["two", "one"]);
+}
+
+#[test]
 fn it_may_have_come_to_be_in_another() {
     let (html, parts) = written(|page| {
         part(page, &format!("[{}]", given("one")))?;

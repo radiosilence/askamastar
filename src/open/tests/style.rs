@@ -36,6 +36,8 @@ pub enum Style {
     Sourced,
     /// Each of those inside is gathered, and they are here from the last to the first.
     Turned,
+    /// The first of those inside is gathered, and is here after the others.
+    Later,
     /// What is inside is gathered in an element that is the browser's and is written after that, half the time changed.
     Hoisted,
     /// What is inside is written as this is loaded.
@@ -46,7 +48,7 @@ pub enum Style {
     Open,
 }
 
-pub const STYLES: [Style; 21] = [
+pub const STYLES: [Style; 22] = [
     Style::Plain,
     Style::Plain,
     Style::Plain,
@@ -64,6 +66,7 @@ pub const STYLES: [Style; 21] = [
     Style::Echoed,
     Style::Sourced,
     Style::Turned,
+    Style::Later,
     Style::Hoisted,
     Style::Early,
     Style::Pre,
@@ -102,6 +105,7 @@ impl Block {
             Style::Echoed => (tag("nav"), "</nav>"),
             Style::Sourced => (tag("section"), "</section>"),
             Style::Turned => (tag("aside"), "</aside>"),
+            Style::Later => (tag("figure"), "</figure>"),
             Style::Hoisted => (tag("article"), "</article>"),
             Style::Early => (tag("main"), "</main>"),
             Style::Pre => (tag("pre"), "</pre>"),
@@ -148,6 +152,14 @@ impl Block {
             Style::Turned => {
                 let inside: Vec<String> = inside().collect();
                 page.write_str(&inside.into_iter().rev().collect::<String>())?;
+            }
+            Style::Later => {
+                let first = inside().next();
+                for part in self.inside.iter().skip(1) {
+                    page.write_str("\n ")?;
+                    part.write_into(page, values)?;
+                }
+                page.write_str(&first.unwrap_or_default())?;
             }
             Style::Hoisted => {
                 write!(page, "<p{}>", keep(format!("{id}-kept")))?;

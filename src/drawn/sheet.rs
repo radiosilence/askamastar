@@ -32,9 +32,9 @@ mod tests;
 struct Sheet {
     html: String,
     found: Vec<Found>,
-    /// Where in memory its [`Pen`] is. What is given that writes straight onto this. 0 while something is loaded, since
+    /// Where in memory its [`Pen`] is. What is given that writes straight onto this. `None` while something is loaded, since
     /// nothing is written here then.
-    pen: usize,
+    pen: Option<usize>,
     /// Of the innermost part that is being written, or of the view outside of any.
     marks: Marks,
 }
@@ -83,7 +83,7 @@ fn fill(room: usize, write: Write<'_>) -> askama::Result<Drawing> {
     let mut pen = Pen(Rc::clone(&sheet));
     *sheet.borrow_mut() = Sheet {
         html: String::with_capacity(room),
-        pen: address(&pen),
+        pen: Some(address(&pen)),
         ..Sheet::default()
     };
     holding(&SHEET, Rc::clone(&sheet), || onto(&sheet, &mut pen, write))?;
@@ -112,9 +112,9 @@ pub async fn gather<F: Future>(load: F) -> (F::Output, Vec<Found>) {
     let mut load = pin!(load);
     let mut gathered = Sheet::default();
     let loaded = poll_fn(|cx| {
-        let sheet = Rc::<RefCell<Sheet>>::default();
+        let sheet = Rc::new(RefCell::new(mem::take(&mut gathered)));
         let polled = holding(&SHEET, Rc::clone(&sheet), || load.as_mut().poll(cx));
-        gathered.note(sheet.take().found, true);
+        gathered = sheet.take();
         polled
     });
     (loaded.await, gathered.found)
@@ -130,7 +130,7 @@ pub fn place(
     let Some(sheet) = SHEET.with_borrow(Clone::clone) else {
         return write(pen);
     };
-    if sheet.borrow().pen != address(pen) {
+    if sheet.borrow().pen != Some(address(pen)) {
         let drawing = fill(0, &|pen| place(pen, part, loaded, write))?;
         let given = sheet.borrow_mut().hand(drawing);
         return Ok(pen.write_str(&given)?);
@@ -156,7 +156,7 @@ pub fn place(
 /// Writes what was written on a sheet of its own, noting the parts in it.
 pub fn paste(pen: &mut dyn fmt::Write, html: &str, found: &[Found]) -> askama::Result<()> {
     if let Some(sheet) = SHEET.with_borrow(Clone::clone) {
-        sheet.borrow_mut().note(found.iter().cloned(), false);
+        sheet.borrow_mut().note(found.iter().cloned());
     }
     Ok(pen.write_str(html)?)
 }
@@ -168,12 +168,9 @@ impl Sheet {
     }
 
     /// Notes the parts of something that was written on a sheet of its own, and comes here next.
-    fn note(&mut self, found: impl IntoIterator<Item = Found>, is_gathered: bool) {
+    fn note(&mut self, found: impl IntoIterator<Item = Found>) {
         let (start, first) = self.ends();
         self.found.extend(found.into_iter().map(|mut part| {
-            if is_gathered {
-                (part.is_gathered, part.place.at) = (true, 0..0);
-            }
             part.shift(start.cast_signed());
             part.place.next += first;
             part
@@ -182,14 +179,15 @@ impl Sheet {
 
     /// What something else is given of a part that is in it, which was drawn by itself.
     fn hand(&mut self, part: Drawing) -> String {
-        let is_loading = self.pen == 0;
-        let given = if is_loading {
-            Err(part)
-        } else {
-            self.marks.add(part)
+        let given = match self.pen {
+            Some(_) => self.marks.add(part),
+            None => Err(part),
         };
-        given.unwrap_or_else(|(html, found)| {
-            self.note(found, true);
+        given.unwrap_or_else(|(html, mut found)| {
+            for part in &mut found {
+                (part.is_gathered, part.place.at) = (true, 0..0);
+            }
+            self.note(found);
             html
         })
     }
@@ -209,7 +207,7 @@ impl Sheet {
         let Some((html, found)) = self.marks.put((html, found)) else {
             return false;
         };
-        self.note(found, false);
+        self.note(found);
         self.html += &html;
         true
     }
