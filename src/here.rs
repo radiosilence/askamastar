@@ -85,8 +85,17 @@ pub fn holding<T: 'static, R>(
 
 /// Runs `future` with `here` as the page being drawn, whichever thread it is on.
 pub async fn during<F: Future>(here: Here, future: F) -> F::Output {
+    keeping(&HERE, here, future).await
+}
+
+/// [`holding`], for each poll of `future`.
+pub async fn keeping<T: Clone + 'static, F: Future>(
+    place: &'static LocalKey<RefCell<Option<T>>>,
+    this: T,
+    future: F,
+) -> F::Output {
     let mut future = pin!(future);
-    poll_fn(|cx| within(here.clone(), || future.as_mut().poll(cx))).await
+    poll_fn(|cx| holding(place, this.clone(), || future.as_mut().poll(cx))).await
 }
 
 pub fn here() -> Option<Here> {
@@ -110,7 +119,7 @@ fn from(address: &str, to: &str) -> Relation {
     }
     let (above, asked) = to.split_once('?').unwrap_or((to, ""));
     let (at, asks) = address.split_once('?').unwrap_or((address, ""));
-    let under = |rest: &str| rest.is_empty() || (above != "/" && rest.starts_with('/'));
+    let under = |rest: &str| rest.is_empty() || rest.starts_with('/');
     let mut asked = asked.split('&').filter(|pair| !pair.is_empty());
     // Both were written by `Display`, so a pair that says the same thing is the same text.
     let asks: Vec<_> = asks.split('&').collect();

@@ -13,6 +13,7 @@ mod live;
 mod said;
 mod strangers;
 mod typing;
+mod under;
 mod visits;
 
 use app::Server;

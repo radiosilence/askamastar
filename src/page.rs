@@ -15,6 +15,7 @@ use crate::body::{PAGE, Stream};
 use crate::drawn::{Drawn, Written, draw, gather};
 use crate::here::{Drawing, Here, during, within};
 use crate::open::follow;
+use crate::under::start;
 use crate::{Address, Changes, View};
 
 /// What is at an [`Address`].
@@ -156,5 +157,5 @@ where
     let drawn = Drawn::once(write(&page, &cx, here, 0).await?);
     let is_whole = page.changes(&cx).is_some();
     let stream = (is_whole || !drawn.nodes.is_empty()).then_some(Stream { address, is_whole });
-    Ok(([(PAGE, "")], drawn.whole(stream.as_ref())).into_response())
+    Ok(([(PAGE, start())], drawn.whole(stream.as_ref())).into_response())
 }
