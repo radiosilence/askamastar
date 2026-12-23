@@ -83,7 +83,7 @@ async fn a_page_drawn_instead_is_a_page_at_the_address_that_was_asked_for() {
             assert_eq!(kind, "text/html; charset=utf-8");
 
             let page = text(response).await;
-            let at = format!(r#"<body data-at="/jobs/{name}" data-seen=""#);
+            let at = format!(r#"<body data-at="/jobs/{name}" data-under="" data-seen=""#);
             let seen = page.strip_prefix(&at).expect(&page);
             assert!(!seen.starts_with('"'), "it has its version: {page}");
             for live in ["data-live", "data-reopen-url"] {

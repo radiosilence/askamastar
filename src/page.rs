@@ -15,6 +15,7 @@ use crate::body::PAGE;
 use crate::drawn::{Written, draw, gather};
 use crate::here::{Drawing, Here, during, within};
 use crate::open::{Open, Who, take};
+use crate::under::start;
 use crate::{Address, Changes, View};
 
 /// What is at an [`Address`].
@@ -157,6 +158,6 @@ where
     let open = Open::load(page, cx, address).await?;
     Ok(match seen {
         Some(seen) => open.follow(seen),
-        None => ([(PAGE, "")], open.show(Who::of(&parts.headers))).into_response(),
+        None => ([(PAGE, start())], open.show(Who::of(&parts.headers))).into_response(),
     })
 }
