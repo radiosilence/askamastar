@@ -116,8 +116,10 @@ async fn a_press_says_what_it_did_over_the_rail_where_the_list_is_out_of_sight()
     let mut page = Chrome::open(&format!("{at}/kitchen")).await;
     on_a_phone(&mut page).await;
     page.press("#step-2 button").await;
-    let slip = "[...document.querySelectorAll('.slip span')].map(line => line.textContent).join()";
-    page.until(&format!("{slip} == 'Sent dish-2,Asked dish 2'"))
+    // The two are sent apart, and a busy server may send either first.
+    let slip =
+        "[...document.querySelectorAll('.slip span')].map(line => line.textContent).sort().join()";
+    page.until(&format!("{slip} == 'Asked dish 2,Sent dish-2'"))
         .await;
     let covered = "(slip => [...document.querySelectorAll('.kit button')].filter(button => {
         const is = button.getBoundingClientRect();

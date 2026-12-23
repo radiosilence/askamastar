@@ -10,7 +10,7 @@
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template: auto 1fr / 12fr 14fr;
+  grid-template: auto auto 1fr / 12fr 14fr;
   gap: 0 14px;
   width: min(100% - 3.5rem, 33rem);
   margin: 0 auto -19px;
@@ -26,7 +26,7 @@
 
 .printout section {
   display: grid;
-  grid-row: span 2;
+  grid-row: span 3;
   grid-template-rows: subgrid;
 }
 
@@ -37,9 +37,16 @@
   border-bottom: 2.5px dotted;
 }
 
+.printout p {
+  margin-top: 8px;
+  line-height: 1.2;
+  white-space: normal;
+}
+
 .printout li:nth-child(n + 9) { display: none }
 
 .printout ol {
+  grid-row: 3;
   display: flex;
   flex-direction: column-reverse;
   height: calc(8 * 1.2em);
