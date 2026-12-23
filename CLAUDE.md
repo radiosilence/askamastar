@@ -66,7 +66,7 @@ In a figure, red is what has just changed and nothing else is red.
 `site/` is askamastar.radiosilence.dev, an application of this crate in a workspace of its own. It draws the README,
 `docs/` and `CHANGELOG.md` as they are, and has no text about the crate that is not in them. A link, a figure or a
 language of code that it cannot make sense of is an error, which stops its tests and stops it from starting. An item of
-the API that the docs begin to link to is added to `ITEMS` in `site/src/docs.rs`, which a test compares with what
+the API that the docs begin to link to is added to `ITEMS` in `site/src/docs/links.rs`, which a test compares with what
 `cargo doc` writes.
 
 It runs `examples/kitchen/kitchen.rs` and `parts.rs` themselves, with addresses of its own, so a change to either is a
@@ -138,7 +138,7 @@ mise run fast    # Cargo.lock and format, in seconds; the pre-push hook
 | `examples/downloads/` | A larger one, for what a live queue asks of a page; `tests/downloads.rs` runs it |
 | `examples/pass.rs` | A page that is loaded whole at each change, where the tutorial starts |
 | `examples/kitchen/` | The same made of parts, over a database that is slow and says what it was asked; `tests/kitchen.rs` runs it |
-| `site/` | The site: `docs.rs` draws the docs, `pass/` runs the kitchen, `search.rs` finds words in them |
+| `site/` | The site: `docs/` draws the docs, `pass/` runs the kitchen, `search.rs` finds words in the docs, and `assets/sent.js` lists what a window was sent |
 | `benches/plain.rs` | The downloads example's list beside the same page wired by hand, for the README's figures |
 | `benches/rows.rs` | One change among ten thousand rows, the same way, as one view and with each row a part |
 | `tests/client/` | A browser with a page open, as far as a server can tell, for both |
