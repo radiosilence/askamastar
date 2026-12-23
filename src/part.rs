@@ -139,7 +139,9 @@ pub trait Part: View + Send + Sized + 'static {
     /// When what it shows may have changed: at each it is loaded again, with others that changed at the same time, four
     /// times a second at most.
     ///
-    /// It is asked once for as long as the part is on the page.
+    /// It is asked once for as long as the part is on the page and that is connected, and once more when all that is followed
+    /// there has ended. A part that waits for one thing answers `Changes::default()` once it has that, or the page goes on
+    /// connecting again for it.
     fn changes(key: Self::Key, cx: &Self::Cx) -> Changes;
 
     /// This, which has been read already, as a part of what it is written into.

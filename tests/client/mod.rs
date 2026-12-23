@@ -25,6 +25,10 @@ pub async fn text(response: Response) -> String {
 
 pub const IN_PLACE: (&str, &str) = ("datastar-request", "true");
 
+/// How a page is told that nothing on it changes any more.
+#[allow(dead_code, reason = "most of the pages here can always change")]
+pub const OVER: &str = "event: datastar-over\nretry: 86400000\n\n";
+
 /// The stream of the page at an address.
 pub struct Following(pub axum::body::BodyDataStream);
 
@@ -38,6 +42,16 @@ impl Following {
     #[allow(dead_code, reason = "most of the pages here are followed as they open")]
     pub async fn again(app: &Router, address: &str, version: &str) -> Self {
         Self::with(app, address, &[IN_PLACE, ("last-event-id", version)]).await
+    }
+
+    /// All that it says until it ends, as each does after a minute.
+    #[allow(dead_code, reason = "most of the pages here are followed for less")]
+    pub async fn rest(&mut self) -> String {
+        let mut said = String::new();
+        while let Some(bytes) = self.0.next().await {
+            said.push_str(std::str::from_utf8(&bytes.unwrap()).unwrap());
+        }
+        said
     }
 
     async fn with(app: &Router, address: &str, headers: &[(&str, &str)]) -> Self {
