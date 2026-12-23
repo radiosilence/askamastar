@@ -20,6 +20,17 @@ this keeps count of.
 An address is a struct. A page is an address with what it loads and the view that draws it:
 
 ```rust,ignore
+use askamastar::{Back, Changes, Page, RouterExt, get, post, view, watch};
+use axum::Router;
+use axum::extract::State;
+use axum::http::header::CONTENT_TYPE;
+use axum::response::{Redirect, Result};
+use tokio::sync::watch::Sender;
+
+use kitchen::{Dish, Kitchen, Stage, Ticket};
+```
+
+```rust,ignore
 /// The open tickets, for whoever is putting them together.
 #[get("/")]
 struct Pass {}
@@ -143,7 +154,7 @@ The page cannot tell that only one dish changed, but the kitchen can. It has a t
 
 ```rust,ignore
 /// What can change.
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Hash)]
 pub enum Topic {
     /// Which tickets are open.
     Tickets,
@@ -169,7 +180,17 @@ self.topics.changed(changed);
 
 # A dish by itself
 
-What follows a topic is a [`Part`](crate::Part), which is a view that can load itself:
+What follows a topic is a [`Part`](crate::Part), which is a view that can load itself. Those of the kitchen are in `parts.rs`:
+
+```rust,ignore
+use askamastar::{Address as _, Changes, Live, Part, every, view};
+use axum::http::StatusCode;
+use axum::response::Result;
+use tokio::time::Instant;
+
+use super::kitchen::{Dish, Kitchen, Stage, Station, Tally, Ticket, Topic};
+use super::{Cancel, Line, Serve, Step};
+```
 
 ```rust,ignore
 /// A dish and what can be done with it, on its ticket and at its station.
@@ -263,6 +284,19 @@ themselves.
 
 # The page itself
 
+`pages.rs` has this page and that of a station:
+
+```rust,ignore
+use askamastar::{Address as _, Changes, Live, Page, Part as _, view};
+use axum::extract::State;
+use axum::response::Result;
+use futures_util::future::{join_all, try_join_all};
+
+use super::kitchen::{Kitchen, Station, Topic};
+use super::parts::{DishRow, Queries, StationLink, TicketCard};
+use super::{Begin, Line, Order, Pass};
+```
+
 ```rust,ignore
 impl Page for Pass {
     type Cx = State<Kitchen>;
@@ -290,6 +324,8 @@ impl Page for Pass {
 
 [`live`](crate::Part::live) makes a part by its key. It loads the ticket, unless the window that this is for has it as it
 now is. When a table orders, the page reads which tickets there are and then the new one, and the others stay as they were.
+One query for them all and `into_live` would be fewer as the page opens, and would read every ticket again at each
+order. [The reference](crate::reference#parts) has the two side by side.
 
 # What every page has
 

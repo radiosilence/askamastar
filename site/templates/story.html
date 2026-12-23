@@ -17,7 +17,9 @@
     <p>
       <a{{ crate::pages::Chapter::at("tutorial").link() }}>Tutorial</a>
       {% if let Some(released) = ahead_of %}
-      <span>This describes main, which is ahead of {{ released }}, the last release.</span>
+      <span>This describes main
+        {%- if let Some(commit) = crate::assets::COMMIT %} at <a href="https://github.com/radiosilence/askamastar/commit/{{ commit }}">{{ &commit[..7] }}</a>{% endif -%}
+        , which is ahead of {{ released }}, the last release.</span>
       {% endif %}
       <code>cargo add askamastar{% if ahead_of.is_some() %} --git https://github.com/radiosilence/askamastar{% endif %}</code>
     </p>
