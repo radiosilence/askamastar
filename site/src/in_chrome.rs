@@ -25,6 +25,16 @@ async fn on_a_phone(page: &mut Chrome) {
     page.ask("Emulation.setDeviceMetricsOverride", phone).await;
 }
 
+/// Opens a page in a browser of its own, but as the same visitor each time.
+async fn open_as_one(at: &str, path: &str) -> Chrome {
+    let mut page = Chrome::open("about:blank").await;
+    let cookie = json!({"url": at, "name": "visitor", "value": "1"});
+    page.ask("Network.setCookie", cookie).await;
+    let to = json!({"url": format!("{at}{path}")});
+    page.ask("Page.navigate", to).await;
+    page
+}
+
 /// What is in the frame that `name` finds, for a script.
 pub fn within(name: &str, what: &str) -> String {
     format!("document.querySelector('{name}').contentDocument?.querySelector('{what}')")
@@ -152,8 +162,8 @@ async fn what_stands_in_the_room_is_where_the_picture_has_it() {
 #[ignore = "needs Chrome"]
 async fn a_tick_says_beside_the_list_what_was_asked_and_sent() {
     let at = serve().await;
-    let mut list = Chrome::open(&format!("{at}/list/")).await;
-    let mut docs = Chrome::open(&format!("{at}/how-it-works")).await;
+    let mut list = open_as_one(&at, "/list/").await;
+    let mut docs = open_as_one(&at, "/how-it-works").await;
     let latest = |list: &str, what: &str| {
         format!("document.querySelector('#{list} li')?.textContent == '{what}'")
     };
