@@ -17,7 +17,10 @@ The printer went. Table nine, a ribeye and an apple tart, wanted together. It wa
 off, read it out once from top to bottom, and hung it at the left of the rail. The grill said yes, and the pastry said
 yes.
 
+<picture>
+<source media="(max-width: 40rem)" srcset="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-1-narrow.svg">
 <img alt="An empty rail with one ticket on it, all in red: table 9, a ribeye and an apple tart, 0 of 2 ready. Under it the grill has the ribeye on its list and the pastry the tart, and beside them is a spike with nothing on it. In the margin, asked: grill count, open tickets, pastry count and ticket 1. Sent: station-grill, station-pastry and tickets." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-1.svg">
+</picture>
 
 The punched paper in each picture has what the page asked its database, and what the window that it is open in was sent. A
 page has an address, which is a struct, and a way to read what is at it:
@@ -47,7 +50,10 @@ By then there were five more beside it. The grill put the ribeye on and called i
 The grill had the same dish on a list of their own, and marked it there. The fryer and the larder had nothing for nine
 and did not look up.
 
+<picture>
+<source media="(max-width: 40rem)" srcset="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-2-narrow.svg">
 <img alt="Six tickets on the rail. On table nine's, and on the grill's list, the word cooking is in red under the ribeye. All the rest is in black. In the margin, asked: dish 2. Sent: dish-2." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-2.svg">
+</picture>
 
 A dish is a part of the page. It has its own way to be read, and says what it listens for:
 
@@ -74,7 +80,10 @@ her twice in the eleven years, and both nights they had gone on in pencil.
 A waiter came to the pass. Table nine did not want the tart after all. The pastry had not started it. Pauline put a line through it
 and said so, and the pastry said yes.
 
+<picture>
+<source media="(max-width: 40rem)" srcset="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-3-narrow.svg">
 <img alt="The same rail. The apple tart is struck out in red on table nine's ticket and on the pastry's list, and the ticket says 0 of 1 ready. In the margin, asked: pastry count and ticket 1. Sent: station-pastry and ticket-1." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-3.svg">
+</picture>
 
 A ticket is a part with others in it:
 
@@ -97,7 +106,10 @@ scripts turned off all of this still works, a page at a time.
 The ribeye was ready. The grill called it once and slid it across. Pauline turned the plate, wiped the edge of it and
 looked at the ticket. One of one.
 
+<picture>
+<source media="(max-width: 40rem)" srcset="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-4-narrow.svg">
 <img alt="The same rail. Table nine's ticket has only the ribeye, and under it, in red, ready, and 1 of 1 ready. It is struck out on the grill's list. In the margin, asked: dish 2, grill count and tally 1. Sent: dish-2, station-grill and tally-1." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-4.svg">
+</picture>
 
 Whatever changes something calls it, once it is done:
 
@@ -116,7 +128,10 @@ time and sent together.
 
 One plate went out. Pauline took the ticket down and put it on the spike. The other five hung where they were.
 
+<picture>
+<source media="(max-width: 40rem)" srcset="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-5-narrow.svg">
 <img alt="The same rail. Where table nine's ticket hung there is only its shape, in red. The ticket is on the spike. The other five have not moved. In the margin, asked: open tickets. Sent: no ticket-1." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-5.svg">
+</picture>
 
 A button is a form, and what it posts to is a struct as well:
 
@@ -143,7 +158,10 @@ The printer went. Table nine, one apple tart.
 
 She tore it off, read it out once from top to bottom, and hung it at the right of the rail. The pastry said yes.
 
+<picture>
+<source media="(max-width: 40rem)" srcset="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-6-narrow.svg">
 <img alt="The same rail, empty where the first ticket hung. At the other end is a new one in red: table 9, an apple tart, 0 of 1 ready. The old one is still on the spike. In the margin, asked: open tickets, pastry count and ticket 22. Sent: station-pastry and ticket-22." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/table-nine-6.svg">
+</picture>
 
 ---
 

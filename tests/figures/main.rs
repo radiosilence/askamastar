@@ -240,12 +240,8 @@ fn with(page: &str, figures: &[Figure]) -> String {
             let start = page[..end].rfind("<img alt=\"").unwrap();
             let end = end + src.len();
             // All of the `<picture>`, if it is in one.
-            let start = page[..start]
-                .rfind("\n\n")
-                .map_or(start, |blank| blank + 2);
-            let end = page[end..]
-                .find("\n\n")
-                .map_or(end, |blank| end + blank);
+            let start = page[..start].rfind("\n\n").map_or(start, |blank| blank + 2);
+            let end = page[end..].find("\n\n").map_or(end, |blank| end + blank);
             page.replace_range(start..end, &figure.shown());
         }
     }

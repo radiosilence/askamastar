@@ -103,6 +103,84 @@ async fn only_what_is_new_is_printed_on_a_page_that_was_gone_to() {
     page.close().await;
 }
 
+/// Makes the window as large as a phone.
+async fn on_a_phone(page: &mut Chrome) {
+    let phone = json!({"width": 390, "height": 844, "deviceScaleFactor": 2, "mobile": false});
+    page.ask("Emulation.setDeviceMetricsOverride", phone).await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_press_says_what_it_did_over_the_rail_where_the_list_is_out_of_sight() {
+    let (_, at) = serve().await;
+    let mut page = Chrome::open(&format!("{at}/kitchen")).await;
+    on_a_phone(&mut page).await;
+    page.press("#step-2 button").await;
+    let slip = "[...document.querySelectorAll('.slip span')].map(line => line.textContent).join()";
+    page.until(&format!("{slip} == 'Sent dish-2,Asked dish 2'"))
+        .await;
+    let covered = "(slip => [...document.querySelectorAll('.kit button')].filter(button => {
+        const is = button.getBoundingClientRect();
+        return is.right > slip.left && is.left < slip.right && is.bottom > slip.top && is.top < slip.bottom;
+    }).length)(document.querySelector('.slip').getBoundingClientRect())";
+    assert_eq!(page.read(covered).await, json!(0));
+
+    // It leads to the list, beside which there is no need of it.
+    page.press(".slip").await;
+    let in_sight = "(list => list.top >= 0 && list.bottom <= innerHeight)
+        (document.querySelector('#sent').getBoundingClientRect())";
+    page.until(in_sight).await;
+    page.until("!document.querySelector('.slip')").await;
+    page.read("document.querySelector('#step-2 button').click()")
+        .await;
+    page.settles(&format!(
+        "document.querySelectorAll('#sent li').length > 1 && {slip} == ''"
+    ))
+    .await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn how_long_a_ticket_has_waited_is_not_on_the_list() {
+    let (_, at) = serve().await;
+    let mut page = Chrome::open(&format!("{at}/kitchen")).await;
+    let sent = |elements: &str| {
+        format!(
+            "document.dispatchEvent(new CustomEvent('datastar-fetch', {{detail: {{
+                type: 'datastar-patch-elements', el: document.body, argsRaw: {{elements: '{elements}'}}
+            }}}}))"
+        )
+    };
+    page.read(&sent("<time id=\"waited-1\">9 min</time>")).await;
+    page.until("document.querySelector('#waited-1').textContent == '9 min'")
+        .await;
+    page.read(&sent("<footer id=\"tally-1\"><p>None</p></footer>"))
+        .await;
+    let list = "[...document.querySelectorAll('#sent li')].map(line => line.textContent).join()";
+    page.settles(&format!("{list} == 'tally-1'")).await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_picture_of_the_story_fits_a_phone() {
+    let (_, at) = serve().await;
+    let mut page = Chrome::open(&at).await;
+    let drawn = "[...document.querySelectorAll('picture img')].map(img => {
+        img.loading = 'eager';
+        return img.complete && img.naturalWidth && [
+            img.currentSrc.includes('-narrow'),
+            img.parentElement.parentElement.scrollWidth <= img.parentElement.parentElement.clientWidth,
+        ].join(' ');
+    })";
+    let all = |is: &str| format!("{drawn}.length == 6 && {drawn}.every(is => is == '{is}')");
+    page.until(&all("false true")).await;
+    on_a_phone(&mut page).await;
+    page.until(&all("true true")).await;
+    page.close().await;
+}
+
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn what_is_typed_is_found_and_leads_to_where_it_is_said() {

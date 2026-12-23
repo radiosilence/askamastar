@@ -101,13 +101,7 @@ fn space(sheet: &mut Sheet, x: f32, was: &Ticket) {
 const SLIP: f32 = 227.0;
 
 /// What a station has to cook, as it is on its own page.
-fn station(
-    sheet: &mut Sheet,
-    (x, h): (f32, f32),
-    tilt: f32,
-    now: &Station,
-    was: Option<&Station>,
-) {
+fn station(sheet: &mut Sheet, (x, h): (f32, f32), tilt: f32, now: &Station, was: Option<&Station>) {
     let paper = Paper {
         at: (x, 394.0),
         size: (SLIP, h),
@@ -234,15 +228,15 @@ pub const WIDE: Layout = Layout {
 
 /// For a phone, where the spike and the printout stand under the stations.
 pub const NARROW: Layout = Layout {
-    size: (480.0, 904.0),
+    size: (480.0, 952.0),
     first: 14.0,
     second: 236.0,
     step: 36.0,
     stations: [10.0, 244.0],
-    station_height: 242.0,
+    station_height: 290.0,
     rail: 480.0,
-    spike: (50.0, 660.0),
-    printout: (100.0, 652.0),
+    spike: (50.0, 708.0),
+    printout: (100.0, 700.0),
 };
 
 impl Layout {
@@ -281,7 +275,12 @@ pub fn picture(moment: &Moment, layout: &Layout) -> Sheet {
         ticket(&mut sheet, layout.place(each.nth) - along, each, was);
     }
     sheet.rail(0.0, 24.0, width);
-    for ((x, tilt), each) in layout.stations.into_iter().zip([0.4, -0.5]).zip(&now.stations) {
+    for ((x, tilt), each) in layout
+        .stations
+        .into_iter()
+        .zip([0.4, -0.5])
+        .zip(&now.stations)
+    {
         let was = before.stations.iter().find(|was| was.name == each.name);
         station(&mut sheet, (x, layout.station_height), tilt, each, was);
     }

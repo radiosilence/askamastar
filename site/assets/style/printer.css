@@ -47,6 +47,25 @@
   line-height: 1.2;
 }
 
+/* The last of it again, on a slip that stands on the rail beside the lamp, for whoever cannot see the printout. Whoever
+   presses something on a ticket has the rail before them, and there is no button over it. */
+.slip {
+  position: absolute;
+  z-index: 4;
+  bottom: calc(100% - (var(--above) - 37) * var(--u));
+  left: min(50% + 75px, 100% - 9.25rem);
+  max-width: 8.75rem;
+  padding: 12px 10px 8px;
+  color: #000;
+  font-size: .875rem;
+  line-height: 1.2;
+  text-decoration: none;
+  background: linear-gradient(#c9bfae, #ece4d6);
+  mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% / 8px 100% repeat-x;
+}
+
+.slip span { display: block }
+
 .printer {
   display: flex;
   flex-wrap: wrap;
