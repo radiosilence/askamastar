@@ -44,11 +44,14 @@ fn app(kitchen: Kitchen, pressed: watch::Sender<()>) -> Router {
         |name: HeaderName, value: HeaderValue| SetResponseHeaderLayer::if_not_present(name, value);
     let policy = Csp::new().datastar().to_string();
     let policy = HeaderValue::from_str(&policy).expect("a policy is printable");
-    // What is said here takes the place of the default, which leaves out the streams of open pages.
+    // By default the streams of open pages are left out, and the encoder that is taken for them keeps megabytes.
     let compressible = SizeAbove::default()
         .and(NotForContentType::IMAGES)
         .and(NotForContentType::const_new("font/woff2"));
-    let compression = CompressionLayer::new().compress_when(compressible);
+    let compression = CompressionLayer::new()
+        .no_br()
+        .no_zstd()
+        .compress_when(compressible);
     Router::new()
         .merge(pages::router())
         .merge(pass::router(pressed))
