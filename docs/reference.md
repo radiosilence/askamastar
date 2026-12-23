@@ -564,7 +564,10 @@ skip. `start_paused` passes over the waiting where nothing that is loaded needs 
   An `Option<String>` reads `?q=` as `Some("")`.
 - A form sends nothing for a box that is not ticked. A `Vec` of several is empty then, and one by itself is a `bool` with
   `#[default(false)]`, whose box has `value="true"`. Anything else that a form leaves out is refused with a 422, unless
-  it has a default.
+  it is an `Option` or has a default.
+- A field that is left empty is sent as an empty text. An `Option` without a default is `None` then, as for
+  `<option value="">`, unless an empty text is a value of its type: an `Option<String>` is `Some("")`, and so is one of a
+  type that takes any text.
 - A search has no field called `link`, `stay`, `more`, `form`, `live_form` or `redirect`, which are methods of every address.
 - What is inside an `<svg>`, a `<math>`, a `<pre>` or a `<template>` is not sent alone, and neither is an element whose
   end tag is left out or whose `id` is anything but ASCII letters, digits and `-_.:`. What is around it is.

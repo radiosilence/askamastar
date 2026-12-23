@@ -6,8 +6,8 @@ use quote::{format_ident, quote};
 use syn::ext::IdentExt as _;
 use syn::punctuated::Punctuated;
 use syn::{
-    Attribute, Error, Expr, Field, Fields, Ident, ItemStruct, LitStr, Meta, Result, Token, Type,
-    Visibility, parse_quote,
+    Attribute, Error, Expr, Field, Fields, GenericArgument, Ident, ItemStruct, LitStr, Meta,
+    PathArguments, Result, Token, Type, Visibility, parse_quote,
 };
 
 #[derive(Clone, Copy, PartialEq)]
@@ -28,6 +28,8 @@ struct Shape {
     params: Vec<(Ident, Type)>,
     /// The others, each with the expression that makes its default.
     rest: Vec<(Ident, Type, TokenStream)>,
+    /// The names of those that are `None` where a form leaves them out.
+    optional: Vec<String>,
     /// A function for each `#[default(…)]`, which serde calls by name.
     defaults: Vec<TokenStream>,
 }
@@ -90,9 +92,11 @@ fn shape(method: Method, path: &LitStr, params: &[String], item: &mut ItemStruct
     let mut shape = Shape {
         params: Vec::new(),
         rest: Vec::new(),
+        optional: Vec::new(),
         defaults: Vec::new(),
     };
     refuse_renames(&item.attrs)?;
+    let has_defaults = has_default(&item.attrs)?;
     if let Fields::Unnamed(fields) = &item.fields {
         return Err(Error::new_spanned(
             fields,
@@ -129,7 +133,9 @@ fn shape(method: Method, path: &LitStr, params: &[String], item: &mut ItemStruct
                 ));
             }
             shape.params.push((ident, ty));
-        } else if let Some(expr) = default {
+            continue;
+        }
+        if let Some(expr) = default {
             if method == Method::Get && is_one_of(&ty, &ABSENT) {
                 let why = "an address says nothing for `None` or an empty list, so that has to be the default";
                 return Err(Error::new_spanned(expr, why));
@@ -139,13 +145,19 @@ fn shape(method: Method, path: &LitStr, params: &[String], item: &mut ItemStruct
             field.attrs.push(parse_quote!(#[serde(default = #at)]));
             shape
                 .defaults
-                .push(quote!(#[doc(hidden)] fn #default() -> #ty { #expr }));
+                .push(quote!(#[doc(hidden)] #[allow(clippy::unnecessary_wraps)] fn #default() -> #ty { #expr }));
             shape.rest.push((ident, ty, quote!(Self::#default())));
         } else {
             // An address may leave out any of its search. A form says everything it was asked for, or is refused, but it
             // has nothing to say an empty list with.
-            if method == Method::Get || is_one_of(&ty, &LISTS) {
+            let has_default = has_defaults || has_default(&field.attrs)?;
+            if method == Method::Get || is_one_of(&ty, &LISTS) && !has_default {
                 field.attrs.push(parse_quote!(#[serde(default)]));
+            }
+            // An `Option` of another is there to tell what is left empty from what is left out.
+            let is_optional = of_option(&ty).is_some_and(|of| of_option(of).is_none());
+            if is_optional && !has_default {
+                shape.optional.push(ident.unraw().to_string());
             }
             let default = quote!(::core::default::Default::default());
             shape.rest.push((ident, ty, default));
@@ -170,6 +182,30 @@ fn is_one_of(ty: &Type, names: &[&str]) -> bool {
     let Type::Path(ty) = ty else { return false };
     let last = ty.path.segments.last();
     last.is_some_and(|last| names.iter().any(|name| last.ident == name))
+}
+
+/// What a type is an `Option` of, if it is one.
+fn of_option(ty: &Type) -> Option<&Type> {
+    let Type::Path(ty) = ty else { return None };
+    let last = ty.path.segments.last()?;
+    let PathArguments::AngleBracketed(of) = &last.arguments else {
+        return None;
+    };
+    match of.args.first() {
+        Some(GenericArgument::Type(of)) if last.ident == "Option" => Some(of),
+        _ => None,
+    }
+}
+
+/// Whether serde is told of a default.
+fn has_default(attrs: &[Attribute]) -> Result<bool> {
+    for attr in attrs.iter().filter(|attr| attr.path().is_ident("serde")) {
+        let told = attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
+        if told.iter().any(|told| told.path().is_ident("default")) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// The types that can hold a value written as nothing at all, which reads back as the default.
@@ -275,6 +311,7 @@ fn extract(item: &ItemStruct, shape: &Shape, reads_form: bool) -> TokenStream {
             let names = |(ident, _): &(Ident, Type)| Some(ident) == field.ident.as_ref();
             shape.params.iter().any(names)
         });
+        let optional = &shape.optional;
         quote! {
             const _: () = {
                 #[allow(dead_code)]
@@ -288,7 +325,7 @@ fn extract(item: &ItemStruct, shape: &Shape, reads_form: bool) -> TokenStream {
                         request: #axum::extract::Request,
                         _: &__S,
                     ) -> ::core::result::Result<Self, Self::Rejection> {
-                        ::askamastar::__private::from_form::<Self, __Path>(request).await
+                        ::askamastar::__private::from_form::<Self, __Path>(request, &[#(#optional),*]).await
                     }
                 }
             };

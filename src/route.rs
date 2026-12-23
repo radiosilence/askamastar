@@ -305,12 +305,13 @@ fn from_parts<T: Route + DeserializeOwned>(params: &Pairs, query: &str) -> Optio
     read(&kept).ok()
 }
 
-/// A route from its path and the form posted to it, which must say everything. `P` is what the path says by itself.
+/// A route from its path and the form posted to it, which must say everything. `P` is what the path says by itself. One of
+/// the `optional` fields that is empty is as if it was left out, unless an empty text is a value of its type.
 ///
 /// # Errors
 ///
 /// If the path does not parse, the form cannot be read, or the form leaves something out or says it wrongly.
-pub async fn from_form<T, P>(request: Request) -> Result<T, Refused>
+pub async fn from_form<T, P>(request: Request, optional: &[&str]) -> Result<T, Refused>
 where
     T: Route + DeserializeOwned,
     P: DeserializeOwned,
@@ -322,6 +323,22 @@ where
     let RawForm(form) = form.map_err(|e| Refused(e.status(), e.body_text().into()))?;
     let mut form = pairs(&form);
     form.retain(|(key, _)| T::KEYS.contains(&key.as_str()));
-    read(&params.iter().chain(&form).collect::<Vec<_>>())
+
+    let without_empty = |names: &[&str]| {
+        let is_kept =
+            |(key, value): &&(String, String)| !value.is_empty() || !names.contains(&key.as_str());
+        let kept = params.iter().chain(form.iter().filter(is_kept));
+        read(&kept.collect::<Vec<_>>())
+    };
+    if let Ok(route) = without_empty(&[]) {
+        return Ok(route);
+    }
+    // Once for each field, and not for each time that the form says it, which is for whoever sent it to choose.
+    let is_no_value = |name: &&str| {
+        let others = optional.iter().copied().filter(|other| other != name);
+        without_empty(&others.collect::<Vec<_>>()).is_err()
+    };
+    let none: Vec<_> = optional.iter().copied().filter(is_no_value).collect();
+    without_empty(&none)
         .map_err(|e| Refused(StatusCode::UNPROCESSABLE_ENTITY, e.to_string().into()))
 }
