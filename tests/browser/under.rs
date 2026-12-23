@@ -40,12 +40,12 @@ async fn a_link_to_another_application_of_the_site_loads_its_page() {
         let site = one(here).merge(one(there));
         let (at, running) = app::serve(any, |_| site);
         let mut page = Chrome::open(&format!("http://{at}{here}")).await;
-        page.settles("!!document.querySelector('header a')").await;
+        page.settles("!!document.querySelector('#task-6 a')").await;
         let link = format!(
-            "window.loaded = 'once'; document.querySelector('header a').setAttribute('href', '{there}')"
+            "window.loaded = 'once'; document.querySelector('#task-6 a').setAttribute('href', '{there}')"
         );
         page.read(&link).await;
-        page.press("header a").await;
+        page.press("#task-6 a").await;
         page.settles(&format!(
             "location.pathname == '{there}' && window.loaded == undefined && document.body.dataset.at == '{there}'"
         ))
