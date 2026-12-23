@@ -59,7 +59,8 @@ pub struct Pages {
 }
 
 impl Pages {
-    /// One with a part between every `{` and its `}`, and between every `[` and its `]` one that is read by itself.
+    /// One with a part between every `{` and its `}`, and between every `[` and its `]` one that is read by itself. There is
+    /// one for every `?` that says nothing, in something that may do more than pass on what it says next.
     pub fn of(text: &str) -> Written {
         let mut page = Self::default();
         for c in text.chars() {
@@ -67,6 +68,11 @@ impl Pages {
                 '{' => page.start_part(true),
                 '[' => page.start_part(false),
                 '}' | ']' => page.end_part(),
+                '?' => {
+                    page.start_part(true);
+                    page.found.last_mut().unwrap().way = Way::Unknown;
+                    page.end_part();
+                }
                 _ => page.html.push(c),
             }
         }

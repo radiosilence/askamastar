@@ -32,6 +32,12 @@ fn a_few_are_loaded_by_themselves_and_many_by_what_reads_them() {
 }
 
 #[test]
+fn one_in_a_block_that_said_nothing_is_loaded_by_what_the_block_is_in() {
+    assert_eq!(due("{?}{}", [1]), Some(vec![0]));
+    assert_eq!(due("?{}", [0]), None);
+}
+
+#[test]
 fn many_that_are_each_read_alone_are_loaded_so() {
     assert_eq!(due(&"[]".repeat(1000), 0..1000), Some((0..1000).collect()));
 }

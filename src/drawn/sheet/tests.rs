@@ -44,6 +44,27 @@ impl<T: Display> Display for Through<T> {
     }
 }
 
+/// Passes on each call as it was made, but with every text in capitals.
+struct Loud<T>(T);
+
+struct Capitals<'a, 'b>(&'a mut Formatter<'b>);
+
+impl fmt::Write for Capitals<'_, '_> {
+    fn write_str(&mut self, text: &str) -> fmt::Result {
+        self.0.write_str(&text.to_uppercase())
+    }
+
+    fn write_char(&mut self, c: char) -> fmt::Result {
+        self.0.write_char(c)
+    }
+}
+
+impl<T: Display> Display for Loud<T> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        write!(Capitals(f), "{}", self.0)
+    }
+}
+
 /// What is written of a template that has `this` in it, and what each part in it says there and how that came to be.
 fn written(this: impl Display) -> (String, Vec<(String, Way)>) {
     let (html, found) = fill(0, |page| Ok(write!(page, "<p>{this}</p>")?)).unwrap();
@@ -78,6 +99,7 @@ fn it_is_gathered_by_what_does_more_than_pass_it_on() {
         check(truncate(Part(says), 60).unwrap(), says);
         check(indent(Part(says), 2, false, false).unwrap(), says);
     }
+    check(Loud(Part("one")), "oNE");
     check(escape(Part("one"), Html).unwrap(), "one");
     check(escape(Part("<b>"), Html).unwrap(), "&#60;b&#62;");
 }
