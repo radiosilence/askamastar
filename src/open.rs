@@ -20,7 +20,7 @@ mod shown;
 mod tests;
 
 pub use follows::{Told, lock};
-pub use shown::{Loading, Shown, load};
+pub use shown::{Had, Loading, Shown, had};
 
 use follows::{Follows, PAGE};
 

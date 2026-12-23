@@ -53,21 +53,25 @@ impl Markup {
         if holes.is_empty() {
             return (markup, found);
         }
-        // `None` in one of the holes.
+        // `Err` for a place in one of the holes, with what is nearest to it.
         let moved = |at: usize| {
-            let Some(last) = holes
-                .partition_point(|hole| hole.start <= at)
-                .checked_sub(1)
-            else {
-                return Some(at);
-            };
-            (!holes[last].contains(&at)).then(|| at - markup.kept[last].shorter)
+            let last = holes.partition_point(|hole| hole.start <= at);
+            match last.checked_sub(1) {
+                None => Ok(at),
+                Some(last) if holes[last].contains(&at) => Err(markup.kept[last].place.at.start),
+                Some(last) => Ok(at - markup.kept[last].shorter),
+            }
         };
         let mut gone = Vec::new();
         let mut next = 0;
         while let Some(part) = found.get_mut(next) {
             let place = &mut part.place;
-            if let (Some(start), Some(end)) = (moved(place.at.start), moved(place.at.end)) {
+            if part.is_gathered {
+                // It could be anywhere, and so outside.
+                let (Ok(at) | Err(at)) = moved(place.at.start);
+                place.at = at..at;
+                next += 1;
+            } else if let (Ok(start), Ok(end)) = (moved(place.at.start), moved(place.at.end)) {
                 place.at = start..end;
                 next += 1;
             } else {

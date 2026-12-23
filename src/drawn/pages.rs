@@ -8,7 +8,7 @@ use futures_util::future::BoxFuture;
 
 use crate::Changes;
 use crate::drawn::nested::surround;
-use crate::drawn::{Found, Hold, Loaded, Place, Written};
+use crate::drawn::{Found, Loaded, Place, Written};
 use crate::part::AnyPart;
 
 /// A part that is never loaded.
@@ -73,7 +73,7 @@ impl Pages {
                 is_read_with_others,
             }),
             place: Place::new(self.html.len()..self.html.len()),
-            hold: Hold::Firm,
+            is_gathered: false,
             loaded: Loaded::Around,
         });
     }

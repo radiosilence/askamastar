@@ -13,8 +13,8 @@ use axum::response::Result;
 use foldhash::fast::FixedState;
 use futures_util::future::{BoxFuture, FutureExt as _};
 
-use crate::drawn::{Loaded, Written, draw, gather, paste, place};
-use crate::open::{self, lock};
+use crate::drawn::{Found, Loaded, Written, draw, gather, paste, place};
+use crate::open::{Had, had};
 use crate::page::undrawn;
 use crate::{Changes, View};
 
@@ -108,9 +108,10 @@ use crate::{Changes, View};
 /// It is sent by the `id` of the one element that it is. Without one, or with one that is on the page twice, the element
 /// around it that has one is sent, and in the end the page: it is right, and more than it had to be.
 ///
-/// One in the block of a filter is loaded by itself if the filter writes its block where that goes. One that is gathered
-/// first, as into a string or a variable, or that is written while something is loaded, may be changed before it is on the
-/// page. It is loaded with what is around it.
+/// One in the block of a filter, or of a component that is written as one, is loaded by itself as well. The filter is not
+/// given what the part says but a comment in its place, so what it writes around that does not depend on the part. One
+/// that changes the comment, as it would change any text, or that leaves it out, is given what the part says after all,
+/// and the part is loaded with what is around it. So is one that is written while something is loaded, as into a string.
 ///
 /// One inside something [kept](crate::keep()) is the browser's with the rest of it, and is loaded with the page alone.
 ///
@@ -144,21 +145,36 @@ pub trait Part: View + Send + Sized + 'static {
     /// loaded once more.
     fn into_live(self, cx: &Self::Cx) -> Live<Self> {
         Live {
-            part: Of::<Self>::part(self.key(), cx, true),
-            what: What::View(self),
+            part: Of::<Self>::new(self.key(), cx, true),
+            loaded: Loaded::Around,
+            what: What::Read(self, Vec::new()),
         }
     }
 
     /// The one with this key, loaded, unless the page has it already as it now is.
     ///
-    /// Several are loaded at once if they are waited for at once, as `try_join_all` does.
+    /// Several are loaded at once if they are waited for at once, as `try_join_all` does. In a task of its own it is always
+    /// loaded, since what the page has is not known there.
     fn live(key: Self::Key, cx: &Self::Cx) -> impl Future<Output = Result<Live<Self>>> + Send {
-        let part = Of::<Self>::part(key, cx, false);
+        let part = Of::<Self>::new(key, cx, false);
         async move {
-            let drawn = open::load(&part).await?;
+            // Before it is loaded, so that a change while it loads is not missed.
+            let changes = match had(&*part).await {
+                Some(Had::Now(drawn)) => {
+                    return Ok(Live {
+                        part,
+                        loaded: Loaded::Alone(drawn.began, None),
+                        what: What::Drawn(drawn),
+                    });
+                }
+                Some(Had::Before) => None,
+                None => Some(Arc::new(Mutex::new(Some(part.changes())))),
+            };
+            let (view, gathered, began) = part.read().await?;
             Ok(Live {
                 part,
-                what: What::Drawn(Mutex::new(drawn)),
+                loaded: Loaded::Alone(began, changes),
+                what: What::Read(view, gathered),
             })
         }
     }
@@ -171,27 +187,26 @@ pub trait Part: View + Send + Sized + 'static {
 /// task of its own while a page is loaded.
 pub struct Live<P: Part> {
     part: Arc<dyn AnyPart>,
+    loaded: Loaded,
     what: What<P>,
 }
 
 enum What<P> {
-    /// It was read with what is around it.
-    View(P),
-    /// It was loaded by itself, and this is what it follows if that is new to the page.
-    Drawn(Mutex<(Written, Option<Changes>)>),
+    /// It has been read, with these parts written meanwhile, and is drawn where it is written.
+    Read(P, Vec<Found>),
+    /// It is taken as the page has it.
+    Drawn(Written),
 }
 
 impl<P: Part> FastWritable for Live<P> {
     fn write_into(&self, dest: &mut dyn fmt::Write, values: &dyn Values) -> askama::Result<()> {
-        let part = Arc::clone(&self.part);
-        match &self.what {
-            What::View(view) => place(dest, part, Loaded::Around, |dest| view.write(dest, values)),
-            What::Drawn(drawn) => {
-                let (Written { html, found, began }, changes) = &mut *lock(drawn);
-                let loaded = Loaded::Alone(*began, changes.take());
-                place(dest, part, loaded, |dest| paste(dest, html, found))
+        place(dest, &self.part, &self.loaded, &|dest| match &self.what {
+            What::Read(view, gathered) => {
+                paste(dest, "", gathered)?;
+                view.write(dest, values)
             }
-        }
+            What::Drawn(Written { html, found, .. }) => paste(dest, html, found),
+        })
     }
 }
 
@@ -224,12 +239,19 @@ struct Of<P: Part> {
 }
 
 impl<P: Part> Of<P> {
-    fn part(key: P::Key, cx: &P::Cx, is_read_with_others: bool) -> Arc<dyn AnyPart> {
+    fn new(key: P::Key, cx: &P::Cx, is_read_with_others: bool) -> Arc<Self> {
         Arc::new(Self {
             key,
             cx: cx.clone(),
             is_read_with_others,
         })
+    }
+
+    /// Loads it, with the parts that are written meanwhile and when it began.
+    async fn read(&self) -> Result<(P, Vec<Found>, Instant)> {
+        let began = Instant::now();
+        let (view, gathered) = gather(P::load(self.key.clone(), &self.cx)).await;
+        Ok((view?, gathered, began))
     }
 }
 
@@ -253,9 +275,8 @@ impl<P: Part> AnyPart for Of<P> {
 
     fn load(self: Arc<Self>, room: usize) -> BoxFuture<'static, Result<Written>> {
         async move {
-            let began = Instant::now();
-            let (view, gathered) = gather(P::load(self.key.clone(), &self.cx)).await;
-            draw(&view?, gathered, began, room).map_err(|e| undrawn(e).into())
+            let (view, gathered, began) = self.read().await?;
+            draw(&view, &gathered, began, room).map_err(|e| undrawn(e).into())
         }
         .boxed()
     }

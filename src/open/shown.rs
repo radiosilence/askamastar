@@ -11,9 +11,8 @@ use smallvec::SmallVec;
 use tracing::debug;
 
 use super::follows::{Moments, PAGE};
-use crate::Changes;
 use crate::drawn::nested::Place;
-use crate::drawn::{Drawn, Followed, Found, Hold, Loaded, Node, Written};
+use crate::drawn::{Drawn, Followed, Found, Loaded, Node, Written};
 use crate::here::{Here, during, here};
 use crate::part::AnyPart;
 
@@ -45,26 +44,26 @@ fn are_many(due: usize, all: usize) -> bool {
     due > 8 && due > all / 32
 }
 
-/// Loads a part by itself for the page that is being loaded, and says what it follows if that is new to it.
-///
-/// What an open page has of it is taken instead if nothing that the part follows has changed, but for what has in the parts
-/// inside it.
-pub async fn load(part: &Arc<dyn AnyPart>) -> Result<(Written, Option<Changes>)> {
-    let here = here();
-    if let Some(here) = &here
-        && let Some(shown) = &here.shown
-        && let Some(node) = shown.find(&**part, 0)
+/// What an open page has of a part, which it therefore follows.
+pub enum Had {
+    /// The part as it is now.
+    Now(Written),
+    /// The part as it was before something changed.
+    Before,
+}
+
+/// What the page that is being loaded again has of a part. It is as it is now if nothing that the part follows has changed,
+/// but for what has in the parts inside it, which are loaded for this.
+pub async fn had(part: &dyn AnyPart) -> Option<Had> {
+    let here = here()?;
+    let shown = here.shown.as_ref()?;
+    let node = shown.find(part, 0)?;
+    if shown.is_as_it_was(node, here.loading.as_deref())
+        && let Some(fresh) = shown.fresh(&here, Some(node)).await
     {
-        if shown.is_as_it_was(node, here.loading.as_deref())
-            && let Some(fresh) = shown.fresh(here, Some(node)).await
-        {
-            return Ok((shown.with(node, fresh), None));
-        }
-        return Ok((Arc::clone(part).load(0).await?, None));
+        return Some(Had::Now(shown.with(node, fresh)));
     }
-    // Before it is loaded, so that a change while it loads is not missed.
-    let changes = part.changes();
-    Ok((Arc::clone(part).load(0).await?, Some(changes)))
+    Some(Had::Before)
 }
 
 impl Shown {
@@ -111,7 +110,7 @@ impl Shown {
         let inside = self.drawn.inside(Some(node));
         let node = &self.drawn.nodes[node];
         node.followed.can_be_asked
-            && node.hold == Hold::Firm
+            && !node.is_gathered
             && !self.has_changed(node)
             && !loading.any(|inner| inside.contains(&inner.node))
     }
@@ -149,11 +148,11 @@ impl Shown {
             if !self.has_changed(&nodes[node]) {
                 continue;
             }
-            while nodes[node].hold != Hold::Firm {
+            while nodes[node].is_gathered {
                 debug!(
                     part = nodes[node].part.name(),
-                    "loaded with what is around it: it is written through something that may not pass on what it says \
-                     next, such as a filter that makes a string of its block"
+                    "loaded with what is around it: something had what it says before that was on the page, such as a \
+                     filter that changes its block, or that was loading"
                 );
                 node = self.outer(node, around)?;
             }
@@ -238,7 +237,7 @@ impl Shown {
                     next: next - inside.start,
                     around: around.and_then(|around| around.checked_sub(inside.start)),
                 },
-                hold: part.hold,
+                is_gathered: part.is_gathered,
                 loaded: Loaded::Alone(part.began, None),
             }
         });
