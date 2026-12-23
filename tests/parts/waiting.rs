@@ -31,14 +31,16 @@ impl View for Count {
     }
 }
 
+/// What tells of its changes. It is given what is told as the page is loaded for the first time.
+type Says = dyn Fn(&watch::Sender<()>) -> Changes + Send + Sync;
+
 /// Somebody who may see it for as long as they are let in.
 #[derive(Clone)]
 struct Visitor {
     is_let_in: Arc<AtomicBool>,
     loaded: Arc<AtomicUsize>,
-    /// Told as the page is loaded for the first time.
     changed: watch::Sender<()>,
-    changes: Arc<dyn Fn(&watch::Sender<()>) -> Changes + Send + Sync>,
+    says: Arc<Says>,
 }
 
 impl FromRequestParts<Self> for Visitor {
@@ -64,19 +66,19 @@ impl Page for Counted {
     }
 
     fn changes(&self, visitor: &Visitor) -> Option<Changes> {
-        Some((visitor.changes)(&visitor.changed))
+        Some((visitor.says)(&visitor.changed))
     }
 }
 
-/// The page as somebody was just given it, that changes at these times.
+/// The page as somebody was just given it.
 async fn given(
-    changes: impl Fn(&watch::Sender<()>) -> Changes + Send + Sync + 'static,
+    says: impl Fn(&watch::Sender<()>) -> Changes + Send + Sync + 'static,
 ) -> (Visitor, Router, String) {
     let visitor = Visitor {
         is_let_in: Arc::new(AtomicBool::new(true)),
         loaded: Arc::default(),
         changed: watch::Sender::default(),
-        changes: Arc::new(changes),
+        says: Arc::new(says),
     };
     let router = Router::new().page::<Counted>().with_state(visitor.clone());
     let page = text(ask(&router, "/counted", &[]).await).await;
