@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use axum::Router;
-use axum::body::{Body, BodyDataStream, to_bytes};
+use axum::body::{Body, BodyDataStream, Bytes, to_bytes};
 use axum::http::{Request, StatusCode};
 use axum::response::Response;
 use futures_util::StreamExt as _;
@@ -39,8 +39,12 @@ async fn page(router: &Router) -> String {
     String::from_utf8(body.to_vec()).unwrap()
 }
 
-async fn follow(router: &Router, version: &str) -> BodyDataStream {
-    let headers = [("datastar-request", "true"), ("last-event-id", version)];
+async fn follow(router: &Router, version: &str, ticket: &str) -> BodyDataStream {
+    let headers = [
+        ("datastar-request", "true"),
+        ("last-event-id", version),
+        ("askamastar-ticket", ticket),
+    ];
     let response = ask(router, &headers).await;
     assert_eq!(response.status(), StatusCode::OK);
     response.into_body().into_data_stream()
@@ -60,23 +64,37 @@ struct Browser {
     router: Router,
     html: String,
     version: String,
+    /// What it names itself by, unless nothing that is kept of it is to be found.
+    ticket: String,
     stream: BodyDataStream,
 }
 
 impl Browser {
-    async fn of(app: &App) -> Self {
-        Self::open(&Router::new().page::<Blocks>().with_state(app.clone())).await
+    async fn of(app: &App, has_ticket: bool) -> Self {
+        Self::open(
+            &Router::new().page::<Blocks>().with_state(app.clone()),
+            has_ticket,
+        )
+        .await
     }
 
-    async fn open(router: &Router) -> Self {
+    async fn open(router: &Router, has_ticket: bool) -> Self {
         let html = page(router).await;
         let version = compared(&html).1;
+        let ticket = html.split_once("data-ticket=\"").filter(|_| has_ticket);
+        let ticket = ticket.map_or("", |(_, rest)| rest.split_once('"').unwrap().0);
         Self {
-            stream: follow(router, &version).await,
+            stream: follow(router, &version, ticket).await,
             router: router.clone(),
+            ticket: ticket.to_owned(),
             html,
             version,
         }
+    }
+
+    /// Opens the next stream, once one has ended.
+    async fn again(&mut self) {
+        self.stream = follow(&self.router, &self.version, &self.ticket).await;
     }
 
     /// Does what it is told until that has been nothing for a while, and says what it was.
@@ -84,25 +102,39 @@ impl Browser {
         let mut said = String::new();
         while let Ok(sent) = timeout(Duration::from_secs(3), self.stream.next()).await {
             let Some(sent) = sent else {
-                // It has been open for a minute, and is to be opened again.
-                self.stream = follow(&self.router, &self.version).await;
+                // It has been open for a minute.
+                self.again().await;
                 continue;
             };
-            let sent = String::from_utf8(sent.unwrap().to_vec()).unwrap();
-            if sent.contains("location.assign") {
-                *self = Self::open(&self.router).await;
-                continue;
+            said += &self.take(sent.unwrap()).await;
+        }
+        said
+    }
+
+    /// Does what it is told until its stream ends.
+    async fn ends(&mut self) {
+        while let Some(sent) = self.stream.next().await {
+            self.take(sent.unwrap()).await;
+        }
+    }
+
+    /// Does what it is told, and says what that was.
+    async fn take(&mut self, sent: Bytes) -> String {
+        let mut said = String::new();
+        let sent = String::from_utf8(sent.to_vec()).unwrap();
+        if sent.contains("location.assign") {
+            *self = Self::open(&self.router, !self.ticket.is_empty()).await;
+            return said;
+        }
+        for event in sent.split("\n\n") {
+            if event.contains("data: ") {
+                self.html = apply(&self.html, event);
+                let short = event.split("</body>").next().unwrap();
+                let short = short.rsplit("el.follow()\">").next().unwrap();
+                said += &(short.replace("foot ", "") + "\n");
             }
-            for event in sent.split("\n\n") {
-                if event.contains("data: ") {
-                    self.html = apply(&self.html, event);
-                    let short = event.split("</body>").next().unwrap();
-                    let short = short.rsplit("el.follow()\">").next().unwrap();
-                    said += &(short.replace("foot ", "") + "\n");
-                }
-                if let Some((_, id)) = event.split_once("id: ") {
-                    id.lines().next().unwrap().clone_into(&mut self.version);
-                }
+            if let Some((_, id)) = event.split_once("id: ") {
+                id.lines().next().unwrap().clone_into(&mut self.version);
             }
         }
         said
@@ -119,7 +151,7 @@ impl Browser {
 /// Tries what a `seed` makes of it.
 async fn ends_as_it_is(seed: u64, is_slow: bool, names: usize) {
     let app = App::new(seed, is_slow, names);
-    let mut browser = Browser::of(&app).await;
+    let mut browser = Browser::of(&app, seed.is_multiple_of(2)).await;
     for step in 0..60 {
         let was = compared(&browser.html).0.replace("foot ", "");
         let changing = app.clone();
@@ -150,6 +182,27 @@ async fn a_page_ends_as_it_is_whatever_changes_while_it_loads() {
     }
 }
 
+/// What it showed is what it is then compared with.
+#[tokio::test(start_paused = true)]
+async fn a_page_ends_as_it_is_whatever_changes_between_its_streams() {
+    for page in pages(60) {
+        let names = if page.is_multiple_of(2) { BLOCKS } else { 5 };
+        let app = App::new(page, page.is_multiple_of(3), names);
+        let mut browser = Browser::of(&app, true).await;
+        for step in 0..30 {
+            browser.ends().await;
+            let was = compared(&browser.html).0;
+            for _ in 0..app.below(4) {
+                app.change();
+            }
+            browser.again().await;
+            let said = browser.settle().await;
+            let about = format!("after {step} of {page}: {was}\n{said}");
+            browser.is_right(&about).await;
+        }
+    }
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_page_ends_as_it_is_where_an_id_is_on_it_more_than_once() {
     for page in pages(60) {
@@ -163,7 +216,7 @@ async fn ends_right(blocks: &[(usize, Style, &[usize])], changes: &[(usize, Styl
     for (id, style, inside) in blocks {
         app.put(*id, *style, inside);
     }
-    let mut browser = Browser::of(&app).await;
+    let mut browser = Browser::of(&app, true).await;
     for (id, style, inside) in changes {
         app.put(*id, *style, inside);
         let said = browser.settle().await;
