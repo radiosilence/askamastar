@@ -173,7 +173,7 @@ is sent HTML and Datastar, and no other script.
 
 ```toml
 [dependencies]
-askamastar = "0.2"
+askamastar = "0.3"
 axum = "0.8"
 serde = { version = "1", features = ["derive"] }
 ```
