@@ -190,27 +190,11 @@ impl Shown {
             let loads = due.iter().map(|node| self.load(*node, here));
             let mut failed = Vec::new();
             for (node, loaded) in due.iter().zip(join_all(loads).await) {
-                let Node { part, way, .. } = &self.drawn.nodes[*node];
-                match loaded {
-                    Ok(mut written) if *way == Way::Straight || written.html.is_empty() => {
-                        for part in &mut written.found {
-                            part.way = part.way.max(*way);
-                        }
-                        fresh.push((*node, written));
-                        continue;
-                    }
-                    Ok(_) => debug!(
-                        part = part.name(),
-                        "loaded with what is around it: it is in a block and had said nothing, so where this goes is not \
-                         known"
-                    ),
-                    Err(error) => debug!(
-                        part = part.name(),
-                        status = %Err::<(), _>(error).into_response().status(),
-                        "loaded with what is around it: it cannot be by itself"
-                    ),
+                if let Some(written) = self.alone(*node, loaded) {
+                    fresh.push((*node, written));
+                } else {
+                    failed.push(self.outer(*node, around)?);
                 }
-                failed.push(self.outer(*node, around)?);
             }
             due = self.outermost(failed);
             fresh.retain(|(node, _)| {
@@ -220,6 +204,31 @@ impl Shown {
         }
         fresh.sort_unstable_by_key(|(node, _)| *node);
         Some(fresh)
+    }
+
+    /// What a part that was loaded by itself says, if that can go where the part is.
+    fn alone(&self, node: usize, loaded: Result<Written>) -> Option<Written> {
+        let Node { part, way, .. } = &self.drawn.nodes[node];
+        let part = part.name();
+        let mut written = match loaded {
+            Ok(written) => written,
+            Err(error) => {
+                let status = Err::<(), _>(error).into_response().status();
+                debug!(part, %status, "loaded with what is around it: it cannot be by itself");
+                return None;
+            }
+        };
+        if *way == Way::Unknown && !written.html.is_empty() {
+            debug!(
+                part,
+                "loaded with what is around it: it had said nothing in its block, which may do more than pass this on"
+            );
+            return None;
+        }
+        for inner in &mut written.found {
+            inner.way = inner.way.max(*way);
+        }
+        Some(written)
     }
 
     async fn load(&self, node: usize, here: &Here) -> Result<Written> {
