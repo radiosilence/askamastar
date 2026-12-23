@@ -13,7 +13,7 @@ use futures_util::StreamExt as _;
 use tokio::sync::watch;
 use tokio::time::{sleep, timeout};
 
-use crate::assets::{self, AHEAD_OF};
+use crate::assets::{self, AHEAD_OF, COMMIT};
 use crate::pass::kitchen::Kitchen;
 use crate::{QUIET, app, begin_when_quiet, docs};
 use client::{Following, IN_PLACE, ask, seen, send, text, ticket};
@@ -102,8 +102,15 @@ async fn what_the_crate_is_comes_right_after_its_name() {
     // What waits to be released is only in the repository.
     let from = "cargo add askamastar --git https://github.com/radiosilence/askamastar";
     assert_eq!(lead.contains(from), AHEAD_OF.is_some());
-    let last = AHEAD_OF.map(|version| format!("ahead of {version}, the last release"));
-    assert!(last.is_none_or(|last| lead.contains(&last)));
+    if let Some(version) = AHEAD_OF {
+        let at = COMMIT.map_or_else(String::new, |commit| {
+            let short = &commit[..7];
+            format!(" at <a href=\"https://github.com/radiosilence/askamastar/commit/{commit}\">{short}</a>")
+        });
+        let says =
+            format!("This describes main{at}, which is ahead of {version}, the last release.");
+        assert!(lead.contains(&says), "{lead}");
+    }
 }
 
 #[tokio::test]
