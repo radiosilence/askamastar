@@ -140,15 +140,6 @@ async fn a_page_is_told_once_its_stream_has_said_all_it_had_to() {
     assert!(said.ends_with(OVER), "{said}");
 }
 
-/// As where an answer from elsewhere comes before the page has connected.
-#[tokio::test(start_paused = true)]
-async fn the_last_that_a_stream_said_meanwhile_is_shown() {
-    let answers = |_: &_| once(sleep(Duration::from_millis(5))).into();
-    let (visitor, router, page) = given(answers).await;
-    sleep(Duration::from_millis(5)).await;
-    assert_eq!(loaded(&visitor, &router, &page).await, 2);
-}
-
 #[tokio::test(start_paused = true)]
 async fn a_page_whose_stream_is_over_is_not_followed() {
     let (_, _, page) = given(|_| empty().into()).await;

@@ -76,11 +76,6 @@ impl Following {
     }
 }
 
-/// The version that a page is at once it has been sent this.
-pub fn brought(said: &str) -> Option<&str> {
-    said.rsplit_once("\nid: ")?.1.lines().next()
-}
-
 /// What the page says its version is.
 pub fn version(page: &str) -> &str {
     attribute(page, "data-seen").unwrap()

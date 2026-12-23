@@ -7,8 +7,13 @@ use axum::Router;
 use tokio::time::sleep;
 
 use crate::app::{App, Topic};
-use crate::client::{Following, IN_PLACE, ask, brought, text, ticket, version};
+use crate::client::{Following, IN_PLACE, ask, text, ticket, version};
 use crate::{loaded, sent};
+
+/// The version that a page is at once it has been sent this.
+fn brought(said: &str) -> Option<&str> {
+    said.rsplit_once("\nid: ")?.1.lines().next()
+}
 
 /// A page that somebody has open.
 struct Page {

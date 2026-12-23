@@ -79,7 +79,7 @@ impl<P: Page> Open<P> {
     fn end(self) -> Vec<Event> {
         if lock(&self.follows).is_over() {
             // The page asks for nothing from then on. One from before it knew of this is told to wait.
-            let day = Duration::from_secs(24 * 60 * 60);
+            let day = Duration::from_hours(24);
             return vec![Event::default().event("datastar-over").retry(day)];
         }
         let Self { stream, drawn, .. } = self;
