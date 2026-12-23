@@ -58,6 +58,7 @@
 }
 
 .begin a:first-child:hover { background: #d7e6f0 }
+.lead p:last-child { margin: 0 }
 .lead code { font-size: .8em }
 
 .things {
@@ -153,6 +154,10 @@ i.idris { offset-path: path("M1172 708L1105 702L1036 698L965 695L892 693L818 691
     font-size: clamp(.875rem, 2cqw, 1.3125rem);
   }
 
+  .lead p { margin-bottom: .65em }
+  .lead p:first-child { font-size: 1.06em }
+  .lead .begin { margin-top: .9em }
+
   .things iframe {
     top: 449px;
     width: 310px;
@@ -194,10 +199,7 @@ i.idris { offset-path: path("M1172 708L1105 702L1036 698L965 695L892 693L818 691
     line-height: 1.42;
   }
 
-  .lead p { margin-bottom: .65em }
-  .lead p:first-child { font-size: 1.06em }
   .lead p:first-child span { display: none }
-  .lead .begin { margin-top: .9em }
 
   .lead code {
     display: block;
