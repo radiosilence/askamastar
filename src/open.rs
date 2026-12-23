@@ -86,7 +86,7 @@ impl<P: Page> Open<P> {
     /// Answers with what changes on it from the version that is `seen`, for as long as anybody is there to be sent it and
     /// the application goes on. That is how it was `left`, if that is known.
     pub fn follow(mut self, seen: &str, left: Option<Left>, until: Option<Until>) -> Response {
-        if lock(&self.follows).is_empty() {
+        if lock(&self.follows).is_over() {
             let version = self.drawn.version();
             // Nothing is asked for after either: the first has no address to ask, and Datastar takes the second for the
             // end.
