@@ -19,8 +19,13 @@
     @apply flex flex-wrap items-center justify-between gap-x-6 gap-y-2 lg:col-span-2;
   }
 
-  .list > header > :is(h1, a) {
+  .list > header > h1 {
     @apply m-0 text-title font-extralight text-strong lowercase;
+  }
+
+  /* The way back, over the title of a task. */
+  .list > header > a {
+    @apply text-control text-muted lowercase hover:text-ink;
   }
 
   .list h1 {
