@@ -150,7 +150,7 @@ fn words(code: &str, kinds: &mut [Kind]) {
 fn template(code: &str) -> Result<Vec<Kind>, String> {
     let tags = tags(code);
     let mut without = code.as_bytes().to_vec();
-    for byte in tags.iter().flat_map(|tag| tag.clone()) {
+    for byte in tags.iter().cloned().flatten() {
         if without[byte] != b'\n' {
             without[byte] = b' ';
         }

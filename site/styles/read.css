@@ -65,11 +65,11 @@
   }
 
   .aside > summary {
-    @apply px-4 py-3 text-control text-ink lowercase lg:px-12 xl:list-none xl:p-0 xl:pb-2 xl:text-meta xl:text-muted;
+    @apply px-4 py-3 text-control text-ink lowercase lg:px-12 xl:p-0 xl:pb-2 xl:text-meta xl:text-muted;
   }
 
-  .aside > iframe {
-    @apply block h-[min(70dvh,40rem)] w-full border-rule max-xl:border-t xl:h-[min(100dvh-8rem,46rem)] xl:border;
+  details.aside > iframe {
+    @apply m-0 block h-[min(70dvh,40rem)] w-full border-rule max-xl:border-t xl:h-[min(100dvh-8rem,46rem)] xl:border;
   }
 
   /* Beside the text it is always open. */
@@ -79,7 +79,7 @@
         @apply pointer-events-none;
       }
 
-      .aside > summary::-webkit-details-marker {
+      details.aside > summary::before {
         @apply hidden;
       }
 

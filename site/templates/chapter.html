@@ -20,7 +20,7 @@
     <article class="prose">{{ doc.body|safe }}</article>
   </div>
   {% if doc.has_list %}
-  <details class="aside" id="list" data-preserve-attr="open">
+  <details class="disclosure aside" id="list" data-preserve-attr="open">
     <summary>The list</summary>
     <iframe src="{{ crate::lists::WINDOW }}/" title="The list" loading="lazy"></iframe>
   </details>
