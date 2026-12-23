@@ -125,11 +125,11 @@ names the parts this happens to, at `debug`.
 
 # What it costs
 
-One row of ten thousand changes, on one core of an M1 Pro (`cargo bench --bench rows`):
+One row of ten thousand changes, at v0.3.1 on one core of an M1 Pro (`cargo bench --bench rows`):
 
 | | server | sent |
 |---|--:|--:|
-| The page as one view | 5.5 ms | 0.4 kB |
+| The page as one view | 5.6 ms | 0.4 kB |
 | The row as a part | 0.09 ms | 0.4 kB |
 
 As one view, all of the rows are read, drawn and compared to find the one. As a part, the cost is the row's, and that of

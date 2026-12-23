@@ -1,0 +1,1 @@
+- **The costs in the docs are those of 0.3.1.** The `<body>`'s attributes are 15 kB, or 5 kB gzipped, which a first load has over the same page wired by hand. The times in Chrome are of 0.1.0, and the reference says so.
