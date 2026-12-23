@@ -89,7 +89,7 @@ impl<P: Page> Open<P> {
     pub fn follow(self, seen: &str, until: Option<Until>) -> Response {
         let version = self.drawn.version();
         let is_new = version != seen;
-        if lock(&self.follows).is_empty() {
+        if lock(&self.follows).is_over() {
             // Nothing is asked for after either: the first has no address to ask, and Datastar takes the second for the
             // end.
             return if is_new {
