@@ -97,13 +97,16 @@ impl IntoResponseParts for Said {
     }
 }
 
-/// `answer` as a page that sent the action in place is told of it.
-pub async fn in_place(answer: Response) -> Response {
+/// `answer` as a page that asked in place is told of it. Where something that is no action leads is for `fetch` to go,
+/// since that may be to another piece of the page.
+pub async fn in_place(answer: Response, is_action: bool) -> Response {
     let status = answer.status();
     if status.is_client_error() || status.is_server_error() {
         failed(answer).await
-    } else {
+    } else if is_action {
         told(answer)
+    } else {
+        answer
     }
 }
 

@@ -160,7 +160,7 @@ impl<S: Clone + Send + Sync + 'static> RouterExt<S> for Router<S> {
     }
 }
 
-/// What every action goes through. One that another site's page asked for is refused.
+/// What every handler goes through. An action that another site's page asked for is refused.
 ///
 /// What a handler draws for a page that asked in place is drawn as that page's own parts are.
 async fn act(request: Request, next: Next) -> Response {
@@ -174,11 +174,7 @@ async fn act(request: Request, next: Next) -> Response {
     let from = Back::of(request.headers()).address();
     let here = Here::new(from.unwrap_or_default(), Drawing::Part);
     let answer = during(here, next.run(request)).await;
-    if is_action {
-        in_place(answer).await
-    } else {
-        answer
-    }
+    in_place(answer, is_action).await
 }
 
 /// Whether one of this site's own pages sent it. A browser says where a request comes from in `Sec-Fetch-Site`, and an

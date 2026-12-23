@@ -1,0 +1,1 @@
+- **What a page asks for in place says why it failed.** The plain text of an error from a GET that `handle` answers reaches the page as that of an action does, in the `error` event of whatever asked. It was dropped, so a handler had to write the event itself.

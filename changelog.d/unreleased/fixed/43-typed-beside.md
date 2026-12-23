@@ -1,0 +1,1 @@
+- **What was typed in a form stays as something inside it is chosen.** A button in a form that asked for another hidden field, such as the folder for a link typed beside it, had the form be as the server wrote it, as for one that has come to be another thing's. It is left as it is now, unless the answer brings the form again.

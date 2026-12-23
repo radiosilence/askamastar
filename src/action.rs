@@ -19,6 +19,14 @@ impl Action {
     /// however the connection fares, and the page then goes where the answer redirects, on this site or another. If the
     /// person has followed a link by then, they stay where it leads.
     ///
+    /// What somebody has typed in it stays as the page changes, until it posts something else beside that: another
+    /// `action`, hidden field or named button. It is another thing's form then, as where the next row takes the place of
+    /// one that has gone, and is as the server wrote it.
+    ///
+    /// Something inside it may ask for what changes a hidden field, such as a button that chooses a folder for the link
+    /// typed beside it. What was typed stays, unless the answer brings the form again. So a button that goes on to the
+    /// next thing to edit is answered with the whole form.
+    ///
     /// It may be in a part of a page that is drawn as the page is loaded, or by the handler that answers with it. Drawn
     /// where the page is not known, it is an ordinary form, which leaves the page to post: in `spawn_blocking`, in a task
     /// of its own, or in a stream, which goes on being drawn after its handler has returned.
