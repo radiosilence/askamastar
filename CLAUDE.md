@@ -69,8 +69,8 @@ which is the same thing said once. `tests/figures/logo.rs` draws it, for the REA
 
 `site/` is askamastar.radiosilence.dev, an application of this crate in a workspace of its own. It draws the README,
 `docs/` and `CHANGELOG.md` as they are, and has no text about the crate that is not in them, but for the command that
-adds it, what the example is beside where it runs, and, while `changelog.d/unreleased/` has anything in it, that `main` is
-ahead of the last release. A link, a
+adds it, what the example is beside where it runs, and, while `changelog.d/unreleased/` has anything in it that is
+not internal, that `main` is ahead of the last release. A link, a
 figure or a language of code that it cannot make sense of is an error, which stops its tests and stops it from starting.
 An item of the API that the docs begin to link to is added to `ITEMS` in `site/src/docs/links.rs`, which a test compares
 with what `cargo doc` writes.

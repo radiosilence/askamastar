@@ -1,1 +1,1 @@
-- **The README begins with an example.** It says what the crate is, shows a to-do list open in two windows, and follows what is done in one until it is in the other, with a picture drawn from a run of `examples/todo` and the code for it.
+- **The README is an evening in a kitchen.** Each thing that happens in it is one thing that the crate does, with a picture drawn from a run of `examples/kitchen` and the code for it.
