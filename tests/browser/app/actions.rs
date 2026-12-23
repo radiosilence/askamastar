@@ -1,5 +1,6 @@
 //! What can be done on the pages.
 
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use askamastar::{Address as _, Back, Said, afresh, post, said};
@@ -77,6 +78,7 @@ pub async fn note_on(State(app): State<App>, back: Back, NoteOn { id, text }: No
 }
 
 pub async fn act(State(app): State<App>, back: Back, Do { name, ms, to }: Do) -> Result<Response> {
+    app.asked.fetch_add(1, Ordering::Relaxed);
     sleep(Duration::from_millis(ms)).await;
     if to == "fail" {
         return Err(StatusCode::INTERNAL_SERVER_ERROR.into());

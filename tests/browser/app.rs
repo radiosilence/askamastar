@@ -35,6 +35,7 @@ pub struct App {
     answered: Sender<bool>,
     is_locked: Arc<Mutex<bool>>,
     drawn: Arc<AtomicU32>,
+    asked: Arc<AtomicU32>,
     /// Another site.
     away: Arc<str>,
     /// How much of the large file has been read by something other than the browser.
@@ -45,6 +46,11 @@ impl App {
     /// How many times a page has been loaded.
     pub fn loads(&self) -> u32 {
         self.drawn.load(Ordering::Relaxed)
+    }
+
+    /// How many times something has been asked for with [`actions::Do`], whether it was done yet or not.
+    pub fn asked(&self) -> u32 {
+        self.asked.load(Ordering::Relaxed)
     }
 
     /// Kilobytes of the large file that a visit has read.
