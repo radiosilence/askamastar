@@ -66,11 +66,16 @@ function asked() {
   count = lines.start;
 }
 
-/** From left to right in red, which is ink again a little later. */
+/** From left to right in red, which is ink again a little later. It is masked and not clipped, since what is clipped
+ *  cannot be pressed, and a hand may be there before the printer is. */
 function print(element) {
   element?.animate([{ color: RED }, { color: RED, offset: 0.8 }, {}], 2500);
   if (still.matches) return;
-  element?.animate({ clipPath: ["inset(0 100% 0 0)", "inset(0)"] }, { duration: 320, easing: "steps(9)" });
+  const mask = { maskImage: "linear-gradient(#000, #000)", maskRepeat: "no-repeat" };
+  element?.animate(
+    [{ ...mask, maskSize: "0 100%" }, { ...mask, maskSize: "100% 100%" }],
+    { duration: 320, easing: "steps(9)" },
+  );
 }
 
 /** The paper goes up by a line. */
