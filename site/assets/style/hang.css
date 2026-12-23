@@ -1,0 +1,64 @@
+/* What hangs from a rail. It is drawn flat, on white paper, and lit after: over the paper and the wall lies a picture of
+   the light that falls where the paper is, and it is multiplied by that. The lamps are `--above` the edge of the rail,
+   and are cut off where there is no room for them. `--u` is one pixel of the scene, which repeats every 720. */
+.hang {
+  --u: 1px;
+  --above: 190;
+  --wide: calc(720 * var(--u));
+  --top: calc((var(--above) - 260) * var(--u));
+  position: relative;
+  isolation: isolate;
+  padding-top: calc(var(--above) * var(--u));
+  color: #fff;
+  background: url(wall.webp) 50% var(--top) / var(--wide) auto repeat-x #000;
+}
+
+.hang::before, .hang::after, .lamps {
+  position: absolute;
+  z-index: 3;
+  inset: 0 0 auto;
+  background: url(lamps.webp) 50% var(--top) / var(--wide) auto repeat-x;
+  pointer-events: none;
+}
+
+.hang::before, .hang::after { content: "" }
+
+.hang::before {
+  top: calc((var(--above) - 37) * var(--u));
+  height: calc(38 * var(--u));
+  background-position-y: calc(-223 * var(--u));
+}
+
+.lamps { height: calc((var(--above) - 37) * var(--u)) }
+
+.hang::after {
+  z-index: 2;
+  inset: calc(var(--above) * var(--u) - 12px) 0 0;
+  background:
+    linear-gradient(#000 11px, #0000 21px),
+    url(light.webp) 50% 12px / var(--wide) auto repeat-x,
+    #000;
+  mix-blend-mode: multiply;
+}
+
+.rail > article,
+.cover .rail > span,
+.line,
+header nav a,
+.stations a {
+  --slip: url(slip.webp);
+  color: #000;
+  border: 0 solid;
+  border-image: var(--slip) 0 24 124 24 fill / 0 12px 62px / 0 round stretch;
+  transform-origin: top;
+}
+
+/* Each hangs in a layer of its own. In one with the wall, Chrome leaves out words of what is both turned and has a shadow,
+   on a screen of two dots to a pixel. */
+.rail > * { will-change: transform }
+
+:is(.rail > article, .cover .rail > span, header nav a, .stations a):nth-child(3n + 2) {
+  --slip: url(slip-loose.webp);
+}
+
+:is(.rail > article, .cover .rail > span):nth-child(4n + 3) { --slip: url(slip-tight.webp) }

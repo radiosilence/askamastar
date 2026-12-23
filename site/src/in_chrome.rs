@@ -143,8 +143,9 @@ async fn no_page_is_wider_than_a_small_window() {
         .await;
         page.read("document.querySelectorAll('details').forEach(details => details.open = true)")
             .await;
-        let width = page.read("document.documentElement.scrollWidth").await;
-        assert_eq!(width, json!(320), "the width of {address}");
+        // Its scrollbar takes some of the window on one system, and is drawn over the page on another.
+        let beyond = "document.documentElement.scrollWidth - document.documentElement.clientWidth";
+        assert_eq!(page.read(beyond).await, json!(0), "beyond {address}");
     }
     page.close().await;
 }
