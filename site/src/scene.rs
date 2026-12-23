@@ -73,7 +73,7 @@ async fn the_pictures_are_drawn() {
     page.close().await;
 }
 
-/// The first page as it is once it hangs still, without its navigation.
+/// The first page as it is once it hangs still, without its navigation and its text.
 #[tokio::test]
 #[ignore = "has the pictures in it, once they are built in: `mise run scene`"]
 async fn the_card_is_drawn() {
@@ -82,13 +82,15 @@ async fn the_card_is_drawn() {
     }
     let (_, site) = serve().await;
     let mut page = Chrome::open(&site).await;
-    let window = json!({"width": 1200, "height": 630, "deviceScaleFactor": 1, "mobile": false});
+    let window = json!({"width": 1200, "height": 900, "deviceScaleFactor": 1, "mobile": false});
     page.ask("Emulation.setDeviceMetricsOverride", window).await;
     let still = json!({"features": [{"name": "prefers-reduced-motion", "value": "reduce"}]});
     page.ask("Emulation.setEmulatedMedia", still).await;
-    page.read("document.querySelector('header').remove()").await;
+    let hide = "document.querySelectorAll('header, .lead').forEach((it) => it.style.visibility = 'hidden')";
+    page.read(hide).await;
     sleep(Duration::from_secs(1)).await;
-    let card = json!({"format": "jpeg", "quality": 82});
+    let clip = json!({"x": 0, "y": 0, "width": 1200, "height": 630, "scale": 1});
+    let card = json!({"format": "jpeg", "quality": 82, "clip": clip});
     let card: Value = page.ask("Page.captureScreenshot", card).await;
     let card = bytes(&mut page, card["data"].as_str().unwrap()).await;
     write("assets/card.jpg", card).unwrap();
