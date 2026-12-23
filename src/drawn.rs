@@ -19,6 +19,8 @@ mod elements;
 mod html;
 mod markup;
 pub mod nested;
+#[cfg(test)]
+pub mod pages;
 mod patch;
 mod read;
 mod same;

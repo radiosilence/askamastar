@@ -71,6 +71,9 @@ What is inside a part that is loaded depends on how it was made:
   changed since it was loaded, its markup is taken as it is. Serving a ticket loads the list of tickets and finds all the
   others where they were.
 
+If many of those that one load read have changed at once, that is loaded in their place. Marking a thousand messages as
+read is one query for each open page.
+
 `tests/kitchen.rs` has each of these presses and its queries.
 
 # How nothing is missed
@@ -128,6 +131,8 @@ window that is open, and ten thousand are 8 MB.
 
 - A change is told once it can be read, so after a transaction is committed.
 - A part follows all that it shows. Told of less, it is wrong until its page connects again.
+- A part that only some people may see checks in its own `load` who this is for. What the page checks is not checked again
+  for it.
 - What is drawn from the data of several parts is a part as well, and follows what they do. The tally under each ticket
   is one: it counts the dishes, and is told when any of them is ready. A heading in the page itself that said how many
   dishes are ready would keep saying it as they changed.

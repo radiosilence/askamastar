@@ -85,7 +85,7 @@ use crate::{Changes, View};
 /// When something around it is loaded, a part is as well, by whichever of these it was made with:
 ///
 /// - [`into_live`](Self::into_live), for what the loader has read already. It is drawn again from that. This is the one
-///   for a list that one query can read.
+///   for a list that one query can read. If many of them change at once, that is loaded in their place, and once.
 /// - [`live`](Self::live), for what the part reads itself. One that is on the page is taken as it is, and neither loaded
 ///   nor drawn, if all that it follows are [`Topics`](crate::Topics) and [`every`](crate::every()), and none has changed
 ///   since. This is the one for what is slow to read, and for what every page has, such as a count in the layout.
@@ -96,6 +96,9 @@ use crate::{Changes, View};
 ///
 /// What it shows depends on its key and on what it loads, and nothing else. Two of a type with the same key are the same
 /// part, and one may be taken for the other.
+///
+/// The page is not loaded with it, so if only some people may see it, `load` checks that this is one of them, from what is
+/// true by then. [`Cx`](Self::Cx) is as old as the page's connection, which is up to about a minute.
 ///
 /// It is told only of what it follows, so that has to include all that it shows. The same goes for what is around it: a
 /// heading that says how many jobs have failed changes when a job does, so it is a part too, or in a page that follows
@@ -141,7 +144,7 @@ pub trait Part: View + Send + Sized + 'static {
     /// loaded once more.
     fn into_live(self, cx: &Self::Cx) -> Live<Self> {
         Live {
-            part: Of::<Self>::part(self.key(), cx),
+            part: Of::<Self>::part(self.key(), cx, true),
             what: What::View(self),
         }
     }
@@ -150,7 +153,7 @@ pub trait Part: View + Send + Sized + 'static {
     ///
     /// Several are loaded at once if they are waited for at once, as `try_join_all` does.
     fn live(key: Self::Key, cx: &Self::Cx) -> impl Future<Output = Result<Live<Self>>> + Send {
-        let part = Of::<Self>::part(key, cx);
+        let part = Of::<Self>::part(key, cx, false);
         async move {
             let drawn = open::load(&part).await?;
             Ok(Live {
@@ -206,6 +209,8 @@ pub trait AnyPart: Any + Send + Sync {
     fn hash(&self) -> u64;
     fn is(&self, other: &dyn AnyPart) -> bool;
     fn changes(&self) -> Changes;
+    /// Whether what it is in reads it, along with others.
+    fn is_read_with_others(&self) -> bool;
     /// Loads it and draws it. It is about `room` long.
     fn load(self: Arc<Self>, room: usize) -> BoxFuture<'static, Result<Written>>;
     /// The name of its type, for the log.
@@ -215,13 +220,15 @@ pub trait AnyPart: Any + Send + Sync {
 struct Of<P: Part> {
     key: P::Key,
     cx: P::Cx,
+    is_read_with_others: bool,
 }
 
 impl<P: Part> Of<P> {
-    fn part(key: P::Key, cx: &P::Cx) -> Arc<dyn AnyPart> {
+    fn part(key: P::Key, cx: &P::Cx, is_read_with_others: bool) -> Arc<dyn AnyPart> {
         Arc::new(Self {
             key,
             cx: cx.clone(),
+            is_read_with_others,
         })
     }
 }
@@ -238,6 +245,10 @@ impl<P: Part> AnyPart for Of<P> {
 
     fn changes(&self) -> Changes {
         P::changes(self.key.clone(), &self.cx)
+    }
+
+    fn is_read_with_others(&self) -> bool {
+        self.is_read_with_others
     }
 
     fn load(self: Arc<Self>, room: usize) -> BoxFuture<'static, Result<Written>> {

@@ -50,6 +50,18 @@ impl Open {
         self.comes().await
     }
 
+    /// The same, once these have been told of and one after another.
+    async fn change_all(
+        &mut self,
+        ids: impl IntoIterator<Item = u32>,
+    ) -> (Vec<String>, Vec<String>) {
+        for id in ids {
+            self.app
+                .change(Topic::Row(id), |rows| *rows.get_mut(&id).unwrap() += 1);
+        }
+        self.comes().await
+    }
+
     /// The same, once there is one more.
     async fn grows(&mut self) -> (Vec<String>, Vec<String>) {
         self.app.change(Topic::Rows, |rows| {
@@ -95,6 +107,22 @@ async fn what_was_read_already_is_drawn_and_the_rest_is_as_it_was_unless_it_chan
     let (did, sent) = page.grows().await;
     assert_eq!(did, ["load all", "follow 4", "load 4", "draw 4"]);
     assert_eq!(sent, ["heading", "rows"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn many_that_change_at_once_are_loaded_once_if_they_were_read_so() {
+    for (address, all) in [("/", "load all"), ("/grouped", "load group")] {
+        let mut page = open_at(1000, address).await;
+        let (did, sent) = page.change_all(1..=1000).await;
+        assert_eq!(loaded(&did), [all]);
+        assert_eq!(sent.len(), 1, "{sent:?}");
+        let (did, sent) = page.change_all(1..=3).await;
+        assert_eq!(loaded(&did), ["load 1", "load 2", "load 3"]);
+        assert_eq!(sent, ["row-1", "row-2", "row-3"]);
+    }
+    let mut page = open(20, "plain").await;
+    let (did, _) = page.change_all(1..=20).await;
+    assert_eq!(loaded(&did).len(), 20, "each is read by itself");
 }
 
 /// Two rows are due, and the second changes once more as the first is loaded. It is loaded after that, so the next that is told

@@ -11,10 +11,7 @@ use crate::body::Stream;
 use crate::keep::keep;
 
 mod generated;
-mod pages;
 mod tree;
-
-use pages::Pages;
 
 /// A page with no parts.
 fn drawn(html: &str) -> Drawn {

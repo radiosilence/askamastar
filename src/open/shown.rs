@@ -1,10 +1,10 @@
 //! What an open page shows, while it or some of it is loaded again: which parts have changed, and which can be taken as they
 //! are.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, OnceLock};
 
-use axum::response::Result;
+use axum::response::{IntoResponse as _, Result};
 use foldhash::fast::FixedState;
 use futures_util::future::join_all;
 use smallvec::SmallVec;
@@ -16,6 +16,9 @@ use crate::drawn::nested::Place;
 use crate::drawn::{Drawn, Followed, Found, Hold, Loaded, Node, Written};
 use crate::here::{Here, during, here};
 use crate::part::AnyPart;
+
+#[cfg(test)]
+mod tests;
 
 /// What an open page shows.
 pub struct Shown {
@@ -35,6 +38,12 @@ pub struct Loading {
 
 /// A part, by its place among those of the page, that has been loaded by itself and drawn.
 pub type Fresh = (usize, Written);
+
+/// Whether so many of `all` are to be loaded that reading them together takes less. One by itself takes about as long as
+/// thirty more that are read with others.
+fn are_many(due: usize, all: usize) -> bool {
+    due > 8 && due > all / 32
+}
 
 /// Loads a part by itself for the page that is being loaded, and says what it follows if that is new to it.
 ///
@@ -150,7 +159,25 @@ impl Shown {
             }
             changed.push(node);
         }
-        Some(self.outermost(changed))
+        self.fewer(self.outermost(changed), around)
+    }
+
+    /// The same as `due`, or what many of those are in and that read them together. `None` if it is what they are all in.
+    fn fewer(&self, mut due: Vec<usize>, around: Option<usize>) -> Option<Vec<usize>> {
+        // How many loads each takes, with all inside it that it would read. One comes after what it is in.
+        let mut loads: BTreeMap<_, _> = due.iter().map(|node| (Some(*node), 1)).collect();
+        while let Some((node, mut count)) = loads.pop_last() {
+            if are_many(count, self.drawn.inside(node.or(around)).len()) {
+                due.push(node?);
+                count = 1;
+            }
+            if let Some(node) = node
+                && self.drawn.nodes[node].part.is_read_with_others()
+            {
+                *loads.entry(self.outer(node, around)).or_default() += count;
+            }
+        }
+        Some(self.outermost(due))
     }
 
     /// Loads and draws what has changed inside that part, or on the page, all at once and nothing else. One that cannot be
@@ -164,7 +191,14 @@ impl Shown {
             for (node, loaded) in due.iter().zip(join_all(loads).await) {
                 match loaded {
                     Ok(written) => fresh.push((*node, written)),
-                    Err(_) => failed.push(self.outer(*node, around)?),
+                    Err(error) => {
+                        debug!(
+                            part = self.drawn.nodes[*node].part.name(),
+                            status = %Err::<(), _>(error).into_response().status(),
+                            "loaded with what is around it: it cannot be by itself"
+                        );
+                        failed.push(self.outer(*node, around)?);
+                    }
                 }
             }
             due = self.outermost(failed);
