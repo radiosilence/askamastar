@@ -118,7 +118,8 @@ pub trait Address: Route + Serialize + DeserializeOwned + Clone + fmt::Display {
     ///
     /// What is slow about a long list is laying it out, so a piece should be an element of its own that has
     /// `content-visibility: auto`, and `contain-intrinsic-block-size` with about the height it has. A few dozen items each
-    /// is a good size. In a grid that is a number which every count of columns divides, for no row to end early.
+    /// is a good size. In a grid that is a number which every count of columns divides, for no row to end early. Its end tag
+    /// has to be written, since what comes after one that is implied is taken to be in it.
     ///
     /// It is for a list that has an end. One that may be longer than anybody wants has [`more`](Self::more).
     #[must_use]

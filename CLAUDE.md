@@ -26,13 +26,13 @@ A typed router for axum, Askama and Datastar, published to crates.io as `askamas
 - **What an action says it did is text, and is kept nowhere.** It goes from the answer to one `datastar-said` event, after the page it leads to is shown, and never into a header, a cookie, markup or an expression; tested in `tests/routes/` and `tests/browser/`.
 - **It works without scripts.** Every link has an `href` and every form an `action`; tested in `tests/notes.rs`.
 - **The page goes where an action's answer says as it goes anywhere else.** An action sent in place is told its redirect in an event, not redirected, since `fetch` would hide where it ended and could not leave the site; tested in `tests/routes/`.
-- **The browser is sent no script but Datastar.** Behaviour is attributes on `<body>` and on forms.
+- **The browser is sent no script but Datastar.** Behaviour is attributes on `<body>`, on forms and on the link to the rest of a list.
 
 ## Changing the attributes
 
 `mise run browser` checks what a browser does with them, in Chrome with a real mouse and keyboard, and CI runs it on every
 change. Each test in `tests/browser/` is something that has been wrong or could be. A change to `src/body.rs`,
-`src/keep.rs` or `Action::form` that no test there would notice breaking adds one.
+`src/keep.rs`, `src/rest.rs` or `Action::form` that no test there would notice breaking adds one.
 
 Use its `press`, `write` and `go`, not a script's `.click()` or `history.back()`: Chrome skips history entries made
 without a real click.
@@ -139,6 +139,7 @@ mise run fast    # Cargo.lock and format, in seconds; the pre-push hook
 | `src/drawn/browser.rs` | For the tests: a page to which what was sent is done as Datastar does it |
 | `src/body.rs` | `head` and `body`: everything the browser is given |
 | `src/keep.rs` | `keep`: what the browser owns |
+| `src/rest.rs` | `rest`: the rest of a long list, which the page asks for by itself |
 | `src/here.rs` | The page being drawn, for `aria-current` and `body` |
 | `src/under.rs` | The path of the site that an application is at, which begins every address |
 | `src/router.rs` | `RouterExt`: pages and handlers on axum's router, and the origin check |
