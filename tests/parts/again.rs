@@ -89,7 +89,11 @@ async fn it_is_sent_whole_if_it_is_not_known_to_show_what_was_kept() {
             "somebody else" => who = &[("cookie", "session=theirs")],
             "later" => sleep(Duration::from_secs(11)).await,
             "missed the last" => page.version = "0123456789abcdef".to_owned(),
-            "twice" => drop(page.again(&[]).await),
+            "twice" => {
+                let version = page.version.clone();
+                page.again(&[]).await;
+                page.version = version;
+            }
             _ => expected = "row-2",
         }
         assert_eq!(page.again(who).await, [expected], "{case}");
