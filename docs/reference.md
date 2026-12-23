@@ -524,11 +524,12 @@ async fn a_star_is_sent_to_a_page_that_is_open() {
 
 `ask` and `send` are a GET and a POST with those headers, through `oneshot`. `attribute` reads what an attribute says.
 
-The answer is a `text/event-stream`. A change is one `datastar-patch-elements` event for each element that differs, the
-last with the new version as its `id`, or one with the whole page. An element that has gone is an event with
-`mode remove` and its `selector`. Changes within a quarter of a second of each other come together, and a line that begins
-with a colon says that the server is there. `start_paused` passes over the waiting where nothing that is loaded needs a
-clock of its own.
+The answer is a `text/event-stream` of `datastar-patch-elements` events. For a change these are, in order: one with
+`mode remove` and a `selector` for all the elements that have gone, one with all those that differ, the rows of a table
+apart from the rest, and one for each that is new, which says where it goes. The last has the new version as its `id`.
+Where the whole page is sent, it is one event. The first change is sent at once, and those in the quarter of a second
+after it come together in the next. After 15 seconds without one comes an `event: datastar-heartbeat`, for a test to
+skip. `start_paused` passes over the waiting where nothing that is loaded needs a clock of its own.
 
 # Limits
 
