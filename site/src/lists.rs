@@ -169,22 +169,26 @@ mod tests {
 
     use super::*;
 
-    fn from(address: &str) -> HeaderMap {
-        let address = address.parse().unwrap();
-        HeaderMap::from_iter([("x-forwarded-for".parse().unwrap(), address)])
-    }
-
     /// The lists of so many visitors, each from an address that `address` gives them, who come one after another.
     async fn visited(by: usize, address: impl Fn(usize) -> String) -> Lists {
         let lists = Lists::default();
         for number in 0..by {
-            lists.of(Visitor::number(number as u64), &from(&address(number)));
+            lists.shown_to(number, &address(number));
             advance(Duration::from_millis(1)).await;
         }
         lists
     }
 
     impl Lists {
+        fn shown_to(&self, number: usize, address: &str) {
+            let from = ("x-forwarded-for".parse().unwrap(), address.parse().unwrap());
+            let (_, is_full) = self.of(
+                Visitor::number(number as u64),
+                &HeaderMap::from_iter([from]),
+            );
+            assert!(!is_full);
+        }
+
         fn has(&self, number: usize) -> bool {
             let who = Visitor::number(number as u64);
             self.visits().contains_key(&who)
@@ -195,9 +199,9 @@ mod tests {
     async fn a_list_is_kept_for_a_while_after_it_was_last_looked_at() {
         let lists = visited(2, |_| "10.0.0.1".to_owned()).await;
         advance(LONG / 2).await;
-        lists.of(Visitor::number(1), &from("10.0.0.1"));
+        lists.shown_to(1, "10.0.0.1");
         advance(LONG / 2).await;
-        lists.of(Visitor::number(2), &from("10.0.0.1"));
+        lists.shown_to(2, "10.0.0.1");
         assert!(!lists.has(0) && lists.has(1));
     }
 
