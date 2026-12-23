@@ -285,6 +285,18 @@ fn rows_that_changed_places_are_sent_in_their_list() {
     assert!(said[0].starts_with("<ul id=\"list\">"), "{said:?}");
 }
 
+/// What ends there is not what the part was put in, once it no longer ends it.
+#[test]
+fn a_part_that_ends_what_it_did_not_start_is_sent_with_what_is_around_it() {
+    let foot = "long ".repeat(60);
+    let mut page = Drawn::once(Pages::of(&format!(
+        "<body><div id=\"all\"><ul id=\"a\">1{{</ul><ul id=\"b\">}}2</ul></div><p>{foot}</p></body>"
+    )));
+    let said = swap(&mut page, &[(0, "")]);
+    let all = "elements <div id=\"all\"><ul id=\"a\">12</ul></div>\n";
+    assert!(said[0].contains(all), "{said:?}");
+}
+
 /// A page with two lists that are parts.
 fn lists(a: &str, b: &str) -> Drawn {
     let foot = "long ".repeat(60);

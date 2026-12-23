@@ -48,6 +48,9 @@ const NAMES: usize = 40;
 /// About as many as there are on the page.
 const ITEMS: usize = 24;
 
+/// Of the six in twelve times that something is put there or taken away, how many it is something that is there already.
+const COPIED: usize = 2;
+
 #[derive(Clone)]
 pub struct Item {
     kind: Kind,
@@ -130,7 +133,7 @@ impl Item {
             if what < 6 && self.count() < ITEMS {
                 // Some are in two places at once.
                 let mut new = Self::new(numbers);
-                if what == 0 {
+                if what < COPIED {
                     let other = self.any(numbers).0;
                     if !other.is_all() {
                         new = other.clone();
@@ -147,7 +150,7 @@ impl Item {
             match what {
                 0..6 if len > 0 => {
                     let mut gone = item.inside.remove(numbers.below(len));
-                    if what == 0 {
+                    if what < COPIED {
                         // It is somewhere else from now on.
                         gone.forget();
                         within.push(self.put(gone, numbers));

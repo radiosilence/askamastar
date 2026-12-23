@@ -56,8 +56,8 @@ fn whatever_changes_the_page_ends_as_it_is() {
     assert_eq!(whole, 0, "there is always an element around what changed");
 }
 
-/// It is changed a little at a time, and only the parts with something new in them are drawn. All that is known of it is what
-/// would be if it were drawn afresh.
+/// It is changed a little at a time, and most times only the parts with something new in them are drawn. All that is known
+/// of it is what would be if it were drawn afresh.
 #[test]
 fn a_page_is_what_it_would_be_if_it_were_drawn_afresh() {
     // What is kept is the browser's.
@@ -72,6 +72,7 @@ fn a_page_is_what_it_would_be_if_it_were_drawn_afresh() {
         let was = page.markup.html.split("<p>foot").next().unwrap().to_owned();
         let changed = all.change(&mut numbers);
         let parts: Option<Vec<usize>> = changed.into_iter().collect();
+        let parts = parts.filter(|_| numbers.below(4) > 0);
         let events = if let Some(mut parts) = parts {
             parts.sort_unstable();
             let mut next = 0;
