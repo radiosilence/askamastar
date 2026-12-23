@@ -183,6 +183,30 @@ async fn every_text_can_be_read_in_the_dark_and_in_the_light() {
     page.close().await;
 }
 
+/// What has just changed is on a ground of its own for a moment, which is held here to be measured.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_is_lit_can_be_read() {
+    let mut page = Chrome::open(&format!("{}/list/", serve().await)).await;
+    for (scheme, step) in [("dark", 2), ("light", 3)] {
+        let features = json!({"features": [{"name": "prefers-color-scheme", "value": scheme}]});
+        page.ask("Emulation.setEmulatedMedia", features).await;
+        page.press(&format!("#step-{step} button")).await;
+        page.until(&format!(
+            "document.getAnimations().forEach(each => {{ each.pause(); each.currentTime = 0; }}),
+            document.querySelector('#step-{step} button').ariaChecked == 'true' &&
+            ['#step-{step}', '#sent li', '#queries li'].every(lit => document.querySelector(lit)?.getAnimations().length)"
+        ))
+        .await;
+        let least = page.read(LEAST).await;
+        assert!(
+            least[0].as_f64().is_some_and(|contrast| contrast >= 4.5),
+            "{scheme}: {least}"
+        );
+    }
+    page.close().await;
+}
+
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn a_tick_says_beside_the_list_what_was_asked_and_sent() {
