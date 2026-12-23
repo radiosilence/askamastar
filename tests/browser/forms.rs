@@ -418,6 +418,22 @@ async fn what_failed_is_there_to_be_sent_again() {
     page.close().await;
 }
 
+/// Somebody else takes the row away before its answer comes, and the next one has its element by then.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_failed_is_not_given_to_the_row_that_took_its_place() {
+    let (server, mut page) = at("/shared").await;
+    page.write(".row", "for the first").await;
+    page.press(".row + button").await;
+    server.app.act("meanwhile");
+    page.until("document.querySelector('.row').ariaLabel == 'Row 1'")
+        .await;
+    server.app.answer();
+    page.settles("document.querySelector('.row').value == '' && !document.querySelector('form[data-failed]')")
+        .await;
+    page.close().await;
+}
+
 /// It is in the same form, and has the place of the one that was typed in. One with an `id` is the same whatever its name.
 #[tokio::test]
 #[ignore = "needs Chrome"]

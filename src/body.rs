@@ -125,15 +125,17 @@ const SEEN: &str = "data-seen=\"\"";
 ///   by what the server has `drawn` in the field, so where somebody else changes the very same thing it writes that over
 ///   what was typed. A box that is ticked has no third way to be, and needs nothing. A field that has become another one of
 ///   its form is as the server wrote it, which is told by its `id` or else by its name. Once a form is on its way, what was
-///   typed is the server's to say, until more is or the form fails, which brings it back. What a form `searches` for is
-///   the address's to say.
+///   typed is the server's to say, until more is or the form fails. That brings it back to the fields that are still its
+///   own. What a form `searches` for is the address's to say.
 /// - A stream that has said nothing for 40 seconds, against a heartbeat every 15, is taken for lost.
 ///
 /// A form's fields hide its own properties of the same names, and a field may be called `dataset` or `reset`. So nothing
 /// is read from a form by a name that a field in Rust could have.
 const ATTRIBUTES: &str = concat!(
     r#" data-init="el.moves = el.waiting = 0; el.sent = new WeakMap(); el.spent = new Set(); el.touched = new Set(); el.typed = new Set(); el.here = () => location.pathname + location.search;"#,
-    r#" el.forget = form => el.fields(form).filter(field => el.typed.delete(field)).map(field => [field, el.written(field)]);"#,
+    r#" el.which = field => field.id || field.name;"#,
+    r#" el.noted = field => [field, el.which(field), el.written(field)];"#,
+    r#" el.forget = form => el.fields(form).filter(field => el.typed.delete(field)).map(el.noted);"#,
     r#" el.reset = form => (el.forget(form), HTMLFormElement.prototype.reset.call(form));"#,
     r#" el.free = form => {"#,
     r#" el.touched.delete(form); form.ariaBusy = null; form.removeAttribute('data-failed');"#,
@@ -236,7 +238,8 @@ const ATTRIBUTES: &str = concat!(
     r#" : sent.afresh ? el.leave(new URL(location), true) : el.say(form, sent.text)))"#,
     r#".then(() => (el.sent.get(sent.form) == sent && (form => (el.sent.delete(form), form.ariaBusy = null,"#,
     r#" sent.failed != null ? (form.setAttribute('data-failed', sent.failed),"#,
-    r#" sent.typed.forEach(([field, written]) => el.typed.has(field) || (el.typed.add(field), el.write(field, written))))"#,
+    r#" sent.typed.forEach(([field, which, written]) => el.of(field) == form && el.which(field) == which && !el.typed.has(field)"#,
+    r#" && (el.typed.add(field), el.write(field, written))))"#,
     r#" : sent.to && (el.reset(form), el.touched.delete(form))))(sent.form),"#,
     r#" --el.waiting || el.look())), form.noValidate = checks))"#,
     r#"({form, typed: el.forget(form), moves: el.moves, from: new URL(form.getAttribute('action'), location)}, form.noValidate);"#,
@@ -259,7 +262,7 @@ const ATTRIBUTES: &str = concat!(
     r#" data-on:scroll__window__debounce.200ms="el.keep()""#,
     r#" data-on:datastar-fetch__capture="evt.detail.type == 'datastar-failed' && (evt.detail.type = 'error'), (({type, argsRaw}, sent, page) => (type == 'datastar-patch-elements'"#,
     r#" && ([el.touched, el.typed].forEach(all => all.forEach(it => el.contains(it) || all.delete(it))), el.forms = Array.from(el.touched, el.known),"#,
-    r#" el.was = Array.from(el.typed, field => [field, field.id || field.name, el.written(field)])), sent)"#,
+    r#" el.was = Array.from(el.typed, el.noted)), sent)"#,
     r#" ? type == 'error' ? sent.failed = argsRaw.text ?? '' : type == 'datastar-go' ? (sent.to = argsRaw.to, sent.afresh = argsRaw.afresh, sent.text = argsRaw.text)"#,
     r#" : page ? (sent.to = el.dataset.at, sent.afresh = true, evt.stopImmediatePropagation()) : el.guard(argsRaw.elements)"#,
     r#" : type == 'datastar-go' ? el.leave(new URL(argsRaw.to, location), argsRaw.afresh, evt.detail.el, argsRaw.text)"#,
@@ -269,7 +272,7 @@ const ATTRIBUTES: &str = concat!(
     r#" && evt.detail.argsRaw.elements?.includes('</body>'))""#,
     r#" data-on:datastar-fetch="(({type, el: from, argsRaw}) => (from == el && (type.startsWith('datastar-')"#,
     r#" ? (el.heard = Date.now(), el.lost = false) : type == 'retrying' && (el.lost = true)), type == 'datastar-patch-elements' && (el.hold(), el.shut(), el.look(),"#,
-    r#" el.was?.forEach(([field, name, written]) => (field.id || field.name) == name ? el.write(field, written) : el.clear(field)), el.forms && el.settle(el.forms),"#,
+    r#" el.was?.forEach(([field, which, written]) => el.which(field) == which ? el.write(field, written) : el.clear(field)), el.forms && el.settle(el.forms),"#,
     r#" !argsRaw.elements?.includes('</body>')"#,
     r#" ? el.dataset.seen = '' : ('live' in el.dataset || el.following?.abort(), el.shown === false && !['typing', 'grow', 'answer'].includes(el.by)"#,
     r#" && el.querySelectorAll('form[data-visit=live]').forEach(el.renew), el.shown = true, el.dataset.at == el.at ||"#,
