@@ -134,8 +134,8 @@ const SEEN: &str = "data-seen=\"\"";
 ///   there and has not sent, so whoever saves last has it their way. The field is `deaf` while the page is patched: a
 ///   `value` of its own hides the element's, so Datastar writes nothing, and the caret stays. It is the same field as
 ///   before by its `id`, or by a name that no other of its form has, in a form of the same names: they may say its place.
-///   One that has come to be another, or that nobody can type in any more, `hear`s what the server says in it, if that is
-///   something else than before. Otherwise a signal it is bound to is told again what it holds, which another field of
+///   One that has come to be another, or that nobody can type in any more, `hear`s what the server says in it, if its name
+///   or that is something else than before. Otherwise a signal it is bound to is told again what it holds, which another field of
 ///   that signal may have changed. What answers a press is written, as by a button that fills in the field. What was sent
 ///   is the server's to say once that is answered, if it did not fail. So is what a form holds as an attribute of the
 ///   application's own asks for something from inside it, which may have sent it. A choice always is.
@@ -179,11 +179,11 @@ const ATTRIBUTES: &str = concat!(
     r#" return names.get(field.name) && [field.name, ...names.keys()].join('\n'); };"#,
     r#" el.deafen = () => { el.typed.forEach(field => el.contains(field) && el.is_typed(field) || el.typed.delete(field));"#,
     r#" const which = el.which();"#,
-    r#" el.deaf = Array.from(el.typed, field => [field, which(field), field.defaultValue]).filter(([, was]) => was);"#,
+    r#" el.deaf = Array.from(el.typed, field => [field, which(field), field.name, field.defaultValue]).filter(([, was]) => was);"#,
     r#" el.deaf.forEach(([field]) => Object.defineProperty(field, 'value',"#,
     r#" {configurable: true, get: () => Reflect.get(Object.getPrototypeOf(field), 'value', field), set() {}})); };"#,
-    r#" el.hear = () => { const which = el.which(), deaf = el.deaf?.filter(([field, , drawn]) =>"#,
-    r#" (delete field.value, el.contains(field) && field.defaultValue != drawn)); el.deaf = null;"#,
+    r#" el.hear = () => { const which = el.which(), deaf = el.deaf?.filter(([field, , name, drawn]) =>"#,
+    r#" (delete field.value, el.contains(field) && (field.name != name || field.defaultValue != drawn))); el.deaf = null;"#,
     r#" deaf?.forEach(([field, was]) => (which(field) == was && !field.readOnly && !field.matches(':disabled') ? el.tell : el.clear)(field)); };"#,
     r#" el.known = form => [form, el.posts(form), el.fields(form), el.typing == form, el.sent.get(form),"#,
     r#" form.hasAttribute('data-preserve-attr') ? form.getAttribute('data-failed') : null];"#,
