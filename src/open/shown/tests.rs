@@ -58,7 +58,7 @@ fn a_few_in_each_of_many_lists_are_loaded_by_what_reads_the_lists() {
 
 #[test]
 fn many_lists_that_are_each_loaded_whole_are_loaded_by_what_reads_them() {
-    let rows = |lists| (0..lists * 10).filter(|node| node % 10 > 0);
+    let rows = |lists: usize| (0..lists * 10).filter(|node| node % 10 > 0);
     let list = "{}".repeat(9);
     assert_eq!(due(&format!("{{{list}}}").repeat(9), rows(9)), None);
     let few = due(&format!("{{{list}}}").repeat(8), rows(8));

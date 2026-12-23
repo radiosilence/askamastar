@@ -6,6 +6,7 @@ use std::time::Instant;
 use askama_datastar::PatchElements;
 
 use super::browser::{apply, read, spaced};
+use super::pages::Pages;
 use super::{Drawn, Written};
 use crate::body::Stream;
 use crate::keep::keep;
