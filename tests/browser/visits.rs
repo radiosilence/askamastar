@@ -39,7 +39,7 @@ async fn going_back_shows_the_page_as_it_was_left_before_the_server_answers() {
     let said = |text: &str| format!("document.querySelector('#said').textContent == '{text}'");
     page.until(&said("read since")).await;
     page.read(
-        "document.querySelector('#items').insertAdjacentHTML('beforebegin', '<img id=picture loading=lazy \
+        "document.querySelector('#items').insertAdjacentHTML('beforebegin', '<img id=picture style=position:absolute loading=lazy \
          decoding=async src=\"data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7\">'); \
          document.querySelector('dialog').show(); document.querySelector('#here').ariaBusy = true; \
          document.querySelector('#here').dataset.failed = 'before'",
