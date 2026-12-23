@@ -1,5 +1,7 @@
 //! Going from page to page, and back.
 
+use crate::app::Server;
+use crate::chrome::Chrome;
 use crate::{IDLE, at, shows};
 
 #[tokio::test]
@@ -17,6 +19,70 @@ async fn a_link_is_followed_in_place_and_back_leads_to_where_the_page_was_left()
     page.go(1).await;
     page.until(&shows("Plain", "/plain")).await;
     page.until("window.loaded == 'once'").await;
+    page.close().await;
+}
+
+/// The page that is left would stay in sight until the other came, and a picture that had loaded would be drawn after it.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn going_back_shows_the_page_as_it_was_left_before_the_server_answers() {
+    let slow = "/slow?is_held=true";
+    let server = Server::start();
+    server.app.answer();
+    let mut page = Chrome::open(&server.address(slow)).await;
+    page.until(&shows("Slow", slow)).await;
+    page.press("#read").await;
+    let said = |text: &str| format!("document.querySelector('#said').textContent == '{text}'");
+    page.until(&said("read since")).await;
+    page.read(
+        "document.querySelector('#items').insertAdjacentHTML('beforebegin', '<img id=picture loading=lazy \
+         decoding=async src=\"data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7\">'); \
+         document.querySelector('dialog').show(); document.querySelector('#here').ariaBusy = true; \
+         document.querySelector('#here').dataset.failed = 'before'; scrollTo(0, 2000)",
+    )
+    .await;
+    page.until("history.state?.y == 2000").await;
+    page.until("(at => at.complete && at.naturalWidth == 1)(document.querySelector('#picture'))")
+        .await;
+    page.read("scrollTo(0, 2000)").await;
+    page.press("#to-third").await;
+    page.settles(&shows("Third", "/third")).await;
+    server.app.hold();
+    page.go(-1).await;
+    // The first thing that can be seen of it, and nothing has been answered.
+    let left = format!(
+        "{} && {} && scrollY == 2000 && document.body.ariaBusy == 'true' \
+         && (at => at.decoding == 'sync' && at.loading == 'eager')(document.querySelector('#picture')) \
+         && !document.querySelector('dialog').open && !document.querySelector('#here').ariaBusy \
+         && !('failed' in document.querySelector('#here').dataset)",
+        shows("Slow", slow),
+        said("as drawn")
+    );
+    page.settles(&left).await;
+    server.app.answer();
+    page.settles(&format!(
+        "{} && {IDLE} && scrollY == 2000 && !document.querySelector('#picture')",
+        shows("Slow", slow)
+    ))
+    .await;
+    page.close().await;
+}
+
+/// A link that signs somebody out leads elsewhere, and what they had open is not to be seen by going back.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_visit_that_is_redirected_forgets_the_pages_before_it() {
+    let (_server, mut page) = at("/plain").await;
+    page.press("#to-third").await;
+    page.settles(&format!(
+        "{} && document.body.pages.has('/plain')",
+        shows("Third", "/third")
+    ))
+    .await;
+    page.read("document.querySelector('#to-feed').href = '/feed?leaves_at=5'")
+        .await;
+    page.press("#to-feed").await;
+    page.settles("document.body.pages.size == 0").await;
     page.close().await;
 }
 
