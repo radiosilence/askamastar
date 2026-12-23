@@ -47,6 +47,7 @@ fn lists(done: usize) -> Vec<(&'static str, Vec<Sheet>)> {
         0 => vec![
             ("ready", vec![]),
             ("waiting", vec![sheet(1, &["note"])]),
+            ("later", vec![sheet(2, &["draft"])]),
             ("parted", vec![sheet(4, &["first", "second"])]),
             ("joined", vec![sheet(6, &["guest"]), sheet(7, &["own"])]),
             (
@@ -56,7 +57,8 @@ fn lists(done: usize) -> Vec<(&'static str, Vec<Sheet>)> {
         ],
         1 => vec![
             ("ready", vec![sheet(1, &["note"])]),
-            ("waiting", vec![sheet(2, &[])]),
+            ("waiting", vec![sheet(2, &["draft"])]),
+            ("later", vec![]),
             ("parted", vec![sheet(4, &["first"]), sheet(5, &["second"])]),
             ("joined", vec![sheet(7, &["own", "guest"])]),
             ("hosted", vec![named(9, "host", &["resident", "visitor"])]),

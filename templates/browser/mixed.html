@@ -26,7 +26,7 @@
     {%- endfor %}
     {#- A search in another element each time, which the server says is busy at first. -#}
     <section id="search-{{ done }}">
-      <form{{ Mixed::at().form() }}{% if *done == 0 %} aria-busy="true"{% endif %}>
+      <form{{ Mixed::at().form() }}{% if done == 0 %} aria-busy="true"{% endif %}>
         <input id="find" name="{{ Mixed::Q }}" value="{{ q }}" aria-label="Find">
       </form>
     </section>

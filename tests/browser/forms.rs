@@ -40,6 +40,33 @@ async fn a_form_that_goes_to_another_list_is_still_the_one_that_was_sent() {
     page.close().await;
 }
 
+/// The one has the element of the other by then, and an answer comes to each.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn two_forms_that_were_sent_are_each_told_of_their_own() {
+    let (server, mut page) = at("/mixed").await;
+    let (note, draft) = (form_of("note"), form_of("draft"));
+    let texts = format!(
+        "{} && {}",
+        holds("note", "mine"),
+        holds("draft", "mine too")
+    );
+    page.write("#note", "mine").await;
+    page.write("#draft", "mine too").await;
+    page.press("#waiting button").await;
+    page.press("#later button").await;
+    server.app.act("meanwhile");
+    page.until(&format!(
+        "{note}.closest('#ready') && {draft}.closest('#waiting') && {note}.ariaBusy == 'true' && {draft}.ariaBusy == 'true' && {texts}"
+    ))
+    .await;
+    page.until(&format!(
+        "[{note}, {draft}].every(form => form.ariaBusy == null && form.dataset.failed?.includes('Two')) && {texts}"
+    ))
+    .await;
+    page.close().await;
+}
+
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn what_was_typed_stays_only_in_the_form_it_was_typed_for() {
