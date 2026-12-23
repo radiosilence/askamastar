@@ -160,9 +160,9 @@ was read into it, or a message a script raised, goes in an element that is kept:
 `more` on the same path. It is not compared, so the time goes in one too, and what is drawn from the address does not. A
 patch to something inside it still applies.
 
-A page that has been out of reach for more than ten seconds, as while its server restarts or a laptop sleeps, is sent
-whole if anything on it changed. A part whose rows or open state only the browser knows is lost then if it is not kept,
-even where no update has touched it before.
+A page whose tab was hidden, whose connection was lost or whose server restarted is sent whole if anything on it has
+changed since. A part whose rows or open state only the browser knows is lost then if it is not kept, even where no update
+has touched it before.
 
 After an action that sets a cookie, such as signing in or out, the browser loads the page the answer leads to, from its
 top. Nothing typed, opened or kept on the page it was sent from is left. A session layer around the router sets its

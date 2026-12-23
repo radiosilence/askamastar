@@ -86,7 +86,14 @@ async fn it_is_sent_what_has_changed_since() {
 /// What it showed is kept for whoever had it open, for a moment, and once.
 #[tokio::test(start_paused = true)]
 async fn it_is_sent_whole_if_it_is_not_known_to_show_what_was_kept() {
-    for case in ["", "somebody else", "later", "missed the last", "twice"] {
+    for case in [
+        "",
+        "somebody else",
+        "later",
+        "missed the last",
+        "twice",
+        "cut",
+    ] {
         let mut page = Page::open("/?how=plain").await;
         page.change();
         let (mut who, mut expected) = (&[][..], "page");
@@ -94,6 +101,11 @@ async fn it_is_sent_whole_if_it_is_not_known_to_show_what_was_kept() {
             "somebody else" => who = &[("cookie", "session=theirs")],
             "later" => sleep(Duration::from_secs(11)).await,
             "missed the last" => page.version = "0123456789abcdef".to_owned(),
+            // As when its tab is hidden.
+            "cut" => {
+                page.again(&[]).await;
+                page.change();
+            }
             "twice" => {
                 let version = page.version.clone();
                 page.again(&[]).await;

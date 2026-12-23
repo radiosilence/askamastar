@@ -345,10 +345,10 @@ After, it is the address being shown with one part of it changed. The rest of th
 
 # What only the browser knows
 
-This is new work, and the easiest thing to miss. Whatever is sent is made what the server drew, and a page that has been
-out of reach for more than ten seconds is sent whole if anything on it changed, so whatever the browser alone knew is
-lost. A review of séanced found two cases before it was released: a form whose rows are added in the browser lost them,
-and a `<details>` that somebody had opened closed.
+This is new work, and the easiest thing to miss. Whatever is sent is made what the server drew. A page whose tab was
+hidden, whose connection was lost or whose server restarted is sent whole if anything on it has changed since, so whatever
+the browser alone knew is lost. A review of séanced found two cases before it was released: a form whose rows are added in
+the browser lost them, and a `<details>` that somebody had opened closed.
 
 An element the browser changes is [kept](crate::keep()):
 
