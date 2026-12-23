@@ -18,7 +18,8 @@ const FIRST: usize = 2;
 
 /// What has been done says what is on it: `mark 7` marks a row and `clear 7` takes that off, `drop 7` takes the row away,
 /// `cut` leaves no more than the page has as it opens, and `break` has the whole of it fail until `mend`, `lead` has it
-/// lead elsewhere, and `hold` has every answer wait for what is held.
+/// lead elsewhere, `refuse` has it refused, `hold` has every answer wait for what is held, and `keep` has each piece kept
+/// by itself.
 #[get("/shelf")]
 pub struct Shelf {
     whole: bool,
@@ -26,8 +27,6 @@ pub struct Shelf {
     is_live: bool,
     /// Whether the whole of it waits for what is held.
     is_held: bool,
-    /// Whether each piece is kept by itself.
-    has_kept: bool,
 }
 
 #[view("browser/shelf.html")]
@@ -35,6 +34,8 @@ pub struct ShelfView {
     at: Shelf,
     total: usize,
     version: usize,
+    /// Whether each piece is kept by itself.
+    has_kept: bool,
     first: Vec<Vec<Row>>,
     others: Vec<Vec<Row>>,
 }
@@ -87,6 +88,9 @@ impl Page for Shelf {
             if last("break") > last("mend") {
                 return Err((StatusCode::INTERNAL_SERVER_ERROR, "no more").into());
             }
+            if last("refuse").is_some() {
+                return Err((StatusCode::UNAUTHORIZED, "not for you").into());
+            }
             if last("lead").is_some() {
                 return Err(Third::at().redirect().into());
             }
@@ -108,6 +112,7 @@ impl Page for Shelf {
             total,
             // What is done to a row has its number.
             version: done.iter().filter(|name| name.contains(' ')).count(),
+            has_kept: done.iter().any(|name| name == "keep"),
             first,
             others,
         })

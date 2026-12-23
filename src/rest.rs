@@ -31,6 +31,8 @@ const END: char = '\u{c}';
 ///
 /// Each element that is directly in it is a piece of the list. It is [kept](crate::keep()), but for no longer than the
 /// page has the same address, and so a search that is typed or a link that stays on the page has it drawn again.
+///
+/// Something in a piece can be kept as well, but not the piece itself, which would not be brought up to date then.
 #[must_use]
 pub fn rest(id: impl Display) -> Html {
     Html::trusted(format!("{}{PIECES}", keep(id)))
@@ -64,7 +66,8 @@ pub fn rest(id: impl Display) -> Html {
 ///   comes has all of it asked for once more.
 /// - One that did not come waits for a press, or for the page to be in sight or connected `again`: a phone that is locked
 ///   breaks what is on its way. The browser may say so only after that, so one that is on its way then is tried once more
-///   if it fails. Where the answer `leads` elsewhere, as to sign in, a press is a visit like any other.
+///   if it fails. Where the answer `leads` elsewhere, as to sign in, or is a refusal, asking again would have the same
+///   answer, so a press is a visit like any other.
 /// - `turn` is waited for before each, for as many to be put in between two frames as leave those short. What a piece
 ///   takes is mostly the browser's to do after it is there, so the frames are timed and not this.
 /// - A piece that something was patched in is not as it was sent, so its hash is dropped. Datastar writes in it as well,
@@ -102,7 +105,7 @@ const ATTRIBUTES: &str = concat!(
     r#" 'askamastar-rest': encodeURIComponent(box.id), 'askamastar-has': pieces.map(({hash}) => hash).join(' ')}});"#,
     r#" if (answer.redirected) { body.pages.clear(); held.clear(); }"#,
     r#" if (answer.redirected || !answer.ok || answer.headers.get('askamastar-page') != body.dataset.under) {"#,
-    r#" list.leads = answer.redirected || answer.ok; answer.body?.cancel(); throw 0; }"#,
+    r#" list.leads = answer.redirected || answer.status < 500; throw 0; }"#,
     r#" const reader = answer.body.pipeThrough(new TextDecoderStream()).getReader();"#,
     r#" const next = async () => { for (;;) { const end = text.indexOf('\f');"#,
     r#" if (end >= 0) { const one = text.slice(0, end); text = text.slice(end + 1); return one; }"#,
@@ -129,7 +132,7 @@ const ATTRIBUTES: &str = concat!(
     r#" if (version != null) { version = null; await new Promise(done => setTimeout(done, 2000)); continue; }"#,
     r#" version = list.link.dataset.version; list.asking = true; says(box, list); await ask(box, list, signal, turn);"#,
     r#" list.version = list.pieces.every(({hash}) => hash) ? version : null; list.is_whole = true; list.asking = false; says(box, list); } }"#,
-    r#" catch { if (!signal.aborted) list.retry || (list.failed = version), setTimeout(rest.look); }"#,
+    r#" catch { if (!signal.aborted) stop.abort(), list.retry || (list.failed = version), setTimeout(rest.look); }"#,
     r#" finally { if (list.stop == stop) { list.stop = null; list.asking = false; box.list == list && says(box, list); } } };"#,
     r#" rest.stop = () => boxes().forEach(({list}) => halt(list));"#,
     r#" rest.clear = () => held.clear();"#,

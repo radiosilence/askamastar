@@ -36,7 +36,7 @@
       {%- endfor %}
       <div{{ askamastar::rest("rest") }}>
         {%- for piece in others %}
-        <ul{% if at.has_kept %}{{ askamastar::keep(loop.index) }}{% endif %} data-attr:data-lit="$lit ? 'yes' : 'no'">{% for row in piece %}{{ row }}{% endfor %}</ul>
+        <ul{% if has_kept %}{{ askamastar::keep(loop.index) }}{% endif %} data-attr:data-lit="$lit ? 'yes' : 'no'">{% for row in piece %}{{ row }}{% endfor %}</ul>
         {%- endfor %}
       </div>
       {%- if total > 40 && !at.whole %}

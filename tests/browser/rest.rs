@@ -437,6 +437,25 @@ async fn a_rest_that_leads_elsewhere_is_not_put_in_and_a_press_goes_there() {
 
 #[tokio::test]
 #[ignore = "needs Chrome"]
+async fn a_rest_that_is_refused_has_a_press_follow_the_link() {
+    let (server, mut page) = at("/plain").await;
+    server.app.act("refuse");
+    page.read("document.body.visit('/shelf')").await;
+    page.settles(&format!(
+        "document.querySelector('#all')?.hasAttribute('data-failed') && {}",
+        has("40")
+    ))
+    .await;
+    page.press("#all").await;
+    page.until(
+        "location.search == '?whole=true' && document.body.textContent.includes('not for you')",
+    )
+    .await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
 async fn nothing_of_a_list_outlives_a_sign_out() {
     let (_server, mut page) = all_of("/shelf").await;
     page.read("window.loaded = 'once'").await;
@@ -610,7 +629,10 @@ async fn what_is_kept_in_a_piece_takes_the_first_thing_that_is_put_in_it() {
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn pieces_that_are_kept_are_there_after_going_back() {
-    let (_server, mut page) = all_of("/shelf?has_kept=true").await;
+    let (server, mut page) = at("/plain").await;
+    server.app.act("keep");
+    page.read("document.body.visit('/shelf')").await;
+    page.until(&format!("{} && {IDLE}", has("600"))).await;
     down_to(&mut page, 400).await;
     let was = page.read(TOP).await;
     page.press("#to-third").await;
@@ -619,7 +641,7 @@ async fn pieces_that_are_kept_are_there_after_going_back() {
     page.go(-1).await;
     page.until(&format!(
         "{} && !document.body.ariaBusy && window.drawing.length > 0",
-        shows("Shelf", "/shelf?has_kept=true")
+        shows("Shelf", "/shelf")
     ))
     .await;
     page.read("window.draw(1000)").await;
