@@ -1,6 +1,6 @@
 //! A page that is changed a little at a time, in every way that one can be, and some of which is parts.
 
-use super::Pages;
+use super::pages::Pages;
 use crate::drawn::Written;
 use crate::drawn::browser::Numbers;
 use crate::keep::keep;

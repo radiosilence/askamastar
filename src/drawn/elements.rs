@@ -153,18 +153,13 @@ impl Elements {
                 .partition_point(|element| element.place.at.start < end)
         };
         let old = before(at.start)..before(at.end);
-        // If the page has each element that is read here, this is not in the middle of a tag, a drawing or a text.
-        let read_alone = Read::of(was, at).whole()?.all;
-        if old.is_empty() || old.len() != read_alone.len() {
-            return None;
-        }
+        // If none is here, this could be in the middle of a drawing or a text.
+        let around = self.all[old.clone()].first()?.place.around;
+        Read::of(was, at).whole()?;
         let read = Read::of(is, &(0..is.html.len())).whole()?;
-        let ids = self.added(was, old.clone(), &read)?;
-        if !ids.into_iter().all(|id| added.insert(id.to_owned())) {
-            return None;
-        }
-        let around = self.all[old.start].place.around;
-        Some(Reread::new(read, at.clone(), old, around))
+        let mut ids = self.added(was, old.clone(), &read)?.into_iter();
+        let is_alone = ids.all(|id| added.insert(id.to_owned()));
+        is_alone.then(|| Reread::new(read, at.clone(), old, around))
     }
 
     /// Each `id` that comes to the page with `new`, in place of `old`. `None` if one of those that can be sent alone would
