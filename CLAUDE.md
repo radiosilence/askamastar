@@ -77,7 +77,7 @@ with what `cargo doc` writes.
 
 It serves `examples/todo/` as it is, with only its layout in `site/templates/todo/`, so a change to the example is a change
 to the site. `lists.rs` has a list for each visitor, since what a stranger types is on it, and bounds how many there are and
-how much each holds. The list is at `/list` with the site around it and at `/window` by itself, which is what the other
+how much each holds. `visitor.rs` knows a visitor by a number in a cookie. The list is at `/list` with the site around it and at `/window` by itself, which is what the other
 pages show in a frame. `sent.js` says what such a window is asked for and sent.
 
 The room behind the first page is a picture of what light does there, which `site/scene/` counts and `mise run scene`
