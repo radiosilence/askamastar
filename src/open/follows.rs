@@ -120,6 +120,16 @@ impl Follows {
         self.subscriptions.is_empty() && self.streams.is_empty() && self.ticks.next.is_empty()
     }
 
+    /// Whether anybody is to be loaded for what has been told.
+    fn has_told(&self) -> bool {
+        !self.late.is_empty() || !lock(&self.told.who).is_empty()
+    }
+
+    /// Whether nothing has told of a change that nobody has been loaded for, and nothing can.
+    pub fn is_over(&self) -> bool {
+        self.is_empty() && !self.has_told()
+    }
+
     /// Notes whom the streams have told. It is ready once that is so many that they may never be done.
     fn poll_streams(&mut self, cx: &mut Context<'_>) -> Poll<()> {
         for _ in 0..AT_ONCE {
@@ -137,7 +147,7 @@ impl Follows {
         // Those that are not done are asked again once whom they told has been loaded.
         let _ = self.poll_streams(cx);
         self.ticks.poll(cx, &self.told);
-        if !self.late.is_empty() || !lock(&self.told.who).is_empty() {
+        if self.has_told() {
             Poll::Ready(Some(()))
         } else if self.is_empty() {
             Poll::Ready(None)
