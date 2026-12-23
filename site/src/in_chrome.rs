@@ -191,7 +191,11 @@ async fn what_is_lit_can_be_read() {
     for (scheme, step) in [("dark", 2), ("light", 3)] {
         let features = json!({"features": [{"name": "prefers-color-scheme", "value": scheme}]});
         page.ask("Emulation.setEmulatedMedia", features).await;
-        page.press(&format!("#step-{step} button")).await;
+        // Not with the mouse, under which a step is in another colour.
+        page.read(&format!(
+            "document.querySelector('#step-{step} button').click()"
+        ))
+        .await;
         page.until(&format!(
             "(() => {{
                 const [fades, lit] = [true, false].map(is => document.getAnimations().filter(each => each instanceof CSSTransition == is));
