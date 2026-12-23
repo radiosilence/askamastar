@@ -38,9 +38,10 @@ fn texts(events: Vec<PatchElements>) -> Vec<String> {
     texts.collect()
 }
 
-/// What is sent for these parts of it being drawn again.
+/// What is sent for these parts of it being drawn again, each with a part between every `{` and its `}`.
 fn swap(page: &mut Drawn, parts: &[(usize, &str)]) -> Vec<String> {
-    let parts = parts.iter().map(|(node, html)| (*node, drawn(html)));
+    let parts = parts.iter();
+    let parts = parts.map(|(node, html)| (*node, Drawn::once(Pages::of(html))));
     texts(page.swap(parts.collect(), &stream()))
 }
 
@@ -285,16 +286,17 @@ fn rows_that_changed_places_are_sent_in_their_list() {
     assert!(said[0].starts_with("<ul id=\"list\">"), "{said:?}");
 }
 
-/// What ends there is not what the part was put in, once it no longer ends it.
+/// The list around it goes on to where the next one ended.
 #[test]
-fn a_part_that_ends_what_it_did_not_start_is_sent_with_what_is_around_it() {
+fn a_part_that_ended_what_it_did_not_start_can_stop_doing_so() {
     let foot = "long ".repeat(60);
     let mut page = Drawn::once(Pages::of(&format!(
         "<body><div id=\"all\"><ul id=\"a\">1{{</ul><ul id=\"b\">}}2</ul></div><p>{foot}</p></body>"
     )));
+    let was = page.markup.html.clone();
     let said = swap(&mut page, &[(0, "")]);
-    let all = "elements <div id=\"all\"><ul id=\"a\">12</ul></div>\n";
-    assert!(said[0].contains(all), "{said:?}");
+    let shown = said.iter().fold(was, |html, event| apply(&html, event));
+    assert_eq!(shown, page.markup.html, "{said:?}");
 }
 
 /// A page with two lists that are parts.
@@ -312,6 +314,19 @@ fn a_row_that_was_in_two_lists_for_a_moment_is_sent_alone_afterwards() {
     swap(&mut page, &[(1, "<ul id=\"b\"><li id=\"x\">1</li></ul>")]);
     swap(&mut page, &[(0, "<ul id=\"a\"></ul>")]);
     let said = swap(&mut page, &[(1, "<ul id=\"b\"><li id=\"x\">2</li></ul>")]);
+    let alone = "elements <li id=\"x\">2</li>\n";
+    assert!(said[0].contains(alone), "{said:?}");
+}
+
+/// Both came with the list, and one is gone with a part of that.
+#[test]
+fn a_row_that_was_twice_in_one_list_is_sent_alone_afterwards() {
+    let mut page = lists("", "");
+    let twice = "<ul id=\"a\">{<li id=\"y\"><i id=\"x\">1</i></li>}<li id=\"x\">1</li></ul>";
+    swap(&mut page, &[(0, twice)]);
+    swap(&mut page, &[(1, "<li id=\"y\"></li>")]);
+    let once = "<ul id=\"a\">{<li id=\"y\"></li>}<li id=\"x\">2</li></ul>";
+    let said = swap(&mut page, &[(0, once)]);
     let alone = "elements <li id=\"x\">2</li>\n";
     assert!(said[0].contains(alone), "{said:?}");
 }
