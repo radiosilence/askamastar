@@ -59,7 +59,11 @@
 
 .begin a:first-child:hover { background: #d7e6f0 }
 .lead p:last-child { margin: 0 }
-.lead code { font-size: .8em }
+
+.lead code {
+  font-size: .8em;
+  white-space: nowrap;
+}
 
 .things {
   position: absolute;
@@ -209,6 +213,7 @@ i.idris { offset-path: path("M1172 708L1105 702L1036 698L965 695L892 693L818 691
 
   .lead code {
     display: block;
+    white-space: normal;
     font-size: .72em;
     line-height: 1.35;
   }
