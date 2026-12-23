@@ -1,7 +1,7 @@
 //! The page of an artist's albums wired to Datastar by hand, as the crate's `guide` sets it beside the one in `main.rs`.
 
 use askama::Template;
-use askama_datastar::{Html, Pace, paced, stream};
+use askama_datastar::{Html, Pace, paced, script, stream};
 use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
@@ -78,5 +78,6 @@ pub fn app(app: App) -> Router {
         .route("/artists/{artist}", get(albums))
         .route("/artists/{artist}/stream", get(albums_stream))
         .route("/albums/{id}/star", post(star))
+        .route("/datastar.js", get(script::serve))
         .with_state(app)
 }

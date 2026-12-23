@@ -1,0 +1,7 @@
+cargo::rerun-if-changed=../tests/figures/letters.txt
+cargo::rerun-if-changed=../docs
+cargo::rerun-if-changed=../examples
+cargo::rerun-if-changed=../templates
+cargo::rerun-if-changed=assets/scene
+cargo::rerun-if-changed=assets/ring
+cargo::rerun-if-changed=build.rs

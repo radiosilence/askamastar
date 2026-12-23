@@ -46,6 +46,20 @@ async fn an_address_that_is_wrong_in_part_is_the_page() {
     assert_eq!(other, "The first page");
 }
 
+#[tokio::test]
+async fn both_have_the_scripts_that_their_pages_name() {
+    let (_, by_hand, app) = both();
+    for app in [by_hand, app] {
+        let page = text(ask(&app, "/artists/Burial", &[]).await).await;
+        let scripts: Vec<_> = page.split(" src=\"").skip(1).collect();
+        assert!(!scripts.is_empty());
+        for script in scripts {
+            let (at, _) = script.split_once('"').unwrap();
+            assert_eq!(ask(&app, at, &[]).await.status(), 200, "{at}");
+        }
+    }
+}
+
 #[tokio::test(start_paused = true)]
 async fn an_album_that_is_starred_is_sent_without_the_rest() {
     let (_, by_hand, app) = both();
@@ -144,4 +158,19 @@ async fn a_card_is_loaded_by_itself() {
         said.contains("card-5") && !said.contains("card-6"),
         "{said}"
     );
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_album_that_is_renamed_goes_where_its_title_is() {
+    let (_, _, app) = both();
+    let page = text(ask(&app, "/", &[]).await).await;
+    assert!(page.find("card-5\"") > page.find("card-4\""));
+    let mut following = Following::of(&app, "/", version(&page)).await;
+    send(&app, "/albums/5/rename", "title=Archangel", &[]).await;
+    let said = following.next().await.unwrap();
+
+    let page = text(ask(&app, "/", &[]).await).await;
+    assert!(page.find("card-5\"") < page.find("card-4\""));
+    let is = format!("\nid: {}\n", version(&page));
+    assert!(said.contains(&is), "it is not as it is loaded: {said}");
 }

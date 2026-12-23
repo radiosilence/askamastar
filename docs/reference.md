@@ -224,7 +224,12 @@ fn tell(&self, topics: impl IntoIterator<Item = Topic>) {
 `changed` is the channel that the page of an artist follows, which is for whatever has no parts.
 
 Each open page that has that album loads the one, draws its card and sends it, wherever on the page it is. The page itself
-follows what decides which albums there are.
+follows what decides which albums there are and in what order. They are in the order of their titles, so whatever renames
+one tells of both:
+
+```rust,ignore
+self.tell([Topic::Album(id), Topic::Albums]);
+```
 
 A part can have parts in it. What is inside what is found as the page is drawn, from where each is written, and is declared
 nowhere:
