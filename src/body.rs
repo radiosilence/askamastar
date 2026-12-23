@@ -115,8 +115,9 @@ const SEEN: &str = "data-seen=\"\"";
 /// - Whatever is put on the page, a form that `posts` something else than before, by its action, a hidden field or a
 ///   button that has a name, wherever that is, is as the server wrote it. Datastar matches what has no `id` by where it
 ///   is, so the form of one row can become the form of another, and what was typed for the first would be sent for the
-///   second. Only those `touched` have anything to lose: typed in, sent, or failed. A page may have a form in each of
-///   thousands of rows.
+///   second. Where all that is around a form is new, so may the form be, and its fields that have an `id` have `move`d
+///   to it with what they hold. It is the form `now`: what holds of the one from then on holds of the other. Only those
+///   `touched` have anything to lose: typed in, sent, or failed. A page may have a form in each of thousands of rows.
 /// - A stream that has said nothing for 40 seconds, against a heartbeat every 15, is taken for lost.
 ///
 /// A form's fields hide its own properties of the same names, and a field may be called `dataset` or `reset`. So nothing
@@ -131,8 +132,12 @@ const ATTRIBUTES: &str = concat!(
     r#" || (field.options ? Array.from(field.options).forEach(option => option.selected = option.defaultSelected)"#,
     r#" : ['checkbox', 'radio'].includes(field.type) ? field.checked = field.defaultChecked"#,
     r#" : field.type == 'file' ? field.value = '' : field.value == field.defaultValue || (field.value = field.defaultValue));"#,
-    r#" el.posts = form => [form.getAttribute('action'), ...Array.from(Reflect.get(HTMLFormElement.prototype, 'elements', form))"#,
+    r#" el.fields = form => Array.from(Reflect.get(HTMLFormElement.prototype, 'elements', form));"#,
+    r#" el.posts = form => [form.getAttribute('action'), ...el.fields(form)"#,
     r#".filter(field => field.name && ['hidden', 'submit'].includes(field.type)).map(field => [field.name, field.value])].join('\n');"#,
+    r#" el.now = (form, fields) => el.contains(form) ? form : fields.map(field => field.form).find(now => now && el.contains(now)) ?? form;"#,
+    r#" el.move = (form, now) => now == form || (el.touched.add(now),"#,
+    r#" (sent => sent && (sent.form = now, el.sent.set(now, sent), now.ariaBusy = true))(el.sent.get(form)));"#,
     r#" el.hold = elements => document.querySelectorAll('[data-keep]').forEach(kept => kept.toggleAttribute('data-ignore-morph',"#,
     r#" !!elements?.includes(' id=&quot;' + kept.getAttribute('id').replaceAll('&amp;', '&amp;' + '#38;')"#,
     r#".replaceAll('&quot;', '&amp;' + '#34;') + '&quot; data-keep=')));"#,
@@ -179,10 +184,10 @@ const ATTRIBUTES: &str = concat!(
     r#".catch(() => sent.failed ??= '')"#,
     r#".then(() => sent.to && (sent.moves == el.moves ? el.leave(new URL(sent.to, sent.from), sent.afresh, form, sent.text)"#,
     r#" : sent.afresh ? el.leave(new URL(location), true) : el.say(form, sent.text)))"#,
-    r#".then(() => (el.sent.get(form) == sent && (el.sent.delete(form), form.ariaBusy = null,"#,
-    r#" sent.failed != null ? form.setAttribute('data-failed', sent.failed) : sent.to && (el.reset(form), el.touched.delete(form))), --el.waiting || el.look())),"#,
-    r#" form.noValidate = checks))"#,
-    r#"({moves: el.moves, from: new URL(form.getAttribute('action'), location)}, form.noValidate);"#,
+    r#".then(() => (el.sent.get(sent.form) == sent && (form => (el.sent.delete(form), form.ariaBusy = null,"#,
+    r#" sent.failed != null ? form.setAttribute('data-failed', sent.failed) : sent.to && (el.reset(form), el.touched.delete(form))))(sent.form),"#,
+    r#" --el.waiting || el.look())), form.noValidate = checks))"#,
+    r#"({form, moves: el.moves, from: new URL(form.getAttribute('action'), location)}, form.noValidate);"#,
     r#" history.replaceState(history.state, '', el.dataset.at + location.hash); el.follow()""#,
     r#" data-on:click="(a => a?.href && el.ours(a) && !evt.defaultPrevented"#,
     r#" && !(evt.button || evt.metaKey || evt.ctrlKey || evt.shiftKey || evt.altKey)"#,
@@ -201,7 +206,7 @@ const ATTRIBUTES: &str = concat!(
     r#" data-on:pageshow__window="evt.persisted && el.gone && location.reload()""#,
     r#" data-on:scroll__window__debounce.200ms="el.keep()""#,
     r#" data-on:datastar-fetch__capture="evt.detail.type == 'datastar-failed' && (evt.detail.type = 'error'), (({type, argsRaw}, sent, page) => (type == 'datastar-patch-elements'"#,
-    r#" && (el.touched.forEach(form => el.contains(form) || el.touched.delete(form)), el.forms = Array.from(el.touched, form => [form, el.posts(form)])), sent)"#,
+    r#" && (el.touched.forEach(form => el.contains(form) || el.touched.delete(form)), el.forms = Array.from(el.touched, form => [form, el.posts(form), el.fields(form)])), sent)"#,
     r#" ? type == 'error' ? sent.failed = argsRaw.text ?? '' : type == 'datastar-go' ? (sent.to = argsRaw.to, sent.afresh = argsRaw.afresh, sent.text = argsRaw.text)"#,
     r#" : page ? (sent.to = el.dataset.at, sent.afresh = true, evt.stopImmediatePropagation()) : el.guard(argsRaw.elements)"#,
     r#" : type == 'datastar-go' ? el.leave(new URL(argsRaw.to, location), argsRaw.afresh, evt.detail.el, argsRaw.text)"#,
@@ -211,7 +216,8 @@ const ATTRIBUTES: &str = concat!(
     r#" && evt.detail.argsRaw.elements?.includes('</body>'))""#,
     r#" data-on:datastar-fetch="(({type, el: from, argsRaw}) => (from == el && (type.startsWith('datastar-')"#,
     r#" ? (el.heard = Date.now(), el.lost = false) : type == 'retrying' && (el.lost = true)), type == 'datastar-patch-elements' && (el.hold(), el.free(), el.look(),"#,
-    r#" el.forms?.forEach(([form, posts]) => posts == el.posts(form) || el.renew(form)), !argsRaw.elements?.includes('</body>')"#,
+    r#" el.forms?.forEach(([form, posts, fields]) => (now => posts == el.posts(now) ? el.move(form, now) : el.renew(now))(el.now(form, fields))),"#,
+    r#" !argsRaw.elements?.includes('</body>')"#,
     r#" ? el.dataset.seen = '' : ('live' in el.dataset || el.following?.abort(), el.shown === false && !['typing', 'grow', 'answer'].includes(el.by)"#,
     r#" && el.querySelectorAll('form[data-visit=live]').forEach(el.renew), el.shown = true, el.dataset.at == el.at ||"#,
     r#" (stays => (stays || (el.moves++, el.typing = null, el.querySelectorAll('form').forEach(el.renew),"#,

@@ -1,0 +1,1 @@
+- **A form without an `id` is still the same one once all that is around it is new.** Where an element around it had got another `id`, a password stayed in its field after it was saved, an action that failed did not say so on its form, and what was typed for one thing could be posted for another.

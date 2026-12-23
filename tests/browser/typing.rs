@@ -109,6 +109,20 @@ async fn what_was_typed_on_a_row_is_not_sent_for_another() {
     page.close().await;
 }
 
+/// Datastar moves a field that has an `id` to the form that has one of that `id`, where all that is around them is new.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_was_typed_goes_with_its_field_to_no_form_for_another() {
+    let (server, mut page) = at("/moved?is_live=true").await;
+    page.write("#note", "for the first").await;
+    page.write("#nameless-name", "mine").await;
+    server.app.act("meanwhile");
+    page.until("!!document.querySelector('#after-1')").await;
+    page.settles("document.querySelector('#note').value == '' && document.querySelector('#nameless-name').value == 'mine'")
+        .await;
+    page.close().await;
+}
+
 /// What is chosen is in a field that is not shown, where one of the hidden type would say what the form is for.
 #[tokio::test]
 #[ignore = "needs Chrome"]
