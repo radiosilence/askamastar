@@ -8,7 +8,7 @@ use futures_util::future::BoxFuture;
 
 use crate::Changes;
 use crate::drawn::nested::surround;
-use crate::drawn::{Found, Loaded, Place, Written};
+use crate::drawn::{Found, Loaded, Place, Way, Written};
 use crate::part::AnyPart;
 
 /// A part that is never loaded.
@@ -78,7 +78,7 @@ impl Pages {
         self.found.push(Found {
             part: unloaded(is_read_with_others),
             place: Place::new(self.html.len()..self.html.len()),
-            is_gathered: false,
+            way: Way::Straight,
             loaded: Loaded::Around,
         });
     }

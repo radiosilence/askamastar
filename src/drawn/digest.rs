@@ -10,13 +10,13 @@ use std::ops::Range;
 
 use foldhash::fast::FixedState;
 
-use super::Node;
 use super::nested::Place;
+use super::{Node, Way};
 
 /// That of `html`, and of each of `nodes`, which are the parts in it.
 pub fn digest(html: &str, nodes: &mut [Node]) -> u64 {
     for node in (0..nodes.len()).rev() {
-        if nodes[node].is_gathered {
+        if nodes[node].way == Way::Gathered {
             continue;
         }
         let Place { at, next, .. } = nodes[node].place.clone();
@@ -31,7 +31,7 @@ fn one(html: &str, at: Range<usize>, nodes: &mut [Node], within: Range<usize>) -
     let (mut from, mut node, mut nth, mut parts) = (at.start, within.start, 0, 0_u64);
     while node < within.end {
         let part = &mut nodes[node];
-        if !part.is_gathered {
+        if part.way != Way::Gathered {
             html[from..part.place.at.start].hash(&mut text);
             from = part.place.at.end;
             part.nth = nth;

@@ -18,7 +18,7 @@ use std::time::Instant;
 use askama::NO_VALUES;
 
 use super::nested::{Nested as _, Place, surround};
-use super::written::{Found, Loaded, Written};
+use super::written::{Found, Loaded, Way, Written};
 use crate::View;
 use crate::here::holding;
 use crate::part::AnyPart;
@@ -124,7 +124,10 @@ pub fn place(
     };
     if sheet.borrow().pen != Some(address(pen)) {
         let (html, found) = fill(0, |pen| place(pen, part, loaded, write))?;
-        return Ok(hand(&sheet, pen, &html, found)?);
+        let start = sheet.borrow().html.len();
+        let way = hand(&sheet, pen, &html)?;
+        sheet.borrow_mut().note(start, way, found);
+        return Ok(());
     }
     let node = sheet.borrow_mut().start(part, loaded);
     write(pen)?;
@@ -136,39 +139,35 @@ pub fn place(
 pub fn paste(pen: &mut dyn fmt::Write, html: &str, found: &[Found]) -> askama::Result<()> {
     if let Some(sheet) = SHEET.with_borrow(Clone::clone) {
         let start = sheet.borrow().html.len();
-        sheet.borrow_mut().note(start, found.iter().cloned());
+        sheet
+            .borrow_mut()
+            .note(start, Way::Straight, found.iter().cloned());
     }
     Ok(pen.write_str(html)?)
 }
 
-/// Writes a part, which was drawn by itself, to something that is not the pen of this sheet.
+/// Writes a part, which was drawn by itself, to something that is not the pen of this sheet, and says how it came here.
 ///
-/// It is here if each call comes here as it was made: an empty text, a single character, and the rest. A formatter passes
+/// It came straight if each call did as it was made: an empty text, a single character, and the rest. A formatter passes
 /// them on so. A writer that looks at the text is given a character as text and has no use for an empty one, unless it was
 /// written to pass both on.
-fn hand(
-    sheet: &RefCell<Sheet>,
-    pen: &mut dyn fmt::Write,
-    html: &str,
-    mut found: Vec<Found>,
-) -> fmt::Result {
+fn hand(sheet: &RefCell<Sheet>, pen: &mut dyn fmt::Write, html: &str) -> Result<Way, fmt::Error> {
     let (start, (texts, chars)) = (sheet.borrow().html.len(), sheet.borrow().calls);
     let mut rest = html.chars();
-    let mut is_here = false;
-    if let Some(first) = rest.next() {
-        pen.write_str("")?;
+    let first = rest.next();
+    pen.write_str("")?;
+    if let Some(first) = first {
         pen.write_char(first)?;
-        is_here = sheet.borrow().calls == (texts + 1, chars + 1);
-        pen.write_str(rest.as_str())?;
     }
-    let mut sheet = sheet.borrow_mut();
-    if !is_here || sheet.html[start..] != *html {
-        for part in &mut found {
-            (part.is_gathered, part.place.at) = (true, 0..0);
-        }
-    }
-    sheet.note(start, found);
-    Ok(())
+    let is_direct = sheet.borrow().calls == (texts + 1, chars + usize::from(first.is_some()));
+    pen.write_str(rest.as_str())?;
+    Ok(if !is_direct || sheet.borrow().html[start..] != *html {
+        Way::Gathered
+    } else if html.is_empty() {
+        Way::Unknown
+    } else {
+        Way::Straight
+    })
 }
 
 impl Sheet {
@@ -178,7 +177,7 @@ impl Sheet {
         self.found.push(Found {
             part: Arc::clone(part),
             place: Place::new(start..start),
-            is_gathered: false,
+            way: Way::Straight,
             loaded: loaded.clone(),
         });
         self.found.len() - 1
@@ -191,10 +190,14 @@ impl Sheet {
         (place.at.end, place.next) = (self.html.len(), next);
     }
 
-    /// Notes the parts of something that was written on a sheet of its own, and starts here.
-    fn note(&mut self, start: usize, found: impl IntoIterator<Item = Found>) {
+    /// Notes the parts of something that was written on a sheet of its own. It starts here, and came this way.
+    fn note(&mut self, start: usize, way: Way, found: impl IntoIterator<Item = Found>) {
         let first = self.found.len();
         self.found.extend(found.into_iter().map(|mut part| {
+            part.way = part.way.max(way);
+            if way == Way::Gathered {
+                part.place.at = 0..0;
+            }
             part.shift(start.cast_signed());
             part.place.next += first;
             part

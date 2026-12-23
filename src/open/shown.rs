@@ -12,7 +12,7 @@ use tracing::debug;
 
 use super::follows::{Moments, PAGE};
 use crate::drawn::nested::Place;
-use crate::drawn::{Drawn, Followed, Found, Loaded, Node, Written};
+use crate::drawn::{Drawn, Followed, Found, Loaded, Node, Way, Written};
 use crate::here::{Here, during, here};
 use crate::part::AnyPart;
 
@@ -111,7 +111,7 @@ impl Shown {
         let inside = self.drawn.inside(Some(node));
         let node = &self.drawn.nodes[node];
         node.followed.can_be_asked
-            && !node.is_gathered
+            && node.way != Way::Gathered
             && !self.has_changed(node)
             && !self.drawn.markup.has_parts_kept(&node.place.at)
             && !loading.any(|inner| inside.contains(&inner.node))
@@ -137,8 +137,8 @@ impl Shown {
         some
     }
 
-    /// The parts to load for all that has changed inside that one, or on the page. For one that was gathered that is what is
-    /// around it. `None` if it takes loading what they are all in.
+    /// The parts to load for all that has changed inside that one, or on the page. For one that did not come straight there,
+    /// that is what is around it. `None` if it takes loading what they are all in.
     fn changed(&self, around: Option<usize>) -> Option<Vec<usize>> {
         let page = self.told.get(&PAGE);
         if around.is_none() && page.is_some_and(|at| *at >= self.drawn.began) {
@@ -150,11 +150,11 @@ impl Shown {
             if !self.has_changed(&nodes[node]) {
                 continue;
             }
-            while nodes[node].is_gathered {
+            while nodes[node].way != Way::Straight {
                 debug!(
                     part = nodes[node].part.name(),
-                    "loaded with what is around it: something had what it says before that was on the page, such as a \
-                     filter that does more than write its block where it goes, or a string"
+                    "loaded with what is around it: something had it first, such as a string or a filter that does more \
+                     than write its block where it goes, or it is in a block and said nothing"
                 );
                 node = self.outer(node, around)?;
             }
@@ -239,7 +239,7 @@ impl Shown {
                     next: next - inside.start,
                     around: around.and_then(|around| around.checked_sub(inside.start)),
                 },
-                is_gathered: part.is_gathered,
+                way: part.way,
                 loaded: Loaded::Alone(part.began, None),
             }
         });

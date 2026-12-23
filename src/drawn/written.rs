@@ -22,10 +22,20 @@ pub struct Written {
 pub struct Found {
     pub part: Arc<dyn AnyPart>,
     pub place: Place,
-    /// Whether something else had what it says before that was on the page, and may have put it anywhere or changed it. Its
-    /// place is where the page had come to by then, and is empty.
-    pub is_gathered: bool,
+    pub way: Way,
     pub loaded: Loaded,
+}
+
+/// How what a part says came to be on the page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Way {
+    /// As it was written, and so would whatever else it said.
+    Straight,
+    /// It says nothing, so there was nothing to tell that by.
+    Unknown,
+    /// Something else had it first, and may have put it anywhere or changed it. Its place is where the page had come to by
+    /// then, and is empty.
+    Gathered,
 }
 
 /// How a part was loaded.

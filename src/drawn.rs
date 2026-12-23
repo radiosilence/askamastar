@@ -38,7 +38,7 @@ use patch::Patches;
 use read::Ids;
 use same::Same;
 pub use sheet::{draw, gather, paste, place};
-pub use written::{Found, Loaded, Written};
+pub use written::{Found, Loaded, Way, Written};
 
 /// A page as it was drawn, or part of one.
 #[derive(Clone)]
@@ -60,8 +60,7 @@ pub struct Node {
     pub place: Place,
     /// When it began to be loaded. What it is told of from then on may be missing from it.
     pub began: Instant,
-    /// Whether something had what it says before that was on the page, and may have put it anywhere or changed it.
-    pub is_gathered: bool,
+    pub way: Way,
     pub followed: Followed,
     /// How many are before it, directly inside the same, that are where they were written.
     nth: usize,
@@ -125,7 +124,7 @@ impl Drawn {
                 part: found.part,
                 place: found.place,
                 began,
-                is_gathered: found.is_gathered,
+                way: found.way,
                 followed,
                 nth: 0,
                 digest: 0,

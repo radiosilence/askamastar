@@ -26,10 +26,10 @@ pub enum Style {
     Passed,
     /// The same, a line at a time once each has ended, and with something before the last.
     Lines,
+    /// The same, with something before the end of each element in it.
+    Altered,
     /// What is inside is gathered by something else first.
     Gathered,
-    /// The same, and that changes some of it.
-    Altered,
     /// The same, and that is written here twice.
     Echoed,
     /// The same, and that is written here once more as text.
@@ -90,6 +90,15 @@ impl fmt::Write for Lines<'_> {
     }
 }
 
+/// Passes on what it is given, with something before the end of each element.
+struct Ends<'a>(&'a mut dyn fmt::Write);
+
+impl fmt::Write for Ends<'_> {
+    fn write_str(&mut self, text: &str) -> fmt::Result {
+        self.0.write_str(&text.replace("</", "!</"))
+    }
+}
+
 impl Block {
     /// The start and the end of it.
     fn tags(&self) -> (String, &'static str) {
@@ -141,7 +150,9 @@ impl Block {
             }
             Style::Gathered => page.write_str(&inside().collect::<String>())?,
             Style::Altered => {
-                page.write_str(&inside().collect::<String>().replace("</div>", "!</div>"))?;
+                for part in &self.inside {
+                    write!(Ends(page), "\n {part}")?;
+                }
             }
             Style::Echoed => page.write_str(&inside().collect::<String>().repeat(2))?,
             Style::Sourced => {

@@ -7,7 +7,7 @@ use memchr::memmem;
 
 use super::html::{self, Inner, inside, tag_around};
 use super::nested::{self, Nested, Place, Swap};
-use super::written::Found;
+use super::written::{Found, Way};
 use crate::keep::KEEP;
 
 /// A page as it was drawn, or part of one, with what is kept taken out of it.
@@ -70,7 +70,7 @@ impl Markup {
             let kept = &mut markup.kept;
             let place = &mut part.place;
             let start = moved(kept, place.at.start);
-            if part.is_gathered {
+            if part.way == Way::Gathered {
                 // It could be anywhere, and so outside.
                 let at = start.unwrap_or_else(|hole| kept[hole].place.at.start);
                 place.at = at..at;
