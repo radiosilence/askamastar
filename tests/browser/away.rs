@@ -124,6 +124,29 @@ async fn a_page_that_stays_as_a_link_is_pressed_on_the_way_back_has_its_address(
     page.close().await;
 }
 
+/// Its own entry goes with those after it, as a link to a part of it is pressed on the way back.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_page_that_stays_without_its_place_in_the_history_has_another() {
+    let slow = "/slow?is_held=true";
+    let mut server = Server::start();
+    server.app.answer();
+    let mut page = Chrome::open(&server.address(slow)).await;
+    page.until(&shows("Slow", slow)).await;
+    page.press("#to-third").await;
+    page.until(&shows("Third", "/third")).await;
+    page.read(STAYS).await;
+    server.app.hold();
+    page.go(-1).await;
+    page.press("#within").await;
+    page.until("location.hash == '#heading'").await;
+    take_away(&mut server, false).await;
+    page.until("window.told.length > 0").await;
+    page.settles(&format!("{} && {IDLE}", shows("Third", "/third")))
+        .await;
+    page.close().await;
+}
+
 /// The page is sent whole then, and it is not one that a link led to.
 #[tokio::test]
 #[ignore = "needs Chrome"]
@@ -191,42 +214,36 @@ async fn an_error_of_the_applications_own_is_shown() {
     page.close().await;
 }
 
-/// What asks whether anything answers there has no limit here, so that only giving up the visit ends it.
+/// It is given up while the page asks whether the server is there.
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn a_visit_that_is_given_up_has_the_page_followed_again() {
-    let (server, mut page) = at("/").await;
-    page.read("AbortSignal.timeout = () => new AbortController().signal")
-        .await;
-    page.press("#to-held-away").await;
-    while server.app.done().is_empty() {
-        sleep(Duration::from_millis(20)).await;
-    }
+    let (_server, mut page) = at("/").await;
+    page.read(
+        "const ask = fetch; window.fetch = (to, how) => how?.method != 'HEAD' ? ask(to, how) \
+         : new Promise((_, fail) => (window.asked = true, how.signal.onabort = fail)); null",
+    )
+    .await;
+    page.press("#to-away").await;
+    page.until("window.asked").await;
     page.press("#fails button").await;
-    page.until(&did("asked again")).await;
-    page.until("!document.body.ariaBusy").await;
+    page.until(
+        "document.querySelector('#fails').dataset.failed != null && !document.body.ariaBusy",
+    )
+    .await;
     page.close().await;
 }
 
-/// Its answer takes a while again, and is not to be taken for none.
-#[tokio::test]
-#[ignore = "needs Chrome"]
-async fn an_address_that_failed_late_is_given_longer() {
-    let (_server, mut page) = at("/plain").await;
-    page.read("AbortSignal.timeout = ms => (window.limit = ms, new AbortController().signal)")
-        .await;
-    page.press("#to-late-away").await;
-    page.until("window.limit > 5000").await;
-    page.close().await;
-}
-
-/// To a visit, a redirect to another site fails as a server that is away does.
+/// To a visit, a redirect to another site fails as a server that is away does. An older browser cannot join two signals.
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn an_address_that_leads_to_another_site_is_not_taken_for_one_that_nothing_answers() {
-    let (_server, mut page) = at("/plain").await;
-    page.read(STAYS).await;
-    page.press("#to-away").await;
-    page.until("document.title == 'Away'").await;
-    page.close().await;
+    for browser in ["null", "delete AbortSignal.any"] {
+        let (_server, mut page) = at("/plain").await;
+        page.read(browser).await;
+        page.read(STAYS).await;
+        page.press("#to-away").await;
+        page.until("document.title == 'Away'").await;
+        page.close().await;
+    }
 }

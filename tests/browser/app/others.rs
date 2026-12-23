@@ -1,17 +1,13 @@
 //! What is not a page of the application, though it may say that it is.
 
 use std::convert::Infallible;
-use std::future::pending;
 use std::sync::atomic::Ordering;
-use std::time::Duration;
 
 use axum::body::Body;
-use axum::extract::{Query, State};
-use axum::http::{HeaderMap, Method};
+use axum::extract::State;
+use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Redirect, Response};
 use futures_util::{StreamExt as _, stream};
-use serde::Deserialize;
-use tokio::time::sleep;
 
 use super::App;
 
@@ -42,24 +38,8 @@ pub async fn pretend() -> impl IntoResponse {
     (says, axum::response::Html(PRETENCE))
 }
 
-/// An address that leads to another site after `ms`. If it `is_held`, it never says so to a `HEAD`, which is noted.
-#[derive(Default, Deserialize)]
-#[serde(default)]
-pub struct LeadsAway {
-    ms: u64,
-    is_held: bool,
-}
-
-pub async fn leads_away(
-    State(app): State<App>,
-    method: Method,
-    Query(LeadsAway { ms, is_held }): Query<LeadsAway>,
-) -> Redirect {
-    if is_held && method == Method::HEAD {
-        app.act("asked again");
-        pending::<()>().await;
-    }
-    sleep(Duration::from_millis(ms)).await;
+/// An address that leads to another site.
+pub async fn leads_away(State(app): State<App>) -> Redirect {
     Redirect::to(&app.away)
 }
 
