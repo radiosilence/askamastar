@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><style>path{fill:#000;fill-rule:evenodd}@media (prefers-color-scheme:dark){path{fill:#fff}}path.r{fill:#00875a}@media (prefers-color-scheme:dark){path.r{fill:#1fdc93}}</style>
+<path fill-rule="evenodd" d="M31 20.5 2.6 1.9 8.3 38.4 31 62.1zM27.5 32.6 11.5 23 13.4 31.4 25 38.4z"/>
+<path fill-rule="evenodd" d="M33 20.5 61.4 1.9 55.7 38.4 33 62.1zM36.5 32.6 52.5 23 50.6 31.4 39 38.4z"/>
+<path class="r" d="M36.5 32.6 52.5 23 50.6 31.4 39 38.4z"/>
+</svg>

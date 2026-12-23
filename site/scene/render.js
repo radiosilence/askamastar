@@ -1,6 +1,14 @@
 // Draws a scene in passes, each with other dice, and adds them up.
 
-const source = async (name) => (await fetch(name)).text();
+/** The text of a file, with others in it where it has an `#include`. */
+async function source(name) {
+  const text = await (await fetch(name)).text();
+  const lines = text.split("\n").map((line) => {
+    const [, other] = line.match(/^#include "(.+)"$/) ?? [];
+    return other ? source(other) : line;
+  });
+  return (await Promise.all(lines)).join("\n");
+}
 
 export async function studio(scene) {
   const canvas = document.createElement("canvas");
