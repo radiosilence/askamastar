@@ -65,10 +65,10 @@ which is the same thing said once. `tests/figures/logo.rs` draws it, for the REA
 ## The site
 
 `site/` is askamastar.radiosilence.dev, an application of this crate in a workspace of its own. It draws the README,
-`docs/` and `CHANGELOG.md` as they are, and has no text about the crate that is not in them. A link, a figure or a
-language of code that it cannot make sense of is an error, which stops its tests and stops it from starting. An item of
-the API that the docs begin to link to is added to `ITEMS` in `site/src/docs/links.rs`, which a test compares with what
-`cargo doc` writes.
+`docs/` and `CHANGELOG.md` as they are, and has no text about the crate that is not in them, but for the command that
+adds it. A link, a figure or a language of code that it cannot make sense of is an error, which stops its tests and
+stops it from starting. An item of the API that the docs begin to link to is added to `ITEMS` in
+`site/src/docs/links.rs`, which a test compares with what `cargo doc` writes.
 
 It runs `examples/kitchen/kitchen.rs` and `parts.rs` themselves, with addresses of its own, so a change to either is a
 change to the site. Its font is made by `site/build.rs` from `tests/figures/letters.txt`, with which the figures are
