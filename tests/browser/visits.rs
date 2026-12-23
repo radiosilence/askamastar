@@ -106,13 +106,13 @@ async fn going_back_from_a_part_of_the_page_is_where_it_was_pressed() {
     let (_server, mut page) = at(feed).await;
     page.until(IDLE).await;
     page.read(
-        "document.querySelector('#links').hidden = false; \
-         document.querySelector('#within').style = 'position: fixed; top: 0; left: 0'; scrollTo(0, 5000)",
+        "document.querySelector('header').insertAdjacentHTML('afterend', '<p id=top>Top</p> \
+         <a id=part href=#top style=position:fixed;top:0;left:0>Up</a>'); scrollTo(0, 5000)",
     )
     .await;
     page.until("history.state?.y == 5000").await;
-    page.press("#within").await;
-    let part = "location.hash == '#heading' && scrollY < 1000 && history.state?.y == scrollY";
+    page.press("#part").await;
+    let part = "location.hash == '#top' && scrollY < 1000 && history.state?.y == scrollY";
     page.until(part).await;
     page.go(-1).await;
     page.settles("location.hash == '' && scrollY == 5000").await;
