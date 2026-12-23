@@ -19,6 +19,8 @@ float egg(vec3 p, vec3 r) {
 }
 
 const vec3 HEAD = vec3(-70, 190, 4);
+const vec3 JADE = vec3(0.008, 0.46, 0.24);
+const vec3 OWN = vec3(0.24, 0.15, 0.11);
 
 /// Where `p` is on her head, whose face is towards positive `z`. She looks past whoever is reading.
 vec3 on_face(vec3 p) {
@@ -68,86 +70,136 @@ float slips(vec3 p, inout int what) {
   return best;
 }
 
+#include "head.glsl"
+
+// Her bones, which her boots are measured from: the leg that she stands on, and the one that is behind it.
+const vec3 KNEE[2] = vec3[2](vec3(-82, 84, -20), vec3(-42, 54, 27));
+const vec3 ANKLE[2] = vec3[2](vec3(-54, 21, -14), vec3(31, 35, 19));
+const vec3 HEEL[2] = vec3[2](vec3(-47, 7.5, -14), vec3(39, 28, 18));
+const vec3 BALL[2] = vec3[2](vec3(-72, 6.5, -12.5), vec3(16, 9, 14.5));
+const vec3 TOE[2] = vec3[2](vec3(-83, 5.0, -12), vec3(6, 4.5, 14));
+
+/// One of her boots, laced to under the knee, with a pad over that.
+void boot(vec3 p, int i, inout float best, inout int what) {
+  vec3 down = normalize(ANKLE[i] - KNEE[i]), ahead = normalize(cross(cross(down, BALL[i] - HEEL[i]), down));
+  vec3 top = mix(KNEE[i], ANKLE[i], 0.16), calf = mix(KNEE[i], ANKLE[i], 0.40);
+  float shaft = blend(limb(p, top, ANKLE[i], 10.6, 6.6), limb(p, top - ahead * 2.0, calf - ahead * 4.0, 9.4, 8.4), 5.0);
+  float foot = blend(limb(p, ANKLE[i], HEEL[i], 6.8, 6.0), limb(p, HEEL[i], BALL[i], 5.8, 6.2), 4.0);
+  foot = blend(foot, limb(p, ANKLE[i] + ahead * 3.0, BALL[i], 6.0, 5.8), 5.0);
+  foot = blend(foot, limb(p, BALL[i], TOE[i], 6.2, 4.6), 3.0);
+  float it = max(blend(shaft, foot, 4.0), -p.y - 0.5);
+  nearer(best, what, it, BOOT);
+  nearer(best, what, max(it - 0.9, abs(dot(p - top, down)) - 1.7), LINING);
+  if (i == 0) nearer(best, what, max(it - 0.8, abs(p.y - 0.9) - 1.3), LINING);
+  vec3 pad = p - KNEE[i] - ahead * 1.0;
+  nearer(best, what, blend(egg(pad, vec3(11.6)), egg(pad - ahead * 3.5, vec3(8.4)), 3.0), BOOT);
+}
+
+/// The hand that holds the rope, whose fingers go around it.
+void grip(vec3 p, inout float best, inout int what) {
+  const vec2 ROPE_AT = vec2(-16.0, -2.0);
+  const float LAST[4] = float[4](1.22, 1.44, 1.50, 1.38);
+  nearer(best, what, blend(egg(p - vec3(-110, 5.0, -3), vec3(9.6, 4.6, 8.0)), limb(p, vec3(-110, 15, -11), vec3(-110, 8, -7), 5.4, 5.2), 4.0), TAPE);
+  float far = length(p - vec3(-110, 0, 8)) - 24.0;
+  if (far > 10.0) { nearer(best, what, far, SKIN); return; }
+  float fingers = 1e9;
+  for (int i = 0; i < 4; i++) {
+    float x = -117.2 + 4.75 * float(i), around_ = 0.26;
+    vec3 joint = vec3(x, ROPE_AT + 19.2 * vec2(cos(around_), sin(around_)));
+    for (int j = 1; j <= 3; j++) {
+      around_ = mix(0.26, LAST[i], float(j) / 3.0);
+      vec3 next = vec3(x + 0.3 * float(j), ROPE_AT + 18.6 * vec2(cos(around_), sin(around_)));
+      fingers = min(fingers, limb(p, joint, next, 2.75 - 0.2 * float(j), 2.6 - 0.2 * float(j)));
+      joint = next;
+    }
+  }
+  float thumb = blend(limb(p, vec3(-103, 5, -4), vec3(-98.5, 3.0, 2), 3.2, 2.7), limb(p, vec3(-98.5, 3.0, 2), vec3(-97.5, -0.5, 8.5), 2.7, 2.1), 1.5);
+  nearer(best, what, min(fingers, thumb), SKIN);
+}
+
+/// The one that is out behind her, open.
+void spread(vec3 p, inout float best, inout int what) {
+  const vec3 WRIST = vec3(93, 190, 47);
+  const vec2 OUT = vec2(0.90, 0.436);
+  vec3 q = p - WRIST;
+  if (length(q) > 60.0) { nearer(best, what, length(q) - 45.0, SKIN); return; }
+  q = vec3(dot(q.xy, OUT), dot(q.xy, vec2(-OUT.y, OUT.x)), q.z);
+  nearer(best, what, blend(limb(q, vec3(-3, 0, 0), vec3(4, 0, 0), 5.2, 5.0), min(limb(q, vec3(4, 1.5, 0), vec3(13, 3.6, 0), 4.6, 3.9), limb(q, vec3(4, -1.5, 0), vec3(12.5, -4.2, 0), 4.6, 3.7)), 4.0), TAPE);
+  float fingers = blend(limb(q, vec3(4, 4, 1), vec3(9, 11, 3), 3.4, 2.9), limb(q, vec3(9, 11, 3), vec3(14.5, 15, 3.5), 2.8, 2.2), 1.5);
+  for (int i = 0; i < 4; i++) {
+    float turn = 0.40 - 0.26 * float(i), much = i == 3 ? 4.4 : i == 0 ? 5.2 : 5.8;
+    vec3 way = vec3(cos(turn), sin(turn), 0.0), joint = vec3(14.5, 5.0 - 3.5 * float(i), 0);
+    for (int j = 1; j <= 3; j++) {
+      vec3 next = joint + much * normalize(way + vec3(0.03, -0.05, 0.20) * float(j));
+      fingers = min(fingers, limb(q, joint, next, 3.1 - 0.25 * float(j), 2.8 - 0.25 * float(j)));
+      joint = next;
+    }
+  }
+  nearer(best, what, fingers, SKIN);
+}
+
 float her(vec3 p, inout int what) {
   int paper = SHEET;
   float best = slips(p, paper);
   what = paper;
-  float far = length(p - vec3(50, 118, 0)) - 205.0;
+  float far = length(p - vec3(50, 118, 0)) - 232.0;
   if (far > 15.0) return min(best, far);
 
   // Her body, in what she fights in.
-  float body = egg(p - vec3(6, 74, 0), vec3(20, 17, 20));
-  body = blend(body, limb(p, vec3(2, 84, 0), vec3(-20, 114, 0), 15.5, 14.0), 14.0);
+  float body = egg(p - vec3(4, 75, 0), vec3(18, 16, 19));
+  body = blend(body, limb(p, vec3(0, 84, 0), vec3(-20, 114, 0), 15.0, 14.0), 14.0);
   body = blend(body, egg(p - vec3(-36, 138, 0), vec3(17, 25, 24)), 14.0);
   body = blend(body, limb(p, vec3(-46, 156, 0), vec3(-62, 176, 2), 9.5, 7.5), 9.0);
-  float front = blend(limb(p, vec3(0, 73, -11), vec3(-84, 88, -20), 16.5, 10.5), limb(p, vec3(-84, 88, -20), vec3(-52, 22, -15), 10.0, 7.0), 6.0);
-  float back = blend(limb(p, vec3(10, 72, 12), vec3(-44, 55, 27), 17.0, 11.0), limb(p, vec3(-44, 55, 27), vec3(32, 34, 19), 10.5, 6.5), 6.0);
-  nearer(best, what, blend(blend(body, front, 9.0), back, 9.0), GEAR);
-
-  // Boots to under the knee, which stand on the rope.
-  float boot = limb(p, vec3(-80, 76, -19.5), vec3(-53, 18, -14), 12.2, 8.2);
-  boot = blend(boot, limb(p, vec3(-52, 10, -14), vec3(-78, 5.5, -12), 7.8, 5.5), 6.0);
-  float other = limb(p, vec3(-32, 52, 26), vec3(33, 33, 18), 12.6, 7.4);
-  other = blend(other, limb(p, vec3(38, 29, 17), vec3(10, 4.5, 14), 7.0, 5.0), 5.0);
-  boot = min(boot, other);
-  nearer(best, what, max(boot, -p.y - 1.0), BOOT);
-  // A band at the top of each.
-  vec3 k = p - vec3(-77.5, 70.0, -19.2);
-  float band = max(limb(p, vec3(-80, 76, -19.5), vec3(-53, 18, -14), 13.2, 9.2), abs(dot(k, normalize(vec3(-27, 58, -5.5)))) - 1.8);
-  k = p - vec3(-23.0, 49.0, 25.0);
-  band = min(band, max(limb(p, vec3(-32, 52, 26), vec3(33, 33, 18), 13.6, 8.4), abs(dot(k, normalize(vec3(-65, 19, 8)))) - 1.8));
-  nearer(best, what, band, LINING);
+  float front = blend(limb(p, vec3(0, 73, -11), KNEE[0], 15.5, 9.5), limb(p, vec3(-16, 82, -13), vec3(-54, 88, -17), 13.5, 11.5), 6.0);
+  float back = blend(limb(p, vec3(8, 72, 12), KNEE[1], 16.0, 9.5), limb(p, vec3(-4, 73, 15), vec3(-26, 65, 22), 14.0, 12.0), 6.0);
+  body = blend(blend(body, front, 9.0), back, 9.0);
+  for (int i = 0; i < 2; i++) boot(p, i, best, what);
 
   // The arm that holds the rope, and the one that is out behind her for balance.
-  float sleeve = blend(limb(p, vec3(-46, 152, -22), vec3(-98, 108, -34), 11.5, 9.0), limb(p, vec3(-98, 108, -34), vec3(-112, 58, -26), 9.0, 9.5), 6.0);
-  sleeve = min(sleeve, blend(limb(p, vec3(-36, 154, 24), vec3(18, 150, 50), 12.0, 9.5), limb(p, vec3(18, 150, 50), vec3(64, 176, 50), 9.5, 10.0), 6.0));
+  float sleeve = blend(limb(p, vec3(-44, 152, -20), vec3(-98, 108, -34), 12.5, 8.6), limb(p, vec3(-98, 108, -34), vec3(-112, 58, -26), 8.8, 9.6), 5.0);
+  sleeve = min(sleeve, blend(limb(p, vec3(-36, 154, 18), vec3(18, 150, 50), 13.0, 9.0), limb(p, vec3(18, 150, 50), vec3(64, 176, 50), 9.2, 10.2), 5.0));
+  sleeve = blend(sleeve, limb(p, vec3(-50, 162, 2), vec3(-26, 153, 24), 9.5, 12.5), 8.0);
+  // It is creased where they bend.
+  float bent = min(length(p - vec3(-98, 108, -34)), length(p - vec3(18, 150, 50)));
+  sleeve += 0.8 * smoothstep(26.0, 6.0, bent) * sin(dot(p, vec3(0.75, 0.55, 0.3)));
+  float cuffs = min(max(limb(p, vec3(-98, 108, -34), vec3(-112, 58, -26), 9.6, 10.4), abs(dot(p - vec3(-111.6, 54, -25.6), normalize(vec3(-14, -50, 8)))) - 1.7),
+    max(limb(p, vec3(18, 150, 50), vec3(64, 176, 50), 10.0, 11.0), abs(dot(p - vec3(65, 176.5, 50), normalize(vec3(46, 26, 0)))) - 1.7));
+  nearer(best, what, body, GEAR);
+  nearer(best, what, cuffs, LINING);
+
   // The collar stands up behind her neck.
   vec3 neck = p - vec3(-50, 164, 1);
   float collar = max(abs(length(neck.xz * vec2(1.0, 0.9)) - 17.0 - neck.y * 0.24) - 0.9, max(neck.y - 21.0 - neck.x * 0.7, -6.0 - neck.y));
-  sleeve = min(sleeve, collar * 0.75);
-  nearer(best, what, sleeve, GEAR);
+  nearer(best, what, collar * 0.75, LEATHER);
   // On her back it is as close as a second skin, and from there the wind has it.
-  float worn = max(body - 3.0, -dot(p - vec3(-24, 112, 0), normalize(vec3(1.0, 0.5, 0.0))));
-  nearer(best, what, min(worn, coat(p, 1.0)), LEATHER);
+  float close = max(body - 2.5, max(-dot(p - vec3(-24, 112, 0), normalize(vec3(1.0, 0.5, 0.0))), 88.0 - p.y));
+  nearer(best, what, min(blend(close, sleeve, 8.0), coat(p, 1.0)), LEATHER);
   nearer(best, what, coat(p, -1.0), LINING);
 
-  float tape = min(limb(p, vec3(-111, 60, -26), vec3(-110, 17, -13), 7.0, 5.6), limb(p, vec3(62, 175, 50), vec3(93, 190, 47), 7.2, 5.8));
-  nearer(best, what, tape, TAPE);
-  float hand = blend(egg(p - vec3(-110, 6, -4), vec3(7.0, 7.5, 9.0)), limb(p, vec3(-112, 5, 5), vec3(-111, -10, 14), 3.0, 2.4), 3.0);
-  hand = min(hand, min(limb(p, vec3(-106, 5, 5), vec3(-104, -10, 14), 3.0, 2.4), limb(p, vec3(-117, 5, 4), vec3(-118, -9, 13), 2.9, 2.3)));
-  hand = min(hand, egg(p - vec3(99, 193, 46), vec3(8.5, 6.5, 7.0)));
-  hand = min(hand, min(limb(p, vec3(103, 195, 46), vec3(118, 204, 48), 2.8, 1.9), limb(p, vec3(104, 192, 47), vec3(121, 196, 50), 2.8, 1.9)));
-  hand = min(hand, min(limb(p, vec3(102, 189, 48), vec3(117, 188, 53), 2.7, 1.8), limb(p, vec3(97, 197, 47), vec3(101, 208, 50), 2.8, 2.0)));
-  nearer(best, what, hand, LEATHER);
-
-  // Her head, all of it under the mask but for her chin, and her hair in a braid.
-  vec3 q = on_face(p);
-  float head = blend(egg(q - vec3(0, 3, -2), vec3(15.5, 19.5, 18.5)), egg(q - vec3(0, -11, 6), vec3(8.8, 11.0, 10.0)), 9.0);
-  head = blend(head, limb(q, vec3(0, -1, 15.5), vec3(0, -5, 18.0), 2.0, 2.2), 4.0);
-  nearer(best, what, head, FACE);
-  // The mask has a blade over each eye, which goes on past her head.
-  vec3 m = vec3(abs(q.x), q.yz);
-  float blade = limb(m, vec3(3, 6, 17.0), vec3(16, 15, 6), 2.2, 1.6);
-  blade = min(blade, limb(m, vec3(16, 15, 6), vec3(24, 34, -10), 1.6, 0.3));
-  nearer(best, what, blade, MASK_EDGE);
-  float braid = 1e9;
-  vec3 last = vec3(-56, 200, -4);
-  for (int i = 1; i <= 9; i++) {
-    float t = float(i) / 9.0;
-    vec3 next = vec3(mix(-56.0, 96.0, t), 200.0 + 54.0 * sin(t * 2.1) + 8.0 * sin(t * 6.0), -4.0 - 20.0 * t + 5.0 * sin(t * 7.0));
-    braid = min(braid, limb(p, last, next, mix(7.0, 2.0, t - 0.11), mix(6.4, 1.4, t)));
-    last = next;
-  }
-  braid += 0.9 * sin(p.x * 0.6 + abs(p.z + 8.0) * 0.5);
-  nearer(best, what, braid * 0.7, HAIR);
+  nearer(best, what, min(limb(p, vec3(-111, 60, -26), vec3(-110, 15, -11), 7.0, 5.5), limb(p, vec3(62, 175, 50), vec3(95, 191, 47), 7.2, 5.5)), TAPE);
+  grip(p, best, what);
+  spread(p, best, what);
+  her_head(p, best, what);
   return best;
+}
+
+/// Where the laces of her boots are, from 0 to 1: up the front of each, and a little to this side of it.
+float laces(vec3 p) {
+  int i = length(p - ANKLE[0]) < length(p - ANKLE[1]) ? 0 : 1;
+  vec3 down = normalize(ANKLE[i] - KNEE[i]), ahead = normalize(cross(cross(down, BALL[i] - HEEL[i]), down));
+  ahead = normalize(ahead + 0.9 * normalize(cross(down, ahead) * sign(cross(down, ahead).z)));
+  vec3 w = p - KNEE[i];
+  float along = dot(w, down), most = length(ANKLE[i] - KNEE[i]) + (i == 0 ? 4.0 : -4.0);
+  w -= down * along;
+  if (along < 13.0 || along > most || dot(normalize(w), ahead) < 0.80) return 0.0;
+  float across = dot(w, cross(down, ahead));
+  float line = min(abs(nearest(along + across * 0.7, 7.5)), abs(nearest(along - across * 0.7, 7.5)));
+  return smoothstep(0.95, 0.65, line);
 }
 
 /// What she wears, at `p` with its surface turned to `n`.
 Material worn(vec3 p, vec3 n) {
   Material m = Material(vec3(0.012), 0.0, vec2(0.2), vec3(0), vec3(0), 0.0);
-  const vec3 JADE = vec3(0.008, 0.46, 0.24);
-  const vec3 OWN = vec3(0.30, 0.165, 0.10);
   if (thing == LEATHER) {
     m.color = vec3(0.003, 0.004, 0.004);
     m.rough = vec2(0.17);
@@ -159,7 +211,7 @@ Material worn(vec3 p, vec3 n) {
     m.color = vec3(0.0025, 0.0035, 0.0032);
     m.metal = -1.0;
   } else if (thing == BOOT) {
-    m.color = vec3(0.003);
+    m.color = mix(vec3(0.003), vec3(0.62, 0.60, 0.54), laces(p));
     m.rough = vec2(0.30);
   } else if (thing == TAPE) {
     m.color = vec3(0.74, 0.72, 0.66) * (0.70 + 0.30 * smoothstep(0.0, 0.5, abs(nearest(p.y * 0.9 + p.x * 0.5, 5.0)) - 0.25));
@@ -174,17 +226,7 @@ Material worn(vec3 p, vec3 n) {
     m.color = vec3(0.80, 0.78, 0.72);
     m.rough = vec2(0.12);
   } else if (thing == FACE) {
-    vec3 q = on_face(p);
-    float x = abs(q.x);
-    float eye = max(abs(q.y - 1.5 - (x - 8.0) * 0.45) - 2.5 * smoothstep(14.0, 6.0, x), abs(x - 7.6) - 5.2);
-    m.color = JADE;
-    m.rough = vec2(0.08);
-    // Black from the brow up and at the back, in a point down to the nose.
-    if (q.y > 9.0 + x * 0.55 - 5.0 * smoothstep(5.0, 0.0, x) || q.z < -3.0) m.color = vec3(0.008, 0.011, 0.010);
-    if (q.y < -10.5 - x * 0.15 && q.z > 0.0) { m.color = OWN; m.rough = vec2(0.35); }
-    if (q.y < -10.5 && q.y > -12.4 && x < 4.6 && q.z > 0.0) m.color = vec3(0.10, 0.012, 0.016);
-    if (eye < 1.1 && q.z > 3.0) m.color = vec3(0.004);
-    if (eye < 0.0 && q.z > 3.0) m.light = vec3(1.0, 0.90, 0.70) * 1.3;
+    face(p, m);
   }
   return m;
 }
