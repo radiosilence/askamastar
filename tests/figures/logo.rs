@@ -1,8 +1,10 @@
 //! The logo: five slips of paper, each laid over the next with room for a spike in the middle, which make a star. One of
-//! them is red.
+//! them has changed.
 
 use std::f32::consts::TAU;
 use std::fmt::Write as _;
+
+use crate::sheet::{CHANGED, GROUND, STRONG};
 
 type Point = (f32, f32);
 
@@ -113,15 +115,24 @@ impl Star {
     }
 }
 
-pub const SAYS: &str = "A star of five slips of paper, one of them red.";
+pub const SAYS: &str = "A star of five slips of paper, one of them green.";
+
+/// What the slips are filled with, in the dark and in the light.
+fn colours() -> String {
+    let [dark, light] = [0, 1].map(|nth| {
+        let (slip, changed) = (STRONG[nth], CHANGED[nth]);
+        format!("path{{fill:{slip}}}path.r{{fill:{changed}}}")
+    });
+    format!("{dark}@media(prefers-color-scheme:light){{{light}}}")
+}
 
 /// On a ground of its own, as the figures are, so that it is seen on a page of any colour.
 pub fn logo() -> String {
-    let slips = LOGO.drawn();
+    let (slips, colours, [dark, light]) = (LOGO.drawn(), colours(), GROUND);
     format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -10 84 84" width="84" height="84" role="img">
 <title>{SAYS}</title>
-<style>path{{fill:#fff}}path.r{{fill:#e8001c}}</style>
+<style>rect{{fill:{dark}}}@media(prefers-color-scheme:light){{rect{{fill:{light}}}}}{colours}</style>
 <rect x="-10" y="-10" width="84" height="84"/>
 {slips}</svg>
 "#
@@ -130,11 +141,11 @@ pub fn logo() -> String {
 
 /// In a browser's tab there is no room for a ground, and the browser says what colour the tab is.
 pub fn icon() -> String {
-    let slips = ICON.drawn();
+    let (slips, colours) = (ICON.drawn(), colours());
     format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
 <title>{SAYS}</title>
-<style>path{{fill:#000}}@media (prefers-color-scheme:dark){{path{{fill:#fff}}}}path.r{{fill:#e8001c}}</style>
+<style>{colours}</style>
 {slips}</svg>
 "#
     )
