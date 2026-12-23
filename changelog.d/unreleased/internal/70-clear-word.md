@@ -1,0 +1,1 @@
+- **The name on the site's first page is in the sun.** The window that lights the room has larger panes, so that its bars fall beside the letters.
