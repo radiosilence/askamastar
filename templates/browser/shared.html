@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Shared</title>
+    {{ askamastar::head() }}
+  </head>
+  <body{{ askamastar::body() }}>
+    <h1 id="heading">Shared</h1>
+    <main id="all">
+    {#- It has no `id`, so what is around all of it is sent. -#}
+    <p>{{ done }} done</p>
+    <form id="find" action="{{ Shared::at() }}"><input id="q" name="{{ Shared::Q }}" value="{{ q }}" aria-label="Find"></form>
+    <a id="to-none"{{ Shared::at().stay() }}>All</a>
+    {#- One that fails when the test has it answered. -#}
+    <form id="edit"{{ Do::at().form() }}>
+      <input type="hidden" name="{{ Do::TO }}" value="held">
+      <input id="title" name="{{ Do::NAME }}" value="title {{ done }}" aria-label="Title">
+      <textarea id="about" aria-label="About">about {{ done }}</textarea>
+      {#- Which is the first until the server says another. -#}
+      <select id="size" aria-label="Size">
+        {%- for size in ["small", "medium", "large"] %}
+        <option{% if loop.index0 == done && done > 0 %} selected{% endif %}>{{ size }}</option>
+        {%- endfor %}
+      </select>
+      {%- for colour in ["red", "green", "blue"] %}
+      <input type="radio" id="{{ colour }}" name="colour" value="{{ colour }}" aria-label="{{ colour }}"{% if loop.index0 == done %} checked{% endif %}>
+      {%- endfor %}
+      <button>Save</button>
+    </form>
+    {#- One that is done at once, and leads nowhere. -#}
+    <form id="take"{{ Tell::at("nowhere").form() }}>
+      <input id="taken" value="title {{ done }}" aria-label="Taken">
+      <button>Take</button>
+    </form>
+    <form id="names"{{ Do::at().form() }}>
+      {%- for name in names %}
+      <input name="{{ name }}" aria-label="{{ name }}">
+      {%- endfor %}
+      <input id="row" name="{{ names[0] }}-row" value="row {{ done }}" aria-label="Row">
+    </form>
+    {#- Rows without an `id`, the first of which goes each time. -#}
+    <ul>
+      {%- for n in done..done + 2 %}
+      <li>
+        <form{{ Do::at().form() }}>
+          <input type="hidden" name="{{ Do::TO }}" value="held">
+          <input type="hidden" name="{{ Do::MS }}" value="{{ n }}">
+          <input class="row" name="{{ Do::NAME }}" aria-label="Row {{ n }}">
+          <button>Send</button>
+        </form>
+      </li>
+      {%- endfor %}
+    </ul>
+    </main>
+  </body>
+</html>

@@ -23,7 +23,7 @@ pub use actions::WORDS;
 pub use server::{Server, serve};
 
 use actions::{LOGIN, SignOut, act, gate, note, note_on, sign_out, sign_out_layered, step, tell};
-use forms::Mixed;
+use forms::{Mixed, Shared};
 use others::{POSTED, large};
 use pages::{Album, Ends, Feed, First, Home, Moved, Plain, Slow, Still, Third};
 use saving::{Saving, choose};
@@ -93,6 +93,7 @@ fn router(app: App) -> Router {
         .page::<First>()
         .page::<Moved>()
         .page::<Mixed>()
+        .page::<Shared>()
         .page::<Album>()
         .page::<Saving>()
         .handle(choose)
