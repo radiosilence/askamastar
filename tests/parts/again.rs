@@ -7,7 +7,7 @@ use axum::Router;
 use tokio::time::sleep;
 
 use crate::app::{App, Topic};
-use crate::client::{Following, IN_PLACE, ask, text, ticket, version};
+use crate::client::{Following, IN_PLACE, ask, brought, text, ticket, version};
 use crate::{loaded, sent};
 
 /// A page that somebody has open.
@@ -57,6 +57,9 @@ impl Page {
         let stream = ask(&self.router, self.address, &headers).await;
         self.stream = Following(stream.into_body().into_data_stream());
         let said = self.stream.next().await.unwrap_or_default();
+        if let Some(version) = brought(&said) {
+            version.clone_into(&mut self.version);
+        }
         sent::sent(&said)
     }
 }

@@ -47,8 +47,7 @@ impl Following {
         while let Some(bytes) = self.0.next().await {
             said.push_str(std::str::from_utf8(&bytes.unwrap()).unwrap());
         }
-        let (_, last) = said.rsplit_once("\nid: ")?;
-        Some(last.lines().next().unwrap().to_owned())
+        brought(&said).map(str::to_owned)
     }
 
     async fn with(app: &Router, address: &str, headers: &[(&str, &str)]) -> Self {
@@ -71,6 +70,11 @@ impl Following {
             }
         }
     }
+}
+
+/// The version that a page is at once it has been sent this.
+pub fn brought(said: &str) -> Option<&str> {
+    said.rsplit_once("\nid: ")?.1.lines().next()
 }
 
 /// What the page says its version is.

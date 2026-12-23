@@ -294,11 +294,10 @@ impl Page for Rows {
     fn changes(&self, app: &State<App>) -> Changes {
         match self.follows {
             Follows::Rows => app.topics.follow([Topic::Rows]),
-            Follows::Nothing => Changes::default(),
             Follows::None => app.topics.follow([]),
             Follows::Over => empty().into(),
             Follows::Two if app.rows.lock().unwrap().len() == 2 => app.topics.follow([Topic::Rows]),
-            Follows::Two => Changes::default(),
+            Follows::Nothing | Follows::Two => Changes::default(),
         }
     }
 }
