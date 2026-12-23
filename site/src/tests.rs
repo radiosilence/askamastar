@@ -13,7 +13,7 @@ use tokio::time::sleep;
 use crate::assets::{self, AHEAD_OF};
 use crate::pass::kitchen::Kitchen;
 use crate::{QUIET, app, begin_when_quiet, docs};
-use client::{Following, ask, send, text, version};
+use client::{Following, ask, send, text};
 
 fn site() -> (Kitchen, Router) {
     let kitchen = Kitchen::default();
