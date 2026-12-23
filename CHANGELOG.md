@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0
+
+### Added
+
+- **The rest of a long list comes by itself.** A page draws the first of a list, and a link to all of it that is written with `Address::rest`. The rest is then asked for once the page is shown and put in piece by piece, so that a press is heard meanwhile. Only the pieces that the page does not have are sent, and going back finds the list as it was left.
+
+### Changed
+
+- **A field of a search can no longer be called `rest`.** It is now a method of every address, which such a field would hide, so `#[get]` refuses the struct as it compiles. Another name for the field mends it, and changes the name in the address as well.
+
 ## 0.3.5
 
 ### Fixed
