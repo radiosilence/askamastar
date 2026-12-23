@@ -31,3 +31,28 @@ async fn an_application_at_a_path_does_there_what_it_does_at_the_root() {
     page.close().await;
     running.shutdown_background();
 }
+
+/// Its page may have scripts and styles that this one has not.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_link_to_another_application_of_the_site_loads_its_page() {
+    let kitchen = |path| example::app(example::Kitchen::default()).under(path);
+    let any = ([127, 0, 0, 1], 0).into();
+    for (here, there) in [("/lunch/", "/evening/"), ("/lunch/", "/"), ("/", "/lunch/")] {
+        let site = kitchen(here).merge(kitchen(there));
+        let (at, running) = app::serve(any, |_| site);
+        let mut page = Chrome::open(&format!("http://{at}{here}")).await;
+        page.settles("!!document.querySelector('nav a')").await;
+        let link = format!(
+            "window.loaded = 'once'; document.querySelector('nav a').setAttribute('href', '{there}')"
+        );
+        page.read(&link).await;
+        page.press("nav a").await;
+        page.settles(&format!(
+            "location.pathname == '{there}' && window.loaded == undefined && document.body.dataset.at == '{there}'"
+        ))
+        .await;
+        page.close().await;
+        running.shutdown_background();
+    }
+}

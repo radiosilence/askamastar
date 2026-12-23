@@ -3,16 +3,17 @@
 //! What writes an address is not given it, so it is kept beside each poll of what answers, as the page being drawn is.
 
 use std::cell::RefCell;
+use std::pin::Pin;
 use std::sync::Arc;
+use std::task::{Context, Poll};
 
 use axum::Router;
-use axum::body::{Body, HttpBody as _};
+use axum::body::{Body, Bytes, HttpBody};
 use axum::extract::{RawQuery, Request};
 use axum::middleware::{Next, from_fn};
 use axum::response::{Redirect, Response};
 use axum::routing::any;
-use futures_util::StreamExt as _;
-use futures_util::stream::poll_fn;
+use http_body::{Frame, SizeHint};
 
 use crate::here::{holding, keeping};
 
@@ -60,14 +61,34 @@ fn is_plain(path: &str) -> bool {
 async fn answer(path: Arc<str>, request: Request, next: Next) -> Response {
     let path: Arc<str> = format!("{}{path}", start()).into();
     let answer = keeping(&UNDER, Arc::clone(&path), next.run(request)).await;
-    let (parts, body) = answer.into_parts();
-    if body.size_hint().exact().is_some() {
-        return Response::from_parts(parts, body);
+    answer.map(|body| Body::new(Read { path, body }))
+}
+
+/// A body with the path beside each poll of it, since a stream is drawn as it is read.
+struct Read {
+    path: Arc<str>,
+    body: Body,
+}
+
+impl HttpBody for Read {
+    type Data = Bytes;
+    type Error = axum::Error;
+
+    fn poll_frame(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+    ) -> Poll<Option<Result<Frame<Bytes>, axum::Error>>> {
+        let Self { path, body } = &mut *self;
+        holding(&UNDER, Arc::clone(path), || Pin::new(body).poll_frame(cx))
     }
-    // A stream is drawn as it is read, which is from now on.
-    let mut body = body.into_data_stream();
-    let read = poll_fn(move |cx| holding(&UNDER, Arc::clone(&path), || body.poll_next_unpin(cx)));
-    Response::from_parts(parts, Body::from_stream(read))
+
+    fn is_end_stream(&self) -> bool {
+        self.body.is_end_stream()
+    }
+
+    fn size_hint(&self) -> SizeHint {
+        self.body.size_hint()
+    }
 }
 
 /// What an address begins with.

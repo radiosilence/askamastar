@@ -40,8 +40,9 @@ const SEEN: &str = "data-seen=\"\"";
 ///   brings no page, as when a login elsewhere or a file answers it, is left to the browser.
 /// - `read` asks for the page and hands it to Datastar as an answer to a `@get` of its own would be. Datastar is not
 ///   asked to read it, because it acts on whatever comes: it runs a script, takes JSON for signals and anything else for
-///   events, and an address may lead to what somebody has posted. Only what says in [`PAGE`] that it is a page is read,
-///   and of anything else no more than its headers. Its status does not matter, since a page may say that something is
+///   events, and an address may lead to what somebody has posted. Only what says in [`PAGE`] that it is a page of this
+///   application is read, and of anything else no more than its headers. Another application of the site has scripts of its
+///   own, which would not run here. Its status does not matter, since a page may say that something is
 ///   not there, except to a list that `grow`s, whose place that page would take. An address that leads to another site
 ///   is not read at all, since that could say the same. Nor is one that leads back to the page shown, which a link that
 ///   signs somebody out may do: the page would stay as it is, with what they typed and opened, so the browser loads it.
@@ -145,7 +146,7 @@ const ATTRIBUTES: &str = concat!(
     r#"(new URL(form.getAttribute('action') || location, document.baseURI));"#,
     r#" el.keep = () => el.here() == el.dataset.at && history.replaceState({...history.state, y: scrollY}, '');"#,
     r#" el.read = (url, signal) => fetch(url, {mode: 'same-origin', cache: 'no-store', headers: {'datastar-request': 'true'}, signal})"#,
-    r#".then(answer => answer.headers.has('askamastar-page') && (el.by != 'grow' || answer.ok && new URL(answer.url).pathname == location.pathname)"#,
+    r#".then(answer => answer.headers.get('askamastar-page') == el.dataset.under && (el.by != 'grow' || answer.ok && new URL(answer.url).pathname == location.pathname)"#,
     r#" && !(answer.redirected && answer.url == new URL(el.dataset.at, location)) ? answer.text() : answer.body?.cancel())"#,
     r#".then(elements => elements && !signal.aborted && document.dispatchEvent(new CustomEvent('datastar-fetch',"#,
     r#" {detail: {type: 'datastar-patch-elements', el, argsRaw: {elements}}})));"#,
@@ -238,7 +239,8 @@ const ATTRIBUTES: &str = concat!(
 /// - One with a `target`, a `download` or `rel="external"`, and a button with a `formaction`, `formmethod` or
 ///   `formtarget`.
 /// - A click with a modifier or another button, and one a handler of its own has called `preventDefault` for.
-/// - An address on another site, or with a fragment.
+/// - An address on another site, or with a fragment. One of another application on this site is left to it once that has
+///   answered, since its page needs its own scripts.
 /// - A link in something `contenteditable`, and a press on a button or a field inside a link.
 ///
 /// `data-visit="stay"` and `data-visit="more"` on an `<a href>` are what [`stay`](crate::Address::stay) and
@@ -256,8 +258,10 @@ pub fn body() -> Html {
         // Drawn by something other than its route, such as a test of the template.
         return Html::new();
     };
-    let at = escaped(&here.address);
-    Html::trusted(format!(r#" data-at="{at}" {SEEN}{ATTRIBUTES}"#))
+    let (at, under) = (escaped(&here.address), start());
+    Html::trusted(format!(
+        r#" data-at="{at}" data-under="{under}" {SEEN}{ATTRIBUTES}"#
+    ))
 }
 
 fn escaped(address: &str) -> String {

@@ -85,6 +85,9 @@ pub trait RouterExt<S> {
     /// Use it in place of axum's [`nest`](Router::nest), which what writes an address is not told of. A proxy in front has to
     /// leave the path on what it passes on.
     ///
+    /// As in a `nest`, the `Uri` that a layer or a handler of this reads is without the path. The one to compare with an
+    /// address, or to come back to after a login, is axum's [`OriginalUri`](axum::extract::OriginalUri), which has it.
+    ///
     /// An address that is only text in a template, such as `/style.css`, still leads to the root of the site. One that a
     /// route writes does not, and what is no page can have a route too. What is written outside a request, by a job or in
     /// another thread as with `spawn_blocking`, has no path before it.

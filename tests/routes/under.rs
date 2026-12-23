@@ -1,5 +1,6 @@
 //! An application at a path of its site.
 
+use std::convert::Infallible;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 
@@ -7,12 +8,15 @@ use askamastar::{
     Address as _, Back, Changes, Live, Page, Part, RouterExt, Topics, get, post, view,
 };
 use axum::Router;
-use axum::body::Body;
-use axum::extract::{Request, State};
-use axum::http::StatusCode;
+use axum::body::{Body, HttpBody as _};
+use axum::extract::{OriginalUri, Request, State};
+use axum::http::{HeaderMap, StatusCode};
 use axum::middleware::{Next, from_fn};
 use axum::response::{IntoResponse as _, Response, Result};
-use futures_util::StreamExt as _;
+use axum::routing;
+use futures_util::{StreamExt as _, stream};
+use http_body::Frame;
+use http_body_util::{BodyExt as _, StreamBody};
 use tower::ServiceExt as _;
 
 use crate::text;
@@ -81,10 +85,11 @@ async fn star(State(app): State<App>, back: Back, _: Star) -> Result<Back> {
     Ok(back)
 }
 
-/// Sends whoever is a stranger to the first page.
-async fn signed_in(request: Request, next: Next) -> Response {
-    if request.headers().contains_key("stranger") {
-        return Home::at().q("who?").redirect().into_response();
+/// Sends whoever is a stranger to where they can say who they are, unless they are there.
+async fn signed_in(OriginalUri(at): OriginalUri, request: Request, next: Next) -> Response {
+    let first = Home::at().q("who?");
+    if request.headers().contains_key("stranger") && at != first.to_string() {
+        return first.redirect().into_response();
     }
     next.run(request).await
 }
@@ -165,7 +170,29 @@ async fn back_is_to_a_page_of_the_application() {
 async fn a_layer_leads_there_too() {
     let app = app().under("/music");
     let response = ask(&app, "GET", "/music/", &[("stranger", "")]).await;
-    assert_eq!(response.headers()["location"], "/music/?q=who%3F");
+    let first = response.headers()["location"].to_str().unwrap();
+    assert_eq!(first, "/music/?q=who%3F");
+    assert_eq!(
+        ask(&app, "GET", first, &[("stranger", "")]).await.status(),
+        200
+    );
+}
+
+#[tokio::test]
+async fn an_answer_is_read_as_it_was_written() {
+    let written = || {
+        let frames = [Frame::data("a".into()), Frame::trailers(HeaderMap::new())];
+        StreamBody::new(stream::iter(frames.map(Ok::<_, Infallible>)))
+    };
+    let app = Router::new()
+        .route("/ends", routing::get(async move || Body::new(written())))
+        .route("/whole", routing::get(async || "all of it"))
+        .under("/music");
+    let read = ask(&app, "GET", "/music/ends", &[]).await.into_body();
+    let read = read.collect().await.unwrap();
+    assert!(read.trailers().is_some());
+    let whole = ask(&app, "GET", "/music/whole", &[]).await;
+    assert_eq!(whole.body().size_hint().exact(), Some(9));
 }
 
 #[tokio::test]
