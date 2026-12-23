@@ -43,7 +43,7 @@ header.hang { background-image: none }
   --more: .3em;
 }
 
-@media (width >= 60rem) {
+@media (width >= 64rem) {
   .cover {
     padding-bottom: 3rem;
     background-image:
@@ -70,7 +70,20 @@ header.hang { background-image: none }
   .lead p + p a { text-shadow: none }
 }
 
-@media (width < 60rem) {
+/* What is beside her has only the height of the city, which is little in a small window. */
+@media (width >= 64rem) and ((width < 85rem) or (height < 50rem)) {
+  .lead {
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+
+  .lead p { margin-bottom: .9rem }
+  .lead p + p { row-gap: .6rem }
+  .lead span { font-size: .875rem }
+  .lead span + code { font-size: .8125rem }
+}
+
+@media (width < 64rem) {
   .cover {
     --u: clamp(.66px, .17vw, 1.15px);
     --above: 490;
