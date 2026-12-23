@@ -1,6 +1,6 @@
 name: Site
 
-# askamastar.radiosilence.dev: the README, the docs and the kitchen example, drawn by an application of the crate
+# askamastar.radiosilence.dev: the README, the docs and the to-do example, drawn by an application of the crate
 # (site/). On main it is built and published, and the deployment in jaritanet is asked to pick it up. Which version is
 # deployed belongs to jaritanet's updater; this only says that there is one.
 on:
@@ -20,7 +20,6 @@ on:
       - "src/**"
       - "macros/**"
       - "Cargo.*"
-      - "tests/figures/letters.txt"
       - "tests/browser/chrome.rs"
       - "tests/client/mod.rs"
       - ".github/workflows/site.yml"

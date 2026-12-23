@@ -1,79 +1,85 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 470" width="840" height="470" role="img">
-<title>The kitchen's pass as papers inside one another. The page is the widest. In it are four stations and six tickets, and in the first ticket are how long it has waited, two dishes and a tally, each with what it follows. Below is the page's markup as one line of text, where dish 2 is a stretch of it, and new markup for that dish takes the stretch's place.</title>
+<title>The list as cards inside one another. The page is the widest. In it are how many are done, eleven tasks and the price, and in task 3 are three steps, each with what it follows. Below is the page's markup as one line of text, where step 2 is a stretch of it, and new markup for that step takes the stretch's place.</title>
 <style>
-.fk{fill:#000}.fw{fill:#fff}.fr{fill:#e8001c}
-.k,.w,.r{stroke-linecap:round;stroke-width:.94}
-.k,.lk,.nk{stroke:#000}.w,.lw,.nw{stroke:#fff}.r,.lr,.nr{stroke:#e8001c}
-.lk,.lw,.lr{stroke-linecap:round}.nk,.nw,.nr{fill:none}
-.p{stroke:#000;stroke-width:2.5}
-@media (prefers-reduced-motion:no-preference){.r,.fr,.nr,.lr{animation:print .5s steps(9) .7s backwards}@keyframes print{from{clip-path:inset(-9px 100% -9px -9px)}to{clip-path:inset(-9px)}}}
+text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;font-weight:500;white-space:pre}
+.a{font-family:system-ui,"Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:400}
+.fk{fill:#101d27}.fw{fill:#fff}.fr{fill:#d8001a}.fb{fill:#ff5c6b}.fq{fill:#5d6b76}.fg{fill:#0b2436}
+.nk{stroke:#101d27}.nw{stroke:#fff}.nr{stroke:#d8001a}.nb{stroke:#ff5c6b}.nq{stroke:#c9d2d9}
+.nk,.nw,.nr,.nb,.nq{fill:none}
 </style>
-<defs><path id="l34" d="M1 0h0M3 0h0M1 1h0M3 1h0M1 2h0M3 2h0"/><path id="l40" d="M3 0h0M2 1h0M1 2h0M1 3h0M1 4h0M2 5h0M3 6h0"/><path id="l41" d="M1 0h0M2 1h0M3 2h0M3 3h0M3 4h0M2 5h0M1 6h0"/><path id="l45" d="M0 3h0M1 3h0M2 3h0M3 3h0M4 3h0"/><path id="l47" d="M4 1h0M3 2h0M2 3h0M1 4h0M0 5h0"/><path id="l48" d="M1 0h0M2 0h0M3 0h0M0 1h0M4 1h0M0 2h0M3 2h0M4 2h0M0 3h0M2 3h0M4 3h0M0 4h0M1 4h0M4 4h0M0 5h0M4 5h0M1 6h0M2 6h0M3 6h0"/><path id="l49" d="M2 0h0M1 1h0M2 1h0M2 2h0M2 3h0M2 4h0M2 5h0M1 6h0M2 6h0M3 6h0"/><path id="l50" d="M1 0h0M2 0h0M3 0h0M0 1h0M4 1h0M4 2h0M3 3h0M2 4h0M1 5h0M0 6h0M1 6h0M2 6h0M3 6h0M4 6h0"/><path id="l51" d="M0 0h0M1 0h0M2 0h0M3 0h0M4 0h0M3 1h0M2 2h0M3 3h0M4 4h0M0 5h0M4 5h0M1 6h0M2 6h0M3 6h0"/><path id="l52" d="M3 0h0M2 1h0M3 1h0M1 2h0M3 2h0M0 3h0M3 3h0M0 4h0M1 4h0M2 4h0M3 4h0M4 4h0M3 5h0M3 6h0"/><path id="l53" d="M0 0h0M1 0h0M2 0h0M3 0h0M4 0h0M0 1h0M0 2h0M1 2h0M2 2h0M3 2h0M4 3h0M4 4h0M0 5h0M4 5h0M1 6h0M2 6h0M3 6h0"/><path id="l56" d="M1 0h0M2 0h0M3 0h0M0 1h0M4 1h0M0 2h0M4 2h0M1 3h0M2 3h0M3 3h0M0 4h0M4 4h0M0 5h0M4 5h0M1 6h0M2 6h0M3 6h0"/><path id="l60" d="M3 0h0M2 1h0M1 2h0M0 3h0M1 4h0M2 5h0M3 6h0"/><path id="l61" d="M0 2h0M1 2h0M2 2h0M3 2h0M4 2h0M0 4h0M1 4h0M2 4h0M3 4h0M4 4h0"/><path id="l62" d="M1 0h0M2 1h0M3 2h0M4 3h0M3 4h0M2 5h0M1 6h0"/><path id="l68" d="M0 0h0M1 0h0M2 0h0M3 0h0M0 1h0M4 1h0M0 2h0M4 2h0M0 3h0M4 3h0M0 4h0M4 4h0M0 5h0M4 5h0M0 6h0M1 6h0M2 6h0M3 6h0"/><path id="l84" d="M0 0h0M1 0h0M2 0h0M3 0h0M4 0h0M2 1h0M2 2h0M2 3h0M2 4h0M2 5h0M2 6h0"/><path id="l97" d="M1 2h0M2 2h0M3 2h0M4 3h0M1 4h0M2 4h0M3 4h0M4 4h0M0 5h0M4 5h0M1 6h0M2 6h0M3 6h0M4 6h0"/><path id="l99" d="M1 2h0M2 2h0M3 2h0M0 3h0M0 4h0M0 5h0M4 5h0M1 6h0M2 6h0M3 6h0"/><path id="l100" d="M4 0h0M4 1h0M1 2h0M2 2h0M4 2h0M0 3h0M3 3h0M4 3h0M0 4h0M4 4h0M0 5h0M4 5h0M1 6h0M2 6h0M3 6h0M4 6h0"/><path id="l101" d="M1 2h0M2 2h0M3 2h0M0 3h0M4 3h0M0 4h0M1 4h0M2 4h0M3 4h0M4 4h0M0 5h0M1 6h0M2 6h0M3 6h0"/><path id="l102" d="M2 0h0M3 0h0M1 1h0M4 1h0M1 2h0M0 3h0M1 3h0M2 3h0M1 4h0M1 5h0M1 6h0"/><path id="l103" d="M1 2h0M2 2h0M3 2h0M4 2h0M0 3h0M4 3h0M0 4h0M4 4h0M0 5h0M4 5h0M1 6h0M2 6h0M3 6h0M4 6h0M4 7h0M1 8h0M2 8h0M3 8h0"/><path id="l104" d="M0 0h0M0 1h0M0 2h0M2 2h0M3 2h0M0 3h0M1 3h0M4 3h0M0 4h0M4 4h0M0 5h0M4 5h0M0 6h0M4 6h0"/><path id="l105" d="M2 0h0M1 2h0M2 2h0M2 3h0M2 4h0M2 5h0M1 6h0M2 6h0M3 6h0"/><path id="l107" d="M0 0h0M0 1h0M0 2h0M3 2h0M0 3h0M2 3h0M0 4h0M1 4h0M0 5h0M2 5h0M0 6h0M3 6h0"/><path id="l108" d="M1 0h0M2 0h0M2 1h0M2 2h0M2 3h0M2 4h0M2 5h0M1 6h0M2 6h0M3 6h0"/><path id="l110" d="M0 2h0M2 2h0M3 2h0M0 3h0M1 3h0M4 3h0M0 4h0M4 4h0M0 5h0M4 5h0M0 6h0M4 6h0"/><path id="l111" d="M1 2h0M2 2h0M3 2h0M0 3h0M4 3h0M0 4h0M4 4h0M0 5h0M4 5h0M1 6h0M2 6h0M3 6h0"/><path id="l112" d="M0 2h0M1 2h0M2 2h0M3 2h0M0 3h0M4 3h0M0 4h0M4 4h0M0 5h0M4 5h0M0 6h0M1 6h0M2 6h0M3 6h0M0 7h0M0 8h0"/><path id="l114" d="M0 2h0M2 2h0M3 2h0M0 3h0M1 3h0M4 3h0M0 4h0M0 5h0M0 6h0"/><path id="l115" d="M1 2h0M2 2h0M3 2h0M4 2h0M0 3h0M1 4h0M2 4h0M3 4h0M4 5h0M0 6h0M1 6h0M2 6h0M3 6h0"/><path id="l116" d="M1 0h0M1 1h0M0 2h0M1 2h0M2 2h0M1 3h0M1 4h0M1 5h0M4 5h0M2 6h0M3 6h0"/><path id="l117" d="M0 2h0M4 2h0M0 3h0M4 3h0M0 4h0M4 4h0M0 5h0M3 5h0M4 5h0M1 6h0M2 6h0M4 6h0"/><path id="l118" d="M0 2h0M4 2h0M0 3h0M4 3h0M0 4h0M4 4h0M1 5h0M3 5h0M2 6h0"/><path id="l119" d="M0 2h0M4 2h0M0 3h0M4 3h0M0 4h0M2 4h0M4 4h0M0 5h0M2 5h0M4 5h0M1 6h0M3 6h0"/><path id="l121" d="M0 2h0M4 2h0M0 3h0M4 3h0M0 4h0M4 4h0M0 5h0M4 5h0M1 6h0M2 6h0M3 6h0M4 6h0M4 7h0M1 8h0M2 8h0M3 8h0"/><path id="l8230" d="M0 6h0M2 6h0M4 6h0"/></defs>
-<path d="M0 0h840v470H0z"/>
-<path class="fw" d="M14 14h812v48h-812z"/>
-<g class="k" transform="translate(27.2 31.2) scale(2.4)"><use href="#l116"/><use href="#l104" x="6"/><use href="#l101" x="12"/><use href="#l112" x="24"/><use href="#l97" x="30"/><use href="#l103" x="36"/><use href="#l101" x="42"/></g>
-<g class="k" transform="translate(716.8 31.2) scale(2.4)"><use href="#l84"/><use href="#l105" x="6"/><use href="#l99" x="12"/><use href="#l107" x="18"/><use href="#l101" x="24"/><use href="#l116" x="30"/><use href="#l115" x="36"/></g>
-<path class="fw" d="M14 66h34v140h-34z"/>
+<rect width="840" height="470" rx="12" class="fg"/>
+<rect class="fw" x="14" y="14" width="812" height="48" rx="5"/>
+<text class="fk" x="26" y="46.8" font-size="24" textLength="112.8">the page</text>
+<text class="fk" x="758.8" y="46.8" font-size="24" textLength="55.2">List</text>
+<rect class="fw" x="14" y="66" width="34" height="140" rx="5"/>
 <g transform="translate(22.6 198) rotate(-90)">
-<g class="k" transform="translate(1.2 1.2) scale(2.4)"><use href="#l103"/><use href="#l114" x="6"/><use href="#l105" x="12"/><use href="#l108" x="18"/><use href="#l108" x="24"/></g>
+<text class="fk" x="0" y="16.8" font-size="24" textLength="112.8">how many</text>
 </g>
-<path class="fw" d="M52 66h34v140h-34z"/>
+<rect class="fw" x="52" y="66" width="34" height="140" rx="5"/>
 <g transform="translate(60.6 198) rotate(-90)">
-<g class="k" transform="translate(1.2 1.2) scale(2.4)"><use href="#l102"/><use href="#l114" x="6"/><use href="#l121" x="12"/><use href="#l101" x="18"/><use href="#l114" x="24"/></g>
+<text class="fk" x="0" y="16.8" font-size="24" textLength="84">task 1</text>
 </g>
-<path class="fw" d="M90 66h34v140h-34z"/>
+<rect class="fw" x="90" y="66" width="34" height="140" rx="5"/>
 <g transform="translate(98.6 198) rotate(-90)">
-<g class="k" transform="translate(1.2 1.2) scale(2.4)"><use href="#l108"/><use href="#l97" x="6"/><use href="#l114" x="12"/><use href="#l100" x="18"/><use href="#l101" x="24"/><use href="#l114" x="30"/></g>
+<text class="fk" x="0" y="16.8" font-size="24" textLength="84">task 2</text>
 </g>
-<path class="fw" d="M128 66h34v140h-34z"/>
-<g transform="translate(136.6 198) rotate(-90)">
-<g class="k" transform="translate(1.2 1.2) scale(2.4)"><use href="#l112"/><use href="#l97" x="6"/><use href="#l115" x="12"/><use href="#l116" x="18"/><use href="#l114" x="24"/><use href="#l121" x="30"/></g>
+<rect class="fw" x="128" y="66" width="348" height="48" rx="5"/>
+<text class="fk" x="140" y="98.8" font-size="24" textLength="84">task 3</text>
+<text class="fk" x="365.6" y="98.8" font-size="24" textLength="98.4">Task(3)</text>
+<rect class="fw" x="128" y="118" width="112" height="88" rx="5"/>
+<text class="fk" x="143" y="152.8" font-size="24" textLength="84">step 1</text>
+<text class="fk" x="139.9" y="187.4" font-size="22" textLength="90.2">Step(1)</text>
+<rect class="fw" x="244" y="118" width="112" height="88" rx="5"/>
+<text class="fr" x="259" y="152.8" font-size="24" textLength="84">step 2</text>
+<text class="fr" x="255.9" y="187.4" font-size="22" textLength="90.2">Step(2)</text>
+<rect class="fw" x="360" y="118" width="116" height="88" rx="5"/>
+<text class="fk" x="375" y="152.8" font-size="24" textLength="84">step 3</text>
+<text class="fk" x="371.9" y="187.4" font-size="22" textLength="90.2">Step(3)</text>
+<path class="nb" stroke-width="3" d="M244 210L244 232L116.4 262L116.4 286"/>
+<path class="nb" stroke-width="3" d="M356 210L356 232L573.4 262L573.4 286"/>
+<rect class="fw" x="14" y="286" width="812" height="52" rx="5"/>
+<text class="fk" x="24" y="319.8" font-size="24" textLength="84">…&lt;/li></text>
+<path class="fr" d="M114.9 286h458v52h-458z"/>
+<text class="fw" x="120.4" y="319.8" font-size="24" textLength="444">&lt;li id=&quot;step-2&quot;>…=&quot;false&quot;…&lt;/li></text>
+<text class="fk" x="582.4" y="319.8" font-size="24" textLength="242.4">&lt;li id=&quot;step-3&quot;>…</text>
+<path class="nb" stroke-width="3" d="M344.4 390L344.4 356"/>
+<path class="fb" d="M344.4 346L337.4 357L351.4 357z"/>
+<rect class="fw" x="114.9" y="396" width="458" height="52" rx="5"/>
+<text class="fr" x="120.4" y="429.8" font-size="24" textLength="429.6">&lt;li id=&quot;step-2&quot;>…=&quot;true&quot;…&lt;/li></text>
+<rect class="fw" x="480" y="66" width="34" height="140" rx="5"/>
+<g transform="translate(488.6 198) rotate(-90)">
+<text class="fk" x="0" y="16.8" font-size="24" textLength="84">task 4</text>
 </g>
-<path class="fw" d="M640 66h33.6v140h-33.6z"/>
-<g transform="translate(648.4 198) rotate(-90)">
-<g class="k" transform="translate(1.2 1.2) scale(2.4)"><use href="#l116"/><use href="#l105" x="6"/><use href="#l99" x="12"/><use href="#l107" x="18"/><use href="#l101" x="24"/><use href="#l116" x="30"/><use href="#l52" x="42"/></g>
+<rect class="fw" x="518" y="66" width="34" height="140" rx="5"/>
+<g transform="translate(526.6 198) rotate(-90)">
+<text class="fk" x="0" y="16.8" font-size="24" textLength="84">task 5</text>
 </g>
-<path class="fw" d="M677.6 66h33.6v140h-33.6z"/>
-<g transform="translate(686 198) rotate(-90)">
-<g class="k" transform="translate(1.2 1.2) scale(2.4)"><use href="#l116"/><use href="#l105" x="6"/><use href="#l99" x="12"/><use href="#l107" x="18"/><use href="#l101" x="24"/><use href="#l116" x="30"/><use href="#l56" x="42"/></g>
+<rect class="fw" x="556" y="66" width="34" height="140" rx="5"/>
+<g transform="translate(564.6 198) rotate(-90)">
+<text class="fk" x="0" y="16.8" font-size="24" textLength="84">task 6</text>
 </g>
-<path class="fw" d="M715.2 66h33.6v140h-33.6z"/>
-<g transform="translate(723.6 198) rotate(-90)">
-<g class="k" transform="translate(1.2 1.2) scale(2.4)"><use href="#l116"/><use href="#l105" x="6"/><use href="#l99" x="12"/><use href="#l107" x="18"/><use href="#l101" x="24"/><use href="#l116" x="30"/><use href="#l49" x="42"/><use href="#l49" x="48"/></g>
+<rect class="fw" x="594" y="66" width="34" height="140" rx="5"/>
+<g transform="translate(602.6 198) rotate(-90)">
+<text class="fk" x="0" y="16.8" font-size="24" textLength="84">task 7</text>
 </g>
-<path class="fw" d="M752.8 66h33.6v140h-33.6z"/>
-<g transform="translate(761.2 198) rotate(-90)">
-<g class="k" transform="translate(1.2 1.2) scale(2.4)"><use href="#l116"/><use href="#l105" x="6"/><use href="#l99" x="12"/><use href="#l107" x="18"/><use href="#l101" x="24"/><use href="#l116" x="30"/><use href="#l49" x="42"/><use href="#l53" x="48"/></g>
+<rect class="fw" x="632" y="66" width="34" height="140" rx="5"/>
+<g transform="translate(640.6 198) rotate(-90)">
+<text class="fk" x="0" y="16.8" font-size="24" textLength="84">task 8</text>
 </g>
-<path class="fw" d="M790.4 66h33.6v140h-33.6z"/>
-<g transform="translate(798.8 198) rotate(-90)">
-<g class="k" transform="translate(1.2 1.2) scale(2.4)"><use href="#l116"/><use href="#l105" x="6"/><use href="#l99" x="12"/><use href="#l107" x="18"/><use href="#l101" x="24"/><use href="#l116" x="30"/><use href="#l49" x="42"/><use href="#l56" x="48"/></g>
+<rect class="fw" x="670" y="66" width="34" height="140" rx="5"/>
+<g transform="translate(678.6 198) rotate(-90)">
+<text class="fk" x="0" y="16.8" font-size="24" textLength="84">task 9</text>
 </g>
-<path class="fw" d="M166 66h470v48h-470z"/>
-<g class="k" transform="translate(179.2 83.2) scale(2.4)"><use href="#l116"/><use href="#l105" x="6"/><use href="#l99" x="12"/><use href="#l107" x="18"/><use href="#l101" x="24"/><use href="#l116" x="30"/><use href="#l49" x="42"/></g>
-<g class="k" transform="translate(498 83.2) scale(2.4)"><use href="#l84"/><use href="#l105" x="6"/><use href="#l99" x="12"/><use href="#l107" x="18"/><use href="#l101" x="24"/><use href="#l116" x="30"/><use href="#l40" x="36"/><use href="#l49" x="42"/><use href="#l41" x="48"/></g>
-<path class="fw" d="M166 118h116v88h-116z"/>
-<g class="k" transform="translate(183.2 137.2) scale(2.4)"><use href="#l119"/><use href="#l97" x="6"/><use href="#l105" x="12"/><use href="#l116" x="18"/><use href="#l101" x="24"/><use href="#l100" x="30"/></g>
-<g class="k" transform="translate(199.8 173.1) scale(2.2)"><use href="#l50"/><use href="#l48" x="6"/><use href="#l115" x="18"/></g>
-<path class="fw" d="M284 118h116v88h-116z"/>
-<g class="r" transform="translate(301.2 137.2) scale(2.4)"><use href="#l100"/><use href="#l105" x="6"/><use href="#l115" x="12"/><use href="#l104" x="18"/><use href="#l50" x="30"/></g>
-<g class="r" transform="translate(298 173.1) scale(2.2)"><use href="#l68"/><use href="#l105" x="6"/><use href="#l115" x="12"/><use href="#l104" x="18"/><use href="#l40" x="24"/><use href="#l50" x="30"/><use href="#l41" x="36"/></g>
-<path class="fw" d="M402 118h116v88h-116z"/>
-<g class="k" transform="translate(419.2 137.2) scale(2.4)"><use href="#l100"/><use href="#l105" x="6"/><use href="#l115" x="12"/><use href="#l104" x="18"/><use href="#l51" x="30"/></g>
-<g class="k" transform="translate(416 173.1) scale(2.2)"><use href="#l68"/><use href="#l105" x="6"/><use href="#l115" x="12"/><use href="#l104" x="18"/><use href="#l40" x="24"/><use href="#l51" x="30"/><use href="#l41" x="36"/></g>
-<path class="fw" d="M520 118h116v88h-116z"/>
-<g class="k" transform="translate(530 137.2) scale(2.4)"><use href="#l116"/><use href="#l97" x="6"/><use href="#l108" x="12"/><use href="#l108" x="18"/><use href="#l121" x="24"/><use href="#l49" x="36"/></g>
-<g class="k" transform="translate(527.4 173.1) scale(2.2)"><use href="#l84"/><use href="#l97" x="6"/><use href="#l108" x="12"/><use href="#l108" x="18"/><use href="#l121" x="24"/><use href="#l40" x="30"/><use href="#l49" x="36"/><use href="#l41" x="42"/></g>
-<path class="nr" stroke-width="3" d="M286 210L286 232L159.6 262L159.6 286"/>
-<path class="nr" stroke-width="3" d="M398 210L398 232L659.8 262L659.8 286"/>
-<path class="fw" d="M0 286h840v52h-840z"/>
-<g class="k" transform="translate(25.2 304.2) scale(2.4)"><use href="#l8230"/><use href="#l60" x="6"/><use href="#l117" x="12"/><use href="#l108" x="18"/><use href="#l62" x="24"/><use href="#l60" x="30"/><use href="#l108" x="36"/><use href="#l105" x="42"/><use href="#l62" x="48"/></g>
-<path class="fr" d="M158.1 286h501.2v52h-501.2z"/>
-<g class="w" transform="translate(164.8 304.2) scale(2.4)"><use href="#l60"/><use href="#l100" x="6"/><use href="#l105" x="12"/><use href="#l118" x="18"/><use href="#l105" x="30"/><use href="#l100" x="36"/><use href="#l61" x="42"/><use href="#l34" x="48"/><use href="#l100" x="54"/><use href="#l105" x="60"/><use href="#l115" x="66"/><use href="#l104" x="72"/><use href="#l45" x="78"/><use href="#l50" x="84"/><use href="#l34" x="90"/><use href="#l99" x="102"/><use href="#l108" x="108"/><use href="#l97" x="114"/><use href="#l115" x="120"/><use href="#l115" x="126"/><use href="#l61" x="132"/><use href="#l34" x="138"/><use href="#l119" x="144"/><use href="#l97" x="150"/><use href="#l105" x="156"/><use href="#l116" x="162"/><use href="#l105" x="168"/><use href="#l110" x="174"/><use href="#l103" x="180"/><use href="#l34" x="186"/><use href="#l62" x="192"/><use href="#l8230" x="198"/></g>
-<g class="k" transform="translate(670 304.2) scale(2.4)"><use href="#l60"/><use href="#l47" x="6"/><use href="#l108" x="12"/><use href="#l105" x="18"/><use href="#l62" x="24"/><use href="#l60" x="30"/><use href="#l108" x="36"/><use href="#l105" x="42"/><use href="#l62" x="48"/><use href="#l8230" x="54"/></g>
-<path class="nr" stroke-width="3" d="M409.2 390L409.2 356"/>
-<path class="fr" d="M409.2 346L402.2 357L416.2 357z"/>
-<path class="fw" d="M158.1 396h501.2v52h-501.2z"/>
-<g class="r" transform="translate(164.8 414.2) scale(2.4)"><use href="#l60"/><use href="#l100" x="6"/><use href="#l105" x="12"/><use href="#l118" x="18"/><use href="#l105" x="30"/><use href="#l100" x="36"/><use href="#l61" x="42"/><use href="#l34" x="48"/><use href="#l100" x="54"/><use href="#l105" x="60"/><use href="#l115" x="66"/><use href="#l104" x="72"/><use href="#l45" x="78"/><use href="#l50" x="84"/><use href="#l34" x="90"/><use href="#l99" x="102"/><use href="#l108" x="108"/><use href="#l97" x="114"/><use href="#l115" x="120"/><use href="#l115" x="126"/><use href="#l61" x="132"/><use href="#l34" x="138"/><use href="#l99" x="144"/><use href="#l111" x="150"/><use href="#l111" x="156"/><use href="#l107" x="162"/><use href="#l105" x="168"/><use href="#l110" x="174"/><use href="#l103" x="180"/><use href="#l34" x="186"/><use href="#l62" x="192"/><use href="#l8230" x="198"/></g>
-<path fill-rule="evenodd" d="M0 0h840v470H0zM8 8v454h824V8z"/>
+<rect class="fw" x="708" y="66" width="34" height="140" rx="5"/>
+<g transform="translate(716.6 198) rotate(-90)">
+<text class="fk" x="0" y="16.8" font-size="24" textLength="98.4">task 10</text>
+</g>
+<rect class="fw" x="746" y="66" width="34" height="140" rx="5"/>
+<g transform="translate(754.6 198) rotate(-90)">
+<text class="fk" x="0" y="16.8" font-size="24" textLength="98.4">task 11</text>
+</g>
+<rect class="fw" x="784" y="66" width="34" height="140" rx="5"/>
+<g transform="translate(792.6 198) rotate(-90)">
+<text class="fk" x="0" y="16.8" font-size="24" textLength="127.2">the price</text>
+</g>
 </svg>

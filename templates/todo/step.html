@@ -1,0 +1,5 @@
+<li id="step-{{ step.id }}">
+  <form{{ TickStep::at(step.id).form() }}>
+    <button role="checkbox" aria-checked="{{ step.done }}" name="{{ TickStep::DONE }}" value="{{ !step.done }}">{{ step.title }}</button>
+  </form>
+</li>

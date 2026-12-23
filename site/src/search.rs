@@ -109,13 +109,13 @@ mod tests {
     #[test]
     fn an_extract_is_around_what_was_found() {
         let text = format!(
-            "{}the ribeye was ready. {}",
+            "{}the ladder went back. {}",
             "before ".repeat(40),
             "after ".repeat(60)
         );
-        let pieces = extract(&text, &["ribeye".to_owned(), "ready".to_owned()]);
+        let pieces = extract(&text, &["ladder".to_owned(), "back".to_owned()]);
         let marked: Vec<_> = pieces.iter().filter(|(_, is)| *is).collect();
-        assert_eq!(marked, [&("ribeye", true), &("ready", true)]);
+        assert_eq!(marked, [&("ladder", true), &("back", true)]);
         let whole: String = pieces.iter().map(|(piece, _)| *piece).collect();
         assert!(text.contains(&whole) && whole.len() < 300);
         assert!(whole.starts_with("before ") && whole.ends_with("after"));
@@ -126,7 +126,7 @@ mod tests {
         let found = find("what it costs");
         assert_eq!(found[0].section.title, "What it costs");
         assert!(
-            find("ribeye pastry")
+            find("ladder cellar")
                 .iter()
                 .any(|found| found.doc.name.is_empty())
         );
@@ -140,7 +140,7 @@ mod tests {
 
     #[test]
     fn only_so_many_different_words_are_looked_for() {
-        assert_eq!(words("Dish dish  ticket DISH"), ["dish", "ticket"]);
+        assert_eq!(words("Task task  step TASK"), ["task", "step"]);
         let many: Vec<_> = (0..30_000).map(|word| word.to_string()).collect();
         assert_eq!(words(&many.join(" ")).len(), WORDS);
         assert_eq!(words(&"é".repeat(30_000))[0].len(), TYPED);

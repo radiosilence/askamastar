@@ -1,29 +1,32 @@
-//! The figures of the README and of the docs. They are drawn here, from a run of the kitchen example, and each is a file
-//! in `docs/` so that it can be shown where nothing can be run.
+//! The figures of the README and of the docs. They are drawn here, from a run of the to-do example, and each is a file in
+//! `docs/` so that it can be shown where nothing can be run.
 //!
 //! `mise run figures` writes those files, and what each says to somebody who cannot see it into the pages that show it.
 
 #[path = "../client/mod.rs"]
 mod client;
-#[path = "../../examples/kitchen/main.rs"]
+#[path = "../../examples/todo/main.rs"]
 #[expect(dead_code, reason = "the example's own `main`")]
 mod example;
 mod logo;
 mod mechanism;
-#[path = "../client/kitchen.rs"]
-#[expect(dead_code, reason = "`tests/kitchen.rs` asks how long it took")]
+#[path = "../client/todo.rs"]
+#[expect(dead_code, reason = "`tests/todo.rs` asks how long it took")]
 mod open;
 mod scene;
 #[path = "../client/sent.rs"]
 mod sent;
 mod service;
 mod sheet;
-mod tickets;
+mod windows;
 
 use std::fs::{read_to_string, write};
 
+use example::list::Section;
 use scene::{Moment, Press};
+use service::Done;
 use sheet::{Sheet, escaped};
+use windows::{NARROW, Picture, WIDE};
 
 /// The pages that show them.
 const PAGES: [&str; 4] = [
@@ -89,100 +92,75 @@ fn and(all: &[String]) -> String {
     }
 }
 
-/// `says`, and what is in the margin of the picture.
-fn picture(name: &'static str, moment: &Moment, says: &str) -> Figure {
-    let (asked, sent) = (and(&moment.asked), and(&moment.sent));
-    let says = format!("{says} In the margin, asked: {asked}. Sent: {sent}.");
-    let narrow = tickets::picture(moment, &tickets::NARROW).file(&says);
+/// The list in two windows, and what is beside them.
+fn picture(name: &'static str, picture: &Picture, says: &str) -> Figure {
+    let Moment { asked, sent, .. } = picture.moment;
+    let says = format!(
+        "{says} Beside them, the queries for each: {}. Sent to each: {}.",
+        and(asked),
+        and(sent)
+    );
+    let narrow = windows::picture(picture, &NARROW).file(&says);
     Figure {
         narrow: Some(narrow),
-        ..Figure::new(name, tickets::picture(moment, &tickets::WIDE), says)
+        ..Figure::new(name, windows::picture(picture, &WIDE), says)
     }
 }
 
 async fn figures() -> Vec<Figure> {
-    let story = service::story().await;
-    let story = story.as_slice().try_into().unwrap();
+    let done = service::done().await;
     let mut figures = vec![Figure {
         name: "logo",
         says: logo::SAYS.to_owned(),
         file: logo::logo(),
         narrow: None,
     }];
-    figures.extend(of_the_readme(story, &service::orders().await));
+    figures.extend(of_the_readme(&done));
     figures.extend(of_the_docs(
-        story,
+        &done,
         &service::press().await,
         &service::difference().await,
     ));
     figures
 }
 
-fn of_the_readme(
-    [up, start, cancel, ready, serve, again]: &[Moment; 6],
-    orders: &[(usize, Vec<String>)],
-) -> Vec<Figure> {
-    vec![
-        Figure::new(
-            "cover",
-            tickets::cover(orders),
-            "askamastar, a letter on each of ten kitchen tickets that hang from a steel rail. One of them is printed in \
-             red.",
+fn of_the_readme(done: &Done) -> [Figure; 2] {
+    let tick = Picture {
+        moment: &done.tick_step,
+        section: Section::Before,
+        typed: "",
+    };
+    let add = Picture {
+        moment: &done.add,
+        section: Section::Kitchen,
+        typed: "Measure the so",
+    };
+    [
+        picture(
+            "tick",
+            &tick,
+            "The list, Moving house, open in two windows, Nell's and Idris's. In both of them the doctor has just been \
+             ticked, in red, under Give out the new address. All the rest is as it was.",
         ),
         picture(
-            "table-nine-1",
-            up,
-            "An empty rail with one ticket on it, all in red: table 9, a ribeye and an apple tart, 0 of 2 ready. Under \
-             it the grill has the ribeye on its list and the pastry the tart, and beside them is a spike with nothing \
-             on it.",
-        ),
-        picture(
-            "table-nine-2",
-            start,
-            "Six tickets on the rail. On table nine's, and on the grill's list, the word cooking is in red under the \
-             ribeye. All the rest is in black.",
-        ),
-        picture(
-            "table-nine-3",
-            cancel,
-            "The same rail. The apple tart is struck out in red on table nine's ticket and on the pastry's list, and \
-             the ticket says 0 of 1 ready.",
-        ),
-        picture(
-            "table-nine-4",
-            ready,
-            "The same rail. Table nine's ticket has only the ribeye, and under it, in red, ready, and 1 of 1 ready. It \
-             is struck out on the grill's list.",
-        ),
-        picture(
-            "table-nine-5",
-            serve,
-            "The same rail. Where table nine's ticket hung there is only its shape, in red. The ticket is on the \
-             spike. The other five have not moved.",
-        ),
-        picture(
-            "table-nine-6",
-            again,
-            "The same rail, empty where the first ticket hung. At the other end is a new one in red: table 9, an apple \
-             tart, 0 of 1 ready. The old one is still on the spike.",
+            "add",
+            &add,
+            "The same two windows. In both of them Label the boxes is new under The kitchen, in red, and so is that 3 \
+             of 12 are done. In Idris's, Measure the so has been typed in the field below it.",
         ),
     ]
 }
 
-fn of_the_docs(
-    [_, start, cancel, ready, serve, again]: &[Moment; 6],
-    press: &Press,
-    difference: &Moment,
-) -> Vec<Figure> {
+fn of_the_docs(done: &Done, press: &Press, difference: &Moment) -> [Figure; 6] {
     let presses = [
-        ("Start", "dish 2", start),
-        ("Cancel", "dish 3", cancel),
-        ("Ready", "dish 2", ready),
-        ("Serve", "ticket 1", serve),
-        ("Take", "an order", again),
+        ("Tick", "step 2", &done.tick_step),
+        ("Tick", "task 7", &done.tick_task),
+        ("Rename", "task 7", &done.rename),
+        ("Add", "a task", &done.add),
+        ("Ask for", "a price", &done.ask_price),
     ];
     let costs = presses.map(|(press, on, moment)| format!("{press} {on}: {}.", and(&moment.asked)));
-    vec![
+    [
         Figure::new(
             "one-drawing",
             mechanism::one_drawing(),
@@ -192,25 +170,24 @@ fn of_the_docs(
         ),
         Figure::new(
             "tree",
-            mechanism::tree(&start.before),
-            "The kitchen's pass as papers inside one another. The page is the widest. In it are four stations and six \
-             tickets, and in the first ticket are how long it has waited, two dishes and a tally, each with what it \
-             follows. Below is the page's markup as one line of text, where dish 2 is a stretch of it, and new markup \
-             for that dish takes the stretch's place.",
+            mechanism::tree(&done.tick_step.before),
+            "The list as cards inside one another. The page is the widest. In it are how many are done, eleven tasks and \
+             the price, and in task 3 are three steps, each with what it follows. Below is the page's markup as one line \
+             of text, where step 2 is a stretch of it, and new markup for that step takes the stretch's place.",
         ),
         Figure::new(
             "round",
             mechanism::round(press),
-            "A window on the pass posts that dish 2 is cooking. The server writes that to the database, says that \
-             Dish(2) changed and finds who follows it: two windows, one on the pass and one on the grill. For each it \
-             reads dish 2, draws it, compares it with what is on the page and sends the one element.",
+            "A window with the list posts that step 2 is ticked. The server writes that to the database, says that \
+             Step(2) changed and finds who follows it: two windows, one with the list and one with the page of task 3. \
+             For each it reads step 2, draws it, compares it with what is on the page and sends the one element.",
         ),
         Figure::new(
             "presses",
             mechanism::presses(&presses),
             format!(
-                "Five presses on the pass, each with the parts of the page that it loads, in red, and what it asks of \
-                 the database. {} Every other part is as it was.",
+                "Five things done to the list, each with the parts of the page that it loads, in red, and what it asks \
+                 of the database. {} Every other part is as it was.",
                 costs.join(" ")
             ),
         ),
@@ -224,9 +201,9 @@ fn of_the_docs(
         Figure::new(
             "compare",
             mechanism::compare(difference),
-            "Two listings of the tickets, as they are on the page and as they are drawn now. Ticket 1 is gone and is \
-             removed. Ticket 4 is the same text and is passed over. In dish 9, on ticket 8, the button differs, which \
-             has no id, so dish 9 is sent. Ticket 22 is new and is sent.",
+            "Two listings of the first section, as it is on the page and as it is drawn now. Task 1 is gone and is \
+             removed. Task 2 is the same text and is passed over. In step 2, on task 3, whether it is ticked differs, \
+             which has no id, so step 2 is sent. Task 12 is new and is sent. So is how many are done.",
         ),
     ]
 }

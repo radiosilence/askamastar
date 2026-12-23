@@ -1,0 +1,1 @@
+- **The site runs the to-do list, one for each visitor.** A list belongs to a browser, which has a number in a cookie, and is dropped an hour after it was last looked at. The first page has it open twice, in a room that `site/scene/` draws by day and in the evening.

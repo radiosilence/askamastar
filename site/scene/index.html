@@ -2,16 +2,16 @@
 <meta charset="utf-8">
 <title>Drawing</title>
 <style>body { margin: 0; background: #333 } canvas { display: block; margin: 8px; max-width: 100% }</style>
-<!-- Draws every picture of a scene. `mise run scene` takes them from here, and `?care=0.1` is a quick look at them. -->
+<!-- Draws every picture of the room. `mise run scene` takes them from here. `?care=0.1` is a quick look at them, and
+     `&only=wide` at some. -->
 <script type="module">
+  import { pictures } from "./room.js";
+
   const asked = new URLSearchParams(location.search);
   try {
-    const { pictures } = await import(`./${asked.get("scene") ?? "kitchen"}.js`);
-    const all = await pictures(Number(asked.get("care") ?? 1));
-    // The light is laid over everything, and is small enough to be kept as it is.
-    const kept = (name) => (name === "light" ? 1 : 0.82);
+    const all = await pictures(Number(asked.get("care") ?? 1), asked.get("only") ?? "");
     window.files = Object.fromEntries(
-      Object.entries(all).map(([name, canvas]) => [name, canvas.toDataURL("image/webp", kept(name))]),
+      Object.entries(all).map(([name, canvas]) => [name, canvas.toDataURL("image/webp", 0.8)]),
     );
     document.body.append(...Object.values(all));
     document.title = "Drawn";

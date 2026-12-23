@@ -1,5 +1,4 @@
-//! What the site shows is built into it: the figures, the code that the docs are cut from, and a font of the letters that
-//! the figures are lettered with.
+//! What the site shows is built into it: the figures, the code that the docs are cut from, and the font of its display.
 
 use std::fmt::Write as _;
 use std::fs::{read_dir, read_to_string, write};
@@ -21,7 +20,7 @@ use write_fonts::tables::post::Post;
 use write_fonts::types::{FWord, GlyphId, NameId, UfWord};
 use write_fonts::{FontBuilder, OffsetMarker};
 
-const LETTERS: &str = "../tests/figures/letters.txt";
+const LETTERS: &str = "letters.txt";
 
 fn main() {
     let out = PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
@@ -78,13 +77,15 @@ fn main() {
     write(out.join("embedded.rs"), embedded.concat() + &scene + &built).unwrap();
 }
 
-/// The version that crates.io has, while there are changes in the repository that wait for the next one.
+/// The version that crates.io has, while there are changes to the crate that wait for the next one. What is internal makes
+/// no difference to whoever uses it.
 fn ahead_of() -> Option<String> {
     let folder = Path::new("../changelog.d/unreleased");
     let mut waiting = Vec::new();
     if folder.is_dir() {
         files(folder, "md", &mut waiting);
     }
+    waiting.retain(|entry| !entry.starts_with(folder.join("internal")));
     let manifest = read_to_string("../Cargo.toml").unwrap();
     let mut lines = manifest.lines();
     let version = lines.find_map(|line| line.strip_prefix("version = \"")?.strip_suffix('"'));

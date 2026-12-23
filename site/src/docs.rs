@@ -19,7 +19,7 @@ struct Source {
     /// Where it is in the repository.
     path: &'static str,
     text: &'static str,
-    has_kitchen: bool,
+    has_list: bool,
 }
 
 const SOURCES: [Source; 6] = [
@@ -28,42 +28,42 @@ const SOURCES: [Source; 6] = [
         title: "askamastar",
         path: "README.md",
         text: include_str!("../../README.md"),
-        has_kitchen: false,
+        has_list: false,
     },
     Source {
         name: "tutorial",
         title: "Tutorial",
         path: "docs/tutorial.md",
         text: include_str!("../../docs/tutorial.md"),
-        has_kitchen: true,
+        has_list: true,
     },
     Source {
         name: "how-it-works",
         title: "How it works",
         path: "docs/how-it-works.md",
         text: include_str!("../../docs/how-it-works.md"),
-        has_kitchen: true,
+        has_list: true,
     },
     Source {
         name: "reference",
         title: "Reference",
         path: "docs/reference.md",
         text: include_str!("../../docs/reference.md"),
-        has_kitchen: false,
+        has_list: false,
     },
     Source {
         name: "guide",
         title: "Guide",
         path: "docs/guide.md",
         text: include_str!("../../docs/guide.md"),
-        has_kitchen: false,
+        has_list: false,
     },
     Source {
         name: "changelog",
         title: "Changelog",
         path: "CHANGELOG.md",
         text: include_str!("../../CHANGELOG.md"),
-        has_kitchen: false,
+        has_list: false,
     },
 ];
 
@@ -73,7 +73,8 @@ pub struct Doc {
     pub title: &'static str,
     /// Its first paragraph, for whoever lists it.
     pub says: String,
-    pub has_kitchen: bool,
+    /// Whether what it is about is beside it.
+    pub has_list: bool,
     pub body: String,
     /// What is under each heading, and first what is before any.
     pub sections: Vec<Section>,
@@ -95,11 +96,13 @@ impl Doc {
         format!("/{}", self.name)
     }
 
-    /// The body in two: its first paragraph, and all that is after it.
-    pub fn lead(&self) -> (&str, &str) {
-        const END: &str = "</p>";
-        let end = self.body.find(END).map_or(0, |at| at + END.len());
-        self.body.split_at(end)
+    /// Its first sentence, the rest of that paragraph, and all that is from the first heading on.
+    pub fn lead(&self) -> (&str, &str, &str) {
+        let (before, _) = self.body.split_once("</p>").unwrap_or_default();
+        let first = before.strip_prefix("<p>").unwrap_or(before);
+        let end = first.find(". ").map_or(first.len(), |at| at + 1);
+        let from = self.body.find("<h2").unwrap_or(self.body.len());
+        (&first[..end], &first[end..], &self.body[from..])
     }
 
     /// The headings to choose from at the head of the page, each with its `id`.

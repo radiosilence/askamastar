@@ -1,15 +1,14 @@
 //! The pages that are read, and the search of them.
 
-use askamastar::{Address as _, Changes, Page, RouterExt as _, get, instead, view};
+use askamastar::{Address as _, Page, RouterExt as _, get, instead, view};
 use axum::Router;
 use axum::http::StatusCode;
+use axum::middleware::from_fn;
 use axum::response::{IntoResponse, Result};
 
 use crate::docs::{self, Doc};
-use crate::pass::cover::{self, Slip};
-use crate::pass::kitchen::Kitchen;
-use crate::pass::{Kit, Visited};
 use crate::search::{Found, find};
+use crate::visitor::known;
 
 /// The README.
 #[get("/")]
@@ -29,13 +28,11 @@ pub struct Search {
 #[view("story.html")]
 pub struct StoryView {
     doc: &'static Doc,
-    cover: &'static [Slip],
 }
 
 #[view("chapter.html")]
 pub struct ChapterView {
     doc: &'static Doc,
-    kit: Option<Kit>,
 }
 
 #[view("search.html")]
@@ -55,31 +52,18 @@ impl Page for Story {
     async fn load(&self, (): &()) -> Result<StoryView> {
         Ok(StoryView {
             doc: docs::named("").expect("the README is always there"),
-            cover: cover::slips().await,
         })
     }
 }
 
 impl Page for Chapter {
-    type Cx = Visited;
+    type Cx = ();
     type View = ChapterView;
 
-    async fn load(&self, kitchen: &Visited) -> Result<ChapterView> {
+    async fn load(&self, (): &()) -> Result<ChapterView> {
         let doc = docs::named(&self.name);
         let doc = doc.ok_or_else(|| instead(StatusCode::NOT_FOUND, Missing {}))?;
-        let kit = if doc.has_kitchen {
-            Some(Kit::load(kitchen).await?)
-        } else {
-            None
-        };
-        Ok(ChapterView { doc, kit })
-    }
-
-    fn changes(&self, kitchen: &Visited) -> Changes {
-        match docs::named(&self.name) {
-            Some(doc) if doc.has_kitchen => Kit::changes(kitchen),
-            _ => Changes::default(),
-        }
+        Ok(ChapterView { doc })
     }
 }
 
@@ -99,9 +83,11 @@ pub async fn missing() -> impl IntoResponse {
     instead(StatusCode::NOT_FOUND, Missing {})
 }
 
-pub fn router() -> Router<Kitchen> {
+pub fn router() -> Router {
+    // The first page has the list in two frames, which ask for it at the same moment and have to do so as one visitor.
     Router::new()
         .page::<Story>()
+        .layer(from_fn(known))
         .page::<Chapter>()
         .page::<Search>()
 }

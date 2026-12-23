@@ -14,10 +14,10 @@ A typed router for axum, Askama and Datastar, published to crates.io as `askamas
 - **A page is drawn one way.** A load, a visit in place and a live update all go through `Page::load` and `View::draw`; tested in `tests/notes.rs`.
 - **An address round-trips.** A request to what `Display` writes gives the same value, whatever the text and whatever path the application is at; tested in `tests/routes/`.
 - **What is sent makes the page as it is.** Elements are sent only if doing what is said to the old page makes the new one, space left by what was removed aside; tested in `src/drawn/tests.rs` and `src/open/tests.rs` against thousands of generated pages.
-- **An open page is what loading it again would give**, for an application that tells of what it changes. At a change, each part told of since it *began* to be loaded is loaded again, or what is around it is. One is taken as the page has it only if all that it follows can be asked whether it changed, as `Topics` and `every` can and a stream cannot. The stream that is opened as a page is shown goes on from what was loaded to show it, for whoever has its ticket, asks for the same address with the same cookies and `Authorization`, and is let in by `Cx`. Any other loads the whole page and takes nothing from an earlier one, which is what puts right a change nobody told of. What the stream before it left is only compared with that, for whoever has the ticket and the version, so that they are sent what differs. Tested in `src/open/tests.rs` against generated trees of parts, and in `tests/parts/` and `tests/kitchen.rs`.
+- **An open page is what loading it again would give**, for an application that tells of what it changes. At a change, each part told of since it *began* to be loaded is loaded again, or what is around it is. One is taken as the page has it only if all that it follows can be asked whether it changed, as `Topics` and `every` can and a stream cannot. The stream that is opened as a page is shown goes on from what was loaded to show it, for whoever has its ticket, asks for the same address with the same cookies and `Authorization`, and is let in by `Cx`. Any other loads the whole page and takes nothing from an earlier one, which is what puts right a change nobody told of. What the stream before it left is only compared with that, for whoever has the ticket and the version, so that they are sent what differs. Tested in `src/open/tests.rs` against generated trees of parts, and in `tests/parts/` and `tests/todo.rs`.
 - **What is inside what is found, not declared.** A part is where it was written in this drawing of the page, and no API asks for its parent, its children or its place; tested in `tests/parts/`.
 - **What is around a part does not depend on what the part says**, or a part drawn again in its place would not make the page as it is. One that something else has first, as a filter has what is in its block, is followed only if that passes on an empty text and a single character as they were made. Nothing does that looks at the text, unless it was written to, which `Part` says not to. Otherwise it is loaded with what is around it; tested in `src/drawn/sheet/tests.rs`, `src/open/tests.rs` and `tests/parts/filters.rs`.
-- **A change costs what changed.** What is loaded, drawn, compared, named and sent for a part does not grow with the page around it, but for moving text; tested by its queries in `tests/kitchen.rs` and measured by `benches/rows.rs`.
+- **A change costs what changed.** What is loaded, drawn, compared, named and sent for a part does not grow with the page around it, but for moving text; tested by its queries in `tests/todo.rs` and measured by `benches/rows.rs`.
 - **No address and no text reaches an expression.** The attributes in `src/body.rs` are constant, and read `data-at`, `action` and `href`; tested in `tests/notes.rs`.
 - **A view is escaped before it is markup.** One is written into another as it is, so `#[view]` refuses a template that Askama does not escape; tested in `src/lib.rs`.
 - **What is kept is the browser's.** An element under `keep()` is not compared, and is not touched while its page is open; tested in `src/drawn/markup.rs` and `tests/browser/`.
@@ -51,15 +51,16 @@ None of it is written twice, so none of it can go stale unseen:
 
 - Code in the README and `docs/` is cut from `examples/` and `templates/`; `tests/docs.rs` fails on a block that is in
   neither. The guide's blocks after "Before, " are séanced's, and are exempt.
-- A figure is drawn by `tests/figures/` from a run of the kitchen example, and `mise run figures` writes it, with its
-  alternative text, wherever it is shown. A figure is never edited by hand. Those of the story are drawn twice from the
+- A figure is drawn by `tests/figures/` from a run of the to-do example, and `mise run figures` writes it, with its
+  alternative text, wherever it is shown. A figure is never edited by hand. Those of the README are drawn twice from the
   same run, the second time as `-narrow.svg` for a phone, and one text is said of both.
 - A link within the repository, and to a heading, is checked by `tests/docs.rs`; one to another site by `mise run links`,
   on `main`.
 - What an example sends or asks, where the docs give a number for it, is compared by that example's test.
 
-The README tells one evening at the pass of a kitchen, and each thing that happens in it is one thing that the crate does.
-It says what happens and leaves what it means alone. All that is there to be looked up goes in `docs/reference.md`.
+The example is a to-do list that a household shares while it moves house, and stands for nothing else. The README, the
+tutorial and the site's first page say, in this order, what the crate is, what the example is and where it runs, and how a
+tick travels. All that is there to be looked up goes in `docs/reference.md`.
 
 In a figure, and on the site, red is what has just changed and nothing else is red. The logo has one slip of five in it,
 which is the same thing said once. `tests/figures/logo.rs` draws it, for the README and for the site's tab.
@@ -68,20 +69,22 @@ which is the same thing said once. `tests/figures/logo.rs` draws it, for the REA
 
 `site/` is askamastar.radiosilence.dev, an application of this crate in a workspace of its own. It draws the README,
 `docs/` and `CHANGELOG.md` as they are, and has no text about the crate that is not in them, but for the command that
-adds it and, while `changelog.d/unreleased/` has anything in it, that `main` is ahead of the last release. A link, a
+adds it, what the example is beside where it runs, and, while `changelog.d/unreleased/` has anything in it that is
+not internal, that `main` is ahead of the last release. A link, a
 figure or a language of code that it cannot make sense of is an error, which stops its tests and stops it from starting.
 An item of the API that the docs begin to link to is added to `ITEMS` in `site/src/docs/links.rs`, which a test compares
 with what `cargo doc` writes.
 
-It runs `examples/kitchen/kitchen.rs` and `parts.rs` themselves, with addresses of its own, so a change to either is a
-change to the site. The kitchen is everybody's, and what its database was asked is listed for each visitor. Its font is
-made by `site/build.rs` from `tests/figures/letters.txt`, with which the figures are lettered.
+It serves `examples/todo/` as it is, with only its layout in `site/templates/todo/`, so a change to the example is a change
+to the site. `lists.rs` has a list for each visitor, since what a stranger types is on it, and bounds how many there are and
+how much each holds. `visitor.rs` knows a visitor by a number in a cookie. The list is at `/list` with the site around it and at `/window` by itself, which is what the other
+pages show in a frame. `sent.js` says what such a window is asked for and sent.
 
-The kitchen that it is set in is pictures of what light does there, which `site/scene/` counts and `mise run scene` draws,
-in Chrome and on a graphics processor. They are files in `site/assets/scene/`, so a page has no scene to run. `kitchen.glsl`
-says where everything is and what it is made of, and all light comes from the lamps in it. What is live stays HTML: a
-ticket is white paper, and the light that falls where it hangs is multiplied over it. A page is as complete without
-scripts and with reduced motion; `sent.js` moves only what has changed or what the pointer goes past.
+The room behind the first page is a picture of what light does there, which `site/scene/` counts and `mise run scene`
+draws, in Chrome and on a graphics processor. It is drawn for three widths, by day and in the evening, into
+`site/assets/scene/`, so a page has no scene to run. `room.glsl` says where everything is and what it is made of. What is
+live stays HTML and is laid out in the picture's own units, by `room.css`. A page is as complete without scripts and with
+reduced motion. The letters of the display are a font that `site/build.rs` makes from `site/letters.txt`.
 
 `site.yml` publishes an image for each commit on `main`, and jaritanet deploys it.
 
@@ -142,17 +145,17 @@ mise run fast    # Cargo.lock and format, in seconds; the pre-push hook
 | `examples/notes.rs` | A whole application in one file; `tests/notes.rs` runs it |
 | `docs/guide.md` | `askamastar::guide`: a page wired by hand beside the same one here, and séanced before and after its move |
 | `docs/reference.md` | `askamastar::reference`: all that a page, a part and an action can do, the costs and the limits |
-| `docs/tutorial.md` | `askamastar::tutorial`: from `examples/pass.rs` to `examples/kitchen/`; `tests/tutorial.rs` checks its code against theirs |
-| `docs/how-it-works.md` | `askamastar::how_it_works`, from a press to the screen |
+| `docs/tutorial.md` | `askamastar::tutorial`: from `examples/one_page.rs` to `examples/todo/` |
+| `docs/how-it-works.md` | `askamastar::how_it_works`, from a tick to the screen |
 | `docs/*.svg` | The figures, as `tests/figures/` draws them |
-| `tests/figures/` | Draws them: `service.rs` runs the kitchen, `logo.rs` has the logo, `tickets.rs` the README's, `mechanism.rs` the docs', `sheet.rs` the paper and the lettering |
+| `tests/figures/` | Draws them: `service.rs` runs the to-do list, `logo.rs` has the logo, `windows.rs` the README's, `mechanism/` the docs', `sheet.rs` what they are drawn on |
 | `tests/docs.rs` | Checks the code, the links and the costs in the README and the docs |
 | `examples/albums/` | What the reference's code is cut from, and in `by_hand.rs` the page that the guide compares; `tests/albums.rs` runs both |
 | `examples/wishes.rs` | What the guide's code is cut from; `tests/guide.rs` runs it and checks that the two agree |
 | `examples/downloads/` | A larger one, for what a live queue asks of a page; `tests/downloads.rs` runs it |
-| `examples/pass.rs` | A page that is loaded whole at each change, where the tutorial starts |
-| `examples/kitchen/` | The same made of parts, over a database that is slow and says what it was asked; `tests/kitchen.rs` runs it |
-| `site/` | The site: `docs/` draws the docs, `pass/` runs the kitchen, `search.rs` finds words in the docs, `scene/` draws the kitchen that it is set in, `assets/style/` is the stylesheet, a file for each thing that it is about, which `assets.rs` joins, and `assets/sent.js` shows what a window was sent |
+| `examples/one_page.rs` | A to-do list as one page that is loaded whole at each change, where the tutorial starts; `tests/one_page.rs` runs it |
+| `examples/todo/` | The same list made of parts, over a database that is slow and says what it was asked; `tests/todo.rs` runs it |
+| `site/` | The site: `docs/` draws the docs, `lists.rs` serves the to-do list, `search.rs` finds words in the docs, `scene/` draws the room, and `assets/style/` has a file for each thing that is styled, which `assets.rs` joins into a stylesheet for the site and one for the list |
 | `benches/plain.rs` | The downloads example's list beside the same page wired by hand, for the README's figures |
 | `benches/rows.rs` | One change among ten thousand rows, the same way, as one view and with each row a part |
 | `tests/client/` | A browser with a page open, as far as a server can tell, for both |

@@ -1,0 +1,1 @@
+- **A to-do list as an example.** `examples/todo` is a list that two people share while they move house, made of parts, with a price that takes two seconds to come and holds nothing up. `examples/one_page.rs` is the same list as one page.

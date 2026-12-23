@@ -34,6 +34,7 @@ pub struct Following(pub axum::body::BodyDataStream);
 
 impl Following {
     /// As a browser opens it that was just given this `page`.
+    #[allow(dead_code, reason = "the site's tests come with a cookie")]
     pub async fn of(app: &Router, address: &str, page: &str) -> Self {
         Self::with(app, address, &[IN_PLACE, seen(page), ticket(page)]).await
     }
@@ -54,7 +55,7 @@ impl Following {
         said
     }
 
-    async fn with(app: &Router, address: &str, headers: &[(&str, &str)]) -> Self {
+    pub async fn with(app: &Router, address: &str, headers: &[(&str, &str)]) -> Self {
         let response = ask(app, address, headers).await;
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(response.headers()["content-type"], "text/event-stream");

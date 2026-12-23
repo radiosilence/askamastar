@@ -7,100 +7,16 @@ pub mod chrome;
 
 use serde_json::json;
 use tokio::net::TcpListener;
-use tokio::sync::watch;
 
-use crate::pass::kitchen::{Kitchen, Stage};
 use crate::{app, docs};
 use chrome::Chrome;
 
-/// The site, and where it is.
-pub async fn serve() -> (Kitchen, String) {
-    let kitchen = Kitchen::default();
-    kitchen.begin();
+/// Where the site is served for a test.
+pub async fn serve() -> String {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let at = format!("http://{}", listener.local_addr().unwrap());
-    let app = app(kitchen.clone(), watch::channel(()).0);
-    tokio::spawn(async { axum::serve(listener, app).await });
-    (kitchen, at)
-}
-
-/// That the latest thing in the list of what was asked, or sent, is `what`.
-fn latest(list: &str, what: &str) -> String {
-    format!("document.querySelector('#{list} li')?.textContent == '{what}'")
-}
-
-#[tokio::test]
-#[ignore = "needs Chrome"]
-async fn a_press_says_beside_the_page_what_was_asked_and_sent() {
-    let (kitchen, at) = serve().await;
-    let mut page = Chrome::open(&format!("{at}/how-it-works")).await;
-    let mut other = Chrome::open(&format!("{at}/kitchen/grill")).await;
-    let sent = "document.querySelectorAll('#sent li').length";
-    assert_eq!(page.read(sent).await, json!(0));
-    // In a window as small as this the kitchen is in a drawer.
-    page.press("#kitchen summary").await;
-    page.press("#step-2 button").await;
-    for page in [&mut page, &mut other] {
-        let (asked, sent) = (latest("queries", "dish 2"), latest("sent", "dish-2"));
-        page.settles(&format!("{asked} && {sent}")).await;
-        page.until("document.querySelector('#dish-2').className == 'cooking'")
-            .await;
-    }
-    assert_eq!(page.read(sent).await, json!(1));
-
-    kitchen.step(2, Stage::Ready);
-    kitchen.step(3, Stage::Ready);
-    page.until("!!document.querySelector('#tally-1 button')")
-        .await;
-    page.press("#tally-1 button").await;
-    let (asked, sent) = (
-        latest("queries", "open tickets"),
-        latest("sent", "no ticket-1"),
-    );
-    page.until(&format!("{asked} && {sent}")).await;
-    page.close().await;
-    other.close().await;
-}
-
-#[tokio::test]
-#[ignore = "needs Chrome"]
-async fn what_is_sent_is_listed_once_after_going_from_page_to_page() {
-    let (_, at) = serve().await;
-    let mut page = Chrome::open(&format!("{at}/reference")).await;
-    page.read("window.loaded = 'once'").await;
-    for to in ["/kitchen", "/reference", "/kitchen"] {
-        page.press(&format!("header a[href='{to}']")).await;
-        page.settles(&format!("location.pathname == '{to}'")).await;
-    }
-    let sent = "[...document.querySelectorAll('#sent li')].map(li => li.textContent).join()";
-    let before = page.read(sent).await;
-    page.press("#step-5 button").await;
-    let before = before.as_str().unwrap();
-    let after = ["dish-5", before].join(if before.is_empty() { "" } else { "," });
-    page.settles(&format!("{sent} == '{after}' && window.loaded == 'once'"))
-        .await;
-    page.close().await;
-}
-
-#[tokio::test]
-#[ignore = "needs Chrome"]
-async fn only_what_is_new_is_printed_on_a_page_that_was_gone_to() {
-    let (_, at) = serve().await;
-    let mut page = Chrome::open(&at).await;
-    page.press("header a[href='/kitchen']").await;
-    page.settles("location.pathname == '/kitchen'").await;
-    page.read(
-        "window.printed = [], Element.prototype.animate = (animate => function (frames, how) {
-            if (how == 2500 && this.closest('#queries')) printed.push(this.textContent);
-            return animate.call(this, frames, how);
-        })(Element.prototype.animate)",
-    )
-    .await;
-    page.press("#step-5 button").await;
-    page.settles(&latest("queries", "dish 5")).await;
-    page.settles("printed.length > 0").await;
-    assert_eq!(page.read("printed.join()").await, json!("dish 5"));
-    page.close().await;
+    tokio::spawn(async { axum::serve(listener, app()).await });
+    at
 }
 
 /// Makes the window as large as a phone.
@@ -109,44 +25,174 @@ async fn on_a_phone(page: &mut Chrome) {
     page.ask("Emulation.setDeviceMetricsOverride", phone).await;
 }
 
+/// Opens a page in a browser of its own, but as the same visitor each time.
+async fn open_as_one(at: &str, path: &str) -> Chrome {
+    let mut page = Chrome::open(&format!("{at}/search")).await;
+    let cookie = json!({"url": at, "name": "visitor", "value": "1"});
+    page.ask("Network.setCookie", cookie).await;
+    let to = json!({"url": format!("{at}{path}")});
+    page.ask("Page.navigate", to).await;
+    let is_there = "document.readyState == 'complete' && !!document.body.visit";
+    page.until(&format!("location.pathname == '{path}' && {is_there}"))
+        .await;
+    page
+}
+
+/// What is in the frame that `name` finds, for a script.
+pub fn within(name: &str, what: &str) -> String {
+    format!("document.querySelector('{name}').contentDocument?.querySelector('{what}')")
+}
+
 #[tokio::test]
 #[ignore = "needs Chrome"]
-async fn a_press_says_what_it_did_over_the_rail_where_the_list_is_out_of_sight() {
-    let (_, at) = serve().await;
-    let mut page = Chrome::open(&format!("{at}/kitchen")).await;
-    on_a_phone(&mut page).await;
-    page.press("#step-2 button").await;
-    // The two are sent apart, and a busy server may send either first.
-    let slip =
-        "[...document.querySelectorAll('.slip span')].map(line => line.textContent).sort().join()";
-    page.until(&format!("{slip} == 'Asked dish 2,Sent dish-2'"))
+async fn what_is_ticked_in_one_window_of_the_first_page_is_ticked_in_the_other() {
+    let at = serve().await;
+    let mut page = Chrome::open(&at).await;
+    // The price comes by itself, and is not said.
+    for name in ["#nell", "#idris"] {
+        let price = within(name, "#quote");
+        page.until(&format!("{price}?.textContent.includes('£420')"))
+            .await;
+    }
+    page.until("document.querySelector('#told').textContent == 'Tick something.'")
         .await;
-    let covered = "(slip => [...document.querySelectorAll('.kit button')].filter(button => {
-        const is = button.getBoundingClientRect();
-        return is.right > slip.left && is.left < slip.right && is.bottom > slip.top && is.top < slip.bottom;
-    }).length)(document.querySelector('.slip').getBoundingClientRect())";
-    assert_eq!(page.read(covered).await, json!(0));
+    for (from, step) in [("#nell", 2), ("#idris", 3)] {
+        let press = within(from, &format!("#step-{step} button"));
+        page.read(&format!("{press}.click()")).await;
+        let is_ticked = |name| {
+            let button = within(name, &format!("#step-{step} button"));
+            format!("{button}?.ariaChecked == 'true'")
+        };
+        // The database may still be asked for what another window opened with.
+        let says = format!(
+            "/^Queries .*step {step}.*Sent .*step-{step}$/.test(document.querySelector('#told').textContent)"
+        );
+        let (nell, idris) = (is_ticked("#nell"), is_ticked("#idris"));
+        page.until(&format!("{nell} && {idris} && {says}")).await;
+    }
+    page.close().await;
+}
 
-    // It leads to the list, beside which there is no need of it.
-    page.press(".slip").await;
-    let in_sight = "(list => list.top >= 0 && list.bottom <= innerHeight)
-        (document.querySelector('#sent').getBoundingClientRect())";
-    page.until(in_sight).await;
-    page.until("!document.querySelector('.slip')").await;
-    page.read("document.querySelector('#step-2 button').click()")
-        .await;
-    page.settles(&format!(
-        "document.querySelectorAll('#sent li').length > 1 && {slip} == ''"
-    ))
-    .await;
+fn edges(of: &str) -> String {
+    format!("document.querySelector('{of}').getBoundingClientRect()")
+}
+
+/// The windows lie over what is read, in a box as large as the room.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_the_first_page_begins_with_can_be_pressed() {
+    let at = serve().await;
+    let mut page = Chrome::open(&at).await;
+    for width in [1440, 1280, 390] {
+        let window =
+            json!({"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": false});
+        page.ask("Emulation.setDeviceMetricsOverride", window).await;
+        for (link, to) in [("first-child", "/list/"), ("last-child", "/tutorial")] {
+            page.until(&format!(
+                "innerWidth == {width} && !!document.querySelector('.begin')"
+            ))
+            .await;
+            page.press(&format!(".begin a:{link}")).await;
+            page.until(&format!("location.pathname == '{to}'")).await;
+            page.go(-1).await;
+            page.until("location.pathname == '/'").await;
+        }
+    }
     page.close().await;
 }
 
 #[tokio::test]
 #[ignore = "needs Chrome"]
-async fn how_long_a_ticket_has_waited_is_not_on_the_list() {
-    let (_, at) = serve().await;
-    let mut page = Chrome::open(&format!("{at}/kitchen")).await;
+async fn there_is_a_way_to_the_search_on_every_page_of_a_phone() {
+    let at = serve().await;
+    let mut page = Chrome::open(&at).await;
+    on_a_phone(&mut page).await;
+    for address in ["/", "/tutorial", "/list/"] {
+        let to = json!({"url": format!("{at}{address}")});
+        page.ask("Page.navigate", to).await;
+        page.until(&format!(
+            "location.pathname == '{address}' && !!document.querySelector('.find')"
+        ))
+        .await;
+        page.press(".find").await;
+        page.until("location.pathname == '/search' && document.activeElement.id == 'q'")
+            .await;
+    }
+    page.close().await;
+}
+
+/// The frames are laid out as they were drawn and scaled as the picture is. What is read has a least size, so it has the
+/// least room in the narrowest window that has each picture.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_stands_in_the_room_is_where_the_picture_has_it() {
+    let at = serve().await;
+    let mut page = Chrome::open(&at).await;
+    for (width, left, wide) in [
+        (1800, 723.0 / 1440.0, 294.0 / 1440.0),
+        (1290, 723.0 / 1440.0, 294.0 / 1440.0),
+        (1090, 723.0 / 1440.0, 294.0 / 1440.0),
+        (800, 47.0 / 768.0, 310.0 / 768.0),
+        (710, 47.0 / 768.0, 310.0 / 768.0),
+        (390, 25.0 / 390.0, 340.0 / 390.0),
+        (320, 25.0 / 390.0, 340.0 / 390.0),
+    ] {
+        let window =
+            json!({"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": false});
+        page.ask("Emulation.setDeviceMetricsOverride", window).await;
+        page.until(&format!(
+            "(({{left, width}}, room) => Math.abs(left / room - {left}) < .002 && Math.abs(width / room - {wide}) < .002)
+                (document.querySelector('#nell').getBoundingClientRect(), document.querySelector('.room').clientWidth)"
+        ))
+        .await;
+        // And what is read has room above them, or beside them, with what they stand in around them.
+        for read in [".lead", ".lead code"] {
+            for stands in ["#nell", "#told"] {
+                page.until(&format!(
+                    "(edge => {read}.bottom <= {stands}.top - edge || {read}.right <= {stands}.left - edge)
+                        (document.querySelector('.room').clientWidth * .02)",
+                    read = edges(read),
+                    stands = edges(stands),
+                ))
+                .await;
+            }
+        }
+    }
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_tick_says_beside_the_list_what_was_asked_and_sent() {
+    let at = serve().await;
+    let mut list = open_as_one(&at, "/list/").await;
+    let mut docs = open_as_one(&at, "/how-it-works").await;
+    let latest = |list: &str, what: &str| {
+        format!("document.querySelector('#{list} li')?.textContent == '{what}'")
+    };
+    list.until(&latest("sent", "quote")).await;
+    // In a window as small as this the list is in a drawer.
+    docs.press("#list summary").await;
+    docs.until(&format!("!!{}", within(".aside iframe", "#step-2")))
+        .await;
+    list.press("#step-2 button").await;
+    let (asked, sent) = (latest("queries", "step 2"), latest("sent", "step-2"));
+    list.until(&format!("{asked} && {sent}")).await;
+    let told = within(".aside iframe", "#told");
+    docs.until(&format!(
+        "/^Queries: .*step 2.* Sent: step-2.$/.test({told}.textContent)"
+    ))
+    .await;
+    list.close().await;
+    docs.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn the_minutes_are_not_on_the_list() {
+    let at = serve().await;
+    let mut page = Chrome::open(&format!("{at}/list/")).await;
+    page.until("!!document.querySelector('#ago')").await;
     let sent = |elements: &str| {
         format!(
             "document.dispatchEvent(new CustomEvent('datastar-fetch', {{detail: {{
@@ -154,20 +200,20 @@ async fn how_long_a_ticket_has_waited_is_not_on_the_list() {
             }}}}))"
         )
     };
-    page.read(&sent("<time id=\"waited-1\">9 min</time>")).await;
-    page.until("document.querySelector('#waited-1').textContent == '9 min'")
+    page.read(&sent("<time id=\"ago\">as of 9 min ago</time>"))
         .await;
-    page.read(&sent("<footer id=\"tally-1\"><p>None</p></footer>"))
+    page.until("document.querySelector('#ago').textContent == 'as of 9 min ago'")
         .await;
+    page.read(&sent("<p id=\"progress\">All done</p>")).await;
     let list = "[...document.querySelectorAll('#sent li')].map(line => line.textContent).join()";
-    page.settles(&format!("{list} == 'tally-1'")).await;
+    page.settles(&format!("{list} == 'progress,quote'")).await;
     page.close().await;
 }
 
 #[tokio::test]
 #[ignore = "needs Chrome"]
-async fn a_picture_of_the_story_fits_a_phone() {
-    let (_, at) = serve().await;
+async fn a_figure_of_the_readme_fits_a_phone() {
+    let at = serve().await;
     let mut page = Chrome::open(&at).await;
     let drawn = "[...document.querySelectorAll('picture img')].map(img => {
         img.loading = 'eager';
@@ -176,7 +222,7 @@ async fn a_picture_of_the_story_fits_a_phone() {
             img.parentElement.parentElement.scrollWidth <= img.parentElement.parentElement.clientWidth,
         ].join(' ');
     })";
-    let all = |is: &str| format!("{drawn}.length == 6 && {drawn}.every(is => is == '{is}')");
+    let all = |is: &str| format!("{drawn}.length == 2 && {drawn}.every(is => is == '{is}')");
     page.until(&all("false true")).await;
     on_a_phone(&mut page).await;
     page.until(&all("true true")).await;
@@ -186,7 +232,7 @@ async fn a_picture_of_the_story_fits_a_phone() {
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn what_is_typed_is_found_and_leads_to_where_it_is_said() {
-    let (_, at) = serve().await;
+    let at = serve().await;
     let mut page = Chrome::open(&format!("{at}/search")).await;
     page.write("#q", "what it costs").await;
     let first = "document.querySelector('#found a')";
@@ -208,12 +254,18 @@ async fn what_is_typed_is_found_and_leads_to_where_it_is_said() {
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn no_page_is_wider_than_a_small_window() {
-    let (_, at) = serve().await;
+    let at = serve().await;
     let mut page = Chrome::open(&at).await;
     let small = json!({"width": 320, "height": 640, "deviceScaleFactor": 1, "mobile": false});
     page.ask("Emulation.setDeviceMetricsOverride", small).await;
     let docs = docs::all().iter().map(docs::Doc::address);
-    let others = ["/kitchen", "/kitchen/grill", "/search?q=part", "/nothing"];
+    let others = [
+        "/list/",
+        "/list/tasks/3",
+        "/window/",
+        "/search?q=part",
+        "/nothing",
+    ];
     for address in docs.chain(others.map(str::to_owned)) {
         page.ask("Page.navigate", json!({"url": format!("{at}{address}")}))
             .await;

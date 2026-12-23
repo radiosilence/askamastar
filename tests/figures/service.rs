@@ -1,139 +1,71 @@
-//! An evening at the kitchen, for the figures to be of: every ticket, count, question and answer in them is from here.
+//! What is done to the to-do list for the figures to be of: every task, question and answer in them is from here.
 
-use std::time::Duration;
-
-use tokio::time::Instant;
-
-use crate::example::Kitchen;
-use crate::example::kitchen::Stage;
-use crate::example::kitchen::Station as At;
+use crate::example::list::Section;
 use crate::open::{Came, Open};
-use crate::scene::{Dish, Moment, Press, Scene, Station, Ticket};
+use crate::scene::{Moment, Press, Scene};
 
-/// What becomes of table nine: how many minutes into it, what is posted and with what.
-const STORY: [(u64, &str, &str); 5] = [
-    (4, "/dishes/2/stage", "stage=cooking"),
-    (9, "/dishes/3/cancel", ""),
-    (13, "/dishes/2/stage", "stage=ready"),
-    (14, "/tickets/1/serve", ""),
-    (27, "/tickets", ""),
-];
-
-/// Reads what there is to see, and what has gone out since `before`.
-async fn scene(kitchen: &Kitchen, before: &Scene) -> Scene {
-    let mut now = Scene {
-        served: before.served.clone(),
-        ..Scene::default()
-    };
-    let gone = before.served.len() + before.tickets.len();
-    let mut new = gone..;
-    for id in kitchen.tickets().await {
-        let (ticket, dishes) = kitchen.ticket(id).await.unwrap();
-        let was = before.tickets.iter().find(|was| was.id == id);
-        let dishes: Vec<_> = dishes.iter().map(dish).collect();
-        now.tickets.push(Ticket {
-            id,
-            nth: was.map_or_else(|| new.next().unwrap(), |was| was.nth),
-            table: ticket.table,
-            minutes: ticket.ordered.elapsed().as_secs() / 60,
-            ready: dishes.iter().filter(|dish| dish.stage == "ready").count(),
-            dishes,
-        });
-    }
-    let is_gone = |was: &&Ticket| now.tickets.iter().all(|ticket| ticket.id != was.id);
-    let served: Vec<_> = before.tickets.iter().filter(is_gone).cloned().collect();
-    now.served.extend(served);
-    for station in [At::Grill, At::Pastry] {
-        let dishes = kitchen.dishes_at(station).await;
-        now.stations.push(Station {
-            name: station.to_string(),
-            dishes: dishes.iter().map(dish).collect(),
-        });
-    }
-    now
+/// What somebody does to the list that the example begins with.
+pub struct Done {
+    pub tick_step: Moment,
+    pub tick_task: Moment,
+    pub rename: Moment,
+    pub add: Moment,
+    pub ask_price: Moment,
 }
 
-fn dish(dish: &crate::example::kitchen::Dish) -> Dish {
-    Dish {
-        id: dish.id,
-        table: dish.table,
-        name: dish.name.to_owned(),
-        stage: dish.stage.to_string(),
-    }
+async fn scene(list: &Open) -> Scene {
+    let tasks = list.db.list(false, None).await;
+    Scene { tasks }
 }
 
-/// What happens to table nine, as the page of the pass has it.
-pub async fn story() -> Vec<Moment> {
-    let mut pass = Open::new("/", 0).await;
-    let mut moments = Vec::new();
-    let began = Instant::now();
-    let mut now = scene(&pass.kitchen, &Scene::default()).await;
-    let first = pass.post("/tickets", "").await;
-    now = add(&mut moments, &pass, now, first).await;
-    for _ in 0..5 {
-        pass.wait(Duration::from_secs(30)).await;
-        pass.post("/tickets", "").await;
-    }
-    for (minute, action, form) in STORY {
-        let at = began + Duration::from_secs(minute * 60 + 30);
-        pass.wait(at - Instant::now()).await;
-        now = scene(&pass.kitchen, &now).await;
-        let came = pass.post(action, form).await;
-        now = add(&mut moments, &pass, now, came).await;
-    }
-    moments
+async fn moment(list: &mut Open, action: &str, form: &str) -> Moment {
+    let before = scene(list).await;
+    let came = list.post(action, form).await;
+    since(list, before, came).await
 }
 
-async fn add(moments: &mut Vec<Moment>, pass: &Open, before: Scene, came: Came) -> Scene {
-    let now = scene(&pass.kitchen, &before).await;
-    moments.push(Moment {
+async fn since(list: &Open, before: Scene, Came { asked, sent, .. }: Came) -> Moment {
+    let now = scene(list).await;
+    Moment {
         before,
-        now: now.clone(),
-        asked: came.asked,
-        sent: came.sent,
-    });
-    now
+        now,
+        asked,
+        sent,
+    }
 }
 
-/// The ribeye is started while one window is on the pass and another on the grill.
+/// Each to the list as it was at first.
+pub async fn done() -> Done {
+    let alone = async |action, form| moment(&mut Open::new("/").await, action, form).await;
+    Done {
+        tick_step: alone("/steps/2/tick", "done=true").await,
+        tick_task: alone("/tasks/7/tick", "done=true").await,
+        rename: alone("/tasks/7", "title=Wrap+the+plates&who=Nell").await,
+        add: alone("/sections/kitchen/tasks", "title=Label+the+boxes").await,
+        ask_price: alone("/price", "").await,
+    }
+}
+
+/// A step is ticked while one window has the list and another the page of its task.
 pub async fn press() -> Press {
-    let mut pass = Open::new("/", 6).await;
-    let mut grill = Open::of(pass.kitchen.clone(), "/stations/grill").await;
-    pass.kitchen.step(2, Stage::Cooking);
-    let (pass, grill) = tokio::join!(pass.comes(), grill.comes());
+    let mut list = Open::new("/").await;
+    let mut task = Open::of(list.db.clone(), "/tasks/3").await;
+    list.db.tick_step(2, true);
+    let (list, task) = tokio::join!(list.comes(), task.comes());
     Press {
-        asked: pass.asked,
-        pass: pass.sent,
-        grill: grill.sent,
+        asked: list.asked,
+        list: list.sent,
+        task: task.sent,
     }
 }
 
-/// A ticket goes out, a dish on another is started and a third is ordered, all at once.
+/// A task is taken off the list, a step of another is ticked and a third is added, all at once.
 pub async fn difference() -> Moment {
-    let mut pass = Open::new("/", 6).await;
-    let kitchen = pass.kitchen.clone();
-    kitchen.step(2, Stage::Ready);
-    kitchen.step(3, Stage::Ready);
-    pass.comes().await;
-    let before = scene(&kitchen, &Scene::default()).await;
-    kitchen.step(9, Stage::Cooking);
-    kitchen.serve(1);
-    kitchen.order();
-    let came = pass.comes().await;
-    let mut moments = Vec::new();
-    add(&mut moments, &pass, before, came).await;
-    moments.remove(0)
-}
-
-/// The first ten orders of an evening, each with its table.
-pub async fn orders() -> Vec<(usize, Vec<String>)> {
-    let kitchen = Kitchen::default();
-    for _ in 0..10 {
-        kitchen.order();
-    }
-    let evening = scene(&kitchen, &Scene::default()).await.tickets.into_iter();
-    let names = |ticket: Ticket| ticket.dishes.into_iter().map(|dish| dish.name).collect();
-    evening
-        .map(|ticket| (ticket.table, names(ticket)))
-        .collect()
+    let mut list = Open::new("/").await;
+    let before = scene(&list).await;
+    list.db.remove(1);
+    list.db.tick_step(2, true);
+    list.db.add(Section::Before, "Label the boxes", None);
+    let came = list.comes().await;
+    since(&list, before, came).await
 }
