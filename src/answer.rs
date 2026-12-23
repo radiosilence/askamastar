@@ -10,6 +10,7 @@ use axum::body::{Body, HttpBody as _, to_bytes};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, IntoResponseParts, Response, ResponseParts};
 
+use crate::DrawError;
 use crate::route::Unread;
 
 #[derive(Clone)]
@@ -131,7 +132,9 @@ fn text(words: &str) -> String {
 async fn failed(response: Response) -> Response {
     let kind = response.headers().get(header::CONTENT_TYPE);
     let is_text = kind.is_some_and(|kind| kind.as_bytes().starts_with(b"text/plain"));
-    if !is_text || response.extensions().get::<Unread>().is_some() {
+    let own = response.extensions();
+    // What this crate says itself is for whoever wrote the application.
+    if !is_text || own.get::<Unread>().is_some() || own.get::<DrawError>().is_some() {
         return response;
     }
     let (parts, body) = response.into_parts();

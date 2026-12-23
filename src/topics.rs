@@ -74,9 +74,13 @@ impl<T: Hash> Topics<T> {
         self.bus.changed(&self.numbers(topics));
     }
 
-    /// The changes to any of these.
+    /// The changes to any of these, which is nothing if there are none.
     pub fn follow(&self, topics: impl IntoIterator<Item = T>) -> Changes {
-        Changes::of(Source::Topics(Arc::clone(&self.bus), self.numbers(topics)))
+        let topics = self.numbers(topics);
+        if topics.is_empty() {
+            return Changes::default();
+        }
+        Changes::of(Source::Topics(Arc::clone(&self.bus), topics))
     }
 
     fn numbers(&self, topics: impl IntoIterator<Item = T>) -> SmallVec<[u64; 1]> {

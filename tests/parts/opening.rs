@@ -120,6 +120,6 @@ async fn nothing_else_differs_between_one_and_the_next() {
     assert_eq!((one.len(), other.len()), (32, 32));
     assert_ne!(one, other);
     assert_eq!(page.replace(one, other), next);
-    let still = text(ask(&App::of(0).router(), "/?still=true", &[]).await).await;
+    let still = text(ask(&App::of(0).router(), "/?follows=nothing", &[]).await).await;
     assert_eq!(ticket(&still).1, "", "nothing would ask with it");
 }

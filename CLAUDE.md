@@ -52,7 +52,8 @@ None of it is written twice, so none of it can go stale unseen:
 - Code in the README and `docs/` is cut from `examples/` and `templates/`; `tests/docs.rs` fails on a block that is in
   neither. The guide's blocks after "Before, " are séanced's, and are exempt.
 - A figure is drawn by `tests/figures/` from a run of the kitchen example, and `mise run figures` writes it, with its
-  alternative text, wherever it is shown. A figure is never edited by hand.
+  alternative text, wherever it is shown. A figure is never edited by hand. Those of the story are drawn twice from the
+  same run, the second time as `-narrow.svg` for a phone, and one text is said of both.
 - A link within the repository, and to a heading, is checked by `tests/docs.rs`; one to another site by `mise run links`,
   on `main`.
 - What an example sends or asks, where the docs give a number for it, is compared by that example's test.
@@ -142,6 +143,7 @@ mise run fast    # Cargo.lock and format, in seconds; the pre-push hook
 | `src/here.rs` | The page being drawn, for `aria-current` and `body` |
 | `src/under.rs` | The path of the site that an application is at, which begins every address |
 | `src/router.rs` | `RouterExt`: pages and handlers on axum's router, and the origin check |
+| `src/until.rs` | What ends the streams of open pages as the application stops |
 | `src/answer.rs` | `afresh` and `said`, and how an action sent in place is told where to go, what it did and why it failed |
 | `examples/notes.rs` | A whole application in one file; `tests/notes.rs` runs it |
 | `docs/guide.md` | `askamastar::guide`: a page wired by hand beside the same one here, and séanced before and after its move |

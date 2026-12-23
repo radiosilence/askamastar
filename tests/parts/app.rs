@@ -9,9 +9,12 @@ use axum::Router;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::Result;
+use futures_util::StreamExt as _;
 use futures_util::future::try_join_all;
+use futures_util::stream::{empty, once};
 use serde::{Deserialize, Serialize};
 use tokio::sync::watch::Sender;
+use tokio_stream::wrappers::WatchStream;
 
 #[expect(
     clippy::inline_always,
@@ -59,6 +62,7 @@ impl App {
         let mut meanwhile = self.meanwhile.lock().unwrap();
         if let Some((_, id)) = meanwhile.take_if(|(loading, _)| *loading == what) {
             self.change(Topic::Row(id), |rows| *rows.get_mut(&id).unwrap() += 1);
+            self.any.send_replace(());
         }
     }
 
@@ -142,9 +146,9 @@ enum How {
     Kept,
     /// Each right after a field that is kept.
     Beside,
-    /// Following something that only says so when it changes.
+    /// Following something that only says so when it changes, from when it is first asked.
     Watched,
-    /// The same, from what the page has read.
+    /// The same, from when it is made, and from what the page has read.
     ReadWatched,
     /// The same, where that is other rows each time.
     Others,
@@ -196,8 +200,13 @@ impl Part for Row {
 
     fn changes((id, how): (u32, How), app: &App) -> Changes {
         app.does(format!("follow {id}"));
-        if matches!(how, How::Watched | How::ReadWatched | How::Others) {
+        if matches!(how, How::ReadWatched | How::Others) {
             return watch(app.any.subscribe());
+        }
+        if how == How::Watched {
+            let any = app.any.clone();
+            let listens = async move { WatchStream::from_changes(any.subscribe()) };
+            return once(listens).flatten().into();
         }
         app.topics.follow([Topic::Row(id)])
     }
@@ -210,8 +219,20 @@ struct Rows {
     through: Option<Filter>,
     /// What the first does, if that is something else.
     first: Option<Filter>,
-    /// Whether it follows nothing itself.
-    still: bool,
+    follows: Follows,
+}
+
+/// What a page of rows follows itself.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum Follows {
+    #[default]
+    Rows,
+    Nothing,
+    /// Every topic in a list that is empty.
+    None,
+    /// A stream that is over before the page is loaded.
+    Over,
 }
 
 impl Rows {
@@ -268,8 +289,13 @@ impl Page for Rows {
         })
     }
 
-    fn changes(&self, app: &State<App>) -> Option<Changes> {
-        (!self.still).then(|| app.topics.follow([Topic::Rows]))
+    fn changes(&self, app: &State<App>) -> Changes {
+        match self.follows {
+            Follows::Rows => app.topics.follow([Topic::Rows]),
+            Follows::Nothing => Changes::default(),
+            Follows::None => app.topics.follow([]),
+            Follows::Over => empty().into(),
+        }
     }
 }
 
@@ -300,8 +326,8 @@ impl Page for Grouped {
         Ok(GroupedView { group })
     }
 
-    fn changes(&self, app: &State<App>) -> Option<Changes> {
-        Some(app.topics.follow([Topic::Group]))
+    fn changes(&self, app: &State<App>) -> Changes {
+        app.topics.follow([Topic::Group])
     }
 }
 
@@ -350,8 +376,8 @@ impl Page for Nested {
         Ok(NestedView { outermost })
     }
 
-    fn changes(&self, app: &State<App>) -> Option<Changes> {
-        Some(app.topics.follow([Topic::Row(0)]))
+    fn changes(&self, app: &State<App>) -> Changes {
+        app.topics.follow([Topic::Row(0)])
     }
 }
 

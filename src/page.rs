@@ -30,8 +30,8 @@ use crate::{Address, Changes, View};
 ///         Ok(AlbumView { layout: Layout::of(cx), at: self.clone(), album })
 ///     }
 ///
-///     fn changes(&self, cx: &State<App>) -> Option<Changes> {
-///         Some(watch(cx.albums.changed.subscribe()))
+///     fn changes(&self, cx: &State<App>) -> Changes {
+///         watch(cx.albums.changed.subscribe())
 ///     }
 /// }
 /// ```
@@ -62,16 +62,20 @@ pub trait Page: Address + Send + Sync + 'static {
         cx: &Self::Cx,
     ) -> impl Future<Output = axum::response::Result<Self::View>> + Send;
 
-    /// When what it shows may have changed. An open page is loaded again at each, four times a second at most, and sent
-    /// what differs; a change that touches nothing on the page sends nothing. `None`, the default, is a page that stays
-    /// as it was loaded, but for the [parts](crate::Part) of it.
+    /// When what it shows may have changed. A page that does not say so stays as it was loaded, but for the
+    /// [parts](crate::Part) of it. One that changes only at times answers `Changes::default()`, which is nothing, at the
+    /// others.
+    ///
+    /// An open page is loaded again at each, four times a second at most, and sent what differs; a change that touches
+    /// nothing on the page sends nothing.
     ///
     /// They have to include what the page's own actions change. An action that leads to the page it is on is not followed
-    /// by another load, unless its answer sets a cookie or this is `None`: these are what show what it did. `cx` is read
-    /// from the request once, when the page opens, so what an action may change is read in [`load`](Self::load) instead.
-    fn changes(&self, cx: &Self::Cx) -> Option<Changes> {
+    /// by another load, unless its answer sets a cookie or nothing changes the page: these are what show what it did. `cx`
+    /// is read from the request once, when the page opens, so what an action may change is read in [`load`](Self::load)
+    /// instead.
+    fn changes(&self, cx: &Self::Cx) -> Changes {
         let _ = cx;
-        None
+        Changes::default()
     }
 }
 
@@ -157,14 +161,15 @@ where
     let cx = P::Cx::from_request_parts(parts, state)
         .await
         .map_err(|e| Box::new(e.into_response()))?;
+    let until = parts.extensions.get().cloned();
     if let Some(seen) = seen
         && let Some(follow) = take(&parts.headers, &address).await
     {
-        return Ok(follow(seen));
+        return Ok(follow(seen, until));
     }
     let open = Open::load(page, cx, address).await?;
     Ok(match seen {
-        Some(seen) => open.follow(seen),
+        Some(seen) => open.follow(seen, until),
         None => ([(PAGE, start())], open.show(&parts.headers)).into_response(),
     })
 }

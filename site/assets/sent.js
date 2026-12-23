@@ -1,5 +1,6 @@
 // Shows what this window is sent as it comes. It is printed in red, the ticket that it is on sways, and its name goes on
-// the list beside the kitchen. A ticket also stirs as the pointer goes past it. Nothing moves otherwise.
+// the list beside the kitchen, or on a slip over the rail if that is out of sight. A ticket also stirs as the pointer goes
+// past it. Nothing moves otherwise.
 //
 // Datastar tells the document of whatever it puts on the page, in an event of its own. The list is under `keep` in the
 // template, so the server leaves it alone and this can write to it.
@@ -22,9 +23,10 @@ document.addEventListener("datastar-fetch", ({ detail }) => {
         continue;
       }
       if (name === WHOLE) count = asked();
-      list(name);
 
       const element = document.getElementById(name);
+      // How long a ticket has waited is sent each minute, and would soon be all that is on the list.
+      if (!(element instanceof HTMLTimeElement)) list(name);
       print(element);
       sway(element?.closest(HANGING), 11);
     }
@@ -54,6 +56,7 @@ function list(name) {
   lines.children[MOST]?.remove();
   feed(lines);
   print(line);
+  slip("Sent", [line]);
 }
 
 /** How much the database was asked, as the page has it. */
@@ -69,8 +72,54 @@ function printAsked() {
   if (!lines) return;
 
   feed(lines);
-  Array.from(lines.children).slice(0, Math.max(0, asked() - count)).forEach(print);
+  const fresh = Array.from(lines.children).slice(0, Math.max(0, asked() - count));
+  fresh.forEach(print);
+  slip("Asked", fresh);
   count = asked();
+}
+
+const LASTS = 6000;
+let paper;
+let waiting;
+
+/** The same lines where whoever pressed can see them, if they are not in sight. It leads to all of them. */
+async function slip(what, lines) {
+  const says = lines.map((line) => `${what} ${line.textContent}`);
+  if (!says.length || (await isInSight(lines[0]))) return;
+
+  if (!paper?.isConnected) {
+    paper = document.createElement("a");
+    paper.className = "slip";
+    paper.href = "#printout";
+    document.querySelector("main .hang").append(paper);
+  }
+  for (const text of says) {
+    const line = document.createElement("span");
+    line.textContent = text;
+    paper.append(line);
+    print(line);
+  }
+  while (paper.children.length > 6) paper.firstChild.remove();
+
+  clearTimeout(waiting);
+  waiting = setTimeout(putAway, LASTS);
+}
+
+/** Not from under a finger, or from whoever has come to it with the keyboard. */
+function putAway() {
+  if (paper.matches(":hover, :focus")) waiting = setTimeout(putAway, LASTS);
+  else paper.remove();
+}
+
+/** Whether all of an element can be seen, in the window and in whatever it scrolls in. */
+function isInSight(element) {
+  return new Promise((tell) => {
+    const watch = new IntersectionObserver(([{ intersectionRatio }]) => {
+      watch.disconnect();
+      tell(intersectionRatio > 0.9);
+    });
+    watch.observe(element);
+  });
 }
 
 /** From left to right in red, which is ink again a little later. It is masked and not clipped, since what is clipped

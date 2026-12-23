@@ -43,23 +43,40 @@ struct Figure {
     /// What is in it, for somebody who cannot see it.
     says: String,
     file: String,
+    /// The same for a window that is too narrow for the letters in it.
+    narrow: Option<String>,
 }
 
 impl Figure {
     fn new(name: &'static str, sheet: Sheet, says: impl Into<String>) -> Self {
         let says = says.into();
         let file = sheet.file(&says);
-        Self { name, says, file }
+        Self {
+            name,
+            says,
+            file,
+            narrow: None,
+        }
     }
 
-    fn path(&self) -> String {
-        format!("docs/{}.svg", self.name)
+    /// Where each of its files is, and what is in it.
+    fn files(&self) -> Vec<(String, &str)> {
+        let narrow = self.narrow.as_deref();
+        let narrow = narrow.map(|file| (format!("docs/{}-narrow.svg", self.name), file));
+        let wide = (format!("docs/{}.svg", self.name), &*self.file);
+        [wide].into_iter().chain(narrow).collect()
     }
 
     /// As it is shown in a page.
     fn shown(&self) -> String {
-        let says = escaped(&self.says);
-        format!("<img alt=\"{says}\" src=\"{AT}{}.svg\">", self.name)
+        let (name, says) = (self.name, escaped(&self.says));
+        let wide = format!("<img alt=\"{says}\" src=\"{AT}{name}.svg\">");
+        if self.narrow.is_none() {
+            return wide;
+        }
+        let narrow =
+            format!("<source media=\"(max-width: 40rem)\" srcset=\"{AT}{name}-narrow.svg\">");
+        format!("<picture>\n{narrow}\n{wide}\n</picture>")
     }
 }
 
@@ -76,7 +93,11 @@ fn and(all: &[String]) -> String {
 fn picture(name: &'static str, moment: &Moment, says: &str) -> Figure {
     let (asked, sent) = (and(&moment.asked), and(&moment.sent));
     let says = format!("{says} In the margin, asked: {asked}. Sent: {sent}.");
-    Figure::new(name, tickets::picture(moment), says)
+    let narrow = tickets::picture(moment, &tickets::NARROW).file(&says);
+    Figure {
+        narrow: Some(narrow),
+        ..Figure::new(name, tickets::picture(moment, &tickets::WIDE), says)
+    }
 }
 
 async fn figures() -> Vec<Figure> {
@@ -86,6 +107,7 @@ async fn figures() -> Vec<Figure> {
         name: "logo",
         says: logo::SAYS.to_owned(),
         file: logo::logo(),
+        narrow: None,
     }];
     figures.extend(of_the_readme(story, &service::orders().await));
     figures.extend(of_the_docs(
@@ -216,7 +238,11 @@ fn with(page: &str, figures: &[Figure]) -> String {
         let src = format!("\" src=\"{AT}{}.svg\">", figure.name);
         if let Some(end) = page.find(&src) {
             let start = page[..end].rfind("<img alt=\"").unwrap();
-            page.replace_range(start..end + src.len(), &figure.shown());
+            let end = end + src.len();
+            // All of the `<picture>`, if it is in one.
+            let start = page[..start].rfind("\n\n").map_or(start, |blank| blank + 2);
+            let end = page[end..].find("\n\n").map_or(end, |blank| end + blank);
+            page.replace_range(start..end, &figure.shown());
         }
     }
     page
@@ -226,8 +252,8 @@ fn with(page: &str, figures: &[Figure]) -> String {
 async fn the_figures_are_what_is_drawn_now() {
     let figures = figures().await;
     if std::env::var_os("WRITE_FIGURES").is_some() {
-        for figure in &figures {
-            write(figure.path(), &figure.file).unwrap();
+        for (path, file) in figures.iter().flat_map(Figure::files) {
+            write(path, file).unwrap();
         }
         write(ICON, logo::icon()).unwrap();
         for page in PAGES {
@@ -235,9 +261,8 @@ async fn the_figures_are_what_is_drawn_now() {
         }
         return;
     }
-    for figure in &figures {
-        let path = figure.path();
-        let is_same = read_to_string(&path).is_ok_and(|file| file == figure.file);
+    for (path, file) in figures.iter().flat_map(Figure::files) {
+        let is_same = read_to_string(&path).is_ok_and(|is| is == file);
         assert!(
             is_same,
             "{path} is out of date: `mise run figures` writes it"
@@ -279,7 +304,7 @@ async fn each_figure_is_shown_and_there_is_no_other() {
         files.filter(|file| file.as_ref().unwrap().path().extension() == Some("svg".as_ref()));
     assert_eq!(
         files.count(),
-        figures.len(),
+        figures.iter().flat_map(Figure::files).count(),
         "a figure that is not drawn here"
     );
 }

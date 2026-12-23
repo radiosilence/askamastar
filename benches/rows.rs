@@ -104,8 +104,8 @@ impl Page for Rows {
         Ok(RowsView { rows: app.all() })
     }
 
-    fn changes(&self, app: &State<App>) -> Option<Changes> {
-        Some(watch(app.changed.subscribe()))
+    fn changes(&self, app: &State<App>) -> Changes {
+        watch(app.changed.subscribe())
     }
 }
 
@@ -128,8 +128,8 @@ impl Page for Parts {
         Ok(PartsView { rows })
     }
 
-    fn changes(&self, app: &State<App>) -> Option<Changes> {
-        Some(app.topics.follow([Topic::List]))
+    fn changes(&self, app: &State<App>) -> Changes {
+        app.topics.follow([Topic::List])
     }
 }
 

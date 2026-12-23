@@ -82,8 +82,8 @@ impl Page for Board {
         })
     }
 
-    fn changes(&self, notes: &State<Notes>) -> Option<Changes> {
-        Some(watch(notes.changed.subscribe()))
+    fn changes(&self, notes: &State<Notes>) -> Changes {
+        watch(notes.changed.subscribe())
     }
 }
 
@@ -116,8 +116,8 @@ impl Page for Note {
         })
     }
 
-    fn changes(&self, notes: &State<Notes>) -> Option<Changes> {
-        Some(watch(notes.changed.subscribe()))
+    fn changes(&self, notes: &State<Notes>) -> Changes {
+        watch(notes.changed.subscribe())
     }
 }
 

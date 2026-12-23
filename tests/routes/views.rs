@@ -88,6 +88,23 @@ async fn a_view_is_markup_in_another_and_as_an_answer() {
     assert!(failed.extensions().get::<DrawError>().is_some());
 }
 
+/// Why it could not is for the application, and that it could not is no answer to whoever pressed the button.
+#[tokio::test]
+async fn an_action_whose_answer_cannot_be_drawn_says_nothing_to_whoever_sent_it() {
+    #[post("/rows")]
+    struct Add;
+    async fn add(_: Add) -> Row<Unwritten> {
+        let text = Unwritten;
+        Row { id: 1, text }
+    }
+    let app: Router = Router::new().handle(add);
+    let request = Request::post("/rows").header("datastar-request", "true");
+    let request = request.body(Body::empty()).unwrap();
+    let failed = app.oneshot(request).await.unwrap();
+    assert_eq!(failed.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    assert!(failed.extensions().get::<DrawError>().is_some());
+}
+
 /// A view whose template fails.
 pub struct Broken;
 

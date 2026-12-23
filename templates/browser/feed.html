@@ -53,6 +53,9 @@
         <button name="{{ NoteOn::ID }}" value="{{ n }}">Save</button>
       </form>
       {%- endfor %}
+      <form id="first"{{ NoteOn::at().form() }}></form>
+      <input type="hidden" name="{{ NoteOn::ID }}" value="{{ first }}" form="first">
+      <input class="by-form" name="{{ NoteOn::TEXT }}" form="first" aria-label="Note on the first">
     </aside>
     <ul id="rows">
       {%- for n in 0..at.shown %}

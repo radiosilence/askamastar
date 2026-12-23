@@ -1,0 +1,1 @@
+- **An open page of the site is sent its changes compressed.** Each event is passed on as it is sent, and one that repeats what was sent before costs a few bytes. It is gzip, which keeps little for each open page. The reference has the lines that do it, and what each encoder costs.

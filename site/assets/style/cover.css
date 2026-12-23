@@ -142,7 +142,9 @@
 }
 
 .lead span { font-size: 1rem }
-.lead span + code { font-size: .875rem }
+
+/* An address is broken only where it is longer than any window. */
+.lead span + code { font-size: min(.875rem, 3.35vw) }
 
 /* And its end, where they are all on the spike. */
 .end {

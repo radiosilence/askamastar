@@ -35,6 +35,7 @@ fn main() {
         "assets/scene",
         "assets/ring",
         "build.rs",
+        "src",
     ] {
         println!("cargo::rerun-if-changed={path}");
     }
@@ -50,6 +51,7 @@ fn main() {
     files(Path::new("../examples"), "rs", &mut examples);
     files(Path::new("../examples"), "css", &mut examples);
     files(Path::new("../templates"), "html", &mut examples);
+    files(Path::new("../site/src"), "rs", &mut examples);
     let embedded = [("FIGURES", figures), ("EXAMPLES", examples)].map(|(name, files)| {
         let mut list = format!("pub const {name}: &[(&str, &str)] = &[\n");
         for file in files {

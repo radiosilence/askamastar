@@ -88,8 +88,8 @@ impl Page for Albums {
         Ok(AlbumsView { at, albums })
     }
 
-    fn changes(&self, app: &State<App>) -> Option<Changes> {
-        Some(watch(app.changed.subscribe()))
+    fn changes(&self, app: &State<App>) -> Changes {
+        watch(app.changed.subscribe())
     }
 }
 ```
@@ -346,6 +346,27 @@ Router::new()
 `handle` reads the route off the handler's own arguments, so a path is written once. These are methods on axum's
 `Router`, and any other route, layer or service goes beside them.
 
+A server that stops gracefully waits for what it has begun to answer, which an open page is. `open_until(stopping)` ends
+the streams of open pages as the application begins to stop. Each page stays as it is, and its browser opens the stream
+again.
+
+What an open page is sent is compressed if the application says so. tower-http's `CompressionLayer` leaves event streams
+out until it is given another predicate, and passes on each event as it is sent:
+
+```rust,ignore
+let compressible = SizeAbove::default()
+    .and(NotForContentType::IMAGES)
+    .and(NotForContentType::const_new("font/woff2"));
+let compression = CompressionLayer::new()
+    .no_br()
+    .no_zstd()
+    .compress_when(compressible);
+```
+
+Each stream keeps an encoder for as long as it is open, so this one is gzip, whose window is 32 kB. With 200 kitchens
+open, the crate's site takes 0.4 MB for each, and 0.1 MB if nothing is compressed. It takes 0.7 MB with brotli and 1 MB
+with zstd, which is what a browser that accepts all three is given where neither is turned off.
+
 # How it works
 
 A page is loaded and drawn one way, whatever asked for it:
@@ -437,6 +458,8 @@ needs a button to be sent by, which can go in a `<noscript>`.
 - Datastar evaluates its attributes, so a Content Security Policy needs `'unsafe-eval'`. `askama_datastar::Csp` writes
   one.
 - `None` and an empty list are written as nothing, so an `Option` or a `Vec` in a search cannot have another default.
+- A form sends nothing for a box that is not ticked. A `Vec` of several is empty then, and one by itself is a `bool` with
+  `#[default(false)]`. Anything else that a form leaves out is refused with a 422, unless it has a default.
 - A search has no field called `link`, `stay`, `more`, `form`, `live_form` or `redirect`, which are methods of every address.
 - What is inside an `<svg>`, a `<math>`, a `<pre>` or a `<template>` is not sent alone, and neither is an element whose
   end tag is left out or whose `id` is anything but ASCII letters, digits and `-_.:`. What is around it is.

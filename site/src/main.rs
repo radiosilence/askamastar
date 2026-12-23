@@ -25,10 +25,12 @@ use axum::http::header::{
     CONTENT_SECURITY_POLICY, HeaderName, HeaderValue, REFERRER_POLICY, X_CONTENT_TYPE_OPTIONS,
 };
 use axum::middleware::from_fn_with_state;
+use futures_util::FutureExt as _;
 use tokio::net::TcpListener;
 use tokio::sync::watch;
-use tokio::time::timeout;
+use tokio::time::{sleep, timeout};
 use tower_http::compression::CompressionLayer;
+use tower_http::compression::predicate::{NotForContentType, Predicate as _, SizeAbove};
 use tower_http::set_header::SetResponseHeaderLayer;
 
 use pass::kitchen::Kitchen;
@@ -43,6 +45,14 @@ fn app(kitchen: Kitchen, pressed: watch::Sender<()>) -> Router {
         |name: HeaderName, value: HeaderValue| SetResponseHeaderLayer::if_not_present(name, value);
     let policy = Csp::new().datastar().to_string();
     let policy = HeaderValue::from_str(&policy).expect("a policy is printable");
+    // By default the streams of open pages are left out, and the encoder that is taken for them keeps megabytes.
+    let compressible = SizeAbove::default()
+        .and(NotForContentType::IMAGES)
+        .and(NotForContentType::const_new("font/woff2"));
+    let compression = CompressionLayer::new()
+        .no_br()
+        .no_zstd()
+        .compress_when(compressible);
     Router::new()
         .merge(pages::router())
         .merge(pass::router(pressed))
@@ -51,7 +61,7 @@ fn app(kitchen: Kitchen, pressed: watch::Sender<()>) -> Router {
         .datastar()
         .fallback(pages::missing)
         .with_state(kitchen)
-        .layer(CompressionLayer::new())
+        .layer(compression)
         .layer(header(CONTENT_SECURITY_POLICY, policy))
         .layer(header(
             X_CONTENT_TYPE_OPTIONS,
@@ -86,10 +96,14 @@ async fn main() -> std::io::Result<()> {
     let (pressed, heard) = watch::channel(());
     let kitchen = Kitchen::default();
     tokio::spawn(begin_when_quiet(kitchen.clone(), heard));
-    // Open pages would hold a graceful stop up for good, and connect again by themselves.
+    let stopping = asked_to_stop().shared();
+    let app = app(kitchen, pressed).open_until(stopping.clone());
+    let served = axum::serve(listener, app).with_graceful_shutdown(stopping.clone());
+    // Whoever has asked for half of something is not waited for.
+    let late = stopping.then(|()| sleep(Duration::from_secs(5)));
     tokio::select! {
-        served = axum::serve(listener, app(kitchen, pressed)) => served,
-        () = asked_to_stop() => Ok(()),
+        served = served => served,
+        () = late => Ok(()),
     }
 }
 

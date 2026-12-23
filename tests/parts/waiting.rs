@@ -65,8 +65,8 @@ impl Page for Counted {
         Ok(Count(before + 1))
     }
 
-    fn changes(&self, visitor: &Visitor) -> Option<Changes> {
-        Some((visitor.says)(&visitor.changed))
+    fn changes(&self, visitor: &Visitor) -> Changes {
+        (visitor.says)(&visitor.changed)
     }
 }
 
@@ -119,6 +119,15 @@ async fn a_stream_may_begin_to_listen_as_it_is_first_polled() {
 async fn what_a_stream_says_at_once_was_so_before() {
     let (visitor, router, page) = given(|_| once(async {}).chain(pending()).into()).await;
     assert_eq!(loaded(&visitor, &router, &page).await, 1);
+}
+
+/// As where an answer from elsewhere comes before the page has connected.
+#[tokio::test(start_paused = true)]
+async fn the_last_that_a_stream_said_meanwhile_is_shown() {
+    let answers = |_: &_| once(sleep(Duration::from_millis(5))).into();
+    let (visitor, router, page) = given(answers).await;
+    sleep(Duration::from_millis(5)).await;
+    assert_eq!(loaded(&visitor, &router, &page).await, 2);
 }
 
 #[tokio::test(start_paused = true)]

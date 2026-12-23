@@ -18,6 +18,7 @@ use tokio::time::timeout;
 use tracing::debug;
 
 use super::lock;
+use crate::until::Until;
 
 /// What a browser asks with for what was kept for it.
 const TICKET: HeaderName = HeaderName::from_static("askamastar-ticket");
@@ -41,8 +42,8 @@ pub struct Asked {
     who: [Vec<HeaderValue>; 2],
 }
 
-/// Answers with what has changed on a page since the version that it is given.
-pub type Follow = Box<dyn FnOnce(&str) -> Response + Send>;
+/// Answers with what changes on a page from the version that it is given until the application stops.
+pub type Follow = Box<dyn FnOnce(&str, Option<Until>) -> Response + Send>;
 
 /// The oldest first.
 struct Kept {

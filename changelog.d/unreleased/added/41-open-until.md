@@ -1,0 +1,1 @@
+- **A server stops gracefully while pages are open.** `open_until(stopping)` on the router ends their streams as the application begins to stop, where `with_graceful_shutdown` waited for each of them. A browser opens its stream again by itself.

@@ -38,7 +38,9 @@ const SEEN: &str = "data-seen=\"\"";
 ///
 /// - `visit` reads an address in place, after a click, going `back` in the history, or `typing`. The visit before it is
 ///   given up, so the last one asked for is the one shown, and the page being left is no longer followed. A visit that
-///   brings no page, as when a login elsewhere or a file answers it, is left to the browser.
+///   brings no page, as when a login elsewhere or a file answers it, is left to the browser. One that an action's answer
+///   led to the page shown is not, if that is live: the server may have stopped since, and the browser would have nothing
+///   to show, where the stream says what the action did once it is answered again.
 /// - `read` asks for the page and hands it to Datastar as an answer to a `@get` of its own would be. Datastar is not
 ///   asked to read it, because it acts on whatever comes: it runs a script, takes JSON for signals and anything else for
 ///   events, and an address may lead to what somebody has posted. Only what says in [`PAGE`] that it is a page of this
@@ -111,9 +113,10 @@ const SEEN: &str = "data-seen=\"\"";
 ///   afresh asks for the whole page. A page that is no longer live ends the stream that brought it, which Datastar would open
 ///   again.
 /// - Whatever is put on the page, a form that `posts` something else than before, by its action, a hidden field or a
-///   button of its own that has a name, is as the server wrote it. Datastar matches what has no `id` by where it is, so the form of one row can
-///   become the form of another, and what was typed for the first would be sent for the second. Only those `touched`
-///   have anything to lose: typed in, sent, or failed. A page may have a form in each of thousands of rows.
+///   button that has a name, wherever that is, is as the server wrote it. Datastar matches what has no `id` by where it
+///   is, so the form of one row can become the form of another, and what was typed for the first would be sent for the
+///   second. Only those `touched` have anything to lose: typed in, sent, or failed. A page may have a form in each of
+///   thousands of rows.
 /// - A stream that has said nothing for 40 seconds, against a heartbeat every 15, is taken for lost.
 ///
 /// A form's fields hide its own properties of the same names, and a field may be called `dataset` or `reset`. So nothing
@@ -128,7 +131,8 @@ const ATTRIBUTES: &str = concat!(
     r#" || (field.options ? Array.from(field.options).forEach(option => option.selected = option.defaultSelected)"#,
     r#" : ['checkbox', 'radio'].includes(field.type) ? field.checked = field.defaultChecked"#,
     r#" : field.type == 'file' ? field.value = '' : field.value == field.defaultValue || (field.value = field.defaultValue));"#,
-    r#" el.posts = form => [form.getAttribute('action'), ...Array.from(form.querySelectorAll('[type=hidden], button, [type=submit]')).filter(field => field.name && field.form == form).map(field => [field.name, field.value])].join('\n');"#,
+    r#" el.posts = form => [form.getAttribute('action'), ...Array.from(Reflect.get(HTMLFormElement.prototype, 'elements', form))"#,
+    r#".filter(field => field.name && ['hidden', 'submit'].includes(field.type)).map(field => [field.name, field.value])].join('\n');"#,
     r#" el.hold = elements => document.querySelectorAll('[data-keep]').forEach(kept => kept.toggleAttribute('data-ignore-morph',"#,
     r#" !!elements?.includes(' id=&quot;' + kept.getAttribute('id').replaceAll('&amp;', '&amp;' + '#38;')"#,
     r#".replaceAll('&quot;', '&amp;' + '#34;') + '&quot; data-keep=')));"#,
@@ -156,7 +160,8 @@ const ATTRIBUTES: &str = concat!(
     r#" ['grow', 'answer', 'typing'].includes(by) || el.moves++, el.by = by, el.shown = false, el.ariaBusy = true, by == 'back' || el.keep(),"#,
     r#" (visiting => el.read(url, visiting.signal).catch(() => {}).then(() => (visiting.signal.aborted && el.spent.delete(url),"#,
     r#" visiting == el.visiting && (el.ariaBusy = null,"#,
-    r#" el.shown || visiting.signal.aborted || by == 'typing' || by == 'grow' || location.assign(url), el.follow()))))(el.visiting));"#,
+    r#" el.shown || visiting.signal.aborted || by == 'typing' || by == 'grow'"#,
+    r#" || by == 'answer' && 'live' in el.dataset && url == new URL(el.dataset.at, location) || location.assign(url), el.follow()))))(el.visiting));"#,
     r#" el.follow = () => (el.look(), el.following?.abort(), el.following = new AbortController(), el.at = el.dataset.at,"#,
     r#" el.heard = Date.now(), el.lost = false, 'live' in el.dataset && void @get(el.at, {headers: {'last-event-id': el.dataset.seen, 'askamastar-ticket': el.dataset.ticket || ''},"#,
     r#" retry: 'always', retryMaxCount: Infinity, requestCancellation: el.following}));"#,

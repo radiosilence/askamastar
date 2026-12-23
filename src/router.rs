@@ -1,7 +1,6 @@
 //! Pages and actions on an axum router.
 
 use askama_datastar::{is_datastar, script};
-use axum::Router;
 use axum::extract::{FromRequestParts, Request};
 use axum::handler::Handler;
 use axum::http::uri::Authority;
@@ -9,11 +8,13 @@ use axum::http::{HeaderName, Method, StatusCode, header};
 use axum::middleware::{Next, from_fn};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, on};
+use axum::{Extension, Router};
 
 use crate::answer::in_place;
 use crate::body::SCRIPT;
 use crate::here::{Drawing, Here, during};
 use crate::under::under;
+use crate::until::Until;
 use crate::{Back, Page, Route, page};
 
 /// What askamastar adds to axum's [`Router`]. The routes are axum's own, so they merge, take layers and share state
@@ -97,6 +98,33 @@ pub trait RouterExt<S> {
     /// If `path` does not begin with one `/`, or has something in it other than letters, digits, `-`, `.`, `_` and `~`.
     #[must_use]
     fn under(self, path: &str) -> Self;
+
+    /// Ends the streams of open pages once `stopping` is done. A server that stops gracefully waits for what it has begun to
+    /// answer, and would wait for as long as somebody has a page open:
+    ///
+    /// ```no_run
+    /// use askamastar::RouterExt;
+    /// use axum::Router;
+    /// use futures_util::FutureExt;
+    /// use tokio::net::TcpListener;
+    ///
+    /// # async fn asked_to_stop() {}
+    /// # async fn serve(app: Router, listener: TcpListener) -> std::io::Result<()> {
+    /// let stopping = asked_to_stop().shared();
+    /// axum::serve(listener, app.open_until(stopping.clone()))
+    ///     .with_graceful_shutdown(stopping)
+    ///     .await
+    /// # }
+    /// ```
+    ///
+    /// The page stays as it is meanwhile. Its browser opens the stream again by itself, and is sent what has changed by
+    /// whatever answers at its address then.
+    ///
+    /// It is for the pages that this has already. A stream that a handler of the application's own answers with is its own to
+    /// end.
+    #[doc(alias = "graceful shutdown")]
+    #[must_use]
+    fn open_until(self, stopping: impl Future<Output = ()> + Send + 'static) -> Self;
 }
 
 impl<S: Clone + Send + Sync + 'static> RouterExt<S> for Router<S> {
@@ -125,6 +153,10 @@ impl<S: Clone + Send + Sync + 'static> RouterExt<S> for Router<S> {
 
     fn under(self, path: &str) -> Self {
         under(self, path)
+    }
+
+    fn open_until(self, stopping: impl Future<Output = ()> + Send + 'static) -> Self {
+        self.layer(Extension(Until::new(stopping)))
     }
 }
 

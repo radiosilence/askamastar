@@ -9,11 +9,12 @@ use axum::response::{IntoResponse as _, Response};
 use futures_util::StreamExt as _;
 use futures_util::stream::{self, unfold};
 
+use crate::Page;
 use crate::body::Stream;
 use crate::drawn::{Drawn, Written};
 use crate::here::{Drawing, Here};
 use crate::page::{Instead, write};
-use crate::{Changes, Page};
+use crate::until::Until;
 
 mod follows;
 mod kept;
@@ -43,15 +44,13 @@ impl<P: Page> Open<P> {
     pub async fn load(page: P, cx: P::Cx, address: Arc<str>) -> Result<Self, Instead> {
         let mut follows = Follows::default();
         // Before the page is loaded, so that a change while it loads is drawn after it, not missed.
-        let changes = page.changes(&cx).map(Changes::begun);
+        let changes = page.changes(&cx).begun();
         let stream = Stream {
             address: Arc::clone(&address),
-            is_whole: changes.is_some(),
+            is_whole: !changes.is_empty(),
             ticket: None,
         };
-        if let Some(changes) = changes {
-            follows.page(changes);
-        }
+        follows.page(changes);
         let here = Here::new(address, Drawing::Loading);
         let drawn = number(write(&page, &cx, here, 0).await?, PAGE, None, &mut follows);
         Ok(Self {
@@ -79,17 +78,18 @@ impl<P: Page> Open<P> {
             let asked = Asked::of(headers, &stream.address);
             let size = self.drawn.size();
             let hear = hear(Arc::clone(&self.follows));
-            let follow = Box::new(|seen: &str| self.follow(seen));
+            let follow = Box::new(|seen: &str, until| self.follow(seen, until));
             keep(ticket, asked, size, hear, follow);
         }
         html
     }
 
-    /// Answers with what changes on it from the version that is `seen`, for as long as anybody is there to be sent it.
-    pub fn follow(self, seen: &str) -> Response {
+    /// Answers with what changes on it from the version that is `seen`, for as long as anybody is there to be sent it and
+    /// the application goes on.
+    pub fn follow(self, seen: &str, until: Option<Until>) -> Response {
         let version = self.drawn.version();
         let is_new = version != seen;
-        if lock(&self.follows).is_empty() {
+        if lock(&self.follows).is_over() {
             // Nothing is asked for after either: the first has no address to ask, and Datastar takes the second for the
             // end.
             return if is_new {
@@ -114,7 +114,8 @@ impl<P: Page> Open<P> {
                 }
             }
         });
-        askama_datastar::stream(stream::iter(first).chain(rest.flatten()))
+        let events = stream::iter(first).chain(rest.flatten());
+        askama_datastar::stream(events.take_until(Until::wait(until)))
     }
 
     /// Loads what has changed, and says what the page is sent for it. `None` if it is over, since the page cannot be
