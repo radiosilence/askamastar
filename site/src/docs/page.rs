@@ -188,7 +188,7 @@ mod tests {
     #[test]
     fn a_title_is_taken_off_and_the_rest_stays_at_its_level() {
         let doc = drawn("# Changelog\n\n## 0.1.0\n").unwrap();
-        assert!(doc.body.starts_with("<h2>"), "{}", doc.body);
+        assert!(doc.body.starts_with("<h2 id="), "{}", doc.body);
         assert!(!doc.body.contains("Changelog"));
     }
 
