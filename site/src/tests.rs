@@ -8,7 +8,7 @@ use std::io::Write as _;
 use std::time::Duration;
 
 use axum::Router;
-use brotli_decompressor::DecompressorWriter;
+use flate2::write::GzDecoder;
 use futures_util::StreamExt as _;
 use tokio::sync::watch;
 use tokio::time::{sleep, timeout};
@@ -221,13 +221,13 @@ async fn what_an_open_page_is_sent_is_compressed_and_comes_at_once() {
         IN_PLACE,
         seen(&page),
         ticket(&page),
-        ("accept-encoding", "br"),
+        ("accept-encoding", "gzip, deflate, br, zstd"),
     ];
     let open = ask(&app, "/tutorial", &headers).await;
     assert_eq!(open.headers()["content-type"], "text/event-stream");
-    assert_eq!(open.headers()["content-encoding"], "br");
+    assert_eq!(open.headers()["content-encoding"], "gzip");
     let mut open = open.into_body().into_data_stream();
-    let mut read = DecompressorWriter::new(Vec::new(), 4096);
+    let mut read = GzDecoder::new(Vec::new());
     for stage in ["cooking", "ready"] {
         let from = read.get_ref().len();
         let form = format!("stage={stage}");
@@ -235,6 +235,7 @@ async fn what_an_open_page_is_sent_is_compressed_and_comes_at_once() {
         // Nothing else is said for longer than this, so what comes was not waiting for more to come after it.
         while let Ok(Some(bytes)) = timeout(Duration::from_secs(1), open.next()).await {
             read.write_all(&bytes.unwrap()).unwrap();
+            read.flush().unwrap();
         }
         let said = std::str::from_utf8(&read.get_ref()[from..]).unwrap();
         // The dish, and the list of what the database was asked.
