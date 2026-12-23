@@ -34,15 +34,16 @@ use crate::under::own;
 /// was done if it is [live](crate::Page::changes) and otherwise once it is loaded again. [`or`](Self::or) leads
 /// to a page of the application's choosing instead.
 ///
-/// It is the request's `Referer`, less the site's name, so it leads nowhere but this site, and nowhere outside the path that
-/// the application is [under](crate::RouterExt::under). A browser leaves it out under a `Referrer-Policy` of `no-referrer`. An action that takes away the page it is asked for on redirects somewhere else.
+/// It is the request's `Referer`, less the site's name, so it leads nowhere but this site, and nowhere on it outside the
+/// path that the application is [under](crate::RouterExt::under). A browser leaves it out under a `Referrer-Policy` of
+/// `no-referrer`. An action that takes away the page it is asked for on redirects somewhere else.
 #[derive(Clone, Debug)]
-pub struct Back(Option<From>);
+pub struct Back(Option<SentFrom>);
 
 #[derive(Clone, Debug)]
-struct From {
+struct SentFrom {
     address: String,
-    /// Where in it the application's own begins, past the path that it is [under](crate::RouterExt::under).
+    /// Where in that the application's own begins, after the path that it is [under](crate::RouterExt::under).
     own: usize,
 }
 
@@ -82,7 +83,7 @@ impl Back {
     /// whose `id` is text, this is an album called `new` on the former, where axum gives the page to the other route.
     #[must_use]
     pub fn at<A: Address>(&self) -> Option<A> {
-        let From { address, own } = self.0.as_ref()?;
+        let SentFrom { address, own } = self.0.as_ref()?;
         let at = &address[*own..];
         let (path, query) = at.split_once('?').unwrap_or((at, ""));
         from_text(path, query)
@@ -98,7 +99,7 @@ impl Back {
             rest.is_some_and(|rest| !rest.starts_with(['/', '\\']))
         });
         Self(at.and_then(|at| {
-            Some(From {
+            Some(SentFrom {
                 own: at.len() - own(at)?.len(),
                 address: at.to_owned(),
             })
