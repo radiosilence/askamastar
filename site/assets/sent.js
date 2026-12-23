@@ -4,7 +4,8 @@
 // Datastar tells the document of whatever it puts on the page, in an event of its own. What is written here is under `keep`
 // in the template, so the server leaves it alone.
 
-const LIT = { color: "var(--brand)", backgroundColor: "color-mix(in srgb, var(--brand) 18%, var(--bg))" };
+const LIT = { color: "var(--strong)" };
+const GROUND = { backgroundColor: "color-mix(in srgb, var(--brand) 18%, var(--bg))" };
 const MOST = 8;
 const WHOLE = "the page";
 /** The firm answers when it does, whatever was pressed meanwhile. */
@@ -72,7 +73,14 @@ function showAsked() {
 }
 
 function light(element) {
-  element?.animate([LIT, { ...LIT, offset: 0.7 }, {}], 2000);
+  if (!element) return;
+  fade(element, { ...LIT, ...GROUND });
+  // What has a colour of its own, as a step that is done has, is too faint for this ground.
+  for (const within of element.querySelectorAll("*")) fade(within, LIT);
+}
+
+function fade(element, from) {
+  element.animate([from, { ...from, offset: 0.7 }, {}], 2000);
 }
 
 let said;
