@@ -1,0 +1,1 @@
+- **The reference says how a field finds its place.** One that the path names is in the path, and the rest are the query or the form. It also says that a value the server changes takes the place of what is being typed there.

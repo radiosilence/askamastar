@@ -1,11 +1,14 @@
 //! A page that somebody has open: what it is sent when something on it changes.
 
+use std::future::pending;
+use std::iter::once;
+use std::mem;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
-use askama_datastar::{Html, Pace, PatchElements, events, paced};
-use axum::http::{HeaderMap, StatusCode};
+use askama_datastar::{Html, Pace, PatchElements, paced};
+use axum::response::Response;
 use axum::response::sse::Event;
-use axum::response::{IntoResponse as _, Response};
 use futures_util::StreamExt as _;
 use futures_util::stream::{self, unfold};
 
@@ -23,11 +26,11 @@ mod shown;
 mod tests;
 
 pub use follows::{Told, lock};
-pub use kept::{Ticket, take};
+pub use kept::{Asked, Was, take};
 pub use shown::{Had, Loading, Shown, had};
 
 use follows::{Follows, PAGE, hear};
-use kept::{Asked, keep};
+use kept::{Left, Ticket, keep};
 
 /// A page as it was loaded, and what it follows from before that on.
 pub struct Open<P: Page> {
@@ -40,19 +43,16 @@ pub struct Open<P: Page> {
 }
 
 impl<P: Page> Open<P> {
-    /// Loads `page`, which is at `address`.
-    pub async fn load(page: P, cx: P::Cx, address: Arc<str>) -> Result<Self, Instead> {
+    /// Loads `page`, which is what was `asked` for.
+    pub async fn load(page: P, cx: P::Cx, asked: Asked) -> Result<Self, Instead> {
         let mut follows = Follows::default();
         // Before the page is loaded, so that a change while it loads is drawn after it, not missed.
         let changes = page.changes(&cx).begun();
-        let stream = Stream {
-            address: Arc::clone(&address),
-            is_whole: !changes.is_empty(),
-            ticket: None,
-        };
+        let is_whole = !changes.is_empty();
         follows.page(changes);
-        let here = Here::new(address, Drawing::Loading);
+        let here = Here::new(Arc::clone(&asked.address), Drawing::Loading);
         let drawn = number(write(&page, &cx, here, 0).await?, PAGE, None, &mut follows);
+        let stream = Stream { asked, is_whole };
         Ok(Self {
             page,
             cx,
@@ -62,55 +62,60 @@ impl<P: Page> Open<P> {
         })
     }
 
-    /// The page, for whoever asked for it with these `headers`. If anything on it can change, this is kept for them to
-    /// follow.
-    pub fn show(self, headers: &HeaderMap) -> Html {
+    /// The page, for whoever asked for it. If anything on it can change, this is kept for them to follow.
+    pub fn show(mut self) -> Html {
         if lock(&self.follows).is_empty() {
             return self.drawn.whole(None);
         }
-        let ticket = Ticket::new();
-        let stream = Stream {
-            ticket,
-            ..self.stream.clone()
-        };
-        let html = self.drawn.whole(Some(&stream));
-        if let Some(ticket) = ticket {
-            let asked = Asked::of(headers, &stream.address);
-            let size = self.drawn.size();
-            let hear = hear(Arc::clone(&self.follows));
-            let follow = Box::new(|seen: &str, until| self.follow(seen, until));
-            keep(ticket, asked, size, hear, follow);
-        }
+        self.stream.asked.ticket = Ticket::new();
+        let html = self.drawn.whole(Some(&self.stream));
+        let (asked, size) = (self.stream.asked.clone(), self.drawn.size());
+        let hear = hear(Arc::clone(&self.follows));
+        let follow = Box::new(|seen: &str, until| self.follow(seen, None, until));
+        keep(asked, size, hear, Was::Loaded(follow));
         html
     }
 
-    /// Answers with what changes on it from the version that is `seen`, for as long as anybody is there to be sent it and
-    /// the application goes on.
-    pub fn follow(self, seen: &str, until: Option<Until>) -> Response {
-        let version = self.drawn.version();
-        let is_new = version != seen;
-        if lock(&self.follows).is_over() {
-            // Nothing is asked for after either: the first has no address to ask, and Datastar takes the second for the
-            // end.
-            return if is_new {
-                events([self.drawn.whole(None).patch().id(version).into()])
-            } else {
-                StatusCode::NO_CONTENT.into_response()
-            };
+    /// Whether a page that is opened as this one ends would follow anything.
+    fn has_more(&self) -> bool {
+        let parts = self.drawn.nodes.iter().map(|node| node.part.changes());
+        let mut changes = once(self.page.changes(&self.cx)).chain(parts);
+        changes.any(|changes| !changes.begun().is_empty())
+    }
+
+    /// What is said last on its stream. Unless nothing can change it any more, what it shows is kept for the next one.
+    fn end(self) -> Vec<Event> {
+        let is_over = lock(&self.follows).is_over();
+        if is_over && !self.has_more() {
+            // The page asks for nothing from then on. One from before it knew of this is told to wait.
+            let day = Duration::from_hours(24);
+            return vec![Event::default().event("datastar-over").retry(day)];
         }
-        let whole = || self.drawn.whole(Some(&self.stream)).patch();
-        let first = is_new.then(|| whole().id(version).into());
+        let Self { stream, drawn, .. } = self;
+        let Stream { asked, is_whole } = stream;
+        let size = drawn.size();
+        keep(asked, size, pending(), Was::Shown(Left { drawn, is_whole }));
+        Vec::new()
+    }
+
+    /// Answers with what changes on it from the version that is `seen`, for as long as anybody is there to be sent it and
+    /// the application goes on. That is how it was `left`, if that is known.
+    pub fn follow(mut self, seen: &str, left: Option<Left>, until: Option<Until>) -> Response {
+        let first = self.since(seen, left);
         let told = {
             let follows = Arc::clone(&self.follows);
             stream::poll_fn(move |cx| lock(&follows).poll_told(cx))
         };
         let told = Box::pin(paced(told, Pace::default()));
-        let rest = unfold((self, told), |(mut open, mut told)| async {
+        let rest = unfold(Some((self, told)), |open| async {
+            let (mut open, mut told) = open?;
             loop {
-                told.next().await?;
+                if told.next().await.is_none() {
+                    return Some((stream::iter(open.end()), None));
+                }
                 let events = open.again().await?;
                 if !events.is_empty() {
-                    return Some((stream::iter(events), (open, told)));
+                    return Some((stream::iter(events), Some((open, told))));
                 }
             }
         });
@@ -118,17 +123,30 @@ impl<P: Page> Open<P> {
         askama_datastar::stream(events.take_until(Until::wait(until)))
     }
 
+    /// What a page at the version `seen` is sent to be as this is: what differs from it if that is how it was `left`, or all
+    /// of this. It is told if it is followed for all that is on it by the `<body>`, which is in that alone.
+    fn since(&mut self, seen: &str, left: Option<Left>) -> Vec<Event> {
+        let version = self.drawn.version();
+        if version == seen {
+            return Vec::new();
+        }
+        let is_it =
+            |left: &Left| left.drawn.version() == seen && left.is_whole == self.stream.is_whole;
+        let Some(left) = left.filter(is_it) else {
+            let whole = self.drawn.whole(Some(&self.stream));
+            return vec![whole.patch().id(version).into()];
+        };
+        let now = Arc::unwrap_or_clone(mem::replace(&mut self.drawn, left.drawn));
+        let patches = Arc::make_mut(&mut self.drawn).next(now, &self.stream);
+        sent(patches, seen, version)
+    }
+
     /// Loads what has changed, and says what the page is sent for it. `None` if it is over, since the page cannot be
     /// loaded.
     async fn again(&mut self) -> Option<Vec<Event>> {
         let was = self.drawn.version();
         let patches = self.change().await?;
-        let version = self.drawn.version();
-        if patches.is_empty() && version != was {
-            // It says the same in other parts. A browser that did not know would be sent all of it when it connects again.
-            return Some(vec![Event::default().event("datastar-version").id(version)]);
-        }
-        Some(patches.into_iter().map(Event::from).collect())
+        Some(sent(patches, &was, self.drawn.version()))
     }
 
     /// Makes the page what it is now, by loading no more of it than has changed, and says how that differs from what it was.
@@ -137,7 +155,7 @@ impl<P: Page> Open<P> {
         let shown = Arc::new(Shown::new(Arc::clone(&self.drawn), told));
         let here = Here {
             shown: Some(Arc::clone(&shown)),
-            ..Here::new(Arc::clone(&self.stream.address), Drawing::Loading)
+            ..Here::new(Arc::clone(&self.stream.asked.address), Drawing::Loading)
         };
         // Whether the same parts are on it as were.
         let has_the_same;
@@ -172,6 +190,15 @@ impl<P: Page> Open<P> {
     fn number(&self, written: Written, of: usize, shown: &Shown) -> Drawn {
         number(written, of, Some(shown), &mut lock(&self.follows))
     }
+}
+
+/// The events that make the version `was` this one.
+fn sent(patches: Vec<PatchElements>, was: &str, version: String) -> Vec<Event> {
+    if patches.is_empty() && version != was {
+        // It says the same in other parts. A browser that did not know would be sent all of it when it connects again.
+        return vec![Event::default().event("datastar-version").id(version)];
+    }
+    patches.into_iter().map(Event::from).collect()
 }
 
 /// What was `written` of the page, or of the part with this number. Each part in it is followed as it is on the page that is

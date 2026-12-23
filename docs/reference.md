@@ -29,6 +29,9 @@ assert_eq!(albums.to_string(), "/artists/Burial");
 assert_eq!(albums.q("true love").page(2).to_string(), "/artists/Burial?q=true+love&page=2");
 ```
 
+A field is in the path if the path names it: `artist` is `{artist}`. Every other field of a `get` is in the query, and of a
+`post` in the form. The macro matches the names as it compiles, so a `{parameter}` that is not a field is an error.
+
 `at` takes the path's parameters, and each field of the search has a method giving the address with that field changed.
 A field at its default is left out of the address. One that does not parse is its default, and the others stand; a path
 parameter that does not parse is a 404.
@@ -160,8 +163,9 @@ was read into it, or a message a script raised, goes in an element that is kept:
 `more` on the same path. It is not compared, so the time goes in one too, and what is drawn from the address does not. A
 patch to something inside it still applies.
 
-A page that reconnects after a change is sent whole, so a part whose rows or open state only the browser knows is lost
-then if it is not kept, even where no update has touched it before.
+A page whose tab was hidden, whose connection was lost or whose server restarted is sent whole if anything on it has
+changed since. A part whose rows or open state only the browser knows is lost then if it is not kept, even where no update
+has touched it before.
 
 After an action that sets a cookie, such as signing in or out, the browser loads the page the answer leads to, from its
 top. Nothing typed, opened or kept on the page it was sent from is left. A session layer around the router sets its
@@ -385,6 +389,19 @@ They are kept nowhere, so they are lost where the browser loads the page itself,
 cookie or leads off the site and without scripts, and on somebody who is on their way to another page when the answer
 comes. They are never the only place that says something that matters.
 
+A link that is pressed while the server is away, or while a phone has no signal, leads to what the browser shows then. A
+page with something on it that should go on, such as a player, can stay instead, if it says so itself. Another event
+tells of it, whose default is to leave:
+
+```html
+<output{{ askamastar::keep("away") }} data-on:datastar-fetch="evt.detail.type == 'datastar-unreached' && (evt.preventDefault(), el.textContent = 'That page cannot be reached just now.')"></output>
+```
+
+It is sent where nothing answers a visit, and where a proxy says so with a 502, a 503 or a 504. `detail.argsRaw.to` is
+the address that was asked for. `detail.el` is the `<body>`, or a form whose action was done and led there: words that say
+"try again" would have it done twice. An error of the application's own from `load` is none of these, whatever its status,
+and is shown by the browser.
+
 # The router
 
 ```rust,ignore
@@ -540,6 +557,8 @@ skip. `start_paused` passes over the waiting where nothing that is loaded needs 
 - What is typed in a form stays there while the page changes around it, unless the form comes to post something else: when
   its action, a hidden field or a button's value differs, it is taken for another row's and is as the server wrote it. A hidden field
   that differs at every drawing, such as the time, would empty it each time.
+- Where the server draws another value for a field than it did, that is what the field says, also while somebody is typing
+  in it.
 - A link or a redirect to something that is not a page, such as a file, or that leads back to the page shown, is asked
   for twice: by the page, which reads its headers and no more, and then by the browser. A link that should be asked for
   once, such as one that signs somebody in, has `rel="external"`.

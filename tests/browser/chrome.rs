@@ -17,6 +17,9 @@ use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async};
 /// How long anything is given to happen.
 const PATIENCE: Duration = Duration::from_secs(10);
 
+/// How long Chrome has to start: the first few on a CI runner read it from a cold disk.
+const START: Duration = Duration::from_secs(60);
+
 pub struct Chrome {
     process: Child,
     profile: PathBuf,
@@ -50,7 +53,7 @@ async fn socket_of(profile: &Path) -> String {
         {
             return format!("ws://127.0.0.1:{port}{path}");
         }
-        assert!(since.elapsed() < PATIENCE, "Chrome did not start");
+        assert!(since.elapsed() < START, "Chrome did not start");
         sleep(Duration::from_millis(20)).await;
     }
 }
