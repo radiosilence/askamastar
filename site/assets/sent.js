@@ -6,6 +6,7 @@
 
 const RED = "#e8001c";
 const MOST = 8;
+const WHOLE = "the page";
 const HANGING = ".rail > *, header.hang nav a, .stations a";
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -17,9 +18,10 @@ document.addEventListener("datastar-fetch", ({ detail }) => {
   requestAnimationFrame(() => {
     for (const name of sent) {
       if (name === "queries") {
-        asked();
+        printAsked();
         continue;
       }
+      if (name === WHOLE) count = asked();
       list(name);
 
       const element = document.getElementById(name);
@@ -35,7 +37,7 @@ function names({ elements = "", selector = "", mode }) {
     const [, id] = selector.split('"');
     return [`no ${id}`];
   }
-  if (elements.startsWith("<!")) return ["the page"];
+  if (elements.startsWith("<!")) return [WHOLE];
 
   const sent = document.createElement("template");
   sent.innerHTML = elements;
@@ -54,16 +56,21 @@ function list(name) {
   print(line);
 }
 
-let count = document.querySelector("#queries ol")?.start;
+/** How much the database was asked, as the page has it. */
+function asked() {
+  return document.querySelector("#queries ol")?.start ?? 0;
+}
+
+let count = asked();
 
 /** What the database was asked follows every press, and only the lines that are new are printed. */
-function asked() {
+function printAsked() {
   const lines = document.querySelector("#queries ol");
   if (!lines) return;
 
   feed(lines);
-  Array.from(lines.children).slice(0, Math.max(0, lines.start - (count ?? 0))).forEach(print);
-  count = lines.start;
+  Array.from(lines.children).slice(0, Math.max(0, asked() - count)).forEach(print);
+  count = asked();
 }
 
 /** From left to right in red, which is ink again a little later. It is masked and not clipped, since what is clipped

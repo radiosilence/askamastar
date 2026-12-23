@@ -1,14 +1,15 @@
 //! What has been ordered and how far it is. The kitchen is pretend, and so is the database it is kept in, which takes its
 //! time over each query, prints it and remembers it.
 
-use std::collections::VecDeque;
 use std::fmt::{self, Display};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
-use askamastar::{Changes, Topics};
+use askamastar::Topics;
 use serde::{Deserialize, Serialize};
 use tokio::time::{Instant, sleep};
+
+use super::log::Log;
 
 /// How long the database takes over a query.
 pub const QUERY: Duration = Duration::from_millis(20);
@@ -16,21 +17,11 @@ pub const QUERY: Duration = Duration::from_millis(20);
 /// How many tickets there is room for on the rail.
 pub const RAIL: usize = 10;
 
-/// How many of the last queries are remembered.
-const REMEMBERED: usize = 1000;
-
 #[derive(Clone, Default)]
 pub struct Kitchen {
     data: Arc<Mutex<Data>>,
     pub topics: Topics<Topic>,
     pub log: Log,
-}
-
-/// What the database was asked, by whoever shares this.
-#[derive(Clone, Default)]
-pub struct Log {
-    asked: Arc<Mutex<Asked>>,
-    topics: Topics<()>,
 }
 
 /// What can change.
@@ -55,14 +46,6 @@ struct Data {
     /// How many there have been.
     orders: usize,
     last: u32,
-}
-
-#[derive(Default)]
-struct Asked {
-    /// The latest first.
-    last: VecDeque<String>,
-    /// How much in all.
-    count: usize,
 }
 
 #[derive(Clone)]
@@ -218,37 +201,6 @@ impl Kitchen {
 
     fn data(&self) -> MutexGuard<'_, Data> {
         self.data.lock().expect("nobody panicked holding it")
-    }
-}
-
-impl Log {
-    fn add(&self, query: String) {
-        {
-            let mut asked = self.asked();
-            asked.last.truncate(REMEMBERED - 1);
-            asked.last.push_front(query);
-            asked.count += 1;
-        }
-        self.topics.changed([()]);
-    }
-
-    /// How much has been asked.
-    pub fn count(&self) -> usize {
-        self.asked().count
-    }
-
-    /// The last `count` things that were, the latest first.
-    pub fn last(&self, count: usize) -> Vec<String> {
-        self.asked().last.iter().take(count).cloned().collect()
-    }
-
-    /// Says when something is asked.
-    pub fn changes(&self) -> Changes {
-        self.topics.follow([()])
-    }
-
-    fn asked(&self) -> MutexGuard<'_, Asked> {
-        self.asked.lock().expect("nobody panicked holding it")
     }
 }
 
