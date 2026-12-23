@@ -8,6 +8,7 @@ mod client;
 #[path = "../../examples/kitchen/main.rs"]
 #[expect(dead_code, reason = "the example's own `main`")]
 mod example;
+mod logo;
 mod mechanism;
 #[path = "../client/kitchen.rs"]
 #[expect(dead_code, reason = "`tests/kitchen.rs` asks how long it took")]
@@ -34,25 +35,25 @@ const PAGES: [&str; 4] = [
 
 const AT: &str = "https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/";
 
+/// The logo in a browser's tab.
+const ICON: &str = "site/assets/icon.svg";
+
 struct Figure {
     name: &'static str,
     /// What is in it, for somebody who cannot see it.
     says: String,
-    sheet: Sheet,
+    file: String,
 }
 
 impl Figure {
     fn new(name: &'static str, sheet: Sheet, says: impl Into<String>) -> Self {
         let says = says.into();
-        Self { name, says, sheet }
+        let file = sheet.file(&says);
+        Self { name, says, file }
     }
 
     fn path(&self) -> String {
         format!("docs/{}.svg", self.name)
-    }
-
-    fn file(&self) -> String {
-        self.sheet.file(&self.says)
     }
 
     /// As it is shown in a page.
@@ -81,7 +82,12 @@ fn picture(name: &'static str, moment: &Moment, says: &str) -> Figure {
 async fn figures() -> Vec<Figure> {
     let story = service::story().await;
     let story = story.as_slice().try_into().unwrap();
-    let mut figures = of_the_readme(story, &service::orders().await);
+    let mut figures = vec![Figure {
+        name: "logo",
+        says: logo::SAYS.to_owned(),
+        file: logo::logo(),
+    }];
+    figures.extend(of_the_readme(story, &service::orders().await));
     figures.extend(of_the_docs(
         story,
         &service::press().await,
@@ -221,8 +227,9 @@ async fn the_figures_are_what_is_drawn_now() {
     let figures = figures().await;
     if std::env::var_os("WRITE_FIGURES").is_some() {
         for figure in &figures {
-            write(figure.path(), figure.file()).unwrap();
+            write(figure.path(), &figure.file).unwrap();
         }
+        write(ICON, logo::icon()).unwrap();
         for page in PAGES {
             write(page, with(&read_to_string(page).unwrap(), &figures)).unwrap();
         }
@@ -230,12 +237,13 @@ async fn the_figures_are_what_is_drawn_now() {
     }
     for figure in &figures {
         let path = figure.path();
-        let is_same = read_to_string(&path).is_ok_and(|file| file == figure.file());
+        let is_same = read_to_string(&path).is_ok_and(|file| file == figure.file);
         assert!(
             is_same,
             "{path} is out of date: `mise run figures` writes it"
         );
     }
+    assert_eq!(read_to_string(ICON).unwrap(), logo::icon());
     for page in PAGES {
         let is_same =
             with(&read_to_string(page).unwrap(), &figures) == read_to_string(page).unwrap();

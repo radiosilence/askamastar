@@ -11,3 +11,7 @@ RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps
 mise run changelog --lint
 actionlint
 find mise-tasks -type f -exec shellcheck {} +
+cd site
+cargo fmt -- --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked

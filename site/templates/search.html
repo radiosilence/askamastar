@@ -1,0 +1,21 @@
+{% extends "layout.html" %}
+{% block title %}{% if !at.q.is_empty() %}{{ at.q }} · {% endif %}Search · askamastar{% endblock %}
+{% block search %}{% endblock %}
+{% block main %}
+<div class="found">
+  <h1>Search</h1>
+  <form role="search"{{ at.live_form() }}>
+    <input id="q" type="search" name="{{ Search::Q }}" value="{{ at.q }}" aria-label="Search" autofocus>
+  </form>
+  <ol id="found">
+    {% for each in found %}
+    <li>
+      <a href="{{ each.doc.address() }}{% if let Some(id) = &each.section.id %}#{{ id }}{% endif %}">{{ each.section.title }}</a>
+      {% if each.section.id.is_some() %}<span>{{ each.doc.title }}</span>{% endif %}
+      <p>{% for (text, is_match) in each.extract %}{% if *is_match %}<mark>{{ text }}</mark>{% else %}{{ text }}{% endif %}{% endfor %}</p>
+    </li>
+    {% endfor %}
+  </ol>
+  {% if found.is_empty() && !at.q.trim().is_empty() %}<p>No page has all of those words.</p>{% endif %}
+</div>
+{% endblock %}

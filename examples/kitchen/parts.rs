@@ -167,14 +167,13 @@ impl Part for Queries {
     fn key(&self) {}
 
     async fn load((): (), kitchen: &Kitchen) -> Result<Self> {
-        let queries = kitchen.queries();
         Ok(Self {
-            count: queries.len(),
-            last: queries.into_iter().rev().take(16).collect(),
+            count: kitchen.log.count(),
+            last: kitchen.log.last(16),
         })
     }
 
     fn changes((): (), kitchen: &Kitchen) -> Changes {
-        kitchen.topics.follow([Topic::Queries])
+        kitchen.log.changes()
     }
 }

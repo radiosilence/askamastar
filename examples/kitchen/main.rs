@@ -3,10 +3,11 @@
 //!
 //! `cargo run --example kitchen`, then open <http://127.0.0.1:3000>, and again in another window.
 //!
-//! This file is what can be done. `pages.rs` is the two pages, `parts.rs` what they are made of, and `kitchen.rs` the
-//! kitchen, which knows nothing of the web.
+//! This file is what can be done. `pages.rs` is the two pages, `parts.rs` what they are made of, `kitchen.rs` the kitchen,
+//! which knows nothing of the web, and `log.rs` what its database was asked.
 
 pub(crate) mod kitchen;
+mod log;
 mod pages;
 mod parts;
 
@@ -29,6 +30,10 @@ struct Line {
     station: Station,
 }
 
+/// The evening begins again.
+#[post("/evening")]
+struct Begin {}
+
 /// A table orders.
 #[post("/tickets")]
 struct Order {}
@@ -47,6 +52,11 @@ struct Step {
 #[post("/dishes/{id}/cancel")]
 struct Cancel {
     id: u32,
+}
+
+async fn begin(State(kitchen): State<Kitchen>, back: Back, _: Begin) -> Redirect {
+    kitchen.begin();
+    back.or(&Pass::at())
 }
 
 async fn order(State(kitchen): State<Kitchen>, back: Back, _: Order) -> Redirect {
@@ -74,6 +84,7 @@ pub(crate) fn app(kitchen: Kitchen) -> Router {
     Router::new()
         .page::<Pass>()
         .page::<Line>()
+        .handle(begin)
         .handle(order)
         .handle(serve)
         .handle(step)
@@ -86,9 +97,7 @@ pub(crate) fn app(kitchen: Kitchen) -> Router {
 #[tokio::main]
 async fn main() -> std::io::Result<()> {
     let kitchen = Kitchen::default();
-    for _ in 0..6 {
-        kitchen.order();
-    }
+    kitchen.begin();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:3000").await?;
     axum::serve(listener, app(kitchen)).await
 }

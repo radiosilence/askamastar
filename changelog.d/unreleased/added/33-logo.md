@@ -1,0 +1,1 @@
+- **A logo.** Five slips of paper on a spike make a star, and one of them is red. It is in `docs/logo.svg`.

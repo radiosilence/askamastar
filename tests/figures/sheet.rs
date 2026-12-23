@@ -222,7 +222,7 @@ impl Sheet {
     }
 
     /// The figure as a file, with what it says for somebody who cannot see it.
-    pub fn file(&self, says: &str) -> String {
+    pub fn file(self, says: &str) -> String {
         let (w, h) = (n(self.width), n(self.height));
         let mut letters = String::new();
         for &letter in &self.letters {
