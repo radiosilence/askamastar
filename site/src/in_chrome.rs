@@ -27,11 +27,14 @@ async fn on_a_phone(page: &mut Chrome) {
 
 /// Opens a page in a browser of its own, but as the same visitor each time.
 async fn open_as_one(at: &str, path: &str) -> Chrome {
-    let mut page = Chrome::open("about:blank").await;
+    let mut page = Chrome::open(&format!("{at}/search")).await;
     let cookie = json!({"url": at, "name": "visitor", "value": "1"});
     page.ask("Network.setCookie", cookie).await;
     let to = json!({"url": format!("{at}{path}")});
     page.ask("Page.navigate", to).await;
+    let is_there = "document.readyState == 'complete' && !!document.body.visit";
+    page.until(&format!("location.pathname == '{path}' && {is_there}"))
+        .await;
     page
 }
 
