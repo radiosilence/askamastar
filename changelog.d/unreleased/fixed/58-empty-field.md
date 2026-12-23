@@ -1,0 +1,1 @@
+- **A field that is left empty is `None`.** An `Option` in a `#[post]` whose field was sent empty was refused with a 422, so `<option value="">` could not say that nobody was chosen, nor a number that it was not filled in. An `Option<String>` is `Some("")`, as before.

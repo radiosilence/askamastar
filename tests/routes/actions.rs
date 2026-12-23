@@ -257,6 +257,17 @@ async fn another_sites_form_is_refused() {
     }
 }
 
+async fn send(app: &Router, action: &str, form: &str) -> (StatusCode, String) {
+    let request = Request::post(action)
+        .header("content-type", "application/x-www-form-urlencoded")
+        .body(Body::from(form.to_owned()))
+        .unwrap();
+    let response = app.clone().oneshot(request).await.unwrap();
+    let status = response.status();
+    let body = to_bytes(response.into_body(), 1 << 20).await.unwrap();
+    (status, String::from_utf8(body.to_vec()).unwrap())
+}
+
 /// A form sends nothing for a box that is not ticked, so nothing at all is what it says when none of them is.
 #[tokio::test]
 async fn a_form_with_nothing_ticked_has_an_empty_list() {
@@ -278,13 +289,54 @@ async fn a_form_with_nothing_ticked_has_an_empty_list() {
             "missing field `from`",
         ),
     ] {
-        let request = Request::post("/download")
-            .header("content-type", "application/x-www-form-urlencoded")
-            .body(Body::from(form))
-            .unwrap();
-        let response = app.clone().oneshot(request).await.unwrap();
-        assert_eq!(response.status(), status, "{form}");
-        let body = to_bytes(response.into_body(), 1 << 20).await.unwrap();
-        assert_eq!(body, said, "{form}");
+        let answer = send(&app, "/download", form).await;
+        assert_eq!(answer, (status, said.to_owned()), "{form}");
     }
+}
+
+/// `<option value="">` is how a form says that nobody was chosen, and a number that was not filled in is empty too.
+#[tokio::test]
+async fn a_field_that_is_left_empty_is_none() {
+    #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+    #[serde(rename_all = "lowercase")]
+    enum Person {
+        Nell,
+    }
+    #[post("/assign")]
+    struct Assign {
+        who: Option<Person>,
+        hours: Option<u32>,
+        note: Option<String>,
+        #[default(Some(3))]
+        after: Option<u32>,
+        title: String,
+    }
+    async fn assign(all: Assign) -> String {
+        let Assign {
+            who,
+            hours,
+            note,
+            after,
+            title,
+        } = all;
+        format!("{who:?} {hours:?} {note:?} {after:?} {title:?}")
+    }
+    let app: Router = Router::new().handle(assign);
+    for (form, said) in [
+        (
+            "who=nell&hours=2&note=a&after=1&title=b",
+            r#"Some(Nell) Some(2) Some("a") Some(1) "b""#,
+        ),
+        (
+            "who=&hours=&note=&after=&title=",
+            r#"None None Some("") None """#,
+        ),
+        ("title=b", r#"None None None Some(3) "b""#),
+    ] {
+        let answer = send(&app, "/assign", form).await;
+        assert_eq!(answer, (StatusCode::OK, said.to_owned()), "{form}");
+    }
+    let (status, said) = send(&app, "/assign", "who=bob&title=b").await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(said.contains("bob"), "{said}");
 }

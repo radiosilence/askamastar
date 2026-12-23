@@ -6,8 +6,8 @@ use quote::{format_ident, quote};
 use syn::ext::IdentExt as _;
 use syn::punctuated::Punctuated;
 use syn::{
-    Attribute, Error, Expr, Field, Fields, Ident, ItemStruct, LitStr, Meta, Result, Token, Type,
-    Visibility, parse_quote,
+    Attribute, Error, Expr, Field, Fields, GenericArgument, Ident, ItemStruct, LitStr, Meta,
+    PathArguments, Result, Token, Type, Visibility, parse_quote,
 };
 
 #[derive(Clone, Copy, PartialEq)]
@@ -104,6 +104,14 @@ fn shape(method: Method, path: &LitStr, params: &[String], item: &mut ItemStruct
         let default = take_default(field)?;
         let ident = field.ident.clone().expect("the fields are named");
         let ty = field.ty.clone();
+        // A form sends an empty text for what was left empty, whatever would be read from it.
+        let maybe_empty = method == Method::Post && is_option_of_one(&ty) && !has_reader(field)?;
+        if maybe_empty {
+            let reader = "::askamastar::__private::maybe";
+            field
+                .attrs
+                .push(parse_quote!(#[serde(deserialize_with = #reader)]));
+        }
         if ident == "at" {
             let why = "`at` is the function that makes the address, so no field can have its name";
             return Err(Error::new_spanned(ident, why));
@@ -143,8 +151,9 @@ fn shape(method: Method, path: &LitStr, params: &[String], item: &mut ItemStruct
             shape.rest.push((ident, ty, quote!(Self::#default())));
         } else {
             // An address may leave out any of its search. A form says everything it was asked for, or is refused, but it
-            // has nothing to say an empty list with.
-            if method == Method::Get || is_one_of(&ty, &LISTS) {
+            // has nothing to say an empty list with. serde takes an `Option` that is left out as `None`, unless it has a
+            // reader.
+            if method == Method::Get || is_one_of(&ty, &LISTS) || maybe_empty {
                 field.attrs.push(parse_quote!(#[serde(default)]));
             }
             let default = quote!(::core::default::Default::default());
@@ -170,6 +179,36 @@ fn is_one_of(ty: &Type, names: &[&str]) -> bool {
     let Type::Path(ty) = ty else { return false };
     let last = ty.path.segments.last();
     last.is_some_and(|last| names.iter().any(|name| last.ident == name))
+}
+
+/// Whether a type is an `Option` of one value, and not of a list.
+fn is_option_of_one(ty: &Type) -> bool {
+    let Type::Path(ty) = ty else { return false };
+    let last = ty.path.segments.last();
+    last.is_some_and(|last| {
+        let PathArguments::AngleBracketed(of) = &last.arguments else {
+            return false;
+        };
+        let is_one = |of: &GenericArgument| matches!(of, GenericArgument::Type(of) if !is_one_of(of, &LISTS));
+        last.ident == "Option" && of.args.first().is_some_and(is_one)
+    })
+}
+
+/// Whether serde is told how to read `field`.
+fn has_reader(field: &Field) -> Result<bool> {
+    let mut has = false;
+    for attr in field
+        .attrs
+        .iter()
+        .filter(|attr| attr.path().is_ident("serde"))
+    {
+        let said = attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
+        let readers = ["with", "deserialize_with"];
+        has |= said
+            .iter()
+            .any(|said| readers.iter().any(|name| said.path().is_ident(name)));
+    }
+    Ok(has)
 }
 
 /// The types that can hold a value written as nothing at all, which reads back as the default.

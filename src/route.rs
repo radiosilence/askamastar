@@ -10,8 +10,8 @@ use axum::http::request::Parts;
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::MethodFilter;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
-use serde::Serialize;
-use serde::de::DeserializeOwned;
+use serde::de::{DeserializeOwned, Error as _};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::here::{Relation, relation};
 
@@ -303,6 +303,29 @@ fn from_parts<T: Route + DeserializeOwned>(params: &Pairs, query: &str) -> Optio
         }
     }
     read(&kept).ok()
+}
+
+/// What a form says in a field that may be left empty: nothing, if it is empty and that is no `T`, as it is a `String`.
+///
+/// # Errors
+///
+/// If it says something else than a `T`.
+pub fn maybe<'de, D, T>(from: D) -> Result<Option<T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: DeserializeOwned,
+{
+    #[derive(Deserialize)]
+    struct Said<T> {
+        it: T,
+    }
+    let text = String::deserialize(from)?;
+    let is_empty = text.is_empty();
+    match read(&[&("it".to_owned(), text)]) {
+        Ok(Said { it }) => Ok(Some(it)),
+        Err(_) if is_empty => Ok(None),
+        Err(e) => Err(D::Error::custom(e)),
+    }
 }
 
 /// A route from its path and the form posted to it, which must say everything. `P` is what the path says by itself.
