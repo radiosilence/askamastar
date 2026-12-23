@@ -4,16 +4,19 @@
 mod client;
 
 use std::collections::BTreeSet;
+use std::io::Write as _;
 use std::time::Duration;
 
 use axum::Router;
+use flate2::write::GzDecoder;
+use futures_util::StreamExt as _;
 use tokio::sync::watch;
-use tokio::time::sleep;
+use tokio::time::{sleep, timeout};
 
 use crate::assets::{self, AHEAD_OF};
 use crate::pass::kitchen::Kitchen;
 use crate::{QUIET, app, begin_when_quiet, docs};
-use client::{Following, ask, send, text};
+use client::{Following, IN_PLACE, ask, seen, send, text, ticket};
 
 fn site() -> (Kitchen, Router) {
     let kitchen = Kitchen::default();
@@ -207,6 +210,42 @@ async fn a_page_that_connects_again_lists_what_it_did_and_is_sent_nothing() {
     for (visitor, lists) in [(&[][..], true), (&other, false)] {
         let page = text(ask(&app, "/kitchen/grill", visitor).await).await;
         assert_eq!(page.contains("<li>dish 2</li>"), lists);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn what_an_open_page_is_sent_is_compressed_and_comes_at_once() {
+    let (_, app) = site();
+    let page = text(ask(&app, "/tutorial", &[]).await).await;
+    let headers = [
+        IN_PLACE,
+        seen(&page),
+        ticket(&page),
+        ("accept-encoding", "gzip, deflate, br, zstd"),
+    ];
+    let open = ask(&app, "/tutorial", &headers).await;
+    assert_eq!(open.headers()["content-type"], "text/event-stream");
+    assert_eq!(open.headers()["content-encoding"], "gzip");
+    let mut open = open.into_body().into_data_stream();
+    let mut read = GzDecoder::new(Vec::new());
+    for stage in ["cooking", "ready"] {
+        let from = read.get_ref().len();
+        let form = format!("stage={stage}");
+        send(&app, "/kitchen/dishes/2/stage", &form, &[]).await;
+        // Nothing else is said for longer than this, so what comes was not waiting for more to come after it.
+        while let Ok(Some(bytes)) = timeout(Duration::from_secs(1), open.next()).await {
+            read.write_all(&bytes.unwrap()).unwrap();
+            read.flush().unwrap();
+        }
+        let said = std::str::from_utf8(&read.get_ref()[from..]).unwrap();
+        // The dish, and the list of what the database was asked.
+        let events: Vec<_> = said.split_terminator("\n\n").collect();
+        let [dish, asked] = events[..] else {
+            panic!("{said}")
+        };
+        let now = format!("<div id=\"dish-2\" class=\"{stage}\">");
+        assert!(dish.contains(&now), "{dish}");
+        assert!(asked.contains("<section id=\"queries\">"), "{asked}");
     }
 }
 
