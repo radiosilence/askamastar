@@ -84,8 +84,11 @@ async fn the_card_is_drawn() {
     let mut page = Chrome::open(&site).await;
     let window = json!({"width": 1200, "height": 900, "deviceScaleFactor": 1, "mobile": false});
     page.ask("Emulation.setDeviceMetricsOverride", window).await;
-    let still = json!({"features": [{"name": "prefers-reduced-motion", "value": "reduce"}]});
-    page.ask("Emulation.setEmulatedMedia", still).await;
+    let by_day = json!({"features": [
+        {"name": "prefers-reduced-motion", "value": "reduce"},
+        {"name": "prefers-color-scheme", "value": "light"},
+    ]});
+    page.ask("Emulation.setEmulatedMedia", by_day).await;
     page.read("document.querySelector('.top').style.visibility = 'hidden'")
         .await;
     for name in ["#nell", "#idris"] {
