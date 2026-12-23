@@ -1,3 +1,5 @@
+<img alt="A star of five slips of paper, one of them red." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/logo.svg">
+
 # askamastar
 
 <img alt="askamastar, a letter on each of ten kitchen tickets that hang from a steel rail. One of them is printed in red." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/cover.svg">
