@@ -1,9 +1,10 @@
 //! askamastar.radiosilence.dev, an application of askamastar. Its pages are the README, `docs/` and the changelog as they
 //! are in the repository, and it runs `examples/kitchen` for whoever is reading.
 //!
-//! `cargo run` in `site/`, then open <http://127.0.0.1:3000>.
+//! `cargo run` in `site/`, then open <http://127.0.0.1:3000>. With `BRAND=litacanrana` it has another name and another look.
 
 mod assets;
+mod brand;
 mod docs;
 #[cfg(test)]
 mod in_chrome;

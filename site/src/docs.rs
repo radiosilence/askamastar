@@ -11,6 +11,8 @@ use std::sync::LazyLock;
 use links::Leads;
 pub use links::{API, HERE};
 
+use crate::brand::BRAND;
+
 /// What a page is made from.
 struct Source {
     /// What its address is, with nothing for the README.
@@ -135,10 +137,11 @@ pub fn named(name: &str) -> Option<&'static Doc> {
 
 fn draw() -> Result<Vec<Doc>, String> {
     let docs = SOURCES.iter().map(|source| {
-        let doc = page::draw(source);
-        doc.map_err(|e| format!("{}: {e}", source.path))
+        let mut doc = page::draw(source).map_err(|e| format!("{}: {e}", source.path))?;
+        BRAND.rename(&mut doc);
+        Ok(doc)
     });
-    let docs = docs.collect::<Result<Vec<_>, _>>()?;
+    let docs = docs.collect::<Result<Vec<_>, String>>()?;
     for doc in &docs {
         let broken = doc.links.iter().find(|link| !is_there(link, &docs));
         if let Some(link) = broken {

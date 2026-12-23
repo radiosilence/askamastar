@@ -4,7 +4,7 @@
 // Datastar tells the document of whatever it puts on the page, in an event of its own. The list is under `keep` in the
 // template, so the server leaves it alone and this can write to it.
 
-const RED = "#e8001c";
+const NEW = "var(--new)";
 const MOST = 8;
 const HANGING = ".rail > *, header.hang nav a, .stations a";
 const still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -69,7 +69,7 @@ function asked() {
 /** From left to right in red, which is ink again a little later. It is masked and not clipped, since what is clipped
  *  cannot be pressed, and a hand may be there before the printer is. */
 function print(element) {
-  element?.animate([{ color: RED }, { color: RED, offset: 0.8 }, {}], 2500);
+  element?.animate([{ color: NEW }, { color: NEW, offset: 0.8 }, {}], 2500);
   if (still.matches) return;
   const mask = { maskImage: "linear-gradient(#000, #000)", maskRepeat: "no-repeat" };
   element?.animate(

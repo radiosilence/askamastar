@@ -1,0 +1,40 @@
+
+/* Litacanrana, laid over the kitchen's stylesheet. The kitchen is behind the third row of a ring in a wet city at night, and
+   its tickets hang from the top rope. Jade is what has just changed, and what she wears. Light is sodium, and the green of
+   floodlights in mist. */
+
+:root { --new: #00875a }
+
+/* The city is far away. It repeats every 1440 of a scene's pixels, and goes higher over the rope than a kitchen's wall. */
+
+.hang, .cover { --city: calc(1440 * var(--u)); --sky: calc((var(--above) - 440) * var(--u)) }
+.hang { background-image: linear-gradient(#000, #0000 6rem), url(wall.webp); background-position: 0 0, 50% var(--sky); background-size: auto, var(--city) auto }
+header.hang { background-image: none }
+
+/* She is on the rope, over the name, with what the crate is beside her. */
+
+.cover {
+  --above: 384; --aside: 0px;
+  background-position: 0 0, calc(50% + var(--aside)) var(--sky); background-size: auto, var(--city) auto;
+}
+.her { position: absolute; z-index: 4; top: calc((var(--above) - 345) * var(--u)); left: calc(50% - 52 * var(--u) + var(--aside)); width: calc(544 * var(--u)); height: auto; pointer-events: none }
+.cover .rail { font-size: min(9.75vw, 15.5vh, 10.5rem) }
+.cover .rail > :nth-child(11) { --lean: 1.4deg; --more: .3em }
+
+@media (width >= 60rem) {
+  .cover {
+    padding-bottom: 3rem;
+    background-image: linear-gradient(90deg, #000 5%, #000a 28%, #0000 48%), linear-gradient(#0000 60%, #000), url(wall.webp);
+    background-position: 0 0, 0 0, calc(50% + var(--aside)) var(--sky); background-size: auto, auto, var(--city) auto;
+  }
+  .lead {
+    position: absolute; inset: 0 auto auto max(1.25rem, 50% - 41rem); width: min(31rem, 50% - 52 * var(--u) - 2.5rem); height: calc((var(--above) - 37) * var(--u));
+    display: flex; flex-direction: column; justify-content: center; padding: 52px 0 0; background: none; text-shadow: 0 0 12px #000, 0 0 3px #000;
+  }
+  .lead p + p a { text-shadow: none }
+}
+@media (width < 60rem) { .cover { --u: clamp(.66px, .17vw, 1.15px); --above: 490; --aside: calc(-216 * var(--u)) } }
+
+/* After the match, her mask hangs where the tickets did. */
+
+.end .star { top: calc((var(--above) - 4) * var(--u)) }

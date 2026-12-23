@@ -1,5 +1,5 @@
 {% extends "layout.html" %}
-{% block title %}{% if !at.q.is_empty() %}{{ at.q }} · {% endif %}Search · askamastar{% endblock %}
+{% block title %}{% if !at.q.is_empty() %}{{ at.q }} · {% endif %}Search · {{ crate::brand::BRAND.name }}{% endblock %}
 {% block search %}{% endblock %}
 {% block main %}
 <div class="found">

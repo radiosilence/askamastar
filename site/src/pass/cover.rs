@@ -2,7 +2,8 @@
 
 use tokio::sync::OnceCell;
 
-use super::kitchen::Kitchen;
+use super::kitchen::{Kitchen, Stage};
+use crate::brand::BRAND;
 
 pub struct Slip {
     pub letter: char,
@@ -20,10 +21,15 @@ pub async fn slips() -> &'static [Slip] {
 async fn read() -> Vec<Slip> {
     let evening = Kitchen::default();
     let mut slips = Vec::new();
-    for letter in "askamastar".chars() {
+    for letter in BRAND.name.chars() {
         evening.order();
         let id = evening.tickets().await.pop().expect("one was ordered");
         let (ticket, dishes) = evening.ticket(id).await.expect("it is on the rail");
+        // A name may have more letters than the rail has room for.
+        for dish in &dishes {
+            evening.step(dish.id, Stage::Ready);
+        }
+        evening.serve(id);
         slips.push(Slip {
             letter,
             table: ticket.table,

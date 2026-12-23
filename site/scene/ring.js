@@ -25,7 +25,8 @@ async function city({ draw }, light) {
   const far = await draw({ layer: WALL, view: [-WIDE / 2, HIGH, WIDE, HIGH + BELOW], density: 1, passes: 200 });
   return picture(far.w, far.h, (x, y) => {
     const down = y - HIGH, i = (y * far.w + x) * 4;
-    const left = 1 - between(230, 445, down);
+    // It comes out of the dark, and falls off into it again before the counter.
+    const left = between(-HIGH, 90 - HIGH, down) * (1 - between(230, 445, down));
     return [0, 1, 2].map((channel) => {
       const over = down > 0 ? at(light, x / 4, down / 4, channel) : 1;
       return Math.min(1, shown(far.data[i + channel] * left) / over);

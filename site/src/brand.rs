@@ -22,7 +22,7 @@ pub struct Brand {
     pub pictures: &'static [(&'static str, &'static [u8])],
     pub icon: &'static str,
     pub card: &'static [u8],
-    /// Who is on the first page, in a picture and in words.
+    /// Who is on the first page: a picture, and what is in it.
     pub her: Option<(&'static str, &'static str)>,
     /// What is told before the story in the README.
     pub before: &'static str,
@@ -60,6 +60,9 @@ pub static BRAND: LazyLock<Brand> = LazyLock::new(|| match std::env::var("BRAND"
     Ok(other) => panic!("there is no brand {other:?}"),
 });
 
+/// Its logo, as every page has it.
+pub static LOGO: LazyLock<String> = LazyLock::new(|| BRAND.logo());
+
 impl Brand {
     /// A drawing with what has just changed in this brand's colour.
     pub fn colored<'a>(&self, svg: &'a str) -> Cow<'a, str> {
@@ -70,8 +73,8 @@ impl Brand {
         }
     }
 
-    /// Its logo, in the colour of what is around it but for the part that has changed.
-    pub fn logo(&self) -> String {
+    /// In the colour of what is around it but for the part that has changed.
+    fn logo(&self) -> String {
         let of_the_crate = FIGURES.iter().find(|(path, _)| *path == "docs/logo.svg");
         let svg = match of_the_crate {
             Some((_, svg)) if self.name == CRATE => svg,
@@ -80,7 +83,6 @@ impl Brand {
         let parts = svg.split_inclusive('>');
         let parts = parts.filter(|tag| tag.trim_start().starts_with("<path"));
         let parts = parts.collect::<String>();
-        let parts = parts.replace(" class=\"r\"", " style=\"fill:var(--new)\"");
         format!("<svg viewBox=\"0 0 64 64\" fill=\"currentColor\" aria-hidden=\"true\">{parts}</svg>")
     }
 
@@ -127,7 +129,7 @@ mod tests {
         for brand in [ASKAMASTAR, LITACANRANA] {
             let logo = brand.logo();
             assert!(logo.matches("<path").count() > 1, "{logo}");
-            assert_eq!(logo.matches("var(--new)").count(), 1, "{logo}");
+            assert_eq!(logo.matches("class=\"r\"").count(), 1, "{logo}");
         }
     }
 }

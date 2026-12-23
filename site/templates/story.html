@@ -1,11 +1,14 @@
 {% extends "layout.html" %}
-{% block title %}askamastar{% endblock %}
+{% block title %}{{ crate::brand::BRAND.name }}{% endblock %}
 {% block says %}<meta name="description" property="og:description" content="{{ doc.says }}">{% endblock %}
 {% block header %}plain{% endblock %}
 {% block main %}
 <div class="cover hang">
   <div class="lamps"></div>
-  <h1 class="rail" aria-label="askamastar">
+  {% if let Some((picture, says)) = crate::brand::BRAND.her %}
+  <img class="her" src="{{ crate::assets::url(picture) }}" alt="{{ says }}" width="544" height="375">
+  {% endif %}
+  <h1 class="rail" aria-label="{{ crate::brand::BRAND.name }}">
     {% for slip in cover %}
     <span aria-hidden="true"{% if slip.is_last %} class="new"{% endif %}><b>{{ slip.letter }}</b> <small>Table {{ slip.table }}{% for dish in slip.dishes %}<br>{{ dish }}{% endfor %}</small></span>
     {% endfor %}
@@ -13,11 +16,11 @@
   {% let (lead, rest) = doc.lead() %}
   <div class="lead">
     {{ lead|safe }}
-    <p><a{{ crate::pages::Chapter::at("tutorial").link() }}>Tutorial</a> <code>cargo add askamastar</code></p>
+    <p><a{{ crate::pages::Chapter::at("tutorial").link() }}>Tutorial</a> <code>cargo add {{ crate::brand::BRAND.name }}</code></p>
   </div>
 </div>
 <div class="story">
-  <article>{{ rest|safe }}</article>
+  <article>{{ crate::brand::BRAND.before|safe }}{{ rest|safe }}</article>
 </div>
 <div class="end hang">
   <div class="lamps"></div>

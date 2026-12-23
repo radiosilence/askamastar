@@ -32,7 +32,7 @@ vec3 on_face(vec3 p) {
 float coat(vec3 p, float side) {
   vec2 q = p.xy - vec2(-34.0, 158.0);
   float r = length(q), turn = atan(q.y, q.x);
-  float from = side > 0.0 ? -0.80 : -1.02, to = side > 0.0 ? -0.10 : 0.13;
+  float from = side > 0.0 ? -0.72 : -0.88, to = side > 0.0 ? -0.10 : 0.13;
   float part = (turn - from) / (to - from);
   float tail = abs(fract(part * (side > 0.0 ? 2.0 : 3.0) + 0.15) - 0.5);
   float end = (side > 0.0 ? 205.0 : 238.0) + 40.0 * part - 62.0 * tail;
@@ -101,7 +101,7 @@ float her(vec3 p, inout int what) {
   vec3 neck = p - vec3(-50, 164, 1);
   float collar = max(abs(length(neck.xz * vec2(1.0, 0.9)) - 17.0 - neck.y * 0.24) - 0.9, max(neck.y - 21.0 - neck.x * 0.7, -6.0 - neck.y));
   sleeve = min(sleeve, collar * 0.75);
-  nearer(best, what, sleeve, LEATHER);
+  nearer(best, what, sleeve, GEAR);
   // On her back it is as close as a second skin, and from there the wind has it.
   float worn = max(body - 3.0, -dot(p - vec3(-24, 112, 0), normalize(vec3(1.0, 0.5, 0.0))));
   nearer(best, what, min(worn, coat(p, 1.0)), LEATHER);
@@ -145,14 +145,15 @@ Material worn(vec3 p, vec3 n) {
   const vec3 JADE = vec3(0.008, 0.46, 0.24);
   const vec3 OWN = vec3(0.30, 0.165, 0.10);
   if (thing == LEATHER) {
-    m.color = vec3(0.006, 0.007, 0.007);
+    m.color = vec3(0.003, 0.004, 0.004);
     m.rough = vec2(0.17);
   } else if (thing == LINING) {
     m.color = JADE * 0.55;
     m.rough = vec2(0.24);
   } else if (thing == GEAR) {
-    m.color = vec3(0.010, 0.013, 0.012);
-    m.rough = vec2(0.26);
+    // It takes no light, so that what is seen of her is her outline.
+    m.color = vec3(0.0025, 0.0035, 0.0032);
+    m.metal = -1.0;
   } else if (thing == BOOT) {
     m.rough = vec2(0.09);
   } else if (thing == TAPE) {

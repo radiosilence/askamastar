@@ -10,6 +10,7 @@ use axum::Router;
 use tokio::sync::watch;
 use tokio::time::sleep;
 
+use crate::brand::BRAND;
 use crate::pass::kitchen::Kitchen;
 use crate::{QUIET, app, begin_when_quiet, docs};
 use client::{Following, ask, send, text, version};
@@ -77,9 +78,9 @@ async fn the_first_page_has_the_name_on_tickets_and_one_of_them_is_new() {
     let (_, name) = page.split_once("<h1").unwrap();
     let (name, _) = name.split_once("</h1>").unwrap();
     let letters = name.split("<b>").skip(1).map(|rest| &rest[..1]);
-    assert_eq!(letters.collect::<String>(), "askamastar");
+    assert_eq!(letters.collect::<String>(), BRAND.name);
     assert_eq!(name.matches("class=\"new\"").count(), 1);
-    assert!(name.contains("aria-label=\"askamastar\""));
+    assert!(name.contains(&format!("aria-label=\"{}\"", BRAND.name)));
 }
 
 #[tokio::test]
@@ -92,7 +93,7 @@ async fn what_the_crate_is_comes_right_after_its_name() {
     let (lead, story) = after.split_once("class=\"story\"").unwrap();
     assert!(lead.contains(says));
     assert!(lead.contains("href=\"/tutorial\""));
-    assert!(lead.contains("cargo add askamastar"));
+    assert!(lead.contains(&format!("cargo add {}", BRAND.name)));
     assert!(story.contains("<p>Pauline had"));
 }
 

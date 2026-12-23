@@ -4,7 +4,7 @@
 const float PERIOD = 720.0;
 const float PAPER = 22.0;
 const vec2 EYE = vec2(-120.0, 1100.0);
-const float HAZE = 0.0000015;
+const float HAZE = 0.0; // the mist is in `city`
 const float BRIGHTEST = 14.0;
 
 const int FLAT = 0, WALL = 1, LAMPS = 2; // white paper, what is behind, and the rope that hides the lamps
@@ -17,6 +17,7 @@ const vec3 HOUSE = vec3(1.0, 0.76, 0.44) * 330.0;
 const vec3 CITY = vec3(0.05, 1.0, 0.46) * 620.0;
 const vec3 HOUSE_AT = vec3(-24.0, 290.0, 150.0);
 const vec3 CITY_AT = vec3(-190.0, 215.0, -75.0);
+const float BACK = -400.0;               // how far behind it the city is
 const vec3 SHE = vec3(216, 33, 19);     // where she stands
 const vec3 HUNG = vec3(0, -178, 34);    // and where her mask hangs, once it is over
 
@@ -35,13 +36,22 @@ Lamp chosen(vec3 p, float u) {
   return Lamp(at[it], 24.0, it < 3 ? HOUSE : CITY, all / likely[it]);
 }
 
-/// The arena around, only seen in what shines: strips of light in the truss overhead, and the green of the street.
+/// A sign of lit bars, at `at` as seen from the ring.
+float bars(vec2 there, vec2 at, vec2 half_) {
+  vec2 q = abs(there - at) - half_;
+  float bar = smoothstep(0.05, 0.02, abs(nearest(there.y - at.y, 0.17)));
+  return smoothstep(0.03, -0.03, max(q.x, q.y)) * (0.25 + 0.75 * bar);
+}
+
+/// The street on the other side of the ring, which is only seen in what shines.
 vec3 around_it(vec3 way) {
-  float up = smoothstep(0.35, 0.6, way.y) * smoothstep(0.95, 0.7, way.y);
-  float strip = smoothstep(0.10, 0.0, abs(nearest(way.x + way.z * 0.3, 0.42)) - 0.05);
-  vec3 truss = vec3(1.0, 0.82, 0.56) * up * strip * (way.z > 0.0 ? 0.5 : 0.12);
-  float street = smoothstep(0.32, 0.0, abs(way.y - 0.02)) * (way.z < 0.0 ? 0.5 : 0.035);
-  return truss + vec3(0.06, 0.62, 0.34) * street + vec3(0.0012, 0.0030, 0.0024);
+  const vec3 NIGHT = vec3(0.0010, 0.0028, 0.0022);
+  if (way.z < 0.05) return NIGHT + vec3(0.03, 0.34, 0.18) * smoothstep(0.4, 0.0, abs(way.y - 0.05)) * 0.5;
+  vec2 there = way.xy / way.z;
+  float sodium = bars(there, vec2(-1.05, 0.15), vec2(0.30, 0.75));
+  float jade = bars(there, vec2(1.15, 0.05), vec2(0.22, 0.60));
+  float truss = smoothstep(0.10, 0.0, abs(there.y - 1.5) - 0.12) * smoothstep(0.1, 0.0, abs(nearest(there.x, 0.8)) - 0.2);
+  return NIGHT + vec3(1.0, 0.58, 0.20) * (sodium * 0.9 + truss * 1.6) + vec3(0.02, 0.62, 0.30) * jade * 0.8;
 }
 
 bool is_first = false;
@@ -52,19 +62,21 @@ const int LEATHER = 10, GEAR = 11, BOOT = 12, TAPE = 13, SKIN = 14, FACE = 15, H
 #include "her.glsl"
 #include "city.glsl"
 
-/// Paper that hangs from the rope, and curls at the end.
+/// Paper that hangs from the rope, and curls at the end where it was torn off a roll.
 float sheet(vec3 p) {
   float tight = layer == SLIP ? 62.0 : layer == SLIP + 1 ? 100.0 : 40.0;
   vec2 q = vec2(p.y + LONG, p.z - PAPER);
+  float tooth = 3.4 * abs(nearest(p.x, 9.0)) / 4.5;
   if (q.x > 0.0) return max(abs(q.y) - 0.35, p.y - 4.0);
   vec2 k = vec2(-q.x, tight - q.y);
-  float end = 56.0 / tight, turn = atan(k.x, k.y);
+  float end = (54.0 + tooth) / tight, turn = atan(k.x, k.y);
   return (turn < end ? abs(length(k) - tight) : length(k - tight * vec2(sin(end), cos(end)))) - 0.35;
 }
 
 /// A rope that is wound with tape, a turn every 24.
 float rope(vec3 p, vec2 at, float thick) {
-  return length(p.yz - at) - thick + 0.9 * abs(sin((p.x + p.y * 0.7) * PI / 24.0));
+  float turn = abs(nearest(p.x + p.y * 0.7, 24.0)) / 12.0;
+  return length(p.yz - at) - thick + 0.5 * turn + 1.1 * smoothstep(0.86, 1.0, turn);
 }
 
 float lower_ropes(vec3 p) {
@@ -90,15 +102,15 @@ const vec2 SEES[4] = vec2[4](vec2(7, -1), vec2(32, 14), vec2(29, 1), vec2(11, -1
 /// Her mask, of two blades that meet at an angle, on a tape over the rope. One of its eyes is lit.
 float mask(vec3 p, inout int what) {
   vec3 q = (p - HUNG) / 3.1;
-  float far = length(q) - 66.0;
+  float far = length(q) - 76.0;
   vec3 m = vec3(abs(q.x), q.yz);
   float tape = limb(p, vec3(-118, -58, 34), vec3(-26, 8, 20), 2.4, 2.4);
   tape = min(tape, limb(p, vec3(118, -58, 34), vec3(26, 8, 20), 2.4, 2.4));
   if (far > 6.0) { what = LACQUER; return min(far * 3.1, tape); }
-  float deep = m.z - 9.0 + m.x * 0.42 + m.y * m.y * 0.0022;
+  float deep = m.z - 9.0 + m.x * 0.40 + m.x * m.x * 0.003 + m.y * m.y * 0.0040;
   float eye = corners(m.xy, SEES);
-  vec2 w = vec2(max(corners(m.xy, BLADE), -eye), abs(deep) * 0.86 - 1.9) + 1.0;
-  float d = min(max(w.x, w.y), 0.0) + length(max(w, 0.0)) - 1.0;
+  vec2 w = vec2(max(corners(m.xy, BLADE), -eye), abs(deep) * 0.86 - 2.4) + 1.6;
+  float d = min(max(w.x, w.y), 0.0) + length(max(w, 0.0)) - 1.6;
   what = LACQUER;
   float lens = max(eye - 0.3, abs(deep + 1.0) * 0.86 - 0.5);
   if (q.x > 0.0 && lens < d) { d = lens; what = EYE_LIT; }
@@ -134,24 +146,26 @@ float map(vec3 p) {
     float d = lower_ropes(p) * 0.95;
     if (d < best) { best = d; thing = ROPE; }
   }
-  // It is so far away that it lights nothing here but what shines, which `around_it` sees to.
-  if (is_first && layer == WALL && p.z + 40.0 < best) { best = p.z + 40.0; thing = FAR; }
+  if (layer == WALL && p.z - BACK < best) { best = p.z - BACK; thing = FAR; }
   return best;
 }
 
 Material material(vec3 p, vec3 n) {
   Material m = Material(vec3(0.03), 0.0, vec2(0.02), vec3(0), vec3(0), 0.0);
   if (thing == ROPE) {
-    m.color = vec3(0.012, 0.016, 0.015);
-    m.rough = vec2(0.16);
-    m.tilt = vec3(noise(p.xy * 0.4) - 0.5, noise(p.yz * 0.6) - 0.5, 0) * 0.05;
+    float turn = abs(nearest(p.x + p.y * 0.7, 24.0)) / 12.0;
+    float worn_ = noise(vec2(floor((p.x + p.y * 0.7) / 24.0 + 0.5) * 7.0, p.y * 0.12)) * 0.5 + noise(p.xy * 0.25) * 0.3;
+    m.color = vec3(0.62, 0.58, 0.50) * (1.0 - 0.45 * worn_) * (1.0 - 0.6 * smoothstep(0.84, 1.0, turn));
+    m.rough = vec2(0.30);
   } else if (thing == FAR) {
-    m.light = max(city(p.xy), vec3(1e-6));
+    // As large as it would be beside the paper.
+    float nearer_ = EYE.y / (EYE.y + PAPER - BACK);
+    m.light = max(city(vec2(p.x, EYE.x + (p.y - EYE.x) * nearer_)), vec3(1e-6));
   } else if (thing == LACQUER) {
-    m.color = vec3(0.010, 0.013, 0.012);
+    m.color = vec3(0.70, 0.68, 0.62);
     m.rough = vec2(0.07);
   } else if (thing == EYE_LIT) {
-    m.light = vec3(0.05, 1.0, 0.46) * 2.2;
+    m.light = vec3(0.004, 0.62, 0.25);
   } else if (thing >= LEATHER) {
     return worn(p - SHE, n);
   } else if (thing == SHEET || thing == CHANGED) {

@@ -1,5 +1,5 @@
-//! Draws the pictures in `assets/scene/` with `scene/`, in Chrome, and the one that is shown wherever somebody posts a
-//! link to the site. `mise run scene` asks for it, and it takes some minutes.
+//! Draws the pictures in `assets/scene/` or `assets/ring/` with `scene/`, in Chrome, and the one that is shown wherever
+//! somebody posts a link to the site. `mise run scene` asks for it, and it takes some minutes.
 
 use std::fs::{read, write};
 use std::path::Path;
@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio::time::sleep;
 
+use crate::brand::BRAND;
 use crate::in_chrome::{chrome::Chrome, serve};
 
 async fn source(Name(name): Name<String>) -> Response {
@@ -38,6 +39,14 @@ async fn serve_the_scene() -> String {
     at
 }
 
+/// What draws the pictures of the brand that is asked for, and the folder that they are in.
+fn scene() -> (&'static str, &'static str) {
+    match BRAND.name {
+        "litacanrana" => ("ring", "assets/ring"),
+        _ => ("kitchen", "assets/scene"),
+    }
+}
+
 /// The bytes of what Chrome gives as text.
 async fn bytes(page: &mut Chrome, base64: &str) -> Vec<u8> {
     let bytes = format!("Array.from(atob('{base64}'), (letter) => letter.charCodeAt()).join()");
@@ -55,7 +64,9 @@ async fn the_pictures_are_drawn() {
     };
     let (_, site) = serve().await;
     let mut page = Chrome::open(&site).await;
-    let index = format!("{}/index.html?care={care}", serve_the_scene().await);
+    let (scene, folder) = scene();
+    let index = serve_the_scene().await;
+    let index = format!("{index}/index.html?scene={scene}&care={care}");
     page.ask("Page.navigate", json!({ "url": index })).await;
     loop {
         match page.read("document.title").await.as_str() {
@@ -68,7 +79,7 @@ async fn the_pictures_are_drawn() {
     for (name, file) in files.as_object().unwrap() {
         let (_, base64) = file.as_str().and_then(|file| file.split_once(',')).unwrap();
         let picture = bytes(&mut page, base64).await;
-        write(format!("assets/scene/{name}.webp"), picture).unwrap();
+        write(format!("{folder}/{name}.webp"), picture).unwrap();
     }
     page.close().await;
 }
@@ -93,6 +104,10 @@ async fn the_card_is_drawn() {
     let card = json!({"format": "jpeg", "quality": 82, "clip": clip});
     let card: Value = page.ask("Page.captureScreenshot", card).await;
     let card = bytes(&mut page, card["data"].as_str().unwrap()).await;
-    write("assets/card.jpg", card).unwrap();
+    let folder = match scene() {
+        (_, "assets/scene") => "assets",
+        (_, folder) => folder,
+    };
+    write(format!("{folder}/card.jpg"), card).unwrap();
     page.close().await;
 }
