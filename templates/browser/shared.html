@@ -16,6 +16,7 @@
     <form id="bind"{{ Do::at().form() }}>
       <input id="bound" name="{{ Do::NAME }}" value="{{ q }} {{ done }}" data-bind:bound aria-label="Bound">
       <output id="says" data-text="$bound"></output>
+      <input id="bound-too" value="{{ q }} {{ done }}" data-bind:bound aria-label="Bound too">
     </form>
     {#- One that fails when the test has it answered. -#}
     <form id="edit"{{ Do::at().form() }}>
@@ -47,6 +48,22 @@
     </form>
     <form id="itself"{{ Tell::at("nowhere").form() }}>
       <input id="saved" value="title {{ done }}" data-on:change="el.form.requestSubmit()" aria-label="Saved by itself">
+    </form>
+    {#- One that an attribute of the page's own sends. -#}
+    <form id="own"{{ Do::at().form() }}>
+      <input id="posted" value="title {{ done }}" aria-label="Posted">
+      <button type="button" data-on:click="@post('{{ Tell::at("nowhere") }}', {contentType: 'form'})">Post</button>
+    </form>
+    {#- One that nobody can type in once something was done, and one that gains a name then. -#}
+    <form id="closing"{{ Do::at().form() }}>
+      <input id="closed" value="title {{ done }}"{% if done > 0 %} readonly{% endif %} aria-label="Closed">
+      <x-pick id="picked" value="title {{ done }}"></x-pick>
+    </form>
+    <form id="grows"{{ Do::at().form() }}>
+      <input name="note" value="note" aria-label="Note">
+      {%- for n in 0..done %}
+      <input name="more-{{ n }}" aria-label="More {{ n }}">
+      {%- endfor %}
     </form>
     <form id="names"{{ Do::at().form() }}>
       {%- for name in names %}

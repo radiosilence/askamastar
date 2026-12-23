@@ -559,7 +559,8 @@ skip. `start_paused` passes over the waiting where nothing that is loaded needs 
   its action, a hidden field or a button's value differs, it is taken for another row's and is as the server wrote it. A hidden field
   that differs at every drawing, such as the time, would empty it each time.
 - Text that is typed in an action's form stays where somebody else changes the same thing meanwhile, so whoever saves last
-  has it their way. A box, a radio button or a `<select>` shows what the server says.
+  has it their way. A box, a radio button or a `<select>` shows what the server says, and so does a form that a `@post` of
+  your own was made from.
 - A link or a redirect to something that is not a page, such as a file, or that leads back to the page shown, is asked
   for twice: by the page, which reads its headers and no more, and then by the browser. A link that should be asked for
   once, such as one that signs somebody in, has `rel="external"`.

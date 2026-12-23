@@ -350,10 +350,11 @@ async fn what_is_typed_stays_where_the_server_says_something_else() {
     .await;
     page.ask("Input.insertText", json!({"text": "!"})).await;
     page.settles(&format!(
-        "{} && {} && {} && {} && document.querySelector('#amount').validity.badInput",
+        "{} && {} && {} && {} && {} && document.querySelector('#amount').validity.badInput",
         holds("title", "title! 0, mine"),
         holds("about", "about 0, mine"),
         holds("bound", " 0, mine"),
+        holds("bound-too", " 0, mine"),
         says(" 0, mine"),
     ))
     .await;
@@ -385,6 +386,42 @@ async fn what_nobody_has_typed_says_what_the_server_does() {
     page.close().await;
 }
 
+/// The one cannot be typed in any more. The other is the page's own element, which knows by itself what it holds.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_can_no_longer_be_typed_says_what_the_server_does() {
+    let (server, mut page) = at("/shared").await;
+    page.read(PICK).await;
+    page.write("#closed", ", mine").await;
+    page.read(
+        "(pick => (pick.defaultValue = '', pick.value = 'mine', pick.dispatchEvent(new Event('input', {bubbles: true}))))(document.querySelector('#picked'))",
+    )
+    .await;
+    server.app.act("meanwhile");
+    page.until(&format!(
+        "{} && {} && {}",
+        shown(1),
+        holds("closed", "title 1"),
+        holds("picked", "mine")
+    ))
+    .await;
+    page.close().await;
+}
+
+/// It is found by its name, and the server says nothing new of it.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_is_typed_stays_in_a_form_that_grows() {
+    let (server, mut page) = at("/shared").await;
+    page.write("[name=note]", ", mine").await;
+    server.app.act("meanwhile");
+    page.until("!!document.querySelector('[name=more-0]')")
+        .await;
+    page.settles("document.querySelector('[name=note]').value == 'note, mine'")
+        .await;
+    page.close().await;
+}
+
 /// The other page has the same field in the same place, for something else.
 #[tokio::test]
 #[ignore = "needs Chrome"]
@@ -412,7 +449,8 @@ async fn what_a_press_asks_for_is_put_in_the_field() {
     page.close().await;
 }
 
-/// Whether the page shows it before the action is answered or after, and also where the form is sent as the field is left.
+/// Whether the page shows it before the action is answered or after, and also where the form is sent as the field is left,
+/// or by an attribute of the page's own.
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn what_the_server_took_is_its_to_say() {
@@ -421,6 +459,7 @@ async fn what_the_server_took_is_its_to_say() {
         ("taken", "#take button"),
         ("taken-late", "#take-late button"),
         ("saved", "#heading"),
+        ("posted", "#own button"),
     ];
     for (done, (field, press)) in (1..).zip(forms) {
         page.write(&format!("#{field}"), ", mine").await;

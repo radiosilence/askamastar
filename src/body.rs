@@ -134,9 +134,11 @@ const SEEN: &str = "data-seen=\"\"";
 ///   there and has not sent, so whoever saves last has it their way. The field is `deaf` while the page is patched: a
 ///   `value` of its own hides the element's, so Datastar writes nothing, and the caret stays. It is the same field as
 ///   before by its `id`, or by a name that no other of its form has, in a form of the same names: they may say its place.
-///   One that has come to be another `hear`s what the server says in it. What answers a press is written, as by a button
-///   that fills in the field. What was sent is the server's to say once that is answered, if it did not fail. A choice
-///   always is.
+///   One that has come to be another, or that nobody can type in any more, `hear`s what the server says in it, if that is
+///   something else than before. Otherwise a signal it is bound to is told again what it holds, which another field of
+///   that signal may have changed. What answers a press is written, as by a button that fills in the field. What was sent
+///   is the server's to say once that is answered, if it did not fail. So is what a form holds as an attribute of the
+///   application's own asks for something from inside it, which may have sent it. A choice always is.
 /// - A stream that has said nothing for 40 seconds, against a heartbeat every 15, is taken for lost.
 ///
 /// A form's fields hide its own properties of the same names, and a field may be called `dataset` or `reset`. So nothing
@@ -167,16 +169,22 @@ const ATTRIBUTES: &str = concat!(
     r#".filter(field => field.name && ['hidden', 'submit'].includes(field.type)).map(field => [field.name, field.value])].join('\n');"#,
     r#" el.of = field => field.form ?? field.closest('form');"#,
     r#" el.touch = field => (form => form && el.touched.add(form))(el.of(field));"#,
-    r#" el.is_typed = field => 'defaultValue' in field && !['checkbox', 'radio'].includes(field.type)"#,
+    r#" el.is_typed = field => field.matches('input, textarea') && !['checkbox', 'radio'].includes(field.type)"#,
     r#" && (field.value != field.defaultValue || field.validity?.badInput) && el.of(field)?.hasAttribute('data-preserve-attr');"#,
-    r#" el.which = field => field.id || (names => names.filter(name => name == field.name).length == 1 && [field.name, ...names].join('\n'))"#,
-    r#"(el.fields(el.of(field)).map(({name}) => name));"#,
+    r#" el.which = (forms = new Map()) => field => {"#,
+    r#" const form = el.of(field);"#,
+    r#" if (!form || field.id) return form && field.id;"#,
+    r#" if (!forms.has(form)) forms.set(form, el.fields(form).reduce((names, {name}) => names.set(name, !names.has(name)), new Map()));"#,
+    r#" const names = forms.get(form);"#,
+    r#" return names.get(field.name) && [field.name, ...names.keys()].join('\n'); };"#,
     r#" el.deafen = () => { el.typed.forEach(field => el.contains(field) && el.is_typed(field) || el.typed.delete(field));"#,
-    r#" el.deaf = Array.from(el.typed, field => [field, el.which(field)]).filter(([, which]) => which);"#,
+    r#" const which = el.which();"#,
+    r#" el.deaf = Array.from(el.typed, field => [field, which(field), field.defaultValue]).filter(([, was]) => was);"#,
     r#" el.deaf.forEach(([field]) => Object.defineProperty(field, 'value',"#,
     r#" {configurable: true, get: () => Reflect.get(Object.getPrototypeOf(field), 'value', field), set() {}})); };"#,
-    r#" el.hear = () => { el.deaf?.forEach(([field, which]) => { delete field.value;"#,
-    r#" if (el.contains(field) && !(el.of(field) && el.which(field) == which)) el.clear(field); }); el.deaf = null; };"#,
+    r#" el.hear = () => { const which = el.which(), deaf = el.deaf?.filter(([field, , drawn]) =>"#,
+    r#" (delete field.value, el.contains(field) && field.defaultValue != drawn)); el.deaf = null;"#,
+    r#" deaf?.forEach(([field, was]) => (which(field) == was && !field.readOnly && !field.matches(':disabled') ? el.tell : el.clear)(field)); };"#,
     r#" el.known = form => [form, el.posts(form), el.fields(form), el.typing == form, el.sent.get(form),"#,
     r#" form.hasAttribute('data-preserve-attr') ? form.getAttribute('data-failed') : null];"#,
     r#" el.settle = forms => {"#,
@@ -286,7 +294,9 @@ const ATTRIBUTES: &str = concat!(
     r#"(evt.detail, el.sent.get(evt.detail.el), evt.detail.type == 'datastar-patch-elements'"#,
     r#" && evt.detail.argsRaw.elements?.includes('</body>'))""#,
     r#" data-on:datastar-fetch="(({type, el: from, argsRaw}) => (from == el && (type == 'datastar-over' ? (delete el.dataset.live, el.following.abort()) : type.startsWith('datastar-')"#,
-    r#" ? (el.heard = Date.now(), el.lost = false) : type == 'retrying' && (el.lost = true)), type == 'datastar-patch-elements' && (el.hear(), el.hold(), el.shut(), el.look(),"#,
+    r#" ? (el.heard = Date.now(), el.lost = false) : type == 'retrying' && (el.lost = true)),"#,
+    r#" type == 'started' && !el.sent.has(from) && el.typed.forEach(field => el.of(field) == el.of(from) && el.typed.delete(field)),"#,
+    r#" type == 'datastar-patch-elements' && (el.hear(), el.hold(), el.shut(), el.look(),"#,
     r#" el.forms && el.settle(el.forms),"#,
     r#" !argsRaw.elements?.includes('</body>')"#,
     r#" ? el.dataset.seen = '' : ('live' in el.dataset || el.following?.abort(), el.shown === false && !['typing', 'grow', 'answer'].includes(el.by)"#,
