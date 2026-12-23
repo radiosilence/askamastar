@@ -13,6 +13,7 @@ use crate::body::Stream;
 use crate::drawn::{Drawn, Written};
 use crate::here::{Drawing, Here};
 use crate::page::{Instead, write};
+use crate::until::Until;
 use crate::{Changes, Page};
 
 mod follows;
@@ -79,14 +80,15 @@ impl<P: Page> Open<P> {
             let asked = Asked::of(headers, &stream.address);
             let size = self.drawn.size();
             let hear = hear(Arc::clone(&self.follows));
-            let follow = Box::new(|seen: &str| self.follow(seen));
+            let follow = Box::new(|seen: &str, until| self.follow(seen, until));
             keep(ticket, asked, size, hear, follow);
         }
         html
     }
 
-    /// Answers with what changes on it from the version that is `seen`, for as long as anybody is there to be sent it.
-    pub fn follow(self, seen: &str) -> Response {
+    /// Answers with what changes on it from the version that is `seen`, for as long as anybody is there to be sent it and
+    /// the application goes on.
+    pub fn follow(self, seen: &str, until: Option<Until>) -> Response {
         let version = self.drawn.version();
         let is_new = version != seen;
         if lock(&self.follows).is_empty() {
@@ -114,7 +116,8 @@ impl<P: Page> Open<P> {
                 }
             }
         });
-        askama_datastar::stream(stream::iter(first).chain(rest.flatten()))
+        let events = stream::iter(first).chain(rest.flatten());
+        askama_datastar::stream(events.take_until(Until::wait(until)))
     }
 
     /// Loads what has changed, and says what the page is sent for it. `None` if it is over, since the page cannot be

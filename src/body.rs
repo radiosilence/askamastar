@@ -38,7 +38,9 @@ const SEEN: &str = "data-seen=\"\"";
 ///
 /// - `visit` reads an address in place, after a click, going `back` in the history, or `typing`. The visit before it is
 ///   given up, so the last one asked for is the one shown, and the page being left is no longer followed. A visit that
-///   brings no page, as when a login elsewhere or a file answers it, is left to the browser.
+///   brings no page, as when a login elsewhere or a file answers it, is left to the browser. One that an action's answer
+///   led to the page shown is not, if that is live: the server may have stopped since, and the browser would have nothing
+///   to show, where the stream says what the action did once it is answered again.
 /// - `read` asks for the page and hands it to Datastar as an answer to a `@get` of its own would be. Datastar is not
 ///   asked to read it, because it acts on whatever comes: it runs a script, takes JSON for signals and anything else for
 ///   events, and an address may lead to what somebody has posted. Only what says in [`PAGE`] that it is a page of this
@@ -156,7 +158,8 @@ const ATTRIBUTES: &str = concat!(
     r#" ['grow', 'answer', 'typing'].includes(by) || el.moves++, el.by = by, el.shown = false, el.ariaBusy = true, by == 'back' || el.keep(),"#,
     r#" (visiting => el.read(url, visiting.signal).catch(() => {}).then(() => (visiting.signal.aborted && el.spent.delete(url),"#,
     r#" visiting == el.visiting && (el.ariaBusy = null,"#,
-    r#" el.shown || visiting.signal.aborted || by == 'typing' || by == 'grow' || location.assign(url), el.follow()))))(el.visiting));"#,
+    r#" el.shown || visiting.signal.aborted || by == 'typing' || by == 'grow'"#,
+    r#" || by == 'answer' && 'live' in el.dataset && url == new URL(el.dataset.at, location) || location.assign(url), el.follow()))))(el.visiting));"#,
     r#" el.follow = () => (el.look(), el.following?.abort(), el.following = new AbortController(), el.at = el.dataset.at,"#,
     r#" el.heard = Date.now(), el.lost = false, 'live' in el.dataset && void @get(el.at, {headers: {'last-event-id': el.dataset.seen, 'askamastar-ticket': el.dataset.ticket || ''},"#,
     r#" retry: 'always', retryMaxCount: Infinity, requestCancellation: el.following}));"#,

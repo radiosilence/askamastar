@@ -136,6 +136,7 @@ mise run fast    # Cargo.lock and format, in seconds; the pre-push hook
 | `src/here.rs` | The page being drawn, for `aria-current` and `body` |
 | `src/under.rs` | The path of the site that an application is at, which begins every address |
 | `src/router.rs` | `RouterExt`: pages and handlers on axum's router, and the origin check |
+| `src/until.rs` | What ends the streams of open pages as the application stops |
 | `src/answer.rs` | `afresh` and `said`, and how an action sent in place is told where to go, what it did and why it failed |
 | `examples/notes.rs` | A whole application in one file; `tests/notes.rs` runs it |
 | `docs/guide.md` | `askamastar::guide`: a page wired by hand beside the same one here, and séanced before and after its move |

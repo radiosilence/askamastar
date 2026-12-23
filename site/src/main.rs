@@ -24,9 +24,10 @@ use axum::http::header::{
     CONTENT_SECURITY_POLICY, HeaderName, HeaderValue, REFERRER_POLICY, X_CONTENT_TYPE_OPTIONS,
 };
 use axum::middleware::from_fn_with_state;
+use futures_util::FutureExt as _;
 use tokio::net::TcpListener;
 use tokio::sync::watch;
-use tokio::time::timeout;
+use tokio::time::{sleep, timeout};
 use tower_http::compression::CompressionLayer;
 use tower_http::set_header::SetResponseHeaderLayer;
 
@@ -85,10 +86,14 @@ async fn main() -> std::io::Result<()> {
     let (pressed, heard) = watch::channel(());
     let kitchen = Kitchen::default();
     tokio::spawn(begin_when_quiet(kitchen.clone(), heard));
-    // Open pages would hold a graceful stop up for good, and connect again by themselves.
+    let stopping = asked_to_stop().shared();
+    let app = app(kitchen, pressed).open_until(stopping.clone());
+    let served = axum::serve(listener, app).with_graceful_shutdown(stopping.clone());
+    // Whoever has asked for half of something is not waited for.
+    let late = stopping.then(|()| sleep(Duration::from_secs(5)));
     tokio::select! {
-        served = axum::serve(listener, app(kitchen, pressed)) => served,
-        () = asked_to_stop() => Ok(()),
+        served = served => served,
+        () = late => Ok(()),
     }
 }
 
