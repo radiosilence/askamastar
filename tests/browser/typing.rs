@@ -111,6 +111,23 @@ async fn what_was_typed_on_a_row_is_not_sent_for_another() {
     page.close().await;
 }
 
+/// What is chosen is in a field that is not shown, where one of the hidden type would say what the form is for.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_was_typed_stays_as_something_is_chosen_beside_it() {
+    let (server, mut page) = at("/saving").await;
+    page.write("#typed", "mine").await;
+    page.press("#third").await;
+    page.settles(
+        "document.querySelector('#folder input').value == '/third' && document.querySelector('#typed').value == 'mine'",
+    )
+    .await;
+    page.press("#send").await;
+    page.until(&shows("Third", "/third")).await;
+    assert_eq!(server.app.done(), ["mine"]);
+    page.close().await;
+}
+
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn what_is_ticked_stays_so_as_a_row_opens() {
