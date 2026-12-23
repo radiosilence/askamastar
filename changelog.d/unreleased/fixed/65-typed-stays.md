@@ -1,0 +1,1 @@
+- **What somebody types stays where somebody else changes the same thing.** Datastar writes a field's new value over whatever is in it, so a title that was being typed was gone as another window renamed the same thing. In an action's form the text stays now, with the caret where it was, until the form is answered. Whoever saves last has it their way.

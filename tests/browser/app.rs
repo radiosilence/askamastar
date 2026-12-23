@@ -23,7 +23,7 @@ pub use actions::WORDS;
 pub use server::{Server, serve};
 
 use actions::{LOGIN, SignOut, act, gate, note, note_on, sign_out, sign_out_layered, step, tell};
-use forms::Mixed;
+use forms::{Mixed, Shared};
 use others::{POSTED, large, leads_away};
 use pages::{Album, Closed, Ends, Feed, First, Home, Moved, Plain, Slow, Still, Third};
 use saving::{Saving, choose};
@@ -35,6 +35,7 @@ pub struct App {
     answered: Sender<bool>,
     is_locked: Arc<Mutex<bool>>,
     drawn: Arc<AtomicU32>,
+    asked: Arc<AtomicU32>,
     /// Another site.
     away: Arc<str>,
     /// How much of the large file has been read by something other than the browser.
@@ -45,6 +46,11 @@ impl App {
     /// How many times a page has been loaded.
     pub fn loads(&self) -> u32 {
         self.drawn.load(Ordering::Relaxed)
+    }
+
+    /// How many times something has been asked for with [`actions::Do`], whether it was done yet or not.
+    pub fn asked(&self) -> u32 {
+        self.asked.load(Ordering::Relaxed)
     }
 
     /// Kilobytes of the large file that a visit has read.
@@ -98,6 +104,7 @@ fn router(app: App) -> Router {
         .page::<First>()
         .page::<Moved>()
         .page::<Mixed>()
+        .page::<Shared>()
         .page::<Album>()
         .page::<Saving>()
         .handle(choose)
@@ -113,6 +120,12 @@ fn router(app: App) -> Router {
         .route("/login", get(async || axum::response::Html(LOGIN)))
         .route("/nothing", get(async || StatusCode::NO_CONTENT))
         .route("/file", get(async || "a file"))
+        .route(
+            "/suggest",
+            get(async || {
+                axum::response::Html(r#"<input id="title" name="name" value="suggested">"#)
+            }),
+        )
         .route("/sign-out", get(async || sign_out(SignOut {}).await))
         .route("/away", get(leads_away))
         .route(

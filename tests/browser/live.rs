@@ -113,8 +113,10 @@ async fn a_page_catches_up_with_a_server_that_went_away() {
 async fn an_action_that_is_answered_as_the_server_stops_leaves_the_page() {
     let (mut server, mut page) = at("/").await;
     page.press("#here button").await;
-    page.until("document.querySelector('#here').ariaBusy == 'true'")
-        .await;
+    // The form is busy before the server has heard of it.
+    while server.app.asked() == 0 {
+        sleep(Duration::from_millis(5)).await;
+    }
     server.finish();
     page.settles(&format!("{} && {IDLE}", shows("Home", "/")))
         .await;

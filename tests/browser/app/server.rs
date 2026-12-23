@@ -64,6 +64,7 @@ impl Server {
             answered: Sender::new(false),
             is_locked: Arc::default(),
             drawn: Arc::default(),
+            asked: Arc::default(),
             read: Arc::default(),
             away: format!("http://{away}/").into(),
         };

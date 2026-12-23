@@ -21,8 +21,14 @@ impl Action {
     ///
     /// What somebody has typed in it stays as the page changes, until what it posts beside that is something else: its
     /// `action`, a field of `type="hidden"`, or a button with a name. It is another thing's form then, as where the next
-    /// row takes the place of one that has gone, and is as the server wrote it. A field that the server draws another value
-    /// for says that value, whatever was typed in it.
+    /// row takes the place of one that has gone, and is as the server wrote it.
+    ///
+    /// Text stays where somebody else changes the very same thing meanwhile, too, and what is sent then replaces theirs. A
+    /// field that shares its name with others of the form, or whose form gains or loses a name, needs an `id` for that.
+    /// Once the form is answered, and has not failed, its fields say what the server does again. They also do as soon as
+    /// a `@post` or `@get` of your own is made from inside the form, and where the server draws something else in one that
+    /// it makes `readonly` or `disabled`. A box that is ticked or an option that is chosen always does, and so does an
+    /// element of your own.
     ///
     /// Give the form an `id`, or its fields, where what is around it may be another element the next time, such as one
     /// whose own `id` has changed. It is found again by those as the page is shown. Without them what was typed goes with

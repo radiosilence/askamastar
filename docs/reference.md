@@ -400,7 +400,8 @@ tells of it, whose default is to leave:
 It is sent where nothing answers a visit, and where a proxy says so with a 502, a 503 or a 504. `detail.argsRaw.to` is
 the address that was asked for. `detail.el` is the `<body>`, or a form whose action was done and led there: words that say
 "try again" would have it done twice. An error of the application's own from `load` is none of these, whatever its status,
-and is shown by the browser.
+and is shown by the browser. A `Content-Security-Policy` of your own needs `'self'` in its `connect-src`, or every visit looks
+like one that nothing answers.
 
 # The router
 
@@ -561,8 +562,9 @@ skip. `start_paused` passes over the waiting where nothing that is loaded needs 
 - What is typed in a form stays there while the page changes around it, unless the form comes to post something else: when
   its action, a hidden field or a button's value differs, it is taken for another row's and is as the server wrote it. A hidden field
   that differs at every drawing, such as the time, would empty it each time.
-- Where the server draws another value for a field than it did, that is what the field says, also while somebody is typing
-  in it.
+- Text that is typed in an action's form stays where somebody else changes the same thing meanwhile, so whoever saves last
+  has it their way. A box, a radio button or a `<select>` shows what the server says, and so does a form that a `@post` of
+  your own was made from.
 - A link or a redirect to something that is not a page, such as a file, or that leads back to the page shown, is asked
   for twice: by the page, which reads its headers and no more, and then by the browser. A link that should be asked for
   once, such as one that signs somebody in, has `rel="external"`.

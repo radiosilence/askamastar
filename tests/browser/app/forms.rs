@@ -5,7 +5,7 @@ use axum::extract::State;
 use axum::response::Result;
 
 use super::App;
-use super::actions::Do;
+use super::actions::{Do, Tell};
 use super::pages::Plain;
 use Field::{Box, Number, Pick, Radio, Select, Text};
 
@@ -157,6 +157,39 @@ fn lists(done: usize) -> Vec<(&'static str, Vec<Sheet>)> {
             ("turned", vec![sheet(13, &[Pick("other"), Text("beside")])]),
             ("loose", vec![sheet(15, &[Text("stray")])]),
         ],
+    }
+}
+
+/// Fields for what somebody else changes too, each of which says something else each time that anything is done.
+#[get("/shared")]
+pub struct Shared {
+    q: String,
+}
+
+#[view("browser/shared.html")]
+pub struct SharedView {
+    done: usize,
+    /// Of fields without an `id`, each of which has the place of another then.
+    names: [&'static str; 2],
+    /// One that is searched for.
+    q: String,
+}
+
+impl Page for Shared {
+    type Cx = State<App>;
+    type View = SharedView;
+
+    async fn load(&self, app: &State<App>) -> Result<SharedView> {
+        let done = app.done().len();
+        Ok(SharedView {
+            done,
+            names: if done == 0 { ["a", "b"] } else { ["b", "c"] },
+            q: self.q.clone(),
+        })
+    }
+
+    fn changes(&self, app: &State<App>) -> Changes {
+        watch(app.changed.subscribe())
     }
 }
 
