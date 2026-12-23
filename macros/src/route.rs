@@ -342,7 +342,7 @@ fn write_path(
             pieces.push(quote!(::askamastar::__private::segment(&mut __path, #value);));
         }
     }
-    quote!({ let mut __path = ::std::string::String::new(); #(#pieces)* __path })
+    quote!({ let mut __path = ::askamastar::__private::start(); #(#pieces)* __path })
 }
 
 /// The `#[default(…)]` of `field`, taken off it.

@@ -21,7 +21,7 @@ pub struct App {
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Topic {
-    /// Which albums there are.
+    /// Which albums there are, and in what order.
     Albums,
     Album(u32),
 }
@@ -131,7 +131,8 @@ impl App {
         let album = albums.find(|album| album.id == id);
         album.ok_or(AppError::Missing)?.title = title.trim().into();
         drop(data);
-        self.tell([Topic::Album(id)]);
+        // All of them are in the order of their titles.
+        self.tell([Topic::Album(id), Topic::Albums]);
         Ok(())
     }
 

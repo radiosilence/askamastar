@@ -224,7 +224,12 @@ fn tell(&self, topics: impl IntoIterator<Item = Topic>) {
 `changed` is the channel that the page of an artist follows, which is for whatever has no parts.
 
 Each open page that has that album loads the one, draws its card and sends it, wherever on the page it is. The page itself
-follows what decides which albums there are.
+follows what decides which albums there are and in what order. They are in the order of their titles, so whatever renames
+one tells of both:
+
+```rust,ignore
+self.tell([Topic::Album(id), Topic::Albums]);
+```
 
 A part can have parts in it. What is inside what is found as the page is drawn, from where each is written, and is declared
 nowhere:
@@ -404,7 +409,8 @@ needs a button to be sent by, which can go in a `<noscript>`.
 
 # Limits
 
-- Addresses are written from the root of the site, so these routes cannot be nested under a prefix.
+- An application at a path of a site is served with `under("/music")`, and not with axum's `nest`, so that its addresses
+  lead there.
 - A search form's address holds what its fields say. Any other part of the search that should be kept is an
   `<input type="hidden">`.
 - What is typed in a form stays there while the page changes around it, unless the form comes to post something else: when
