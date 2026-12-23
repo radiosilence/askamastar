@@ -12,6 +12,7 @@ use axum::response::Response;
 use tokio::runtime::Handle;
 use tokio::sync::oneshot::{self, Sender};
 use tokio::time::timeout;
+use tracing::debug;
 
 use super::lock;
 
@@ -83,6 +84,7 @@ pub async fn take(headers: &HeaderMap, address: &Arc<str>) -> Option<Follow> {
     let ticket = Ticket::read(headers.get(TICKET)?)?;
     let page = lock(&KEPT).remove(ticket)?;
     if page.asked != Asked::of(headers, address) {
+        debug!(%address, "loaded again as it opens: its cookies or `Authorization` are not those it was asked for with");
         return None;
     }
     let (to, follow) = oneshot::channel();

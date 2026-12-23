@@ -48,9 +48,9 @@ const SEEN: &str = "data-seen=\"\"";
 ///   is not read at all, since that could say the same. Nor is one that leads back to the page shown, which a link that
 ///   signs somebody out may do: the page would stay as it is, with what they typed and opened, so the browser loads it.
 ///   It is not stored either, since going back could then load what one person was sent for the next.
-/// - `follow` keeps the page's stream open, saying in `Last-Event-ID` which version the page has, and with its ticket that
-///   what was loaded for it is kept. Datastar opens it again when it ends, with the version the last event brought. It returns nothing, since what waits for a visit
-///   would otherwise wait for the stream.
+/// - `follow` keeps the page's stream open, saying in `Last-Event-ID` which version the page has, and with the page's
+///   ticket which of those that were just loaded it is. Datastar opens it again when it ends, with the version the last
+///   event brought. It returns nothing, since what waits for a visit would otherwise wait for the stream.
 /// - `told` is whether the page's own stream shows what an action did, so that an answer leading to the page the person is
 ///   on needs no visit. Not when that is told only of the page's parts, is between tries, or has been quiet for longer than
 ///   its heartbeat.
@@ -275,7 +275,7 @@ pub struct Stream {
     pub address: Arc<str>,
     /// Whether that is all that changes, by the page's own [`changes`](crate::Page::changes), or only what its parts show.
     pub is_whole: bool,
-    /// For what was loaded to draw the page, which is kept for the first that asks.
+    /// What it asks with the first time, so that the page is not loaded again.
     pub ticket: Option<Ticket>,
 }
 
