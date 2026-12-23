@@ -453,13 +453,17 @@ needs a button to be sent by, which can go in a `<noscript>`.
   address has to be one the application chose, never one it was given.
 - What somebody has opened on the page, such as a `<details>`, is not in its address, so an update closes it unless the
   element has `data-preserve-attr="open"`.
-- A path parameter is one whole segment, and there is no `{*rest}`.
+- A path parameter is one whole segment, and there is no `{*rest}`. The 404 for one that does not parse is a line of text
+  that the application cannot replace. Where it should be a page, the parameter is a `String`, and
+  `load` parses it and answers with `instead` if that fails.
 - Templates are read from `templates/`, and `askama.toml` is not.
 - Datastar evaluates its attributes, so a Content Security Policy needs `'unsafe-eval'`. `askama_datastar::Csp` writes
   one.
 - `None` and an empty list are written as nothing, so an `Option` or a `Vec` in a search cannot have another default.
+  An `Option<String>` reads `?q=` as `Some("")`.
 - A form sends nothing for a box that is not ticked. A `Vec` of several is empty then, and one by itself is a `bool` with
-  `#[default(false)]`. Anything else that a form leaves out is refused with a 422, unless it has a default.
+  `#[default(false)]`, whose box has `value="true"`. Anything else that a form leaves out is refused with a 422, unless
+  it has a default.
 - A search has no field called `link`, `stay`, `more`, `form`, `live_form` or `redirect`, which are methods of every address.
 - What is inside an `<svg>`, a `<math>`, a `<pre>` or a `<template>` is not sent alone, and neither is an element whose
   end tag is left out or whose `id` is anything but ASCII letters, digits and `-_.:`. What is around it is.
