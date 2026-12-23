@@ -219,10 +219,20 @@ struct Rows {
     through: Option<Filter>,
     /// What the first does, if that is something else.
     first: Option<Filter>,
-    /// Whether it follows nothing itself.
-    still: bool,
-    /// Following something that is over already.
-    over: bool,
+    follows: Follows,
+}
+
+/// What a page of rows follows itself.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum Follows {
+    #[default]
+    Rows,
+    Nothing,
+    /// Every topic in a list that is empty.
+    None,
+    /// A stream that is over before the page is loaded.
+    Over,
 }
 
 impl Rows {
@@ -280,12 +290,11 @@ impl Page for Rows {
     }
 
     fn changes(&self, app: &State<App>) -> Changes {
-        if self.still {
-            Changes::default()
-        } else if self.over {
-            empty().into()
-        } else {
-            app.topics.follow([Topic::Rows])
+        match self.follows {
+            Follows::Rows => app.topics.follow([Topic::Rows]),
+            Follows::Nothing => Changes::default(),
+            Follows::None => app.topics.follow([]),
+            Follows::Over => empty().into(),
         }
     }
 }
