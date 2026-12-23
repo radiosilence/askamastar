@@ -5,6 +5,8 @@ use std::time::Duration;
 use serde_json::json;
 use tokio::time::sleep;
 
+use crate::app::Server;
+use crate::away::STAYS;
 use crate::chrome::Chrome;
 use crate::{IDLE, at, shows};
 
@@ -32,7 +34,7 @@ fn has(rows: &str) -> String {
 const TOP: &str = "(li => li && li.id + ' at ' + Math.round(li.getBoundingClientRect().top))\
      (document.elementsFromPoint(300, 120).find(one => one.localName == 'li'))";
 
-async fn all_of(path: &str) -> (crate::Server, Chrome) {
+async fn all_of(path: &str) -> (Server, Chrome) {
     let (server, mut page) = at(path).await;
     page.until(&format!("{} && {IDLE}", has("600"))).await;
     (server, page)
@@ -457,4 +459,117 @@ async fn an_action_that_leads_back_shows_what_it_did_in_the_rest() {
         .await;
         page.close().await;
     }
+}
+
+/// The answer has the pieces as they were asked for, and one of them is another by then.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_row_that_is_patched_while_a_newer_list_is_on_its_way_moves_nothing() {
+    let server = Server::start();
+    server.app.answer();
+    let mut page = Chrome::open(&server.address("/shelf?is_live=true&is_held=true")).await;
+    page.until(&format!("{} && {IDLE}", has("600"))).await;
+    down_to(&mut page, 60).await;
+    server.app.hold();
+    server.app.act("mark 300");
+    page.until("document.querySelector('#all').ariaBusy == 'true'")
+        .await;
+    page.press("#row-61 button").await;
+    page.until("document.querySelector('#row-61 b') != null")
+        .await;
+    page.read(&format!(
+        "window.wrong = 0; new MutationObserver(() => {{ window.wrong += !{}; }}) \
+         .observe(document.querySelector('#rest'), {{childList: true, subtree: true}})",
+        has("600")
+    ))
+    .await;
+    server.app.answer();
+    page.settles(&format!(
+        "document.querySelector('#row-300 b') != null && document.querySelector('#row-61 b') != null && {} && {IDLE}",
+        has("600")
+    ))
+    .await;
+    assert_eq!(page.read("window.wrong").await, json!(0));
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_list_that_shrinks_while_the_rest_comes_is_not_filled_again() {
+    let (server, mut page) = at("/plain").await;
+    page.read(BY_HAND).await;
+    page.read("document.body.visit('/shelf?is_live=true')")
+        .await;
+    page.until("window.drawing.length > 0").await;
+    page.read("window.draw(4)").await;
+    page.until("document.querySelectorAll('#rest > ul').length > 5 && window.drawing.length > 0")
+        .await;
+    server.app.act("cut");
+    page.until(&has("40")).await;
+    page.read("window.draw(1000)").await;
+    page.settles(&format!(
+        "{} && !document.querySelector('#all') && !document.querySelector('#rest').childElementCount",
+        has("40")
+    ))
+    .await;
+    page.close().await;
+}
+
+/// What is there of it is shorter than where they were.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_list_that_is_there_in_part_is_where_it_was() {
+    let (_server, mut page) = all_of("/shelf").await;
+    down_to(&mut page, 400).await;
+    let was = page.read(TOP).await;
+    page.press("#to-third").await;
+    page.until(&shows("Third", "/third")).await;
+    page.read("document.body.pages.clear(), document.body.rest.clear()")
+        .await;
+    page.read(BY_HAND).await;
+    page.go(-1).await;
+    page.until("window.drawing.length > 0").await;
+    page.read("window.draw(4)").await;
+    page.until("document.querySelectorAll('#rest > ul').length > 3 && window.drawing.length > 0")
+        .await;
+    page.press("#to-third").await;
+    page.until(&shows("Third", "/third")).await;
+    page.go(-1).await;
+    page.read("window.draw(1000)").await;
+    page.settles(&format!("{} && {IDLE} && {TOP} == {was}", has("600")))
+        .await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_list_goes_on_after_a_visit_that_nothing_answered() {
+    let (server, mut page) = at("/shelf?is_held=true").await;
+    page.read(STAYS).await;
+    page.until("document.querySelector('#all').ariaBusy == 'true'")
+        .await;
+    page.read("document.body.visit('/restarting')").await;
+    page.until("window.told.length > 0").await;
+    server.app.answer();
+    page.settles(&format!(
+        "{} && {IDLE} && {}",
+        has("600"),
+        shows("Shelf", "/shelf?is_held=true")
+    ))
+    .await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_rest_that_failed_is_asked_for_as_the_browser_is_connected_again() {
+    let (server, mut page) = at("/plain").await;
+    server.app.act("break");
+    page.read("document.body.visit('/shelf')").await;
+    page.settles("document.querySelector('#all')?.hasAttribute('data-failed')")
+        .await;
+    server.app.act("mend");
+    page.read("dispatchEvent(new Event('online'))").await;
+    page.settles(&format!("{} && {IDLE}", has("600"))).await;
+    page.close().await;
 }

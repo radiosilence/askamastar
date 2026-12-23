@@ -56,7 +56,11 @@ pub fn rest(id: impl Display) -> Html {
 /// - `ask` says which pieces are held. The answer begins with the hash of every piece in order, and then has those that
 ///   are not. So one that was cut short is known from one that is whole, and a piece that is still wanted further down is
 ///   not written over. One that is not is given to Datastar with what takes its place, for what is focused and typed in it
-///   to stay. Any other is put in as it is, and compared with nothing.
+///   to stay. Any other is put in as it is, and compared with nothing. The hashes that count are those that were `sent`:
+///   one that is patched meanwhile stays where the answer has it as it was, and is asked for once more after that, since
+///   the answer may be older than the patch.
+/// - One that did not come waits for a press, or for the page to be in sight or connected `again`: a phone that is locked
+///   breaks what is on its way.
 /// - `turn` is waited for before each, for as many to be put in between two frames as leave those short. What a piece
 ///   takes is mostly the browser's to do after it is there, so the frames are timed and not this.
 /// - A piece that something was patched in is not as it was sent, so its hash is dropped. Datastar writes in it as well,
@@ -75,10 +79,11 @@ const ATTRIBUTES: &str = concat!(
     r#" piece.at.style.containIntrinsicBlockSize = 'auto ' + piece.high + 'px'; piece.copy.replaceWith(piece.at); piece.copy = null; };"#,
     r#" const away = list => list.pieces.filter(piece => piece.copy).map(piece => (({top, bottom}) =>"#,
     r#" [Math.max(0, top - innerHeight, -bottom), piece])(piece.copy.getBoundingClientRect())).sort(([a], [b]) => a - b);"#,
-    r#" const put = (box, list) => { box.list = list;"#,
+    r#" const halt = list => { list?.stop?.abort(); if (list) list.stop = list.asking = null; };"#,
+    r#" const put = (box, list) => { halt(list); box.list = list;"#,
     r#" box.replaceChildren(...list.pieces.map(piece => { const copy = piece.copy = piece.at.cloneNode(false); copy.removeAttribute('id');"#,
     r#" copy.style.boxSizing = 'border-box'; copy.style.height = piece.high + 'px'; return copy; }));"#,
-    r#" const was = (!body.by || body.by == 'back') && !list.pieces.length && history.state?.rest?.[box.id];"#,
+    r#" const was = (!body.by || body.by == 'back') && !list.is_whole && history.state?.rest?.[box.id];"#,
     r#" if (was) { box.style.minHeight = was + 'px'; body.by || scrollTo(0, history.state.y); }"#,
     r#" seen.observe(box, {subtree: true, childList: true, attributes: true, characterData: true});"#,
     r#" Promise.resolve().then(() => away(list).forEach(([far, piece]) => far || back(piece))); };"#,
@@ -87,26 +92,26 @@ const ATTRIBUTES: &str = concat!(
     r#" if (is_whole || has_failed) box.style.minHeight = ''; };"#,
     r#" const ask = async (box, list, signal, turn) => {"#,
     r#" const pieces = list.pieces = list.pieces.filter(piece => piece.at.parentNode == box); let text = '';"#,
-    r#" pieces.slice(600).forEach(piece => piece.hash = '');"#,
+    r#" pieces.slice(600).forEach(piece => piece.hash = ''); pieces.forEach(piece => piece.sent = piece.hash);"#,
     r#" const answer = await fetch(list.link.href, {mode: 'same-origin', cache: 'no-store', priority: 'low', signal, headers: {'datastar-request': 'true',"#,
     r#" 'askamastar-rest': encodeURIComponent(box.id), 'askamastar-has': pieces.map(({hash}) => hash).join(' ')}});"#,
     r#" if (answer.redirected) { body.pages.clear(); held.clear(); }"#,
-    r#" if (answer.redirected || !answer.ok || answer.headers.get('askamastar-page') != body.dataset.under) throw 0;"#,
+    r#" if (answer.redirected || !answer.ok || answer.headers.get('askamastar-page') != body.dataset.under) { answer.body?.cancel(); throw 0; }"#,
     r#" const reader = answer.body.pipeThrough(new TextDecoderStream()).getReader();"#,
     r#" const next = async () => { for (;;) { const end = text.indexOf('\f');"#,
     r#" if (end >= 0) { const one = text.slice(0, end); text = text.slice(end + 1); return one; }"#,
     r#" const {done, value} = await reader.read(); if (done) throw 0; text += value; } };"#,
     r#" const all = (await next()).split(' ').filter(Boolean), wanted = new Set(all); list.version = null;"#,
-    r#" for (const [nth, hash] of all.entries()) { const now = pieces[nth]; if (now?.hash == hash) continue;"#,
-    r#" const from = pieces.findIndex((piece, at) => at > nth && piece.hash == hash);"#,
+    r#" for (const [nth, hash] of all.entries()) { const now = pieces[nth]; if (now?.sent == hash) continue;"#,
+    r#" const from = pieces.findIndex((piece, at) => at > nth && piece.sent == hash);"#,
     r#" if (from > 0) { const [piece] = pieces.splice(from, 1); pieces.splice(nth, 0, piece); now.at.before(piece.at); continue; }"#,
     r#" const html = await next(); await turn(); signal.throwIfAborted();"#,
-    r#" if (now && !wanted.has(now.hash)) { const version = body.dataset.seen; body.deafen();"#,
+    r#" if (now && !wanted.has(now.sent)) { const version = body.dataset.seen; body.deafen();"#,
     r#" document.dispatchEvent(new CustomEvent('datastar-fetch', {detail: {type: 'datastar-patch-elements', el: box,"#,
     r#" argsRaw: {elements: html, selector: '#' + CSS.escape(box.id) + ' > :nth-child(' + (nth + 1) + ')'}}}));"#,
-    r#" body.dataset.seen = version; now.at = box.children[nth]; now.hash = hash; }"#,
+    r#" body.dataset.seen = version; now.at = box.children[nth]; now.hash = now.sent = hash; }"#,
     r#" else { const template = document.createElement('template'); template.innerHTML = html;"#,
-    r#" const at = template.content.firstElementChild; now ? now.at.before(at) : box.append(at); pieces.splice(nth, 0, {at, hash}); } }"#,
+    r#" const at = template.content.firstElementChild; now ? now.at.before(at) : box.append(at); pieces.splice(nth, 0, {at, hash, sent: hash}); } }"#,
     r#" pieces.splice(all.length).forEach(({at}) => at.remove()); };"#,
     r#" const work = async (box, list) => { if (list.stop) return;"#,
     r#" const stop = list.stop = new AbortController(), {signal} = stop, turn = paced(); let version;"#,
@@ -114,10 +119,10 @@ const ATTRIBUTES: &str = concat!(
     r#" for (;;) { if (signal.aborted || box.list != list || body.ariaBusy || [list.version, list.failed].includes(list.link.dataset.version)) return;"#,
     r#" if (version != null) { version = null; await new Promise(done => setTimeout(done, 2000)); continue; }"#,
     r#" version = list.link.dataset.version; list.asking = true; says(box, list); await ask(box, list, signal, turn);"#,
-    r#" list.version = version; list.is_whole = true; list.asking = false; says(box, list); } }"#,
+    r#" list.version = list.pieces.every(({hash}) => hash) ? version : null; list.is_whole = true; list.asking = false; says(box, list); } }"#,
     r#" catch { if (!signal.aborted) list.failed = version, setTimeout(rest.look); }"#,
     r#" finally { if (list.stop == stop) { list.stop = null; list.asking = false; box.list == list && says(box, list); } } };"#,
-    r#" rest.stop = () => boxes().forEach(({list}) => { list?.stop?.abort(); if (list) list.stop = list.asking = null; });"#,
+    r#" rest.stop = () => boxes().forEach(({list}) => halt(list));"#,
     r#" rest.clear = () => held.clear();"#,
     r#" rest.high = () => { const high = boxes().filter(box => box.list).map(box => [box.id, box.offsetHeight]); return high.length ? {rest: Object.fromEntries(high)} : {}; };"#,
     r#" rest.before = page => { seen.takeRecords(); page && boxes().forEach(({list}) => list?.pieces.forEach(piece =>"#,
@@ -127,10 +132,12 @@ const ATTRIBUTES: &str = concat!(
     r#" rest.press = link => { const list = document.getElementById(link.dataset.rest)?.list; if (list) list.failed = null, rest.look(); return !!list; };"#,
     r#" rest.look = () => { const links = new Map(Array.from(body.querySelectorAll('a[data-visit=rest]'), link => [link.dataset.rest, link]));"#,
     r#" boxes().forEach(box => { const link = links.get(box.id);"#,
-    r#" if (!link) { if (box.list) box.list = null, box.style.minHeight = '', 'keep' in box.dataset && box.replaceChildren(); return; }"#,
+    r#" if (!link) { if (box.list) halt(box.list), box.list = null, box.style.minHeight = '', 'keep' in box.dataset && box.replaceChildren(); return; }"#,
     r#" const list = box.list ?? held.get(at(box)) ?? {pieces: []}; list.link = link; held.delete(at(box)); held.set(at(box), list);"#,
     r#" if (!box.list) list.failed = null, put(box, list); says(box, list); work(box, list); });"#,
     r#" [...held.keys()].slice(0, -links.size - 1).forEach(one => held.delete(one)); };"#,
+    r#" const again = () => { document.hidden || boxes().forEach(({list}) => list && (list.failed = null)); document.hidden || rest.look(); };"#,
+    r#" addEventListener('online', again); document.addEventListener('visibilitychange', again);"#,
     r#" return rest; })(document.body, {}, new Map(), new MutationObserver(() => {})); document.body.rest.look()""#,
 );
 

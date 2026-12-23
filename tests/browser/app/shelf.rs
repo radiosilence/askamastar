@@ -17,7 +17,7 @@ const PIECE: usize = 20;
 const FIRST: usize = 2;
 
 /// What has been done says what is on it: `mark 7` marks a row and `clear 7` takes that off, `drop 7` takes the row away,
-/// and `break` has the whole of it fail until `mend`, `lead` has it lead elsewhere, and `hold`
+/// `cut` leaves no more than the page has as it opens, and `break` has the whole of it fail until `mend`, `lead` has it lead elsewhere, and `hold`
 /// has every answer wait for what is held.
 #[get("/shelf")]
 pub struct Shelf {
@@ -90,6 +90,8 @@ impl Page for Shelf {
             }
         }
         let all = (0..ALL).filter(|n| format!("row {n}.").contains(&self.q));
+        let is_cut = done.iter().any(|name| name == "cut");
+        let all = all.take_while(|n| !is_cut || *n < FIRST * PIECE);
         let all: Vec<_> = all.filter_map(|n| Row::of(&done, n)).collect();
         let total = all.len();
         let mut all = all.into_iter();
