@@ -71,6 +71,7 @@ async fn answer(path: Arc<str>, request: Request, next: Next) -> Response {
 }
 
 /// What an address begins with.
+#[must_use]
 pub fn start() -> String {
     UNDER.with_borrow(|path| path.as_deref().unwrap_or_default().to_owned())
 }
