@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.1
+
+### Fixed
+
+- **What somebody types stays where somebody else changes the same thing.** Datastar writes a field's new value over whatever is in it, so a title that was being typed was gone as another window renamed the same thing. In an action's form the text stays now, with the caret where it was, until the form is answered. Whoever saves last has it their way.
+
+### Internal
+
+- **A to-do list as an example.** `examples/todo` is a list that two people share while they move house, made of parts, with a price that takes two seconds to come and holds nothing up. `examples/one_page.rs` is the same list as one page.
+- **The site runs the to-do list, one for each visitor.** A list belongs to a browser, which has a number in a cookie, and is dropped an hour after it was last looked at. The first page has it open twice, in a room that `site/scene/` draws by day and in the evening.
+- **The README and the docs are told with a to-do list.** It is an example application, and is said to be one before anything else. `examples/kitchen` is gone: `examples/todo` shows all that it did.
+- **The name on the site's first page is in the sun.** The window that lights the room has larger panes, so that its bars fall beside the letters.
+
 ## 0.3.0
 
 ### Added
