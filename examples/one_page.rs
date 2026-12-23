@@ -59,6 +59,7 @@ impl Page for List {
     type View = ListView;
 
     async fn load(&self, app: &State<App>) -> Result<ListView> {
+        // All of them, done or not and whoever does them.
         let tasks = app.db.list(false, None).await;
         let count = Count::of(&tasks);
         Ok(ListView { count, tasks })

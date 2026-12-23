@@ -25,7 +25,7 @@ pub struct Db {
 pub enum Topic {
     /// Which tasks there are.
     List,
-    /// Which of them are done.
+    /// Which of them are done, and out of how many.
     Done,
     /// Who does which.
     Whose,

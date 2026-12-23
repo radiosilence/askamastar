@@ -1,9 +1,10 @@
 {% extends "todo/layout.html" %}
 {% block title %}Moving house{% endblock %}
+{% block heading %}<h1>Moving house</h1>{% endblock %}
 {% block main %}
 <nav>
-  <a{{ at.left(false).stay() }}>Everything</a>
-  <a{{ at.left(true).stay() }}>What is left</a>
+  <a{{ at.left(false).stay() }}>All</a>
+  <a{{ at.left(true).stay() }}>To do</a>
 </nav>
 <nav>
   <a{{ at.whose(None::<Person>).stay() }}>Everybody’s</a>
@@ -15,7 +16,8 @@
   <h2>{{ section }}</h2>
   <ul id="section-{{ loop.index }}">{% for task in tasks %}{{ task }}{% endfor %}</ul>
   <form{{ Add::at(section).form() }}>
-    <input name="{{ Add::TITLE }}" aria-label="What else: {{ section }}" placeholder="What else?" maxlength="80" required>
+    <input name="{{ Add::TITLE }}" aria-label="What else: {{ section }}" placeholder="What else?"
+      maxlength="80" required>
     <button>Add</button>
   </form>
 </section>

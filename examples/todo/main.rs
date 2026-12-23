@@ -30,7 +30,6 @@ use list::{Person, Section};
 #[get("/")]
 struct List {
     /// Only what is not done.
-    #[default(false)]
     left: bool,
     /// Only what this one does.
     whose: Option<Person>,
