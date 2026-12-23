@@ -26,6 +26,7 @@
   </nav>
   <main>{% block main %}{% endblock %}</main>
   <output{{ askamastar::keep("said") }} data-on:datastar-fetch="evt.detail.type == 'datastar-said' && (el.textContent = evt.detail.argsRaw.text)"></output>
+  <output{{ askamastar::keep("away") }} data-on:datastar-fetch="evt.detail.type == 'datastar-unreached' && (evt.preventDefault(), el.textContent = 'Nothing answers. Try again in a moment.')"></output>
   <div{{ askamastar::keep("sheets") }}><dialog id="about">Nothing here outlives the process.</dialog></div>
 </body>
 </html>

@@ -306,6 +306,22 @@ const ATTRIBUTES: &str = concat!(
 /// once, such as a link that signs somebody in or works one time. An address that redirects to the page being shown is
 /// asked for again too, so that one that signs somebody out leaves nothing of theirs on it.
 ///
+/// # A server that is away
+///
+/// Where nothing answers a visit, or a proxy does with a 502, a 503 or a 504, the browser loads the address and shows
+/// what it shows then. A page that should stay as it is, with what is playing or was typed on it, has something that
+/// tells people so. It hears a `datastar-fetch` event on `document` and calls its `preventDefault`:
+///
+/// ```html
+/// <output{{ askamastar::keep("away") }} data-on:datastar-fetch="evt.detail.type == 'datastar-unreached' && (evt.preventDefault(), el.textContent = 'Nothing answers. Try again in a moment.')"></output>
+/// ```
+///
+/// `detail.type` is `datastar-unreached` and `detail.argsRaw.to` the address. `detail.el` is the `<body>`, or the form,
+/// or whatever else posted it, of an action that was done and whose answer led there. After a search that was typed, and
+/// where a list with [`more`](crate::Address::more) grows by itself, the page stays whatever is called. Going back is
+/// undone, so that the page has its address and its place in the history. The event cannot be cancelled where a browser
+/// lacks the Navigation API that this needs.
+///
 /// Without scripts, the same page works by loading each address whole.
 #[must_use]
 pub fn body() -> Html {

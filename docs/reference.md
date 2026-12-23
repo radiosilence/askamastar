@@ -385,6 +385,18 @@ They are kept nowhere, so they are lost where the browser loads the page itself,
 cookie or leads off the site and without scripts, and on somebody who is on their way to another page when the answer
 comes. They are never the only place that says something that matters.
 
+A link that is pressed while the server is away, or while a phone has no signal, leads to what the browser shows then. A
+page with something on it that should go on, such as a player, can stay instead, if it says so itself. Another event
+tells of it, whose default is to leave:
+
+```html
+<output{{ askamastar::keep("away") }} data-on:datastar-fetch="evt.detail.type == 'datastar-unreached' && (evt.preventDefault(), el.textContent = 'Nothing answers. Try again in a moment.')"></output>
+```
+
+It is sent where nothing answers a visit, and where a proxy says so with a 502, a 503 or a 504. `detail.argsRaw.to` is
+the address that was asked for. `detail.el` is the `<body>`, or a form whose action was done and led there, which is not
+to be told of as an action that failed.
+
 # The router
 
 ```rust,ignore

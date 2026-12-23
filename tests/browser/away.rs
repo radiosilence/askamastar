@@ -32,17 +32,11 @@ async fn bring_back(server: &mut Server) {
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn a_visit_that_nothing_answers_is_left_to_the_browser() {
-    for (is_behind_a_proxy, shown) in [
-        (false, "location.protocol == 'chrome-error:'"),
-        (
-            true,
-            "location.pathname == '/third' && !document.querySelector('#heading')",
-        ),
-    ] {
+    for is_behind_a_proxy in [false, true] {
         let (mut server, mut page) = at("/plain").await;
         take_away(&mut server, is_behind_a_proxy).await;
         page.press("#to-third").await;
-        page.until(shown).await;
+        page.until("location.protocol == 'chrome-error:'").await;
         page.close().await;
     }
 }
