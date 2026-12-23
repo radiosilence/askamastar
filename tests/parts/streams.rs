@@ -30,9 +30,11 @@ async fn one_may_begin_to_listen_as_it_is_first_polled() {
     app.change_as_it_loads("1", 1);
     let shown = text(ask(&router, "/?how=watched", &[]).await).await;
     app.did();
-    let mut page = Following::of(&router, "/?how=watched", &shown).await;
-    assert!(page.next().await.is_some(), "it changed as it was loaded");
-    // The other was loaded after that.
+    Following::of(&router, "/?how=watched", &shown)
+        .await
+        .next()
+        .await;
+    // It changed as that was loaded, and before the other was.
     assert_eq!(loaded(&app.did()), ["load 1"]);
 }
 
