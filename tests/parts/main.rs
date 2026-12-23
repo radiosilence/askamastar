@@ -281,22 +281,22 @@ async fn one_beside_what_is_kept_is_the_pages() {
 #[tokio::test]
 async fn a_page_says_if_it_follows_more_than_its_parts() {
     let router = App::of(1).router();
-    for (address, expected) in [
-        ("/?how=plain", " data-live=\"page\" "),
-        ("/?how=plain&still=true", " data-live=\"parts\" "),
-    ] {
-        let page = text(ask(&router, address, &[]).await).await;
-        assert!(page.contains(expected), "{page}");
+    let page = text(ask(&router, "/?how=plain", &[]).await).await;
+    assert!(page.contains(" data-live=\"page\" "), "{page}");
+    for follows in ["nothing", "none", "over"] {
+        let address = format!("/?how=plain&follows={follows}");
+        let page = text(ask(&router, &address, &[]).await).await;
+        assert!(page.contains(" data-live=\"parts\" "), "{follows}: {page}");
+        let page = text(ask(&App::of(0).router(), &address, &[]).await).await;
+        assert!(!page.contains("data-live"), "{follows}: {page}");
     }
-    let page = text(ask(&App::of(0).router(), "/?still=true", &[]).await).await;
-    assert!(!page.contains("data-live"), "{page}");
 }
 
 #[tokio::test(start_paused = true)]
 async fn a_page_whose_last_part_has_gone_is_sent_without_it_before_it_is_over() {
     let app = App::of(1);
     let router = app.router();
-    let address = "/?how=plain&still=true";
+    let address = "/?how=plain&follows=nothing";
     let shown = text(ask(&router, address, &[]).await).await;
     app.change(Topic::Rows, BTreeMap::clear);
     let follow = async |version: &str| {

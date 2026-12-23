@@ -218,7 +218,7 @@ impl Page for Blocks {
         app.block((0, false)).await.map(BlocksView)
     }
 
-    fn changes(&self, app: &State<App>) -> Option<Changes> {
-        Some(app.topics.follow([0]))
+    fn changes(&self, app: &State<App>) -> Changes {
+        app.topics.follow([0])
     }
 }

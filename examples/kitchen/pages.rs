@@ -48,8 +48,8 @@ impl Page for Pass {
         })
     }
 
-    fn changes(&self, kitchen: &State<Kitchen>) -> Option<Changes> {
-        Some(kitchen.topics.follow([Topic::Tickets]))
+    fn changes(&self, kitchen: &State<Kitchen>) -> Changes {
+        kitchen.topics.follow([Topic::Tickets])
     }
 }
 
@@ -77,7 +77,7 @@ impl Page for Line {
         })
     }
 
-    fn changes(&self, kitchen: &State<Kitchen>) -> Option<Changes> {
-        Some(kitchen.topics.follow([Topic::Station(self.station)]))
+    fn changes(&self, kitchen: &State<Kitchen>) -> Changes {
+        kitchen.topics.follow([Topic::Station(self.station)])
     }
 }

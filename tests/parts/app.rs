@@ -11,7 +11,7 @@ use axum::http::StatusCode;
 use axum::response::Result;
 use futures_util::StreamExt as _;
 use futures_util::future::try_join_all;
-use futures_util::stream::once;
+use futures_util::stream::{empty, once};
 use serde::{Deserialize, Serialize};
 use tokio::sync::watch::Sender;
 use tokio_stream::wrappers::WatchStream;
@@ -219,8 +219,20 @@ struct Rows {
     through: Option<Filter>,
     /// What the first does, if that is something else.
     first: Option<Filter>,
-    /// Whether it follows nothing itself.
-    still: bool,
+    follows: Follows,
+}
+
+/// What a page of rows follows itself.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum Follows {
+    #[default]
+    Rows,
+    Nothing,
+    /// Every topic in a list that is empty.
+    None,
+    /// A stream that is over before the page is loaded.
+    Over,
 }
 
 impl Rows {
@@ -277,8 +289,13 @@ impl Page for Rows {
         })
     }
 
-    fn changes(&self, app: &State<App>) -> Option<Changes> {
-        (!self.still).then(|| app.topics.follow([Topic::Rows]))
+    fn changes(&self, app: &State<App>) -> Changes {
+        match self.follows {
+            Follows::Rows => app.topics.follow([Topic::Rows]),
+            Follows::Nothing => Changes::default(),
+            Follows::None => app.topics.follow([]),
+            Follows::Over => empty().into(),
+        }
     }
 }
 
@@ -309,8 +326,8 @@ impl Page for Grouped {
         Ok(GroupedView { group })
     }
 
-    fn changes(&self, app: &State<App>) -> Option<Changes> {
-        Some(app.topics.follow([Topic::Group]))
+    fn changes(&self, app: &State<App>) -> Changes {
+        app.topics.follow([Topic::Group])
     }
 }
 
@@ -359,8 +376,8 @@ impl Page for Nested {
         Ok(NestedView { outermost })
     }
 
-    fn changes(&self, app: &State<App>) -> Option<Changes> {
-        Some(app.topics.follow([Topic::Row(0)]))
+    fn changes(&self, app: &State<App>) -> Changes {
+        app.topics.follow([Topic::Row(0)])
     }
 }
 

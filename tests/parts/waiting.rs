@@ -65,8 +65,8 @@ impl Page for Counted {
         Ok(Count(before + 1))
     }
 
-    fn changes(&self, visitor: &Visitor) -> Option<Changes> {
-        Some((visitor.says)(&visitor.changed))
+    fn changes(&self, visitor: &Visitor) -> Changes {
+        (visitor.says)(&visitor.changed)
     }
 }
 

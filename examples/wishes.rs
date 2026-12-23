@@ -54,8 +54,8 @@ impl Page for Wishlist {
         })
     }
 
-    fn changes(&self, app: &State<App>) -> Option<Changes> {
-        Some(watch(app.changed.subscribe()))
+    fn changes(&self, app: &State<App>) -> Changes {
+        watch(app.changed.subscribe())
     }
 }
 

@@ -75,9 +75,11 @@ impl Page for Chapter {
         Ok(ChapterView { doc, kit })
     }
 
-    fn changes(&self, kitchen: &Visited) -> Option<Changes> {
-        let doc = docs::named(&self.name)?;
-        doc.has_kitchen.then(|| Kit::changes(kitchen))
+    fn changes(&self, kitchen: &Visited) -> Changes {
+        match docs::named(&self.name) {
+            Some(doc) if doc.has_kitchen => Kit::changes(kitchen),
+            _ => Changes::default(),
+        }
     }
 }
 

@@ -145,8 +145,8 @@ impl Page for Pass {
         })
     }
 
-    fn changes(&self, kitchen: &Visited) -> Option<Changes> {
-        Some(Kit::changes(kitchen))
+    fn changes(&self, kitchen: &Visited) -> Changes {
+        Kit::changes(kitchen)
     }
 }
 
@@ -175,8 +175,8 @@ impl Page for Line {
         })
     }
 
-    fn changes(&self, kitchen: &Visited) -> Option<Changes> {
-        Some(kitchen.topics.follow([Topic::Station(self.station)]))
+    fn changes(&self, kitchen: &Visited) -> Changes {
+        kitchen.topics.follow([Topic::Station(self.station)])
     }
 }
 

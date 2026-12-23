@@ -67,8 +67,8 @@ use crate::{Changes, View};
 ///         Ok(QueueView { rows: rows.collect(), layout: Layout::of(app).await? })
 ///     }
 ///
-///     fn changes(&self, app: &State<App>) -> Option<Changes> {
-///         Some(app.topics.follow([Topic::Queue]))
+///     fn changes(&self, app: &State<App>) -> Changes {
+///         app.topics.follow([Topic::Queue])
 ///     }
 /// }
 /// ```
