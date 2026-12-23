@@ -84,9 +84,12 @@ async fn a_form_does_not_give_up_another_that_posts_to_its_address() {
     let (server, mut page) = at("/").await;
     page.press("#here button").await;
     page.press("#here-too button").await;
-    page.settles(&format!("{} && {IDLE}", did("here,here-too")))
-        .await;
-    assert_eq!(server.app.done(), ["here", "here-too"]);
+    let are_done = "document.querySelectorAll('#done li').length == 2";
+    page.settles(&format!("{are_done} && {IDLE}")).await;
+    // They take as long as each other, so either may be done first.
+    let mut done = server.app.done();
+    done.sort();
+    assert_eq!(done, ["here", "here-too"]);
     page.close().await;
 }
 
