@@ -23,6 +23,9 @@ impl Action {
     /// `action`, a field of `type="hidden"`, or a button with a name. It is another thing's form then, as where the next
     /// row takes the place of one that has gone, and is as the server wrote it.
     ///
+    /// It stays where somebody else changes the very same thing meanwhile, too, and what is sent then replaces theirs. Once
+    /// a form is sent, its fields say what the server does again, until more is typed or it fails.
+    ///
     /// Give the form an `id`, or its fields, where what is around it may be another element the next time, such as one
     /// whose own `id` has changed. It is found again by those as the page is shown. Without them what was typed goes with
     /// the old element. It goes with it on a page that is open, too, which is told to take the one element away and then
