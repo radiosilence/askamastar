@@ -14,11 +14,11 @@ header.hang { background-image: none }
 /* She is on the rope, over the name, with what the crate is beside her. */
 
 .cover {
-  --above: 384; --aside: 0px;
+  --above: 384; --aside: 0px; --size: min(9.75vw, 15.5vh, 10.5rem);
   background-position: 0 0, calc(50% + var(--aside)) var(--sky); background-size: auto, var(--city) auto;
 }
 .her { position: absolute; z-index: 4; top: calc((var(--above) - 345) * var(--u)); left: calc(50% - 52 * var(--u) + var(--aside)); width: calc(544 * var(--u)); height: auto; pointer-events: none }
-.cover .rail { font-size: min(9.75vw, 15.5vh, 10.5rem) }
+.cover .rail { font-size: var(--size) }
 .cover .rail > :nth-child(11) { --lean: 1.4deg; --more: .3em }
 
 @media (width >= 60rem) {
@@ -28,7 +28,7 @@ header.hang { background-image: none }
     background-position: 0 0, 0 0, calc(50% + var(--aside)) var(--sky); background-size: auto, auto, var(--city) auto;
   }
   .lead {
-    position: absolute; inset: 0 auto auto max(1.25rem, 50% - 41rem); width: min(31rem, 50% - 52 * var(--u) - 2.5rem); height: calc((var(--above) - 37) * var(--u));
+    position: absolute; inset: 0 auto auto max(1.25rem, 50% - 4.7 * var(--size)); width: min(31rem, 4.7 * var(--size) - 52 * var(--u) - 2.5rem); height: calc((var(--above) - 37) * var(--u));
     display: flex; flex-direction: column; justify-content: center; padding: 52px 0 0; background: none; text-shadow: 0 0 12px #000, 0 0 3px #000;
   }
   .lead p + p a { text-shadow: none }
@@ -37,4 +37,5 @@ header.hang { background-image: none }
 
 /* After the match, her mask hangs where the tickets did. */
 
+.end { background-image: radial-gradient(22rem 18rem at 50% 23rem, #000 40%, #0000), linear-gradient(#000, #0000 6rem), url(wall.webp); background-position: 0 0, 0 0, 50% var(--sky); background-size: auto, auto, var(--city) auto }
 .end .star { top: calc((var(--above) - 4) * var(--u)) }

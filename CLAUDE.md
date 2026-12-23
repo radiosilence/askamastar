@@ -81,12 +81,18 @@ says where everything is and what it is made of, and all light comes from the la
 ticket is white paper, and the light that falls where it hangs is multiplied over it. A page is as complete without
 scripts and with reduced motion; `sent.js` moves only what has changed or what the pointer goes past.
 
+`BRAND=litacanrana` serves the same site under another name and in another scene: a ring in a wet city, with the kitchen
+behind it. `site/src/brand.rs` has all that differs, `site/assets/ring.css` is laid over the stylesheet, and the name is
+replaced in what is drawn from the docs, never in an address. In it, jade is what red is elsewhere. The tests take either
+name. `ring.glsl`, `city.glsl` and `her.glsl` are its scene, which `BRAND=litacanrana mise run scene` draws.
+
 `site.yml` publishes an image for each commit on `main`, and jaritanet deploys it.
 
 ```sh
 cd site && cargo run                 # http://127.0.0.1:3000
 cd site && cargo test
 cd site && cargo test -- --ignored   # in Chrome
+cd site && BRAND=litacanrana cargo run   # under the other name
 ```
 
 ## Changelog

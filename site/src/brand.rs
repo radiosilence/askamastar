@@ -83,7 +83,9 @@ impl Brand {
         let parts = svg.split_inclusive('>');
         let parts = parts.filter(|tag| tag.trim_start().starts_with("<path"));
         let parts = parts.collect::<String>();
-        format!("<svg viewBox=\"0 0 64 64\" fill=\"currentColor\" aria-hidden=\"true\">{parts}</svg>")
+        format!(
+            "<svg viewBox=\"0 0 64 64\" fill=\"currentColor\" aria-hidden=\"true\">{parts}</svg>"
+        )
     }
 
     /// Has a page say this name wherever it says the crate's.

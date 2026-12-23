@@ -19,7 +19,7 @@ const vec3 HOUSE_AT = vec3(-24.0, 290.0, 150.0);
 const vec3 CITY_AT = vec3(-190.0, 215.0, -75.0);
 const float BACK = -400.0;               // how far behind it the city is
 const vec3 SHE = vec3(216, 33, 19);     // where she stands
-const vec3 HUNG = vec3(0, -178, 34);    // and where her mask hangs, once it is over
+const vec3 HUNG = vec3(0, -178, 92);    // and where her mask hangs, once it is over
 
 /// One of the lamps, the nearer the likelier.
 Lamp chosen(vec3 p, float u) {
@@ -104,8 +104,8 @@ float mask(vec3 p, inout int what) {
   vec3 q = (p - HUNG) / 3.1;
   float far = length(q) - 76.0;
   vec3 m = vec3(abs(q.x), q.yz);
-  float tape = limb(p, vec3(-118, -58, 34), vec3(-26, 8, 20), 2.4, 2.4);
-  tape = min(tape, limb(p, vec3(118, -58, 34), vec3(26, 8, 20), 2.4, 2.4));
+  float tape = limb(p, vec3(-118, -58, 62), vec3(-26, 8, 26), 2.4, 2.4);
+  tape = min(tape, limb(p, vec3(118, -58, 62), vec3(26, 8, 26), 2.4, 2.4));
   if (far > 6.0) { what = LACQUER; return min(far * 3.1, tape); }
   float deep = m.z - 9.0 + m.x * 0.40 + m.x * m.x * 0.003 + m.y * m.y * 0.0040;
   float eye = corners(m.xy, SEES);

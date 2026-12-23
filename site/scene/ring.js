@@ -17,7 +17,7 @@ export async function pictures(care = 1) {
     wall: await city(by, light),
     lamps: exposed(await by.smooth({ layer: LAMPS, view: [LEFT, OVER, PERIOD, OVER + 1], passes: 260 })),
     her: exposed(await by.smooth({ layer: HER, view: [-52, 345, 544, 375], passes: 300 })),
-    star: exposed(await by.smooth({ layer: MASK, view: [-190, 4, 380, 380], passes: 260 })),
+    star: exposed(await by.smooth({ layer: MASK, view: [-190, 4, 380, 430], passes: 260 }), 1.3),
   };
 }
 

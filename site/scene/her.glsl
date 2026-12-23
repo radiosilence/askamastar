@@ -90,9 +90,13 @@ float her(vec3 p, inout int what) {
   float other = limb(p, vec3(-32, 52, 26), vec3(33, 33, 18), 12.6, 7.4);
   other = blend(other, limb(p, vec3(38, 29, 17), vec3(10, 4.5, 14), 7.0, 5.0), 5.0);
   boot = min(boot, other);
-  boot = max(boot, -p.y - 1.0);
-  boot = min(boot, min(egg(p - vec3(-89, 91, -20), vec3(10, 13, 12)), egg(p - vec3(-50, 57, 28), vec3(12, 11.5, 12.5))));
-  nearer(best, what, boot, BOOT);
+  nearer(best, what, max(boot, -p.y - 1.0), BOOT);
+  // A band at the top of each.
+  vec3 k = p - vec3(-77.5, 70.0, -19.2);
+  float band = max(limb(p, vec3(-80, 76, -19.5), vec3(-53, 18, -14), 13.2, 9.2), abs(dot(k, normalize(vec3(-27, 58, -5.5)))) - 1.8);
+  k = p - vec3(-23.0, 49.0, 25.0);
+  band = min(band, max(limb(p, vec3(-32, 52, 26), vec3(33, 33, 18), 13.6, 8.4), abs(dot(k, normalize(vec3(-65, 19, 8)))) - 1.8));
+  nearer(best, what, band, LINING);
 
   // The arm that holds the rope, and the one that is out behind her for balance.
   float sleeve = blend(limb(p, vec3(-46, 152, -22), vec3(-98, 108, -34), 11.5, 9.0), limb(p, vec3(-98, 108, -34), vec3(-112, 58, -26), 9.0, 9.5), 6.0);
@@ -155,7 +159,8 @@ Material worn(vec3 p, vec3 n) {
     m.color = vec3(0.0025, 0.0035, 0.0032);
     m.metal = -1.0;
   } else if (thing == BOOT) {
-    m.rough = vec2(0.09);
+    m.color = vec3(0.003);
+    m.rough = vec2(0.30);
   } else if (thing == TAPE) {
     m.color = vec3(0.74, 0.72, 0.66) * (0.70 + 0.30 * smoothstep(0.0, 0.5, abs(nearest(p.y * 0.9 + p.x * 0.5, 5.0)) - 0.25));
     m.metal = -1.0;
