@@ -1,0 +1,1 @@
+- **The site runs the to-do list, one for each visitor.** What somebody types on theirs is seen by nobody else, and is dropped ten minutes after its last window closes. The first page has it open twice, in a room that `site/scene/` draws by day and in the evening.
