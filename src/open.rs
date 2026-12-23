@@ -2,30 +2,34 @@
 
 use std::sync::{Arc, Mutex};
 
-use askama_datastar::{Pace, PatchElements, events, paced};
-use axum::http::StatusCode;
+use askama_datastar::{Html, Pace, PatchElements, events, paced};
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::sse::Event;
 use axum::response::{IntoResponse as _, Response};
 use futures_util::StreamExt as _;
 use futures_util::stream::{self, unfold};
 
-use crate::Page;
 use crate::body::Stream;
 use crate::drawn::{Drawn, Written};
 use crate::here::{Drawing, Here};
 use crate::page::{Instead, write};
+use crate::{Changes, Page};
 
 mod follows;
+mod kept;
 mod shown;
 #[cfg(test)]
 mod tests;
 
 pub use follows::{Told, lock};
+pub use kept::{Ticket, take};
 pub use shown::{Had, Loading, Shown, had};
 
-use follows::{Follows, PAGE};
+use follows::{Follows, PAGE, hear};
+use kept::{Asked, keep};
 
-struct Open<P: Page> {
+/// A page as it was loaded, and what it follows from before that on.
+pub struct Open<P: Page> {
     page: P,
     cx: P::Cx,
     stream: Stream,
@@ -34,63 +38,85 @@ struct Open<P: Page> {
     follows: Arc<Mutex<Follows>>,
 }
 
-/// Answers with what changes on `page` from the version that is `seen`, for as long as anybody is there to be sent it.
-pub async fn follow<P: Page>(
-    page: P,
-    cx: P::Cx,
-    address: Arc<str>,
-    seen: &str,
-) -> Result<Response, Instead> {
-    let mut follows = Follows::default();
-    let changes = page.changes(&cx);
-    let stream = Stream {
-        address: Arc::clone(&address),
-        is_whole: changes.is_some(),
-    };
-    // Before the page is loaded, so that a change while it loads is drawn after it, not missed.
-    if let Some(changes) = changes {
-        follows.page(changes);
-    }
-    let here = Here::new(address, Drawing::Loading);
-    let drawn = number(write(&page, &cx, here, 0).await?, PAGE, None, &mut follows);
-    let version = drawn.version();
-    let is_new = version != seen;
-    if follows.is_empty() {
-        // Nothing is asked for after either: the first has no address to ask, and Datastar takes the second for the end.
-        return Ok(if is_new {
-            events([drawn.whole(None).patch().id(version).into()])
-        } else {
-            StatusCode::NO_CONTENT.into_response()
-        });
-    }
-    let first = is_new.then(|| drawn.whole(Some(&stream)).patch().id(version).into());
-    let open = Open {
-        page,
-        cx,
-        stream,
-        drawn: Arc::new(drawn),
-        follows: Arc::new(Mutex::new(follows)),
-    };
-    let told = {
-        let follows = Arc::clone(&open.follows);
-        stream::poll_fn(move |cx| lock(&follows).poll_told(cx))
-    };
-    let told = Box::pin(paced(told, Pace::default()));
-    let rest = unfold((open, told), |(mut open, mut told)| async {
-        loop {
-            told.next().await?;
-            let events = open.again().await?;
-            if !events.is_empty() {
-                return Some((stream::iter(events), (open, told)));
-            }
-        }
-    });
-    Ok(askama_datastar::stream(
-        stream::iter(first).chain(rest.flatten()),
-    ))
-}
-
 impl<P: Page> Open<P> {
+    /// Loads `page`, which is at `address`.
+    pub async fn load(page: P, cx: P::Cx, address: Arc<str>) -> Result<Self, Instead> {
+        let mut follows = Follows::default();
+        // Before the page is loaded, so that a change while it loads is drawn after it, not missed.
+        let changes = page.changes(&cx).map(Changes::begun);
+        let stream = Stream {
+            address: Arc::clone(&address),
+            is_whole: changes.is_some(),
+            ticket: None,
+        };
+        if let Some(changes) = changes {
+            follows.page(changes);
+        }
+        let here = Here::new(address, Drawing::Loading);
+        let drawn = number(write(&page, &cx, here, 0).await?, PAGE, None, &mut follows);
+        Ok(Self {
+            page,
+            cx,
+            stream,
+            drawn: Arc::new(drawn),
+            follows: Arc::new(Mutex::new(follows)),
+        })
+    }
+
+    /// The page, for whoever asked for it with these `headers`. If anything on it can change, this is kept for them to
+    /// follow.
+    pub fn show(self, headers: &HeaderMap) -> Html {
+        if lock(&self.follows).is_empty() {
+            return self.drawn.whole(None);
+        }
+        let ticket = Ticket::new();
+        let stream = Stream {
+            ticket,
+            ..self.stream.clone()
+        };
+        let html = self.drawn.whole(Some(&stream));
+        if let Some(ticket) = ticket {
+            let asked = Asked::of(headers, &stream.address);
+            let size = self.drawn.size();
+            let hear = hear(Arc::clone(&self.follows));
+            let follow = Box::new(|seen: &str| self.follow(seen));
+            keep(ticket, asked, size, hear, follow);
+        }
+        html
+    }
+
+    /// Answers with what changes on it from the version that is `seen`, for as long as anybody is there to be sent it.
+    pub fn follow(self, seen: &str) -> Response {
+        let version = self.drawn.version();
+        let is_new = version != seen;
+        if lock(&self.follows).is_empty() {
+            // Nothing is asked for after either: the first has no address to ask, and Datastar takes the second for the
+            // end.
+            return if is_new {
+                events([self.drawn.whole(None).patch().id(version).into()])
+            } else {
+                StatusCode::NO_CONTENT.into_response()
+            };
+        }
+        let whole = || self.drawn.whole(Some(&self.stream)).patch();
+        let first = is_new.then(|| whole().id(version).into());
+        let told = {
+            let follows = Arc::clone(&self.follows);
+            stream::poll_fn(move |cx| lock(&follows).poll_told(cx))
+        };
+        let told = Box::pin(paced(told, Pace::default()));
+        let rest = unfold((self, told), |(mut open, mut told)| async {
+            loop {
+                told.next().await?;
+                let events = open.again().await?;
+                if !events.is_empty() {
+                    return Some((stream::iter(events), (open, told)));
+                }
+            }
+        });
+        askama_datastar::stream(stream::iter(first).chain(rest.flatten()))
+    }
+
     /// Loads what has changed, and says what the page is sent for it. `None` if it is over, since the page cannot be
     /// loaded.
     async fn again(&mut self) -> Option<Vec<Event>> {

@@ -67,7 +67,7 @@ async fn an_album_that_is_starred_is_sent_without_the_rest() {
     let mut stream = answer.into_body().into_data_stream();
     let page = text(ask(&app, "/artists/Burial", &[]).await).await;
     assert_eq!(page.matches("<li id=\"album-").count(), 20);
-    let mut following = Following::of(&app, "/artists/Burial", version(&page)).await;
+    let mut following = Following::of(&app, "/artists/Burial", &page).await;
 
     let answer = send(&app, "/albums/5/star", "", &[]).await;
     assert_eq!(answer.status(), 204);
@@ -93,7 +93,7 @@ async fn what_was_missed_is_sent_when_a_page_connects_again() {
     let mut stream = answer.into_body().into_data_stream();
     let quiet = std::time::Duration::from_secs(5);
     assert!(tokio::time::timeout(quiet, stream.next()).await.is_err());
-    let mut following = Following::of(&app, "/artists/Burial", version(&page)).await;
+    let mut following = Following::of(&app, "/artists/Burial", &page).await;
     assert!(following.next().await.unwrap().contains("★ 1"));
 }
 
@@ -151,7 +151,7 @@ async fn a_card_is_loaded_by_itself() {
     let (_, _, app) = both();
     let page = text(ask(&app, "/?sort=year", &[]).await).await;
     assert!(page.find("South London Boroughs") < page.find("Untrue"));
-    let mut following = Following::of(&app, "/?sort=year", version(&page)).await;
+    let mut following = Following::of(&app, "/?sort=year", &page).await;
     send(&app, "/albums/5/star", "", &[]).await;
     let said = following.next().await.unwrap();
     assert!(
@@ -165,7 +165,7 @@ async fn an_album_that_is_renamed_goes_where_its_title_is() {
     let (_, _, app) = both();
     let page = text(ask(&app, "/", &[]).await).await;
     assert!(page.find("card-5\"") > page.find("card-4\""));
-    let mut following = Following::of(&app, "/", version(&page)).await;
+    let mut following = Following::of(&app, "/", &page).await;
     send(&app, "/albums/5/rename", "title=Archangel", &[]).await;
     let said = following.next().await.unwrap();
 

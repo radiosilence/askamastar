@@ -6,14 +6,14 @@ mod wishes;
 
 mod client;
 
-use client::{Following, IN_PLACE, ask, send, text, version};
+use client::{Following, IN_PLACE, ask, send, text};
 use wishes::App;
 
 #[tokio::test]
 async fn a_wish_is_added_and_an_open_page_is_sent_it() {
     let app = wishes::app(App::default());
     let page = text(ask(&app, "/", &[]).await).await;
-    let mut following = Following::of(&app, "/", version(&page)).await;
+    let mut following = Following::of(&app, "/", &page).await;
 
     let answer = send(&app, "/wishes", "title=Untrue&lossless=true", &[]).await;
     assert_eq!(answer.headers()["location"], "/");

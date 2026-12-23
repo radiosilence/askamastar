@@ -5,7 +5,7 @@ use std::time::Duration;
 use axum::Router;
 use tokio::time::{Instant, advance};
 
-use crate::client::{Following, ask, send, text, version};
+use crate::client::{Following, ask, send, text};
 use crate::example::{self, Kitchen};
 use crate::sent;
 
@@ -86,7 +86,7 @@ impl Open {
 
 async fn follow(app: &Router, address: &str) -> Following {
     let shown = text(ask(app, address, &[]).await).await;
-    let mut page = Following::of(app, address, version(&shown)).await;
+    let mut page = Following::of(app, address, &shown).await;
     while page.next().await.is_some() {}
     page
 }

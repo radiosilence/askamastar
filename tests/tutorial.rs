@@ -6,7 +6,7 @@ mod pass;
 
 mod client;
 
-use client::{Following, ask, send, text, version};
+use client::{Following, ask, send, text};
 use pass::kitchen::QUERY;
 use tokio::time::Instant;
 
@@ -18,7 +18,7 @@ async fn the_page_it_starts_from_asks_for_everything_and_sends_what_differs() {
     }
     let router = pass::app(app.clone());
     let shown = text(ask(&router, "/", &[]).await).await;
-    let mut page = Following::of(&router, "/", version(&shown)).await;
+    let mut page = Following::of(&router, "/", &shown).await;
     assert!(page.next().await.is_none());
 
     let (asked, began) = (app.kitchen.log.count(), Instant::now());

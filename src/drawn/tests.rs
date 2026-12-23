@@ -27,6 +27,7 @@ fn stream() -> Stream {
     Stream {
         address: "/".into(),
         is_whole: true,
+        ticket: None,
     }
 }
 
@@ -349,4 +350,10 @@ fn a_row_that_came_to_two_lists_at_once_is_not_sent_alone_afterwards() {
     swap(&mut page, &both);
     let said = swap(&mut page, &[(1, "<ul id=\"b\"><li id=\"x\">2</li></ul>")]);
     assert!(said[0].contains("elements <ul id=\"b\">"), "{said:?}");
+}
+
+#[test]
+fn what_is_kept_counts_for_how_much_it_takes() {
+    let of = |inside: &str| drawn(&format!("<div{}>{inside}</div>", keep("map"))).size();
+    assert_eq!(of(&"x".repeat(1000)), of("") + 1000);
 }

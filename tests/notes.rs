@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use axum::Router;
 use axum::http::StatusCode;
-use client::{Following, IN_PLACE, ask, send, text, version};
+use client::{Following, IN_PLACE, ask, send, text, ticket, version};
 use futures_util::StreamExt as _;
 use notes::Notes;
 
@@ -27,7 +27,8 @@ async fn a_page_is_the_same_however_it_is_asked_for() {
     let (_, app) = board(&["moss", "fern"]).await;
     let whole = text(ask(&app, "/?q=moss", &[]).await).await;
     let in_place = text(ask(&app, "/?q=moss&datastar=%7B%7D", &[IN_PLACE]).await).await;
-    assert_eq!(whole, in_place);
+    let same = |page: &str| page.replace(ticket(page).1, "");
+    assert_eq!(same(&whole), same(&in_place));
     assert!(whole.contains(">moss</a>") && !whole.contains(">fern</a>"));
     assert!(whole.contains(r#"name="q" value="moss""#), "{whole}");
     assert!(whole.contains(r#"data-at="/?q=moss""#), "{whole}");
@@ -52,7 +53,7 @@ async fn an_open_page_is_sent_only_what_changed() {
     let (notes, app) = board(&["moss"]).await;
     let page = text(ask(&app, "/", &[]).await).await;
     assert!(page.contains(" data-live=\"page\" "), "{page}");
-    let mut following = Following::of(&app, "/", version(&page)).await;
+    let mut following = Following::of(&app, "/", &page).await;
     assert_eq!(following.next().await, None, "it has the page already");
 
     notes.add("fern").await;
@@ -70,7 +71,7 @@ async fn an_open_page_is_sent_only_what_changed() {
 async fn a_change_the_page_does_not_show_is_not_sent() {
     let (notes, app) = board(&["moss"]).await;
     let page = text(ask(&app, "/?q=moss", &[]).await).await;
-    let mut following = Following::of(&app, "/?q=moss", version(&page)).await;
+    let mut following = Following::of(&app, "/?q=moss", &page).await;
     notes.add("fern").await;
     let sent = following.next().await.unwrap();
     assert!(sent.contains("<span>2</span>"), "{sent}");
@@ -85,7 +86,7 @@ async fn a_page_that_missed_something_is_brought_up_to_date() {
     let (notes, app) = board(&["moss"]).await;
     let page = text(ask(&app, "/", &[]).await).await;
     notes.add("fern").await;
-    let mut following = Following::of(&app, "/", version(&page)).await;
+    let mut following = Following::again(&app, "/", version(&page)).await;
     let sent = following.next().await.unwrap();
     assert!(sent.contains(">fern</a>") && sent.contains("</body>"));
 }
@@ -96,12 +97,12 @@ async fn a_page_that_missed_something_is_brought_up_to_date() {
 async fn an_open_page_that_is_gone_is_loaded_whole_when_it_asks_again() {
     let (notes, app) = board(&["moss"]).await;
     let page = text(ask(&app, "/notes/0", &[]).await).await;
-    let mut following = Following::of(&app, "/notes/0", version(&page)).await;
+    let mut following = Following::of(&app, "/notes/0", &page).await;
     notes.delete(0).await;
     let next = tokio::time::timeout(Duration::from_secs(5), following.0.next()).await;
     assert!(next.expect("the stream ends").is_none());
 
-    let mut following = Following::of(&app, "/notes/0", version(&page)).await;
+    let mut following = Following::again(&app, "/notes/0", version(&page)).await;
     let sent = following.next().await.unwrap();
     assert!(sent.contains(r#"data-go="/notes/0""#), "{sent}");
 }
