@@ -12,7 +12,8 @@ cargo run --example kitchen
 
 They depend on `askamastar`, `axum`, `serde` with its `derive`, `tokio` and `futures-util`, and share `kitchen.rs`, which
 has the tickets and the dishes and knows nothing of the web. Its database is a pretence that takes 20 ms over each query
-and prints what it was asked, since that is what this keeps count of.
+and prints what it was asked, since that is what this keeps count of. `log.rs`, which they share as well, keeps the last
+few.
 
 # A page
 
