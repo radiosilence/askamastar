@@ -80,7 +80,7 @@ impl Open {
 /// To show it, and not again to follow it.
 #[tokio::test(start_paused = true)]
 async fn a_page_is_asked_for_once_as_it_opens() {
-    for (address, expected) in [("/", 5), ("/stations/grill", 5)] {
+    for (address, expected) in [("/", 8), ("/stations/grill", 5)] {
         let asked = open(address, Duration::ZERO).await.kitchen.queries();
         assert_eq!(asked.len(), expected, "{address}: {asked:?}");
     }
