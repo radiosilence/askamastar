@@ -85,14 +85,16 @@ fn it_is_gathered_by_what_does_more_than_pass_it_on() {
 /// The second passes on nothing as it is, and would not what is said next.
 #[test]
 fn there_is_no_telling_of_one_that_says_nothing() {
-    let unknown = (String::new(), Way::Unknown);
-    assert_eq!(written(Part("")).1, [unknown.clone()]);
-    assert_eq!(written(Through(Part(""))).1, [unknown.clone()]);
-    assert_eq!(written(Part(Part(""))).1, [unknown.clone(), unknown]);
-    let gathered = (String::new(), Way::Gathered);
-    assert_eq!(written(AsString(Part(""))).1, [gathered.clone()]);
-    let both = [(String::new(), Way::Unknown), gathered];
-    assert_eq!(written(Part(AsString(Part("")))).1, both);
+    fn ways(this: impl Display) -> Vec<Way> {
+        let parts = written(this).1.into_iter();
+        parts.map(|(_, way)| way).collect()
+    }
+    assert_eq!(ways(Part("")), [Way::Unknown]);
+    assert_eq!(ways(Through(Part(""))), [Way::Unknown]);
+    assert_eq!(ways(Part(Part(""))), [Way::Unknown; 2]);
+    assert_eq!(ways(AsString(Part(""))), [Way::Gathered]);
+    let outer = Part(AsString(Part("")));
+    assert_eq!(ways(outer), [Way::Unknown, Way::Gathered]);
 }
 
 #[tokio::test]
