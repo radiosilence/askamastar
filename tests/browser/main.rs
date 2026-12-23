@@ -3,6 +3,7 @@
 
 mod actions;
 mod app;
+mod away;
 mod chrome;
 #[path = "../../examples/todo/main.rs"]
 #[expect(dead_code, reason = "the example's own `main`")]

@@ -1,5 +1,6 @@
-//! Pages that were just loaded, each kept for the stream that a browser opens as soon as it shows it. All that is on a page
-//! would otherwise be loaded twice: to show it, and to find what has changed since.
+//! What is kept of a page between one time that a browser asks for it and the next, a moment later. All that is on a page
+//! would otherwise be loaded twice as it opens: to show it, and to find what has changed since. And one whose stream has
+//! ended, as each does after a minute, would be sent whole for whatever has changed by the next.
 
 use std::collections::VecDeque;
 use std::convert::Infallible;
@@ -18,32 +19,50 @@ use tokio::time::timeout;
 use tracing::debug;
 
 use super::lock;
+use crate::drawn::Drawn;
 use crate::until::Until;
 
 /// What a browser asks with for what was kept for it.
 const TICKET: HeaderName = HeaderName::from_static("askamastar-ticket");
 
-/// How long a page is kept. One that is asked for later is loaded again.
+/// How long a page is kept. Whoever asks for it later is answered as if it was not.
 const WAIT: Duration = Duration::from_secs(10);
-/// How many are kept, and how many bytes they may take. The oldest makes room for the next, and is loaded again.
+/// How many are kept, and how many bytes they may take. The oldest makes room for the next.
 const MOST: usize = 1024;
 const ROOM: usize = 32 << 20;
 
 static KEPT: Mutex<Kept> = Mutex::new(Kept::new());
 
-/// Says which page is asked for. Nobody can guess one, and it is good once.
+/// Names a page that somebody has open. Nobody can guess one.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Ticket(u128);
 
 /// What is asked for, and what is said of who asks. What was loaded for them is for nobody else.
-#[derive(PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Asked {
-    address: Arc<str>,
+    pub address: Arc<str>,
+    /// Which page they have open, if they have.
+    pub ticket: Option<Ticket>,
     who: [Vec<HeaderValue>; 2],
+}
+
+/// What is kept of a page.
+pub enum Was {
+    /// All of it, as it was just loaded: its stream goes on from there.
+    Loaded(Follow),
+    /// What it showed as its stream ended. It is loaded for the next, since whoever asks may no longer be let in, and
+    /// compared with this.
+    Shown(Left),
 }
 
 /// Answers with what changes on a page from the version that it is given until the application stops.
 pub type Follow = Box<dyn FnOnce(&str, Option<Until>) -> Response + Send>;
+
+/// What a page showed, and whether it was said to be followed for all that is on it.
+pub struct Left {
+    pub drawn: Arc<Drawn>,
+    pub is_whole: bool,
+}
 
 /// The oldest first.
 struct Kept {
@@ -54,56 +73,48 @@ struct Kept {
 /// A page that is kept, by a task that is asked for it: what it was loaded from then goes when its application does, which
 /// it would outlast in a static.
 struct Page {
-    ticket: Ticket,
     asked: Asked,
     size: usize,
-    ask: Sender<Sender<Follow>>,
+    ask: Sender<Sender<Was>>,
 }
 
-/// Keeps a page that takes about `size` bytes for whoever comes with its `ticket` and asks as they did for it. Until then it
-/// goes on to `hear` of what changes.
+/// Keeps what a page `was`, about `size` bytes, for whoever has its ticket and asks as they did for it. Until then it goes
+/// on to `hear` of what changes.
 pub fn keep(
-    ticket: Ticket,
     asked: Asked,
     size: usize,
     hear: impl Future<Output = Infallible> + Send + 'static,
-    follow: Follow,
+    was: Was,
 ) {
-    let Ok(runtime) = Handle::try_current() else {
+    let (Some(ticket), Ok(runtime)) = (asked.ticket, Handle::try_current()) else {
         return;
     };
-    let (ask, comes) = oneshot::channel::<Sender<Follow>>();
+    let (ask, comes) = oneshot::channel::<Sender<Was>>();
     runtime.spawn(async move {
         let Either::Left((comes, _)) = select(pin!(timeout(WAIT, comes)), pin!(hear)).await;
         match comes {
-            Ok(Ok(to)) => drop(to.send(follow)),
+            Ok(Ok(to)) => drop(to.send(was)),
             // It made room for another.
             Ok(Err(_)) => {}
             Err(_) => drop(lock(&KEPT).remove(ticket)),
         }
     });
-    lock(&KEPT).add(Page {
-        ticket,
-        asked,
-        size,
-        ask,
-    });
+    lock(&KEPT).add(Page { asked, size, ask });
 }
 
-/// What answers for the page at `address`, if it was kept for whoever asks for it with these `headers`.
-pub async fn take(headers: &HeaderMap, address: &Arc<str>) -> Option<Follow> {
-    let ticket = Ticket::read(headers.get(TICKET)?)?;
-    let page = lock(&KEPT).remove(ticket)?;
-    if page.asked != Asked::of(headers, address) {
+/// What was kept of the page that is `asked` for, if it was for whoever asks.
+pub async fn take(asked: &Asked) -> Option<Was> {
+    let page = lock(&KEPT).remove(asked.ticket?)?;
+    if page.asked != *asked {
         debug!(
-            %address,
-            "loaded again as it opens: what was kept is for another address, other cookies or another `Authorization`"
+            address = %asked.address,
+            "nothing kept of this page is used: it is for another address, other cookies or another `Authorization`"
         );
         return None;
     }
-    let (to, follow) = oneshot::channel();
+    let (to, was) = oneshot::channel();
     page.ask.send(to).ok()?;
-    follow.await.ok()
+    was.await.ok()
 }
 
 impl Ticket {
@@ -126,10 +137,11 @@ impl Display for Ticket {
 }
 
 impl Asked {
-    pub fn of(headers: &HeaderMap, address: &Arc<str>) -> Self {
+    pub fn of(headers: &HeaderMap, address: String) -> Self {
         let said = |name| headers.get_all(name).iter().cloned().collect();
         Self {
-            address: Arc::clone(address),
+            address: address.into(),
+            ticket: headers.get(TICKET).and_then(Ticket::read),
             who: [COOKIE, AUTHORIZATION].map(said),
         }
     }
@@ -153,7 +165,8 @@ impl Kept {
     }
 
     fn remove(&mut self, ticket: Ticket) -> Option<Page> {
-        let at = self.pages.iter().position(|page| page.ticket == ticket)?;
+        let is_it = |page: &Page| page.asked.ticket == Some(ticket);
+        let at = self.pages.iter().position(is_it)?;
         let page = self.pages.remove(at)?;
         self.size -= page.size;
         Some(page)
@@ -170,14 +183,15 @@ mod tests {
     /// The tickets that are good once pages of these sizes have come one after another, and how many bytes those take.
     fn good(kept: &mut Kept, sizes: &[usize]) -> (Vec<u128>, usize) {
         for (ticket, &size) in sizes.iter().enumerate() {
-            kept.add(Page {
-                ticket: Ticket(ticket as u128),
-                asked: Asked::of(&HeaderMap::new(), &"/".into()),
-                size,
-                ask: oneshot::channel().0,
-            });
+            let asked = Asked {
+                ticket: Some(Ticket(ticket as u128)),
+                ..Asked::of(&HeaderMap::new(), "/".to_owned())
+            };
+            let ask = oneshot::channel().0;
+            kept.add(Page { asked, size, ask });
         }
-        let tickets = kept.pages.iter().map(|page| page.ticket.0);
+        let tickets = kept.pages.iter();
+        let tickets = tickets.filter_map(|page| Some(page.asked.ticket?.0));
         (tickets.collect(), kept.size)
     }
 

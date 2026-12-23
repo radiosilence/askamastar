@@ -1,0 +1,1 @@
+- **A page can stay where nothing answers a visit.** While the server is away or a phone has no signal, a link leads to what the browser shows then, which ends whatever was playing on the page. A listener for the new `datastar-fetch` event of the type `datastar-unreached` can call `preventDefault`, and the page stays as it is, also where somebody went back.
