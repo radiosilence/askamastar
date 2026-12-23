@@ -1,6 +1,6 @@
 //! Going from page to page, and back.
 
-use crate::{IDLE, STAYS, at, shows};
+use crate::{IDLE, at, shows};
 
 #[tokio::test]
 #[ignore = "needs Chrome"]
@@ -234,39 +234,6 @@ async fn what_a_link_was_pressed_in_does_not_stay_open_over_its_page() {
         page.until(&shows("Plain", "/plain")).await;
         page.close().await;
     }
-}
-
-/// As many as Chrome loads at a time from one server without TLS, none of them answered.
-const IMAGES: &str = "document.querySelector('#heading').after(...Array.from({length: 6}, (_, nth) => \
-     Object.assign(new Image(), {src: '/image?' + nth, className: 'waits'})))";
-
-/// The browser would drop them itself if it were the one to load the next page.
-#[tokio::test]
-#[ignore = "needs Chrome"]
-async fn a_page_does_not_wait_for_the_images_of_the_one_that_is_left() {
-    let (_server, mut page) = at("/plain").await;
-    page.read(IMAGES).await;
-    page.press("#to-third").await;
-    page.settles(&format!("{} && {IDLE}", shows("Third", "/third")))
-        .await;
-    page.close().await;
-}
-
-#[tokio::test]
-#[ignore = "needs Chrome"]
-async fn an_image_of_a_page_that_stays_after_all_is_loaded() {
-    let (server, mut page) = at("/plain").await;
-    page.read(STAYS).await;
-    page.read(IMAGES).await;
-    page.press("#to-restarting").await;
-    page.until("window.told.length > 0").await;
-    server.app.answer();
-    page.settles(&format!(
-        "{} && {IDLE} && [...document.querySelectorAll('.waits')].filter(image => image.naturalWidth).length == 6",
-        shows("Plain", "/plain")
-    ))
-    .await;
-    page.close().await;
 }
 
 /// On a slow connection nothing else says that the press was taken.

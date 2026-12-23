@@ -48,9 +48,4 @@ fn list() -> example::db::Db {
     db
 }
 
-/// Has the page stay, and notes what it was told of: what asked, and for what.
-const STAYS: &str = "window.told = []; document.addEventListener('datastar-fetch', evt => \
-     evt.detail.type == 'datastar-unreached' && (evt.preventDefault(), \
-     window.told.push([evt.detail.el.id || evt.detail.el.localName, new URL(evt.detail.argsRaw.to).pathname])))";
-
 const IDLE: &str = "!document.querySelector('[aria-busy], [data-failed]')";

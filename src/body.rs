@@ -42,9 +42,6 @@ const SEEN: &str = "data-seen=\"\"";
 ///   to show, where the stream says what the action did once it is answered again. For the same reason a page `stays` if
 ///   nothing answered and something on it says so.
 /// - `press` has what was pressed for a visit say that it is `aria-busy` until the visit ends.
-/// - `drop` stops an image that is still loading as a visit leaves the page. The browser does so where it loads another
-///   page itself. Otherwise the page asked for would share a slow connection with the images of one nobody looks at any
-///   more. An image that is on the page once the visit has ended, and was given no other, is loaded after all.
 /// - `read` asks for the page and hands it to Datastar as an answer to a `@get` of its own would be. Datastar is not
 ///   asked to read it, because it acts on whatever comes: it runs a script, takes JSON for signals and anything else for
 ///   events, and an address may lead to what somebody has posted. Only what says in [`PAGE`] that it is a page of this
@@ -240,18 +237,12 @@ const ATTRIBUTES: &str = concat!(
     r#" && (!has_gone || (navigation.entries().some(({key}) => key == el.entry)"#,
     r#" ? Object.values(navigation.traverseTo(el.entry)).forEach(done => done.catch(() => {}))"#,
     r#" : history.pushState({y: scrollY}, '', el.dataset.at)), true))(el.here() != el.dataset.at);"#,
-    r#" el.dropped = [];"#,
-    r#" el.drop = image => { const were = ['src', 'srcset'].filter(name => image.hasAttribute(name)).map(name => [name, image.getAttribute(name)]);"#,
-    r#" were.forEach(([name]) => image.removeAttribute(name));"#,
-    r#" el.dropped.push(() => !el.contains(image) || image.hasAttribute('src') || image.hasAttribute('srcset')"#,
-    r#" || were.forEach(([name, was]) => image.setAttribute(name, was))); };"#,
     r#" el.press = on => { if (el.pressed) el.pressed.ariaBusy = null; el.pressed = on; if (on) on.ariaBusy = true; };"#,
     r#" el.visit = (url, by, from = el) => el.gone ? location.assign(url) : (el.visiting?.abort(), el.following?.abort(), el.visiting = new AbortController(),"#,
     r#" by == 'grow' ? el.spent.add(url) : el.spent.clear(), by == 'grow' || by == 'answer' || (el.typing = null),"#,
     r#" ['grow', 'answer', 'typing'].includes(by) || el.moves++, el.by = by, el.shown = false, el.ariaBusy = true, el.press(), by == 'back' || el.keep(),"#,
-    r#" el.near() || by == 'answer' || Array.from(document.images).filter(image => !image.complete).forEach(el.drop),"#,
     r#" (visiting => el.read(url, visiting.signal).then(is_absent => (visiting.signal.aborted && el.spent.delete(url),"#,
-    r#" visiting == el.visiting && (el.ariaBusy = null, el.press(), el.dropped.splice(0).forEach(restore => restore()),"#,
+    r#" visiting == el.visiting && (el.ariaBusy = null, el.press(),"#,
     r#" el.shown || visiting.signal.aborted || by == 'answer' && 'live' in el.dataset && url == new URL(el.dataset.at, location)"#,
     r#" || is_absent && el.stays(url, from) || by == 'typing' || by == 'grow' || location.assign(url), el.shown = true, el.follow()))))(el.visiting));"#,
     r#" el.follow = () => (el.mark(), el.look(), el.following?.abort(), el.following = new AbortController(), el.at = el.dataset.at,"#,
