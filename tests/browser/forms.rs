@@ -2,7 +2,7 @@
 
 use serde_json::json;
 
-use crate::at;
+use crate::{IDLE, at};
 
 /// The form that `field` is in, in the page's script.
 fn form_of(field: &str) -> String {
@@ -322,5 +322,100 @@ async fn a_search_that_has_gone_is_not_made() {
     server.app.act("meanwhile");
     page.settles(&format!("{} && location.pathname == '/mixed'", shown(1)))
         .await;
+    page.close().await;
+}
+
+/// Somebody else saves the same thing while it is being typed, with the caret in the middle.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_is_typed_stays_where_the_server_says_something_else() {
+    let (server, mut page) = at("/shared").await;
+    let is_theirs = "document.querySelector('#title').defaultValue == 'title 1'";
+    page.write("#about", ", mine").await;
+    page.press("#blue").await;
+    page.read(
+        "(select => (select.selectedIndex = 2, select.dispatchEvent(new Event('change', {bubbles: true}))))(document.querySelector('#size'))",
+    )
+    .await;
+    page.write("#title", ", mine").await;
+    page.read("document.querySelector('#title').setSelectionRange(5, 5)")
+        .await;
+    server.app.act("meanwhile");
+    page.until(&format!("{} && {is_theirs}", shown(1))).await;
+    page.ask("Input.insertText", json!({"text": "!"})).await;
+    page.until(&format!(
+        "{} && {} && {} && document.querySelector('#blue').checked && !document.querySelector('#green').checked",
+        holds("title", "title! 0, mine"),
+        holds("about", "about 0, mine"),
+        holds("size", "large"),
+    ))
+    .await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_nobody_has_typed_in_says_what_the_server_does() {
+    let (server, mut page) = at("/shared").await;
+    // The form is one that was typed in, and the title is as it was before that.
+    page.write("#about", ", mine").await;
+    page.write("#title", "?").await;
+    page.read(
+        "(title => (title.value = 'title 0', title.dispatchEvent(new Event('input', {bubbles: true}))))(document.querySelector('#title'))",
+    )
+    .await;
+    server.app.act("meanwhile");
+    page.until(&format!(
+        "{} && {} && {} && document.querySelector('#green').checked",
+        shown(1),
+        holds("title", "title 1"),
+        holds("size", "medium"),
+    ))
+    .await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_the_server_took_is_its_to_say_and_what_failed_is_not() {
+    let (_server, mut page) = at("/shared").await;
+    page.write("#taken", ", mine").await;
+    page.press("#take button").await;
+    page.settles(&format!(
+        "{} && {IDLE} && {}",
+        shown(1),
+        holds("taken", "title 1")
+    ))
+    .await;
+    page.close().await;
+
+    let (server, mut page) = at("/shared").await;
+    page.write("#title", ", mine").await;
+    page.press("#edit button").await;
+    server.app.answer();
+    page.until("!!document.querySelector('#edit').dataset.failed")
+        .await;
+    server.app.act("meanwhile");
+    page.until(&format!(
+        "{} && {}",
+        shown(1),
+        holds("title", "title 0, mine")
+    ))
+    .await;
+    page.close().await;
+}
+
+/// It is in the same form, and has the place of the one that was typed in.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_field_that_becomes_another_one_is_empty() {
+    let (server, mut page) = at("/shared").await;
+    page.write("#names [name=a]", "mine").await;
+    server.app.act("meanwhile");
+    page.until(&format!(
+        "{} && [...document.querySelectorAll('#names input')].map(field => field.name + field.value).join() == 'b,c'",
+        shown(1)
+    ))
+    .await;
     page.close().await;
 }
