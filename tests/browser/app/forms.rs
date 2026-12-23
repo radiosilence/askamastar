@@ -6,6 +6,7 @@ use axum::response::Result;
 
 use super::App;
 use super::actions::Do;
+use Field::{Box, Number, Pick, Radio, Select, Text};
 
 #[get("/mixed")]
 pub struct Mixed {
@@ -19,25 +20,54 @@ pub struct MixedView {
     lists: Vec<(&'static str, Vec<Sheet>)>,
 }
 
-/// A form that fails at something of its own, which is told by how long that takes.
+/// Fields, and the form that they are in.
 struct Sheet {
-    ms: u64,
+    form: Form,
     id: Option<&'static str>,
-    fields: &'static [&'static str],
+    fields: &'static [Field],
 }
 
-const fn sheet(nth: u64, fields: &'static [&'static str]) -> Sheet {
+enum Form {
+    /// One that fails at something of its own, which is told by how long that takes.
+    Action(u64),
+    Search,
+    None,
+}
+
+/// A field by its `id`.
+enum Field {
+    Text(&'static str),
+    Number(&'static str),
+    Box(&'static str),
+    /// With whether it is the one that is chosen at first.
+    Radio(&'static str, bool),
+    Select(&'static str),
+    /// An element of the page's own.
+    Pick(&'static str),
+}
+
+/// One of each kind that is emptied in a way of its own.
+const KINDS: &[Field] = &[Number("number"), Box("box"), Select("select"), Pick("pick")];
+
+const fn sheet(nth: u64, fields: &'static [Field]) -> Sheet {
     Sheet {
-        ms: 1200 + nth,
+        form: Form::Action(1200 + nth),
         id: None,
         fields,
     }
 }
 
-const fn named(nth: u64, id: &'static str, fields: &'static [&'static str]) -> Sheet {
+const fn named(nth: u64, id: &'static str, fields: &'static [Field]) -> Sheet {
     Sheet {
         id: Some(id),
         ..sheet(nth, fields)
+    }
+}
+
+const fn outside(form: Form, fields: &'static [Field]) -> Sheet {
+    Sheet {
+        form,
+        ..sheet(0, fields)
     }
 }
 
@@ -46,24 +76,81 @@ fn lists(done: usize) -> Vec<(&'static str, Vec<Sheet>)> {
     match done {
         0 => vec![
             ("ready", vec![]),
-            ("waiting", vec![sheet(1, &["note"])]),
-            ("later", vec![sheet(2, &["draft"])]),
-            ("parted", vec![sheet(4, &["first", "second"])]),
-            ("joined", vec![sheet(6, &["guest"]), sheet(7, &["own"])]),
+            ("waiting", vec![sheet(1, &[Text("note")])]),
+            ("later", vec![sheet(2, &[Text("draft"), Select("choice")])]),
+            ("parted", vec![sheet(4, &[Text("first"), Text("second")])]),
+            (
+                "joined",
+                vec![sheet(6, &[Text("guest")]), sheet(7, &[Text("own")])],
+            ),
             (
                 "hosted",
-                vec![sheet(8, &["visitor"]), named(9, "host", &["resident"])],
+                vec![
+                    sheet(8, &[Text("visitor")]),
+                    named(9, "host", &[Text("resident")]),
+                ],
+            ),
+            ("kinds", vec![sheet(10, KINDS), sheet(11, &[Text("kept")])]),
+            ("turned", vec![sheet(12, &[Pick("other"), Text("beside")])]),
+            ("loose", vec![sheet(14, &[Text("stray")])]),
+            (
+                "chosen",
+                vec![
+                    sheet(16, &[Radio("one", false)]),
+                    sheet(17, &[Radio("two", true)]),
+                ],
+            ),
+            ("lost", vec![sheet(18, &[Text("late")])]),
+            ("found", vec![]),
+            (
+                "merged",
+                vec![sheet(19, &[Text("sent")]), sheet(19, &[Text("typed")])],
             ),
         ],
         1 => vec![
-            ("ready", vec![sheet(1, &["note"])]),
-            ("waiting", vec![sheet(2, &["draft"])]),
+            ("ready", vec![sheet(1, &[Text("note")])]),
+            (
+                "waiting",
+                vec![sheet(2, &[Text("draft"), Select("choice")])],
+            ),
             ("later", vec![]),
-            ("parted", vec![sheet(4, &["first"]), sheet(5, &["second"])]),
-            ("joined", vec![sheet(7, &["own", "guest"])]),
-            ("hosted", vec![named(9, "host", &["resident", "visitor"])]),
+            (
+                "parted",
+                vec![sheet(4, &[Text("first")]), sheet(5, &[Text("second")])],
+            ),
+            ("joined", vec![sheet(7, &[Text("own"), Text("guest")])]),
+            (
+                "hosted",
+                vec![named(9, "host", &[Text("resident"), Text("visitor")])],
+            ),
+            (
+                "kinds",
+                vec![sheet(
+                    11,
+                    &[
+                        Text("kept"),
+                        Number("number"),
+                        Box("box"),
+                        Select("select"),
+                        Pick("pick"),
+                    ],
+                )],
+            ),
+            ("turned", vec![sheet(12, &[Pick("other"), Text("beside")])]),
+            ("loose", vec![outside(Form::None, &[Text("stray")])]),
+            (
+                "chosen",
+                vec![sheet(17, &[Radio("one", false), Radio("two", true)])],
+            ),
+            ("lost", vec![outside(Form::Search, &[])]),
+            ("found", vec![sheet(18, &[Text("late")])]),
+            ("merged", vec![sheet(19, &[Text("sent"), Text("typed")])]),
         ],
-        _ => vec![("ready", vec![sheet(3, &["note"])])],
+        _ => vec![
+            ("ready", vec![sheet(3, &[Text("note")])]),
+            ("turned", vec![sheet(13, &[Pick("other"), Text("beside")])]),
+            ("loose", vec![sheet(15, &[Text("stray")])]),
+        ],
     }
 }
 
