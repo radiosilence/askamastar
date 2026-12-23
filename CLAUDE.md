@@ -152,6 +152,8 @@ mise run fast    # Cargo.lock and format, in seconds; the pre-push hook
 | `examples/downloads/` | A larger one, for what a live queue asks of a page; `tests/downloads.rs` runs it |
 | `examples/pass.rs` | A page that is loaded whole at each change, where the tutorial starts |
 | `examples/kitchen/` | The same made of parts, over a database that is slow and says what it was asked; `tests/kitchen.rs` runs it |
+| `examples/todo/` | A to-do list that a household shares, made of parts, over the same pretend database; `tests/todo.rs` runs it |
+| `examples/one_page.rs` | The same list as one page that is loaded whole at each change; `tests/one_page.rs` runs it |
 | `site/` | The site: `docs/` draws the docs, `pass/` runs the kitchen, `search.rs` finds words in the docs, `scene/` draws the kitchen that it is set in, `assets/style/` is the stylesheet, a file for each thing that it is about, which `assets.rs` joins, and `assets/sent.js` shows what a window was sent |
 | `benches/plain.rs` | The downloads example's list beside the same page wired by hand, for the README's figures |
 | `benches/rows.rs` | One change among ten thousand rows, the same way, as one view and with each row a part |

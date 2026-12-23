@@ -1,0 +1,24 @@
+{% extends "todo/layout.html" %}
+{% block title %}Moving house{% endblock %}
+{% block main %}
+<nav>
+  <a{{ at.left(false).stay() }}>Everything</a>
+  <a{{ at.left(true).stay() }}>What is left</a>
+</nav>
+<nav>
+  <a{{ at.whose(None::<Person>).stay() }}>Everybody’s</a>
+  {% for person in Person::ALL %}<a{{ at.whose(Some(person)).stay() }}>{{ person }}’s</a>
+  {% endfor %}
+</nav>
+{% for (section, tasks) in sections %}
+<section>
+  <h2>{{ section }}</h2>
+  <ul id="section-{{ loop.index }}">{% for task in tasks %}{{ task }}{% endfor %}</ul>
+  <form{{ Add::at(section).form() }}>
+    <input name="{{ Add::TITLE }}" aria-label="What else: {{ section }}" placeholder="What else?" maxlength="80" required>
+    <button>Add</button>
+  </form>
+</section>
+{% endfor %}
+{{ quote }}
+{% endblock %}
