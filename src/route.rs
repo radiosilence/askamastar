@@ -1,6 +1,7 @@
 //! Routes and addresses: a struct read from a request, and written back as the address that would make it.
 
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::fmt;
 
 use askama_datastar::Html;
@@ -10,8 +11,8 @@ use axum::http::request::Parts;
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::MethodFilter;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
-use serde::de::{DeserializeOwned, Error as _};
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
 
 use crate::here::{Relation, relation};
 
@@ -305,35 +306,22 @@ fn from_parts<T: Route + DeserializeOwned>(params: &Pairs, query: &str) -> Optio
     read(&kept).ok()
 }
 
-/// What a form says in a field that may be left empty: nothing, if it is empty and that is no `T`, as it is a `String`.
-///
-/// # Errors
-///
-/// If it says something else than a `T`.
-pub fn maybe<'de, D, T>(from: D) -> Result<Option<T>, D::Error>
-where
-    D: Deserializer<'de>,
-    T: DeserializeOwned,
-{
-    #[derive(Deserialize)]
-    struct Said<T> {
-        it: T,
-    }
-    let text = String::deserialize(from)?;
-    let is_empty = text.is_empty();
-    match read(&[&("it".to_owned(), text)]) {
-        Ok(Said { it }) => Ok(Some(it)),
-        Err(_) if is_empty => Ok(None),
-        Err(e) => Err(D::Error::custom(e)),
-    }
+/// A field of a form that may be left empty: its name, whether its type can be, and what makes it `None`.
+type Optional<T> = (&'static str, fn() -> bool, fn(&mut T));
+
+/// Whether an empty text is a `T`, as it is a `String`.
+#[must_use]
+pub fn can_be_empty<T: DeserializeOwned>() -> bool {
+    serde_html_form::from_str::<BTreeMap<String, T>>("it=").is_ok()
 }
 
-/// A route from its path and the form posted to it, which must say everything. `P` is what the path says by itself.
+/// A route from its path and the form posted to it, which must say everything. `P` is what the path says by itself. One of
+/// the `optional` fields that is left empty is `None`, unless its type can be.
 ///
 /// # Errors
 ///
 /// If the path does not parse, the form cannot be read, or the form leaves something out or says it wrongly.
-pub async fn from_form<T, P>(request: Request) -> Result<T, Refused>
+pub async fn from_form<T, P>(request: Request, optional: &[Optional<T>]) -> Result<T, Refused>
 where
     T: Route + DeserializeOwned,
     P: DeserializeOwned,
@@ -345,6 +333,16 @@ where
     let RawForm(form) = form.map_err(|e| Refused(e.status(), e.body_text().into()))?;
     let mut form = pairs(&form);
     form.retain(|(key, _)| T::KEYS.contains(&key.as_str()));
-    read(&params.iter().chain(&form).collect::<Vec<_>>())
-        .map_err(|e| Refused(StatusCode::UNPROCESSABLE_ENTITY, e.to_string().into()))
+    let is_empty = |(key, can_be, _): &&Optional<T>| {
+        let mut said = form.iter().filter(|(k, _)| k == key);
+        said.next().is_some_and(|(_, said)| said.is_empty()) && said.next().is_none() && !can_be()
+    };
+    let empty: Vec<_> = optional.iter().filter(is_empty).collect();
+    form.retain(|(key, _)| !empty.iter().any(|(empty, ..)| empty == key));
+    let mut route = read(&params.iter().chain(&form).collect::<Vec<_>>())
+        .map_err(|e| Refused(StatusCode::UNPROCESSABLE_ENTITY, e.to_string().into()))?;
+    for (.., clear) in empty {
+        clear(&mut route);
+    }
+    Ok(route)
 }

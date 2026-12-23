@@ -28,6 +28,8 @@ struct Shape {
     params: Vec<(Ident, Type)>,
     /// The others, each with the expression that makes its default.
     rest: Vec<(Ident, Type, TokenStream)>,
+    /// Those of a form that are `None` where they are left empty.
+    optional: Vec<(Ident, Type)>,
     /// A function for each `#[default(…)]`, which serde calls by name.
     defaults: Vec<TokenStream>,
 }
@@ -90,9 +92,11 @@ fn shape(method: Method, path: &LitStr, params: &[String], item: &mut ItemStruct
     let mut shape = Shape {
         params: Vec::new(),
         rest: Vec::new(),
+        optional: Vec::new(),
         defaults: Vec::new(),
     };
     refuse_renames(&item.attrs)?;
+    let has_defaults = is_told(&item.attrs, &["default"])?;
     if let Fields::Unnamed(fields) = &item.fields {
         return Err(Error::new_spanned(
             fields,
@@ -104,16 +108,6 @@ fn shape(method: Method, path: &LitStr, params: &[String], item: &mut ItemStruct
         let default = take_default(field)?;
         let ident = field.ident.clone().expect("the fields are named");
         let ty = field.ty.clone();
-        // A form sends an empty text for what was left empty, whatever would be read from it.
-        let maybe_empty = method == Method::Post
-            && is_option_of_one(&ty)
-            && !is_told(field, &["with", "deserialize_with"])?;
-        if maybe_empty {
-            let reader = "::askamastar::__private::maybe";
-            field
-                .attrs
-                .push(parse_quote!(#[serde(deserialize_with = #reader)]));
-        }
         if ident == "at" {
             let why = "`at` is the function that makes the address, so no field can have its name";
             return Err(Error::new_spanned(ident, why));
@@ -139,7 +133,13 @@ fn shape(method: Method, path: &LitStr, params: &[String], item: &mut ItemStruct
                 ));
             }
             shape.params.push((ident, ty));
-        } else if let Some(expr) = default {
+            continue;
+        }
+        let has_reader = ["with", "deserialize_with", "skip", "skip_deserializing"];
+        if method == Method::Post && is_option(&ty) && !is_told(&field.attrs, &has_reader)? {
+            shape.optional.push((ident.clone(), ty.clone()));
+        }
+        if let Some(expr) = default {
             if method == Method::Get && is_one_of(&ty, &ABSENT) {
                 let why = "an address says nothing for `None` or an empty list, so that has to be the default";
                 return Err(Error::new_spanned(expr, why));
@@ -153,10 +153,9 @@ fn shape(method: Method, path: &LitStr, params: &[String], item: &mut ItemStruct
             shape.rest.push((ident, ty, quote!(Self::#default())));
         } else {
             // An address may leave out any of its search. A form says everything it was asked for, or is refused, but it
-            // has nothing to say an empty list with. serde takes an `Option` that is left out as `None`, unless it has a
-            // reader, and takes no second default.
-            let is_left_out = is_one_of(&ty, &LISTS) || maybe_empty;
-            if method == Method::Get || is_left_out && !is_told(field, &["default"])? {
+            // has nothing to say an empty list with.
+            let has_default = has_defaults || is_told(&field.attrs, &["default"])?;
+            if method == Method::Get || is_one_of(&ty, &LISTS) && !has_default {
                 field.attrs.push(parse_quote!(#[serde(default)]));
             }
             let default = quote!(::core::default::Default::default());
@@ -184,33 +183,28 @@ fn is_one_of(ty: &Type, names: &[&str]) -> bool {
     last.is_some_and(|last| names.iter().any(|name| last.ident == name))
 }
 
-/// Whether a type is an `Option` of one value, and not of a list.
-fn is_option_of_one(ty: &Type) -> bool {
-    let Type::Path(ty) = ty else { return false };
-    let last = ty.path.segments.last();
-    last.is_some_and(|last| {
-        let PathArguments::AngleBracketed(of) = &last.arguments else {
-            return false;
-        };
-        let is_one = |of: &GenericArgument| matches!(of, GenericArgument::Type(of) if !is_one_of(of, &LISTS));
-        last.ident == "Option" && of.args.first().is_some_and(is_one)
-    })
+/// Whether a type is an `Option`. One of another is there to tell what is left empty from what is left out.
+fn is_option(ty: &Type) -> bool {
+    let Type::Path(path) = ty else { return false };
+    let Some(PathArguments::AngleBracketed(of)) =
+        path.path.segments.last().map(|last| &last.arguments)
+    else {
+        return false;
+    };
+    let is_option = |of: &GenericArgument| matches!(of, GenericArgument::Type(of) if is_one_of(of, &["Option"]));
+    is_one_of(ty, &["Option"]) && !of.args.iter().any(is_option)
 }
 
-/// Whether serde is told any of `these` of a field.
-fn is_told(field: &Field, these: &[&str]) -> Result<bool> {
-    let mut is_told = false;
-    for attr in field
-        .attrs
-        .iter()
-        .filter(|attr| attr.path().is_ident("serde"))
-    {
+/// Whether serde is told any of `these`.
+fn is_told(attrs: &[Attribute], these: &[&str]) -> Result<bool> {
+    for attr in attrs.iter().filter(|attr| attr.path().is_ident("serde")) {
         let told = attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
-        is_told |= told
-            .iter()
-            .any(|told| these.iter().any(|this| told.path().is_ident(this)));
+        let is_one = |told: &Meta| these.iter().any(|this| told.path().is_ident(this));
+        if told.iter().any(is_one) {
+            return Ok(true);
+        }
     }
-    Ok(is_told)
+    Ok(false)
 }
 
 /// The types that can hold a value written as nothing at all, which reads back as the default.
@@ -316,6 +310,16 @@ fn extract(item: &ItemStruct, shape: &Shape, reads_form: bool) -> TokenStream {
             let names = |(ident, _): &(Ident, Type)| Some(ident) == field.ident.as_ref();
             shape.params.iter().any(names)
         });
+        let optional = shape.optional.iter().map(|(ident, ty)| {
+            let key = ident.unraw().to_string();
+            quote! {
+                (
+                    #key,
+                    ::askamastar::__private::can_be_empty::<#ty>,
+                    |form: &mut Self| form.#ident = ::core::option::Option::None,
+                )
+            }
+        });
         quote! {
             const _: () = {
                 #[allow(dead_code)]
@@ -329,7 +333,7 @@ fn extract(item: &ItemStruct, shape: &Shape, reads_form: bool) -> TokenStream {
                         request: #axum::extract::Request,
                         _: &__S,
                     ) -> ::core::result::Result<Self, Self::Rejection> {
-                        ::askamastar::__private::from_form::<Self, __Path>(request).await
+                        ::askamastar::__private::from_form::<Self, __Path>(request, &[#(#optional),*]).await
                     }
                 }
             };

@@ -3,6 +3,7 @@
 mod actions;
 mod addresses;
 mod back;
+mod forms;
 mod instead;
 mod under;
 mod views;

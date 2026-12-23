@@ -1,0 +1,175 @@
+//! What an action reads from its form.
+
+use askamastar::{RouterExt, post};
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::http::{Request, StatusCode};
+use serde::{Deserialize, Serialize};
+use tower::ServiceExt as _;
+
+async fn send(app: &Router, action: &str, form: &str) -> (StatusCode, String) {
+    let request = Request::post(action)
+        .header("content-type", "application/x-www-form-urlencoded")
+        .body(Body::from(form.to_owned()))
+        .unwrap();
+    let response = app.clone().oneshot(request).await.unwrap();
+    let status = response.status();
+    let body = to_bytes(response.into_body(), 1 << 20).await.unwrap();
+    (status, String::from_utf8(body.to_vec()).unwrap())
+}
+
+/// A form sends nothing for a box that is not ticked, so nothing at all is what it says when none of them is.
+#[tokio::test]
+async fn a_form_with_nothing_ticked_has_an_empty_list() {
+    #[post("/download")]
+    struct Download {
+        from: String,
+        files: Vec<u32>,
+    }
+    async fn download(Download { from, files }: Download) -> String {
+        format!("{from} {files:?}")
+    }
+    let app: Router = Router::new().handle(download);
+    for (form, status, said) in [
+        ("from=a&files=1&files=2", StatusCode::OK, "a [1, 2]"),
+        ("from=a", StatusCode::OK, "a []"),
+        (
+            "files=1",
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "missing field `from`",
+        ),
+    ] {
+        let answer = send(&app, "/download", form).await;
+        assert_eq!(answer, (status, said.to_owned()), "{form}");
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Person {
+    Nell,
+    Idris,
+}
+
+#[post("/assign")]
+#[derive(Debug, PartialEq)]
+struct Assign {
+    who: Option<Person>,
+    also: Option<Vec<Person>>,
+    hours: Option<u32>,
+    note: Option<String>,
+    twice: Option<Option<Person>>,
+}
+
+const NOTHING: Assign = Assign {
+    who: None,
+    also: None,
+    hours: None,
+    note: None,
+    twice: None,
+};
+
+async fn assign(all: Assign) -> String {
+    format!("{all:?}")
+}
+
+/// `<option value="">` is how a form says that nobody was chosen.
+#[tokio::test]
+async fn a_field_that_is_left_empty_is_none() {
+    let app: Router = Router::new().handle(assign);
+    for (form, said) in [
+        ("", NOTHING),
+        (
+            "who=&also=&hours=&note=",
+            Assign {
+                note: Some(String::new()),
+                ..NOTHING
+            },
+        ),
+        (
+            "who=nell&also=nell&also=idris&hours=2&note=a&twice=idris",
+            Assign {
+                who: Some(Person::Nell),
+                also: Some(vec![Person::Nell, Person::Idris]),
+                hours: Some(2),
+                note: Some("a".to_owned()),
+                twice: Some(Some(Person::Idris)),
+            },
+        ),
+    ] {
+        let answer = send(&app, "/assign", form).await;
+        assert_eq!(answer, (StatusCode::OK, format!("{said:?}")), "{form}");
+    }
+    // Something else is not what was meant, and neither is an empty one that is there to be told from none.
+    for form in ["who=bob", "twice="] {
+        let (status, said) = send(&app, "/assign", form).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{said}");
+    }
+}
+
+/// What a form says is no matter to who reads the same struct from something else.
+#[test]
+fn an_action_is_read_from_json_as_any_struct_is() {
+    let read = |json| serde_json::from_str::<Assign>(json).unwrap();
+    assert_eq!(read(r#"{"who": null, "hours": null}"#), NOTHING);
+    let said = Assign {
+        who: Some(Person::Nell),
+        hours: Some(2),
+        ..NOTHING
+    };
+    assert_eq!(read(r#"{"who": "nell", "hours": 2}"#), said);
+}
+
+/// Of a field, by `#[default(…)]` or by serde, or of all of them.
+#[tokio::test]
+async fn a_default_is_for_what_is_left_out() {
+    #[post("/one")]
+    #[derive(Debug)]
+    struct One {
+        #[default(Some(Person::Nell))]
+        who: Option<Person>,
+        #[serde(default = "first")]
+        files: Vec<u32>,
+    }
+    #[post("/all")]
+    #[derive(Debug)]
+    #[serde(default)]
+    struct All {
+        who: Option<Person>,
+        files: Vec<u32>,
+        #[serde(skip)]
+        by: Option<Person>,
+    }
+    impl Default for All {
+        fn default() -> Self {
+            Self {
+                who: Some(Person::Nell),
+                files: first(),
+                by: Some(Person::Nell),
+            }
+        }
+    }
+    fn first() -> Vec<u32> {
+        vec![1]
+    }
+    let app: Router = Router::new()
+        .handle(async |one: One| format!("{one:?}"))
+        .handle(async |all: All| format!("{all:?}"));
+    for (action, form, said) in [
+        ("/one", "", "One { who: Some(Nell), files: [1] }"),
+        ("/one", "who=&files=2", "One { who: None, files: [2] }"),
+        (
+            "/all",
+            "",
+            "All { who: Some(Nell), files: [1], by: Some(Nell) }",
+        ),
+        (
+            "/all",
+            "who=&files=2&by=",
+            "All { who: None, files: [2], by: Some(Nell) }",
+        ),
+    ] {
+        let answer = send(&app, action, form).await;
+        assert_eq!(answer, (StatusCode::OK, said.to_owned()), "{form}");
+    }
+}
