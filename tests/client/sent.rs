@@ -24,7 +24,10 @@ pub fn sent(said: &str) -> Vec<String> {
                 let (_, id) = tag.split_once("id=\"").unwrap();
                 elements.push(id.split_once('"').unwrap().0.to_owned());
             }
-            depth += 1;
+            // It has no end.
+            if !tag.starts_with("input") {
+                depth += 1;
+            }
         }
     }
     elements.extend(removed);

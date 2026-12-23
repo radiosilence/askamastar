@@ -13,9 +13,9 @@ use axum::response::Result;
 use foldhash::fast::FixedState;
 use futures_util::future::{BoxFuture, FutureExt as _};
 
-use crate::changes::lock;
-use crate::here::here;
-use crate::shown::{Fresh, Loaded, place};
+use crate::drawn::{Loaded, Written, draw, gather, paste, place};
+use crate::open::{self, lock};
+use crate::page::undrawn;
 use crate::{Changes, View};
 
 /// A [view](macro@crate::view) that can load itself, and so is loaded, drawn and sent by itself when what it shows
@@ -103,8 +103,11 @@ use crate::{Changes, View};
 /// long as a change takes to reach them all, one may be ahead of another.
 ///
 /// It is sent by the `id` of the one element that it is. Without one, or with one that is on the page twice, the element
-/// around it that has one is sent, and in the end the page: it is right, and more than it had to be. One that is written
-/// through a filter, or into a variable, is loaded with what is around it.
+/// around it that has one is sent, and in the end the page: it is right, and more than it had to be.
+///
+/// One in the block of a filter is loaded by itself if the filter writes its block where that goes. One that is gathered
+/// first, as into a string or a variable, or that is written while something is loaded, may be changed before it is on the
+/// page. It is loaded with what is around it.
 ///
 /// One inside something [kept](crate::keep()) is the browser's with the rest of it, and is loaded with the page alone.
 ///
@@ -132,13 +135,14 @@ pub trait Part: View + Send + Sized + 'static {
     fn changes(key: Self::Key, cx: &Self::Cx) -> Changes;
 
     /// This, which has been read already, as a part of what it is written into.
+    ///
+    /// What it follows is asked for once it is on a page. [`Topics`](crate::Topics) can say what has changed since it was
+    /// read, and a stream such as [`watch`](crate::watch()) cannot, so for one that follows a stream what is around it is
+    /// loaded once more.
     fn into_live(self, cx: &Self::Cx) -> Live<Self> {
         Live {
-            part: Arc::new(Of {
-                key: self.key(),
-                cx: cx.clone(),
-            }),
-            what: What::View(self, Mutex::new(Loaded::Around)),
+            part: Of::<Self>::part(self.key(), cx),
+            what: What::View(self),
         }
     }
 
@@ -146,30 +150,12 @@ pub trait Part: View + Send + Sized + 'static {
     ///
     /// Several are loaded at once if they are waited for at once, as `try_join_all` does.
     fn live(key: Self::Key, cx: &Self::Cx) -> impl Future<Output = Result<Live<Self>>> + Send {
+        let part = Of::<Self>::part(key, cx);
         async move {
-            let here = here();
-            let shown = here.as_ref().and_then(|here| here.shown.as_ref());
-            let known = shown.and_then(|shown| shown.find_same::<Self>(&key));
-            if let (Some(here), Some(shown), Some((part, node))) = (&here, shown, &known)
-                && shown.is_known(*node)
-                && !shown.is_loading(*node, here.loading.as_deref())
-                && let Some(fresh) = shown.fresh(here, Some(*node)).await
-            {
-                return Ok(Live {
-                    part: Arc::clone(part),
-                    what: What::Same(*node, Mutex::new(fresh)),
-                });
-            }
-            let began = Instant::now();
-            // Before it is loaded, so that a change while it loads is not missed.
-            let changes = known.is_none().then(|| Self::changes(key.clone(), cx));
-            let view = Self::load(key.clone(), cx).await?;
+            let drawn = open::load(&part).await?;
             Ok(Live {
-                part: Arc::new(Of {
-                    key,
-                    cx: cx.clone(),
-                }),
-                what: What::View(view, Mutex::new(Loaded::Alone(began, changes))),
+                part,
+                what: What::Drawn(Mutex::new(drawn)),
             })
         }
     }
@@ -178,90 +164,30 @@ pub trait Part: View + Send + Sized + 'static {
 /// A [`Part`] as it is written into what is around it: `{{ row }}`. [`into_live`](Part::into_live) and
 /// [`live`](Part::live) make one.
 ///
-/// Anywhere but on a page of a [`Router`](axum::Router), such as in the answer of a handler, it is the view and nothing
-/// more.
+/// Where the page is not known, it is the view and nothing more: in the answer of a handler, or in `spawn_blocking` or a
+/// task of its own while a page is loaded.
 pub struct Live<P: Part> {
-    part: Arc<Of<P>>,
+    part: Arc<dyn AnyPart>,
     what: What<P>,
 }
 
 enum What<P> {
-    View(P, Mutex<Loaded>),
-    /// What the open page has, by its place among the parts of that, but for those inside it that had changed.
-    Same(usize, Mutex<Vec<Fresh>>),
-}
-
-/// Which part it is, and what it is loaded from.
-pub struct Of<P: Part> {
-    key: P::Key,
-    cx: P::Cx,
-}
-
-/// A part of any type.
-pub trait AnyPart: Any + Send + Sync {
-    /// The same for parts that are the same, and hardly ever for two that are not.
-    fn hash(&self) -> u64;
-    fn is(&self, other: &dyn AnyPart) -> bool;
-    fn changes(&self) -> Changes;
-    fn load(self: Arc<Self>) -> BoxFuture<'static, Result<Box<dyn View + Send>>>;
-    /// The name of its type, for the log.
-    fn name(&self) -> &'static str;
-}
-
-pub fn hash<P: Part>(key: &P::Key) -> u64 {
-    FixedState::default().hash_one((TypeId::of::<P>(), key))
-}
-
-/// `part`, if it is the one of this type with this key.
-pub fn same<P: Part>(part: &Arc<dyn AnyPart>, key: &P::Key) -> Option<Arc<Of<P>>> {
-    let part: Arc<dyn Any + Send + Sync> = Arc::<dyn AnyPart>::clone(part);
-    let part = part.downcast::<Of<P>>().ok()?;
-    (part.key == *key).then_some(part)
-}
-
-impl<P: Part> AnyPart for Of<P> {
-    fn hash(&self) -> u64 {
-        hash::<P>(&self.key)
-    }
-
-    fn is(&self, other: &dyn AnyPart) -> bool {
-        let other = (other as &dyn Any).downcast_ref::<Self>();
-        other.is_some_and(|other| other.key == self.key)
-    }
-
-    fn changes(&self) -> Changes {
-        P::changes(self.key.clone(), &self.cx)
-    }
-
-    fn load(self: Arc<Self>) -> BoxFuture<'static, Result<Box<dyn View + Send>>> {
-        async move {
-            let view = P::load(self.key.clone(), &self.cx).await?;
-            Ok(Box::new(view) as Box<dyn View + Send>)
-        }
-        .boxed()
-    }
-
-    fn name(&self) -> &'static str {
-        type_name::<P>()
-    }
+    /// It was read with what is around it.
+    View(P),
+    /// It was loaded by itself, and this is what it follows if that is new to the page.
+    Drawn(Mutex<(Written, Option<Changes>)>),
 }
 
 impl<P: Part> FastWritable for Live<P> {
     fn write_into(&self, dest: &mut dyn fmt::Write, values: &dyn Values) -> askama::Result<()> {
-        let part: Arc<dyn AnyPart> = Arc::<Of<P>>::clone(&self.part);
+        let part = Arc::clone(&self.part);
         match &self.what {
-            What::View(view, loaded) => {
-                let loaded = lock(loaded).take();
-                place(dest, part, loaded, |dest| view.write(dest, values))
+            What::View(view) => place(dest, part, Loaded::Around, |dest| view.write(dest, values)),
+            What::Drawn(drawn) => {
+                let (Written { html, found, began }, changes) = &mut *lock(drawn);
+                let loaded = Loaded::Alone(*began, changes.take());
+                place(dest, part, loaded, |dest| paste(dest, html, found))
             }
-            What::Same(node, fresh) => match here().and_then(|here| here.shown) {
-                Some(shown) if shown.has(*node, &part) => {
-                    shown.write(*node, &mut lock(fresh), dest)
-                }
-                _ => Err(askama::Error::custom(
-                    "a part that was made for one page, or for an earlier load of it, is written into another",
-                )),
-            },
         }
     }
 }
@@ -273,3 +199,57 @@ impl<P: Part> fmt::Display for Live<P> {
 }
 
 impl<P: Part> HtmlSafe for Live<P> {}
+
+/// A part of any type: which it is, and how it is loaded and followed.
+pub trait AnyPart: Any + Send + Sync {
+    /// The same for parts that are the same, and hardly ever for two that are not.
+    fn hash(&self) -> u64;
+    fn is(&self, other: &dyn AnyPart) -> bool;
+    fn changes(&self) -> Changes;
+    /// Loads it and draws it. It is about `room` long.
+    fn load(self: Arc<Self>, room: usize) -> BoxFuture<'static, Result<Written>>;
+    /// The name of its type, for the log.
+    fn name(&self) -> &'static str;
+}
+
+struct Of<P: Part> {
+    key: P::Key,
+    cx: P::Cx,
+}
+
+impl<P: Part> Of<P> {
+    fn part(key: P::Key, cx: &P::Cx) -> Arc<dyn AnyPart> {
+        Arc::new(Self {
+            key,
+            cx: cx.clone(),
+        })
+    }
+}
+
+impl<P: Part> AnyPart for Of<P> {
+    fn hash(&self) -> u64 {
+        FixedState::default().hash_one((TypeId::of::<P>(), &self.key))
+    }
+
+    fn is(&self, other: &dyn AnyPart) -> bool {
+        let other = (other as &dyn Any).downcast_ref::<Self>();
+        other.is_some_and(|other| other.key == self.key)
+    }
+
+    fn changes(&self) -> Changes {
+        P::changes(self.key.clone(), &self.cx)
+    }
+
+    fn load(self: Arc<Self>, room: usize) -> BoxFuture<'static, Result<Written>> {
+        async move {
+            let began = Instant::now();
+            let (view, gathered) = gather(P::load(self.key.clone(), &self.cx)).await;
+            draw(&view?, gathered, began, room).map_err(|e| undrawn(e).into())
+        }
+        .boxed()
+    }
+
+    fn name(&self) -> &'static str {
+        type_name::<P>()
+    }
+}

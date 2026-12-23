@@ -4,40 +4,40 @@
 extern crate self as askamastar;
 
 mod action;
+mod answer;
 mod arg;
 mod back;
 mod body;
-#[cfg(test)]
-mod browser;
 mod changes;
-mod elements;
+mod drawn;
 pub mod guide;
 mod here;
 pub mod how_it_works;
 mod instead;
 mod keep;
-mod nested;
 mod open;
 mod page;
 mod part;
 pub mod reference;
 mod route;
 mod router;
-mod shown;
+mod topics;
 pub mod tutorial;
 mod view;
 
 pub use action::Action;
+pub use answer::{Said, afresh, said};
 pub use arg::Arg;
 pub use back::Back;
 pub use body::{body, head};
-pub use changes::{Changes, Topics, every, watch};
+pub use changes::{Changes, every, watch};
 pub use instead::instead;
 pub use keep::keep;
 pub use page::{DrawError, Page};
 pub use part::{Live, Part};
 pub use route::{Address, Refused, Route};
-pub use router::{Handles, RouterExt, Said, afresh, said};
+pub use router::{Handles, RouterExt};
+pub use topics::Topics;
 pub use view::View;
 
 /// The address of a page.

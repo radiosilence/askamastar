@@ -1,0 +1,1 @@
+- **An element is not sent alone if its `id` is on the page twice, wherever the other one is.** One in a drawing, a `<pre>` or a `<template>`, or on an element whose end is left to be implied, was not counted, so the browser could change that one in place of the element that had changed.

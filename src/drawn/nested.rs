@@ -1,5 +1,6 @@
 //! Lists of things that are inside one another, in the order they start, each followed by all that is inside it.
 
+use std::iter::successors;
 use std::ops::Range;
 
 /// Where one of a list is in it, and in the text it is about.
@@ -13,28 +14,53 @@ pub struct Place {
     pub around: Option<usize>,
 }
 
-/// One of such a list. What it is moved by is added to where it is, and goes round for a move back.
+impl Place {
+    /// What is here, before it is worked out which are inside which.
+    pub fn new(at: Range<usize>) -> Self {
+        Self {
+            at,
+            next: 0,
+            around: None,
+        }
+    }
+}
+
+/// One of such a list.
 pub trait Nested {
     fn place(&self) -> &Place;
     fn place_mut(&mut self) -> &mut Place;
 
     /// It is this much further on.
-    fn shift(&mut self, by: usize) {
+    fn shift(&mut self, by: isize) {
         shift(&mut self.place_mut().at, by);
     }
 
     /// Something inside it is this much longer.
-    fn stretch(&mut self, by: usize) {
+    fn stretch(&mut self, by: isize) {
         stretch(&mut self.place_mut().at, by);
     }
 }
 
-pub fn shift(at: &mut Range<usize>, by: usize) {
-    *at = at.start.wrapping_add(by)..at.end.wrapping_add(by);
+pub fn shift(at: &mut Range<usize>, by: isize) {
+    at.start = at.start.strict_add_signed(by);
+    at.end = at.end.strict_add_signed(by);
 }
 
-pub fn stretch(at: &mut Range<usize>, by: usize) {
-    at.end = at.end.wrapping_add(by);
+pub fn stretch(at: &mut Range<usize>, by: isize) {
+    at.end = at.end.strict_add_signed(by);
+}
+
+/// Those that are directly inside of something, which has all of these inside it.
+pub fn directly<T: Nested>(all: &[T], within: Range<usize>) -> impl Iterator<Item = usize> {
+    let there = move |one: usize| (one < within.end).then_some(one);
+    successors(there(within.start), move |one| {
+        there(all[*one].place().next)
+    })
+}
+
+/// How much more there is than there was.
+pub fn more(was: usize, is: usize) -> isize {
+    is.cast_signed() - was.cast_signed()
 }
 
 /// What is in some text that is to take the place of other text.
@@ -55,35 +81,35 @@ pub struct Swap<T> {
 pub fn swap<T: Nested>(all: &mut Vec<T>, mut swaps: Vec<Swap<T>>) {
     let is_counted_anew = swaps.iter().any(|swap| swap.old.len() != swap.new.len());
     // How much further on what comes next is, in the text and in the list.
-    let (mut by, mut more) = (0_usize, 0_usize);
+    let (mut by, mut count) = (0, 0);
     for i in 0..swaps.len() {
         let next = swaps.get(i + 1).map_or(all.len(), |next| next.old.start);
         let swap = &mut swaps[i];
+        let first = swap.old.start.strict_add_signed(count);
         for new in &mut swap.new {
-            new.shift(swap.at.start.wrapping_add(by));
-            let (place, first) = (new.place_mut(), swap.old.start.wrapping_add(more));
-            place.next = place.next.wrapping_add(first);
-            let around = place.around.map(|around| around.wrapping_add(first));
-            place.around = around.or(swap.around);
+            new.shift(swap.at.start.cast_signed() + by);
+            let place = new.place_mut();
+            place.next += first;
+            place.around = place.around.map(|around| around + first).or(swap.around);
         }
-        let longer = swap.len.wrapping_sub(swap.at.len());
-        let added = swap.new.len().wrapping_sub(swap.old.len());
-        if longer != 0 || added != 0 {
+        let longer = more(swap.at.len(), swap.len);
+        let added = more(swap.old.len(), swap.new.len());
+        if (longer, added) != (0, 0) {
             let mut around = swap.around;
             while let Some(outer) = around {
                 all[outer].stretch(longer);
                 let place = all[outer].place_mut();
-                place.next = place.next.wrapping_add(added);
+                place.next = place.next.strict_add_signed(added);
                 around = place.around;
             }
         }
-        by = by.wrapping_add(longer);
-        more = more.wrapping_add(added);
-        if by != 0 || more != 0 {
+        by += longer;
+        count += added;
+        if (by, count) != (0, 0) {
             for after in &mut all[swap.old.end..next] {
                 after.shift(by);
                 let place = after.place_mut();
-                place.next = place.next.wrapping_add(more);
+                place.next = place.next.strict_add_signed(count);
             }
         }
     }
@@ -146,11 +172,7 @@ mod tests {
             match c {
                 '(' => {
                     open.push(all.len());
-                    all.push(Place {
-                        at: i..i,
-                        next: 0,
-                        around: None,
-                    });
+                    all.push(Place::new(i..i));
                 }
                 ')' => all[open.pop().unwrap()].at.end = i + 1,
                 _ => {}

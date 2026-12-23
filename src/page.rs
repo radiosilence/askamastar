@@ -3,6 +3,7 @@
 use std::convert::Infallible;
 use std::future::Future;
 use std::sync::Arc;
+use std::time::Instant;
 
 use askama_datastar::{Html, address, events, go, is_datastar};
 use axum::extract::{FromRequestParts, OriginalUri, State};
@@ -10,11 +11,10 @@ use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::{IntoResponse, Response};
 
-use crate::body::PAGE;
-use crate::here::{Drawing, Here, during};
+use crate::body::{PAGE, Stream};
+use crate::drawn::{Drawn, Written, draw, gather};
+use crate::here::{Drawing, Here, during, within};
 use crate::open::follow;
-use crate::shown::{Written, draw};
-use crate::view::Drawn;
 use crate::{Address, Changes, View};
 
 /// What is at an [`Address`].
@@ -57,11 +57,11 @@ pub trait Page: Address + Send + Sync + 'static {
 
     /// When what it shows may have changed. An open page is loaded again at each, four times a second at most, and sent
     /// what differs; a change that touches nothing on the page sends nothing. `None`, the default, is a page that stays
-    /// as it was loaded.
+    /// as it was loaded, but for the [parts](crate::Part) of it.
     ///
     /// They have to include what the page's own actions change. An action that leads to the page it is on is not followed
-    /// by another load, unless its answer sets a cookie: these are what show what it did. `cx` is read from the request
-    /// once, when the page opens, so what an action may change is read in [`load`](Self::load) instead.
+    /// by another load, unless its answer sets a cookie or this is `None`: these are what show what it did. `cx` is read
+    /// from the request once, when the page opens, so what an action may change is read in [`load`](Self::load) instead.
     fn changes(&self, cx: &Self::Cx) -> Option<Changes> {
         let _ = cx;
         None
@@ -83,14 +83,14 @@ pub async fn write<P: Page>(
     here: Here,
     room: usize,
 ) -> Result<Written, Instead> {
-    let view = during(here.clone(), page.load(cx))
-        .await
-        .map_err(|e| Box::new(Err::<Infallible, _>(e).into_response()))?;
+    let began = Instant::now();
+    let (view, gathered) = during(here.clone(), gather(page.load(cx))).await;
+    let view = view.map_err(|e| Box::new(Err::<Infallible, _>(e).into_response()))?;
     let here = Here {
         drawing: Drawing::Whole,
         ..here
     };
-    draw(here, &view, room).map_err(|e| Box::new(undrawn(e)))
+    within(here, || draw(&view, gathered, began, room)).map_err(|e| Box::new(undrawn(e)))
 }
 
 pub fn undrawn(e: askama::Error) -> Response {
@@ -153,9 +153,8 @@ where
         return follow(page, cx, address, seen).await;
     }
     let here = Here::new(Arc::clone(&address), Drawing::Loading);
-    let written = write(&page, &cx, here, 0).await?;
-    let drawn = Drawn::once(written);
-    let is_live = page.changes(&cx).is_some() || !drawn.nodes.is_empty();
-    let page = drawn.whole(is_live.then_some(&address));
-    Ok(([(PAGE, "")], page).into_response())
+    let drawn = Drawn::once(write(&page, &cx, here, 0).await?);
+    let is_whole = page.changes(&cx).is_some();
+    let stream = (is_whole || !drawn.nodes.is_empty()).then_some(Stream { address, is_whole });
+    Ok(([(PAGE, "")], drawn.whole(stream.as_ref())).into_response())
 }

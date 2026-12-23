@@ -11,8 +11,9 @@ use std::cell::RefCell;
 use std::future::{Future, poll_fn};
 use std::pin::pin;
 use std::sync::Arc;
+use std::thread::LocalKey;
 
-use crate::shown::Shown;
+use crate::open::{Loading, Shown};
 
 /// The page being drawn.
 #[derive(Clone)]
@@ -23,13 +24,6 @@ pub struct Here {
     pub shown: Option<Arc<Shown>>,
     /// Which part of that is being loaded, if it is by itself.
     pub loading: Option<Arc<Loading>>,
-}
-
-/// A part of an open page that is being loaded, by its place among those of the page.
-pub struct Loading {
-    pub node: usize,
-    /// The one whose load this is for.
-    pub within: Option<Arc<Self>>,
 }
 
 impl Here {
@@ -70,15 +64,23 @@ thread_local! {
 
 /// Runs `draw` with `here` as the page being drawn.
 pub fn within<T>(here: Here, draw: impl FnOnce() -> T) -> T {
-    /// Puts back what was there, a panic in a template included.
-    struct Restore(Option<Here>);
-    impl Drop for Restore {
+    holding(&HERE, here, draw)
+}
+
+/// Runs `run` with this in a thread's own `place`, and then puts back what was there, after a panic in a template too.
+pub fn holding<T: 'static, R>(
+    place: &'static LocalKey<RefCell<Option<T>>>,
+    this: T,
+    run: impl FnOnce() -> R,
+) -> R {
+    struct Restore<T: 'static>(&'static LocalKey<RefCell<Option<T>>>, Option<T>);
+    impl<T> Drop for Restore<T> {
         fn drop(&mut self) {
-            HERE.set(self.0.take());
+            self.0.set(self.1.take());
         }
     }
-    let _restore = Restore(HERE.replace(Some(here)));
-    draw()
+    let _restore = Restore(place, place.replace(Some(this)));
+    run()
 }
 
 /// Runs `future` with `here` as the page being drawn, whichever thread it is on.

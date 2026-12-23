@@ -1,0 +1,1 @@
+- **A button that was pressed keeps the focus.** If the page showed what the press did before it was answered, and the form posted something else from then on, the button was replaced and somebody using the keyboard was back at the top of the page.
