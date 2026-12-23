@@ -52,7 +52,7 @@ async fn both_have_the_scripts_that_their_pages_name() {
     for app in [by_hand, app] {
         let page = text(ask(&app, "/artists/Burial", &[]).await).await;
         let scripts: Vec<_> = page.split(" src=\"").skip(1).collect();
-        assert!(!scripts.is_empty());
+        assert!(scripts.iter().any(|script| script.contains("datastar")));
         for script in scripts {
             let (at, _) = script.split_once('"').unwrap();
             assert_eq!(ask(&app, at, &[]).await.status(), 200, "{at}");
