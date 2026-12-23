@@ -1,0 +1,1 @@
+- **The README and the docs are told with a to-do list.** It is an example application, and is said to be one before anything else. `examples/kitchen` is gone: `examples/todo` shows all that it did.

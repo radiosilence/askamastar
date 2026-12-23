@@ -10,14 +10,14 @@ pub use press::{presses, round};
 
 use crate::sheet::{Ink, Sheet};
 
-/// How far it is from one dot of a letter to the next.
+/// A tenth of how high the letters are.
 const DOT: f32 = 2.4;
 
 fn count(of: usize) -> f32 {
     f32::from(u16::try_from(of).unwrap())
 }
 
-/// A paper with nothing torn off it.
-fn slip(sheet: &mut Sheet, (x, y): (f32, f32), (w, h): (f32, f32)) {
-    sheet.rect(x, y, w, h, Ink::White);
+/// A white card with nothing on it yet.
+fn slip(sheet: &mut Sheet, at: (f32, f32), size: (f32, f32)) {
+    sheet.rounded(at, size, 5.0, Ink::White);
 }

@@ -2,7 +2,8 @@
 
 const source = async (name) => (await fetch(name)).text();
 
-export async function studio(scene) {
+/** A scene is given `sign`, from `signed`, as its `sign_`. */
+export async function studio(scene, sign) {
   const canvas = document.createElement("canvas");
   const gl = canvas.getContext("webgl2", { antialias: false });
   gl.getExtension("EXT_color_buffer_float");
@@ -23,10 +24,16 @@ export async function studio(scene) {
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, sign.w, sign.h, 0, gl.RED, gl.FLOAT, sign.data);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.activeTexture(gl.TEXTURE1);
   const at = (name) => gl.getUniformLocation(program, name);
 
   /** What is seen of `layer` in `view`, as red, green, blue and how much of each dot it covers. */
-  return async ({ layer, view, density = 2, passes = 256, from = 0, plan = false }) => {
+  return async ({ layer, view, evening = false, density = 2, passes = 256, from = 0, plan = false }) => {
     const [w, h] = [view[2] * density, view[3] * density].map(Math.round);
     const texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -41,6 +48,7 @@ export async function studio(scene) {
     gl.uniform1f(at("density"), density);
     gl.uniform1i(at("layer"), layer);
     gl.uniform1i(at("is_plan"), plan ? 1 : 0);
+    gl.uniform1i(at("is_evening"), evening ? 1 : 0);
     const piece = 320;
     const one = new Float32Array(4);
     for (let nth = 0; nth < passes; nth++) {

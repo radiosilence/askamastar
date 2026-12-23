@@ -1,0 +1,262 @@
+/* The first page. Its picture is as wide as the window, and one unit of it is `--u`. What stands in it is laid out in those
+   units and made larger or smaller as the picture is; what is read stays as large as it is anywhere. */
+.top:has(+ main .room) {
+  position: absolute;
+  inset: 0 0 auto;
+}
+
+.room {
+  --wide: 1440;
+  --high: 900;
+  --u: calc(100cqw / var(--wide));
+  container-type: inline-size;
+  position: relative;
+  aspect-ratio: 1440 / 900;
+  overflow: clip;
+  color: #fff;
+  background: url(wide.webp) 0 0 / 100% auto no-repeat var(--wall);
+}
+
+.room h1 {
+  position: absolute;
+  margin: 0;
+  color: #0000;
+  left: 5%;
+  top: 20%;
+}
+
+.lead {
+  position: absolute;
+  left: calc(76 * var(--u));
+  top: calc(286 * var(--u));
+  width: calc(600 * var(--u));
+  font-size: clamp(.875rem, 1.18cqw, 1.25rem);
+  line-height: 1.5;
+}
+
+.lead p {
+  margin: 0 0 .85em;
+  text-wrap: pretty;
+}
+
+.lead p:first-child {
+  font-size: 1.18em;
+  line-height: 1.42;
+}
+
+.lead .begin {
+  display: flex;
+  align-items: center;
+  gap: 1.5em;
+  margin-top: 1.4em;
+}
+
+.begin a:first-child {
+  padding: .55em 1.1em;
+  border-radius: 6px;
+  background: #fff;
+  color: #0b1c29;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.begin a:first-child:hover { background: #d7e6f0 }
+.lead p:last-child { margin: 0 }
+
+.lead code {
+  font-size: .8em;
+  white-space: nowrap;
+}
+
+.things {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: calc(1px * var(--wide));
+  height: calc(1px * var(--high));
+  transform-origin: 0 0;
+  /* As many times as the picture is larger than it was drawn. */
+  scale: tan(atan2(100cqw, calc(1px * var(--wide))));
+  /* It is as large as the room, and what is read lies under it. */
+  pointer-events: none;
+}
+
+.things > * { position: absolute }
+
+.things iframe {
+  pointer-events: auto;
+  border: 0;
+  background: light-dark(#fff, #0f1e2a);
+  width: 294px;
+  height: 562px;
+  top: 135px;
+  border-radius: 29px;
+}
+
+#nell { left: 723px }
+#idris { left: 1085px }
+
+/* Their names, on what they stand in. */
+.things > b {
+  top: 700px;
+  width: 130px;
+  text-align: center;
+  font: 700 15px / 27px "Helvetica Neue", Helvetica, Arial, sans-serif;
+  color: #000;
+}
+
+b.nell { left: 805px }
+b.idris { left: 1167px }
+
+/* The display, whose letters are made of dots. */
+#told {
+  left: 76px;
+  top: 617px;
+  width: 332px;
+  height: 93px;
+  display: grid;
+  align-content: center;
+  padding: 0 18px;
+  overflow: hidden;
+  font: 18px / 1.5 Dots, monospace;
+  color: #c9d6df;
+}
+
+#told span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#told span::first-line { word-spacing: .3em }
+
+#told b {
+  font-weight: 400;
+  color: #ff4a5a;
+}
+
+/* The light that runs along a cord. */
+.things > i {
+  width: 34px;
+  height: 5px;
+  margin: -2px 0 0 -17px;
+  border-radius: 3px;
+  background: #ff3145;
+  box-shadow: 0 0 10px 3px #ff3145aa;
+  opacity: 0;
+  pointer-events: none;
+}
+
+i.nell { offset-path: path("M810 709L768 704L727 700L687 697L646 694L607 693L568 693L530 694L492 695L455 698L418 701") }
+i.idris { offset-path: path("M1172 708L1105 702L1036 698L965 695L892 693L818 691L741 690L663 691L583 692L502 694L418 696") }
+
+/* The letters are as small as they get here, and the picture is not. */
+@media (width < 80rem) {
+  .lead p { margin-bottom: .65em }
+  .lead p:first-child { font-size: 1.06em }
+  .lead .begin { margin-top: .9em }
+  /* On one line, as far as the first window. */
+  .lead code { font-size: min(.8em, 1cqw) }
+}
+
+@media (width < 68rem) {
+  .room {
+    --wide: 768;
+    --high: 1050;
+    aspect-ratio: 768 / 1050;
+    background-image: url(middle.webp);
+  }
+
+  .lead {
+    left: calc(40 * var(--u));
+    top: calc(216 * var(--u));
+    width: calc(690 * var(--u));
+    font-size: clamp(.875rem, 2cqw, 1.3125rem);
+  }
+
+  .lead p:first-child { font-size: 1em }
+  .lead code { font-size: .8em }
+
+  .things iframe {
+    top: 449px;
+    width: 310px;
+    height: 402px;
+    border-radius: 17px;
+  }
+
+  #nell { left: 47px }
+  #idris { left: 411px }
+  .things > b { top: 859px }
+  b.nell { left: 137px }
+  b.idris { left: 501px }
+
+  #told {
+    left: 211px;
+    top: 931px;
+    width: 346px;
+    height: 58px;
+    line-height: 1.35;
+  }
+
+  i.nell { offset-path: path("M276 860L276 924") }
+  i.idris { offset-path: path("M492 860L492 924") }
+}
+
+@media (width < 44rem) {
+  .room {
+    --wide: 390;
+    --high: 1240;
+    aspect-ratio: 390 / 1240;
+    background-image: url(tall.webp);
+  }
+
+  .lead {
+    left: calc(20 * var(--u));
+    top: calc(192 * var(--u));
+    width: calc(350 * var(--u));
+    font-size: clamp(.8125rem, 4.1cqw, 1.25rem);
+    line-height: 1.42;
+  }
+
+  .lead p:first-child { font-size: 1.06em }
+  .lead p:first-child span { display: none }
+
+  .lead code {
+    display: block;
+    white-space: normal;
+    font-size: .72em;
+    line-height: 1.35;
+  }
+
+  .things iframe {
+    width: 340px;
+    height: 282px;
+  }
+
+  #nell, #idris { left: 25px }
+  #nell { top: 479px }
+  #idris { top: 905px }
+  .things > b { left: 130px }
+  b.nell { top: 771px }
+  b.idris { top: 1197px }
+
+  #told {
+    left: 22px;
+    top: 806px;
+  }
+
+  i.nell { offset-path: path("M87 768L87 804") }
+  i.idris { offset-path: path("M87 898L87 866") }
+}
+
+@media (prefers-color-scheme: dark) {
+  .room { background-image: url(wide-evening.webp) }
+
+  @media (width < 68rem) {
+    .room { background-image: url(middle-evening.webp) }
+    .things > b { color: #fff }
+  }
+
+  @media (width < 44rem) {
+    .room { background-image: url(tall-evening.webp) }
+  }
+}

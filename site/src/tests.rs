@@ -7,28 +7,29 @@ use std::collections::BTreeSet;
 use std::io::Write as _;
 use std::time::Duration;
 
-use axum::Router;
 use flate2::write::GzDecoder;
 use futures_util::StreamExt as _;
-use tokio::sync::watch;
-use tokio::time::{sleep, timeout};
+use tokio::time::timeout;
 
 use crate::assets::{self, AHEAD_OF, COMMIT};
-use crate::pass::kitchen::Kitchen;
-use crate::{QUIET, app, begin_when_quiet, docs};
+use crate::{app, docs};
 use client::{Following, IN_PLACE, ask, seen, send, text, ticket};
-
-fn site() -> (Kitchen, Router) {
-    let kitchen = Kitchen::default();
-    kitchen.begin();
-    (kitchen.clone(), app(kitchen, watch::channel(()).0))
-}
 
 fn addresses() -> Vec<String> {
     let docs = docs::all().iter().map(docs::Doc::address);
-    let others = ["/kitchen", "/kitchen/grill", "/search", "/search?q=part"];
+    let others = [
+        "/list/",
+        "/list/tasks/3",
+        "/window/",
+        "/search",
+        "/search?q=part",
+    ];
     docs.chain(others.map(str::to_owned)).collect()
 }
+
+/// The cookies of somebody who comes back, and of somebody else.
+const ONE: (&str, &str) = ("cookie", "visitor=1");
+const ANOTHER: (&str, &str) = ("cookie", "visitor=2");
 
 /// What is in every `name="…"` of `page`.
 fn attributes<'a>(page: &'a str, name: &str) -> BTreeSet<&'a str> {
@@ -42,7 +43,7 @@ fn attributes<'a>(page: &'a str, name: &str) -> BTreeSet<&'a str> {
 
 #[tokio::test]
 async fn every_page_is_there_with_all_that_it_leads_to() {
-    let (_, app) = site();
+    let app = app();
     let mut leads = BTreeSet::new();
     for address in addresses() {
         let answer = ask(&app, &address, &[]).await;
@@ -75,33 +76,30 @@ async fn every_page_is_there_with_all_that_it_leads_to() {
 }
 
 #[tokio::test]
-async fn the_first_page_has_the_name_on_tickets_and_one_of_them_is_new() {
-    let (_, app) = site();
+async fn the_first_page_says_what_the_crate_is_and_has_the_list_open_twice() {
+    let app = app();
     let page = text(ask(&app, "/", &[]).await).await;
-    let (_, name) = page.split_once("<h1").unwrap();
-    let (name, _) = name.split_once("</h1>").unwrap();
-    let letters = name.split("<b>").skip(1).map(|rest| &rest[..1]);
-    assert_eq!(letters.collect::<String>(), "askamastar");
-    assert_eq!(name.matches("class=\"new\"").count(), 1);
-    assert!(name.contains("aria-label=\"askamastar\""));
+    let (_, after) = page.split_once("<h1>askamastar</h1>").unwrap();
+    let (lead, story) = after.split_once("class=\"story\"").unwrap();
+    assert!(
+        lead.contains("<p>A Rust library for web applications "),
+        "{lead}"
+    );
+    assert!(lead.contains("to-do list"));
+    assert!(lead.contains("href=\"/list/\"") && lead.contains("href=\"/tutorial\""));
+    assert_eq!(attributes(lead, "src"), BTreeSet::from(["/window/"]));
+    assert_eq!(lead.matches("<iframe").count(), 2);
+    assert!(!story.contains("A Rust library for "));
+    assert!(story.contains("How a tick travels"));
 }
 
 #[tokio::test]
-async fn what_the_crate_is_comes_right_after_its_name() {
-    let (_, app) = site();
+async fn what_waits_to_be_released_is_had_from_the_repository() {
+    let app = app();
     let page = text(ask(&app, "/", &[]).await).await;
-    let says = "<p>A typed router for ";
-    assert_eq!(page.matches(says).count(), 1);
-    let (_, after) = page.split_once("</h1>").unwrap();
-    let (lead, story) = after.split_once("class=\"story\"").unwrap();
-    assert!(lead.contains(says));
-    assert!(lead.contains("href=\"/tutorial\""));
-    assert!(lead.contains("cargo add askamastar"));
-    assert!(story.contains("<p>Pauline had"));
-
-    // What waits to be released is only in the repository.
+    assert!(page.contains("cargo add askamastar"));
     let from = "cargo add askamastar --git https://github.com/radiosilence/askamastar";
-    assert_eq!(lead.contains(from), AHEAD_OF.is_some());
+    assert_eq!(page.contains(from), AHEAD_OF.is_some());
     if let Some(version) = AHEAD_OF {
         let at = COMMIT.map_or_else(String::new, |commit| {
             let short = &commit[..7];
@@ -109,26 +107,26 @@ async fn what_the_crate_is_comes_right_after_its_name() {
         });
         let says =
             format!("This describes main{at}, which is ahead of {version}, the last release.");
-        assert!(lead.contains(&says), "{lead}");
+        assert!(page.contains(&says), "{page}");
     }
 }
 
 #[tokio::test]
 async fn a_file_is_kept_for_good_only_at_the_address_of_what_is_in_it() {
-    let (_, app) = site();
+    let app = app();
     let kept = async |address: &str| {
         let answer = ask(&app, address, &[]).await;
         let kept = answer.headers()["cache-control"].to_str().unwrap();
         kept.contains("immutable")
     };
-    assert!(kept(&assets::url("style.css")).await);
-    assert!(!kept("/assets/style.css?v=0123456789abcdef").await);
-    assert!(!kept("/assets/style.css").await);
+    assert!(kept(&assets::url("site.css")).await);
+    assert!(!kept("/assets/site.css?v=0123456789abcdef").await);
+    assert!(!kept("/assets/site.css").await);
 }
 
 #[tokio::test]
 async fn an_address_that_is_as_long_as_one_can_be_is_searched_for() {
-    let (_, app) = site();
+    let app = app();
     let mut address = "/search?q=".to_owned();
     while address.len() < usize::from(u16::MAX) - 1 {
         address.push_str(["a", "+", "b", "+"][address.len() % 4]);
@@ -138,12 +136,12 @@ async fn an_address_that_is_as_long_as_one_can_be_is_searched_for() {
 
 #[tokio::test]
 async fn what_the_stylesheet_and_a_link_to_the_site_show_is_there() {
-    let (_, app) = site();
+    let app = app();
     let page = text(ask(&app, "/how-it-works", &[]).await).await;
-    let style = attributes(&page, "href");
-    let style = style.iter().find(|to| to.contains("style.css")).unwrap();
-    let style = text(ask(&app, style, &[]).await).await;
-    let pictures: BTreeSet<_> = style.split("url(").skip(1).collect();
+    let site = text(ask(&app, &assets::url("site.css"), &[]).await).await;
+    let list = text(ask(&app, &assets::url("list.css"), &[]).await).await;
+    let pictures = site.split("url(").skip(1);
+    let pictures: BTreeSet<_> = pictures.chain(list.split("url(").skip(1)).collect();
     assert!(pictures.len() > 5);
     for picture in pictures {
         let (to, _) = picture.split_once(')').unwrap();
@@ -159,8 +157,8 @@ async fn what_the_stylesheet_and_a_link_to_the_site_show_is_there() {
 
 #[tokio::test]
 async fn an_address_that_leads_nowhere_says_so_on_a_page() {
-    let (_, app) = site();
-    for address in ["/nothing", "/docs/nothing", "/kitchen/bar/1"] {
+    let app = app();
+    for address in ["/nothing", "/docs/nothing", "/list/nothing"] {
         let answer = ask(&app, address, &[]).await;
         assert_eq!(answer.status(), 404, "{address}");
         let page = text(answer).await;
@@ -172,93 +170,177 @@ async fn an_address_that_leads_nowhere_says_so_on_a_page() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_press_shows_on_every_page_that_has_the_kitchen() {
-    let (_, app) = site();
-    for (address, id) in [("/tutorial", 2), ("/how-it-works", 5), ("/kitchen", 9)] {
-        let page = text(ask(&app, address, &[]).await).await;
-        let mut open = Following::of(&app, address, &page).await;
-        assert_eq!(open.next().await, None, "{address} was sent again");
-        let from = [
-            ("host", "here"),
-            ("referer", &*format!("http://here{address}")),
-        ];
-        let step = format!("/kitchen/dishes/{id}/stage");
-        let answer = send(&app, &step, "stage=cooking", &from).await;
-        assert_eq!(answer.headers()["location"], address);
-        let sent = open.next().await.unwrap();
+async fn a_tick_shows_in_every_window_that_its_visitor_has_open() {
+    let app = app();
+    let mut open = Vec::new();
+    for address in ["/list/", "/window/", "/list/tasks/3"] {
+        let page = text(ask(&app, address, &[ONE]).await).await;
+        let mut page =
+            Following::with(&app, address, &[IN_PLACE, seen(&page), ticket(&page), ONE]).await;
+        // The firm answers while they are being opened.
+        while page.next().await.is_some() {}
+        open.push(page);
+    }
+    let from = [("host", "here"), ("referer", "http://here/window/"), ONE];
+    let answer = send(&app, "/window/steps/2/tick", "done=true", &from).await;
+    assert_eq!(answer.headers()["location"], "/window/");
+    for page in &mut open {
+        let mut sent = String::new();
+        while let Some(more) = page.next().await {
+            sent.push_str(&more);
+        }
+        assert!(sent.contains("<li id=\"step-2\">"), "{sent}");
+        assert!(!sent.contains("<ul"), "{sent}");
+    }
+
+    for (visitor, is_ticked) in [(ONE, "true"), (ANOTHER, "false")] {
+        let page = text(ask(&app, "/list/", &[visitor]).await).await;
+        let (_, step) = page.split_once("<li id=\"step-2\">").unwrap();
+        let (_, step) = step.split_once("aria-checked=\"").unwrap();
+        assert!(step.starts_with(is_ticked), "{step}");
+    }
+}
+
+#[tokio::test]
+async fn only_the_list_by_itself_is_shown_in_a_frame_and_only_by_the_site() {
+    let app = app();
+    for (address, by) in [
+        ("/", "'none'"),
+        ("/list/", "'none'"),
+        ("/window/", "'self'"),
+        ("/window/tasks/3", "'self'"),
+    ] {
+        let answer = ask(&app, address, &[]).await;
+        let policy = answer.headers()["content-security-policy"]
+            .to_str()
+            .unwrap();
         assert!(
-            sent.contains(&format!("<div id=\"dish-{id}\" class=\"cooking\">")),
-            "{sent}"
+            policy.contains(&format!("frame-ancestors {by}")),
+            "{policy}"
         );
-        assert!(!sent.contains("<article"), "{sent}");
+        let page = text(answer).await;
+        assert_eq!(page.contains("aria-label=\"Pages\""), by == "'none'");
     }
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_page_that_connects_again_lists_what_it_did_and_is_sent_nothing() {
-    let (_, app) = site();
-    let page = text(ask(&app, "/kitchen", &[]).await).await;
-    let mut open = Following::of(&app, "/kitchen", &page).await;
-    send(&app, "/kitchen/dishes/2/stage", "stage=cooking", &[]).await;
-    let mut sent = String::new();
-    while let Some(more) = open.next().await {
-        sent.push_str(&more);
-    }
-    assert!(sent.contains("<li>dish 2</li>"), "{sent}");
-    let (_, seen) = sent.rsplit_once("\nid: ").unwrap();
-    let seen = seen.lines().next().unwrap();
-    for _ in 0..3 {
-        let mut again = Following::again(&app, "/kitchen", seen).await;
-        assert_eq!(again.next().await, None);
-    }
+async fn whoever_comes_is_given_a_cookie_and_what_is_theirs_goes_on_with_it() {
+    let app = app();
+    for address in ["/", "/list/", "/window/"] {
+        let first = ask(&app, address, &[]).await;
+        let cookie = first.headers()["set-cookie"].to_str().unwrap().to_owned();
+        assert!(
+            cookie.ends_with("; Path=/; HttpOnly; SameSite=Lax"),
+            "{cookie}"
+        );
+        let other = ask(&app, address, &[]).await;
+        assert_ne!(other.headers()["set-cookie"], cookie.as_str());
 
-    // It is there as well for the same visitor's next page, and for nobody else's.
-    let other = [("user-agent", "another")];
-    for (visitor, lists) in [(&[][..], true), (&other, false)] {
-        let page = text(ask(&app, "/kitchen/grill", visitor).await).await;
-        assert_eq!(page.contains("<li>dish 2</li>"), lists);
+        let (theirs, _) = cookie.split_once(';').unwrap();
+        let theirs = ("cookie", theirs);
+        let again = ask(&app, address, &[theirs]).await;
+        assert!(!again.headers().contains_key("set-cookie"));
+        if address == "/" {
+            continue;
+        }
+        // The page is followed from what it was loaded with, though it was asked for without a cookie.
+        let page = text(first).await;
+        let headers = [IN_PLACE, seen(&page), ticket(&page), theirs];
+        let mut open = Following::with(&app, address, &headers).await;
+        while open.next().await.is_some() {}
+        let page = text(ask(&app, address, &[theirs]).await).await;
+        assert_eq!(page.matches("<li>the list</li>").count(), 2, "{page}");
     }
+}
+
+#[tokio::test]
+async fn a_list_that_is_full_takes_no_more_and_works_as_before() {
+    let app = app();
+    let post = async |to: &str, form: &str| {
+        let answer = send(&app, &format!("/list{to}"), form, &[ONE]).await;
+        (answer.status().as_u16(), text(answer).await)
+    };
+    let add = async |title: &str| post("/sections/day/tasks", &format!("title={title}")).await;
+    // What is refused is not on it.
+    for _ in 0..100 {
+        assert_eq!(add("+").await.0, 400);
+    }
+    for _ in 0..100 {
+        assert_eq!(add("The+cat").await.0, 303);
+    }
+    assert_eq!(add("The+cat").await, (409, "This list is full.".to_owned()));
+    assert_eq!(post("/tasks/3/steps", "title=Aunt+May").await.0, 409);
+    assert_eq!(post("/steps/2/tick", "done=true").await.0, 303);
+    for address in ["/list/", "/window/"] {
+        assert_eq!(ask(&app, address, &[ONE]).await.status(), 200);
+    }
+    let another = send(
+        &app,
+        "/list/sections/day/tasks",
+        "title=The+cat",
+        &[ANOTHER],
+    );
+    assert_eq!(another.await.status(), 303);
+}
+
+#[tokio::test]
+async fn a_form_says_no_more_than_the_list_has_room_for() {
+    let app = app();
+    let long = format!("title={}", "a".repeat(2000));
+    let answer = send(&app, "/list/sections/day/tasks", &long, &[ONE]).await;
+    assert_eq!(answer.status(), 413);
 }
 
 #[tokio::test(start_paused = true)]
 async fn what_an_open_page_is_sent_is_compressed_and_comes_at_once() {
-    let (_, app) = site();
-    let page = text(ask(&app, "/tutorial", &[]).await).await;
+    let app = app();
+    let page = text(ask(&app, "/window/", &[ONE]).await).await;
     let headers = [
+        ONE,
         IN_PLACE,
         seen(&page),
         ticket(&page),
         ("accept-encoding", "gzip, deflate, br, zstd"),
     ];
-    let open = ask(&app, "/tutorial", &headers).await;
+    let open = ask(&app, "/window/", &headers).await;
     assert_eq!(open.headers()["content-type"], "text/event-stream");
     assert_eq!(open.headers()["content-encoding"], "gzip");
     let mut open = open.into_body().into_data_stream();
     let mut read = GzDecoder::new(Vec::new());
-    for stage in ["cooking", "ready"] {
+    // Nothing else is said for longer than this, so what comes was not waiting for more to come after it.
+    let quiet = Duration::from_secs(3);
+    let mut said = async || {
         let from = read.get_ref().len();
-        let form = format!("stage={stage}");
-        send(&app, "/kitchen/dishes/2/stage", &form, &[]).await;
-        // Nothing else is said for longer than this, so what comes was not waiting for more to come after it.
-        while let Ok(Some(bytes)) = timeout(Duration::from_secs(1), open.next()).await {
+        while let Ok(Some(bytes)) = timeout(quiet, open.next()).await {
             read.write_all(&bytes.unwrap()).unwrap();
             read.flush().unwrap();
         }
-        let said = std::str::from_utf8(&read.get_ref()[from..]).unwrap();
-        // The dish, and the list of what the database was asked.
+        String::from_utf8(read.get_ref()[from..].to_vec()).unwrap()
+    };
+    let price = said().await;
+    assert!(price.contains("£420"), "{price}");
+    for done in [true, false] {
+        send(
+            &app,
+            "/window/steps/2/tick",
+            &format!("done={done}"),
+            &[ONE],
+        )
+        .await;
+        let said = said().await;
+        // The step, and the list of what the database was asked.
         let events: Vec<_> = said.split_terminator("\n\n").collect();
-        let [dish, asked] = events[..] else {
+        let [step, asked] = events[..] else {
             panic!("{said}")
         };
-        let now = format!("<div id=\"dish-2\" class=\"{stage}\">");
-        assert!(dish.contains(&now), "{dish}");
+        assert!(step.contains(&format!("aria-checked=\"{done}\"")), "{step}");
         assert!(asked.contains("<section id=\"queries\">"), "{asked}");
     }
 }
 
 #[tokio::test]
 async fn it_works_without_scripts() {
-    let (_, app) = site();
+    let app = app();
     for address in addresses() {
         let page = text(ask(&app, &address, &[]).await).await;
         for form in page.split("<form").skip(1) {
@@ -268,44 +350,16 @@ async fn it_works_without_scripts() {
     }
 }
 
-#[tokio::test(start_paused = true)]
-async fn the_evening_begins_again_once_nothing_is_pressed() {
-    let kitchen = Kitchen::default();
-    let (pressed, heard) = watch::channel(());
-    tokio::spawn(begin_when_quiet(kitchen.clone(), heard));
-    sleep(Duration::from_secs(1)).await;
-    assert_eq!(kitchen.tickets().await.len(), 6);
-    kitchen.order();
-    pressed.send_replace(());
-    sleep(QUIET / 2).await;
-    pressed.send_replace(());
-    sleep(QUIET / 2 + Duration::from_secs(5)).await;
-    assert_eq!(kitchen.tickets().await.len(), 7);
-    sleep(QUIET).await;
-    assert_eq!(kitchen.tickets().await.len(), 6);
-}
-
-#[tokio::test(start_paused = true)]
-async fn there_is_no_other_evening_once_nobody_can_press_anything() {
-    let (pressed, heard) = watch::channel(());
-    let evening = tokio::spawn(begin_when_quiet(Kitchen::default(), heard));
-    sleep(QUIET * 2).await;
-    assert!(!evening.is_finished());
-    drop(pressed);
-    evening.await.unwrap();
-}
-
 #[test]
-fn the_font_has_every_letter_of_the_headings_and_the_kitchen() {
-    let letters = include_str!("../../tests/figures/letters.txt");
+fn the_display_has_every_letter_of_what_it_says() {
+    let letters = include_str!("../letters.txt");
     let names = letters
         .split("\n\n")
         .filter_map(|block| block.lines().next());
     let known: BTreeSet<char> = names.flat_map(str::chars).collect();
-    let headings = docs::all().iter().flat_map(|doc| &doc.sections);
-    let headings = headings.map(|section| section.title.as_str());
-    let kitchen = include_str!("../../examples/kitchen/kitchen.rs");
-    for text in headings.chain(kitchen.split('"').skip(1).step_by(2)) {
+    let queries = include_str!("../../examples/todo/db.rs");
+    let queries = queries.split('"').skip(1).step_by(2);
+    for text in queries.chain(["Tick something.", "Queries", "Sent no", "0123456789-,"]) {
         for letter in text.chars() {
             assert!(known.contains(&letter), "{letter:?} of {text:?}");
         }

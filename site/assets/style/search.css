@@ -1,11 +1,13 @@
-/* What a search finds. */
+/* What a search finds, and what there is where nothing was. */
 .found {
   max-width: 48rem;
   margin: 0 auto;
-  padding: 2.5rem 1.25rem 6rem;
+  padding: 0 1.25rem 6rem;
 }
 
-.found form { margin: 1.5rem 0 2rem }
+.found h1, .missing h1 { padding: 3.4rem 0 1.25rem }
+
+.found form { margin: 0 0 6rem }
 .found input { font-size: 1.25rem }
 
 .found ol {
@@ -20,7 +22,8 @@
 }
 
 .found li a {
-  font: 1.375rem / 1.2 var(--dots);
+  font-size: 1.25rem;
+  font-weight: 700;
   text-decoration: none;
 }
 
@@ -42,4 +45,15 @@ mark {
   font-weight: 700;
   text-decoration: underline;
   text-decoration-thickness: 2px;
+}
+
+.missing {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 0 1.25rem 6rem;
+}
+
+.missing p {
+  margin: 0;
+  color: #fff;
 }

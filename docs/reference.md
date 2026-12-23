@@ -238,7 +238,7 @@ self.tell([Topic::Album(id), Topic::Albums]);
 A part can have parts in it. What is inside what is found as the page is drawn, from where each is written, and is declared
 nowhere:
 
-<img alt="The kitchen's pass as papers inside one another. The page is the widest. In it are four stations and six tickets, and in the first ticket are how long it has waited, two dishes and a tally, each with what it follows. Below is the page's markup as one line of text, where dish 2 is a stretch of it, and new markup for that dish takes the stretch's place." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/tree.svg">
+<img alt="The list as cards inside one another. The page is the widest. In it are how many are done, eleven tasks and the price, and in task 3 are three steps, each with what it follows. Below is the page's markup as one line of text, where step 2 is a stretch of it, and new markup for that step takes the stretch's place." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/tree.svg">
 
 `into_live` is for what has been read already, as by one query for a whole list. A part that reads for itself is made with
 `Card::live(id, app).await?`, and when what is around it is loaded, it is neither loaded nor drawn unless it has changed.
@@ -439,8 +439,8 @@ let compression = CompressionLayer::new()
     .compress_when(compressible);
 ```
 
-Each stream keeps an encoder for as long as it is open, so this one is gzip, whose window is 32 kB. With 200 kitchens
-open, the crate's site takes 0.4 MB for each, and 0.1 MB if nothing is compressed. It takes 0.7 MB with brotli and 1 MB
+Each stream keeps an encoder for as long as it is open, so this one is gzip, whose window is 32 kB. With 200 windows
+open on a live page, the crate's site takes 0.4 MB for each, and 0.1 MB if nothing is compressed. It takes 0.7 MB with brotli and 1 MB
 with zstd, which is what a browser that accepts all three is given where neither is turned off.
 
 # How it works
@@ -452,7 +452,7 @@ A page is loaded and drawn one way, whatever asked for it:
 A change finds the parts that follow it in the windows that are open, and those are all that is loaded, drawn, compared and
 sent:
 
-<img alt="A window on the pass posts that dish 2 is cooking. The server writes that to the database, says that Dish(2) changed and finds who follows it: two windows, one on the pass and one on the grill. For each it reads dish 2, draws it, compares it with what is on the page and sends the one element." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/round.svg">
+<img alt="A window with the list posts that step 2 is ticked. The server writes that to the database, says that Step(2) changed and finds who follows it: two windows, one with the list and one with the page of task 3. For each it reads step 2, draws it, compares it with what is on the page and sends the one element." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/round.svg">
 
 [How it works](crate::how_it_works) has the rest, with a figure for
 each: how it is known what is inside what, what each kind of change loads, how none is missed, and how what to send is
@@ -495,9 +495,13 @@ the browser laying ten thousand rows out again. A thousand changed at once are s
 An update is about the size of the smallest that could be written by hand, without anybody working out what a change
 touches. It costs the server more to find, because the whole page is drawn to be sure that nothing else on it moved: of
 the 5.5 ms, 4 are drawing ten thousand rows. A row that is a part is all that is drawn, and what is left of its 0.09 ms
-goes on moving the text after it. None of these has a database, whose queries are most of what parts save. The markup a load has over the page by hand is the `<body>`'s attributes,
-the same on every page. An action that leads to another page takes two requests, its own and one for that page. One
-that leads to the live page it is on takes one, and the page's stream shows what it did.
+goes on moving the text after it. None of these has a database, whose queries are most of what parts save.
+
+The markup a load has over the page by hand is the `<body>`'s attributes, 12 kB or 4 kB gzipped, the same on every page.
+They are expressions that Datastar reads, and all that askamastar has the browser do.
+
+An action that leads to another page takes two requests, its own and one for that page. One that leads to the live page
+it is on takes one, and the page's stream shows what it did.
 
 # Without scripts
 
@@ -611,9 +615,9 @@ skip. `start_paused` passes over the waiting where nothing that is loaded needs 
 - [`downloads`](https://github.com/radiosilence/askamastar/tree/main/examples/downloads) is a queue that moves by itself:
   progress on every page, questions answered from a list, a form that explains what is wrong with it, and a prompt before
   something is removed.
-- [`kitchen`](https://github.com/radiosilence/askamastar/tree/main/examples/kitchen) is made of parts, over a database that
-  is slow on purpose. It lists what each press asked of it beside the page.
-  [`pass`](https://github.com/radiosilence/askamastar/blob/main/examples/pass.rs) is its first page without them.
+- [`todo`](https://github.com/radiosilence/askamastar/tree/main/examples/todo) is a list that a household shares, made of
+  parts, over a database that is slow on purpose. It lists what each tick asked of it beside the page.
+  [`one_page`](https://github.com/radiosilence/askamastar/blob/main/examples/one_page.rs) is the same list without them.
 
 # Related crates
 

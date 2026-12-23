@@ -9,27 +9,27 @@
   <meta property="og:image" content="{{ crate::docs::HERE }}{{ crate::assets::url("card.jpg") }}">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="{{ crate::assets::url("icon.svg") }}">
-  <link rel="preload" href="{{ crate::assets::url("dots.ttf") }}" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="{{ crate::assets::url("style.css") }}">
+  <link rel="stylesheet" href="{{ crate::assets::url("site.css") }}">
   {{ askamastar::head() }}
-  <script type="module" src="{{ crate::assets::url("sent.js") }}"></script>
+  {% block head %}{% endblock %}
 </head>
 <body{{ askamastar::body() }}>
   <a class="skip" href="#main">Skip to the page</a>
-  <header class="{% block header %}hang{% endblock %}">
+  <header class="top">
     <nav aria-label="Pages">
       <a{{ crate::pages::Story::at().link() }}>{{ crate::assets::LOGO.as_str()|safe }}askamastar</a>
+      <a href="{{ crate::lists::WHOLE }}/">The list</a>
       {% for doc in crate::docs::chapters() %}
       <a{{ crate::pages::Chapter::at(doc.name).link() }}>{{ doc.title }}</a>
       {% endfor %}
-      <a{{ crate::pass::Pass::at().link() }}>Kitchen</a>
       <a href="{{ crate::docs::API }}">API</a>
       <a href="https://github.com/radiosilence/askamastar">GitHub</a>
     </nav>
     {% block search %}
-    <form class="search" role="search"{{ crate::pages::Search::at().form() }}>
+    <form role="search"{{ crate::pages::Search::at().form() }}>
       <input type="search" name="{{ crate::pages::Search::Q }}" aria-label="Search" placeholder="Search" enterkeyhint="search">
     </form>
+    {% include "find.html" %}
     {% endblock %}
   </header>
   <main id="main" tabindex="-1">{% block main %}{% endblock %}</main>

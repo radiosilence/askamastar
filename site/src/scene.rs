@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio::time::sleep;
 
-use crate::in_chrome::{chrome::Chrome, serve};
+use crate::in_chrome::{chrome::Chrome, serve, within};
 
 async fn source(Name(name): Name<String>) -> Response {
     let kind = match name.rsplit('.').next() {
@@ -53,7 +53,7 @@ async fn the_pictures_are_drawn() {
     let Ok(care) = std::env::var("CARE") else {
         return;
     };
-    let (_, site) = serve().await;
+    let site = serve().await;
     let mut page = Chrome::open(&site).await;
     let index = format!("{}/index.html?care={care}", serve_the_scene().await);
     page.ask("Page.navigate", json!({ "url": index })).await;
@@ -73,23 +73,37 @@ async fn the_pictures_are_drawn() {
     page.close().await;
 }
 
-/// The first page as it is once it hangs still, without its navigation and its text.
+/// The first page as something has just been ticked, without its navigation.
 #[tokio::test]
 #[ignore = "has the pictures in it, once they are built in: `mise run scene`"]
 async fn the_card_is_drawn() {
     if std::env::var_os("CARE").is_none() {
         return;
     }
-    let (_, site) = serve().await;
+    let site = serve().await;
     let mut page = Chrome::open(&site).await;
     let window = json!({"width": 1200, "height": 900, "deviceScaleFactor": 1, "mobile": false});
     page.ask("Emulation.setDeviceMetricsOverride", window).await;
-    let still = json!({"features": [{"name": "prefers-reduced-motion", "value": "reduce"}]});
-    page.ask("Emulation.setEmulatedMedia", still).await;
-    let hide = "document.querySelectorAll('header, .lead').forEach((it) => it.style.visibility = 'hidden')";
-    page.read(hide).await;
+    let by_day = json!({"features": [
+        {"name": "prefers-reduced-motion", "value": "reduce"},
+        {"name": "prefers-color-scheme", "value": "light"},
+    ]});
+    page.ask("Emulation.setEmulatedMedia", by_day).await;
+    page.read("document.querySelector('.top').style.visibility = 'hidden'")
+        .await;
+    for name in ["#nell", "#idris"] {
+        let price = within(name, "#quote");
+        page.until(&format!("{price}?.textContent.includes('£420')"))
+            .await;
+    }
     sleep(Duration::from_secs(1)).await;
-    let clip = json!({"x": 0, "y": 0, "width": 1200, "height": 630, "scale": 1});
+    page.read(&format!("{}.click()", within("#nell", "#step-2 button")))
+        .await;
+    page.until("document.querySelector('#told').textContent.includes('Sent')")
+        .await;
+    // It is red for longer than this, and the light has run along its cord.
+    sleep(Duration::from_millis(900)).await;
+    let clip = json!({"x": 0, "y": 40, "width": 1200, "height": 630, "scale": 1});
     let card = json!({"format": "jpeg", "quality": 82, "clip": clip});
     let card: Value = page.ask("Page.captureScreenshot", card).await;
     let card = bytes(&mut page, card["data"].as_str().unwrap()).await;

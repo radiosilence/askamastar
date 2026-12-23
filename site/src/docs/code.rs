@@ -73,7 +73,7 @@ mod tests {
 
     #[test]
     fn code_says_which_example_it_is_from() {
-        let (path, line) = whence("#[get(\"/\")]\nstruct Pass {}\n").unwrap();
+        let (path, line) = whence("#[get(\"/\")]\nstruct List {\n").unwrap();
         let (_, text) = EXAMPLES.iter().find(|(name, _)| *name == path).unwrap();
         assert_eq!(text.lines().nth(line - 1), Some("#[get(\"/\")]"));
         assert_eq!(whence("nothing\nof the kind\n"), None);
@@ -81,7 +81,7 @@ mod tests {
 
     #[test]
     fn code_is_found_however_far_in_it_was() {
-        let (path, line) = whence("kitchen.serve(id);\nback.or(&Pass::at())\n").unwrap();
+        let (path, line) = whence("db.tick_step(id, done);\nback.or(&List::at())\n").unwrap();
         assert!(path.starts_with("examples/") && line > 1, "{path}:{line}");
     }
 

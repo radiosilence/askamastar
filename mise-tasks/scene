@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Draw the kitchen that the site is set in again, in Chrome"
+#MISE description="Draw the room that the site is set in again, in Chrome"
 #
 # The pictures in site/assets/scene/, counted by site/scene/ on the graphics processor, and then the card that is shown
 # with a link to the site, which has them in it. It takes some minutes. `CARE=0.1 mise run scene` is a look at a change.

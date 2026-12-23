@@ -1,111 +1,98 @@
-/* The rail across the top, and the pages on it. */
-header.hang {
-  --above: 37;
+/* What every page has at its head: the wall, with the sun or the evening on it, and the pages. */
+.top {
+  position: relative;
+  z-index: 2;
   display: flex;
-}
-
-header.hang::after {
-  background-image: linear-gradient(#000 11px, #0000 21px, #0000 60%, #000), url(light.webp);
-}
-
-header.plain {
-  position: absolute;
-  z-index: 5;
-  inset: 0 0 auto;
-  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: .75rem max(1.25rem, 3.6vw);
   color: #fff;
 }
 
-header.plain nav {
-  gap: clamp(1rem, 1.6vw, 1.6rem);
-  height: 52px;
-}
-
-header.plain nav a {
-  height: auto;
-  padding: 18px 0 0;
-  color: inherit;
-  border: 0;
-  filter: none;
-}
-
-header.plain nav a:hover {
-  text-decoration: underline;
-  text-underline-offset: .35em;
-}
-
-header.plain .search { padding-top: 12px }
-
-header nav {
+.top nav {
   flex: 1;
   min-width: 0;
   display: flex;
-  gap: 7px;
-  padding: 0 1rem;
-  height: 62px;
+  gap: clamp(.9rem, 1.7vw, 1.7rem);
+  margin-inline: -.4rem;
+  padding: .4rem;
   overflow-x: auto;
-  scroll-padding-inline: 1rem;
   scrollbar-width: none;
+  font-size: .9375rem;
+  white-space: nowrap;
 }
 
-header nav a {
-  flex: none;
-  height: 44px;
-  padding: 11px 13px 0;
-  font: 1.125rem / 1 var(--dots);
+.top nav a {
   text-decoration: none;
-  border-image-width: 0 8px 22px;
-  filter: drop-shadow(0 12px 3px #000b);
+  padding-block: .3rem;
+  border-bottom: 2px solid #0000;
 }
 
-header.hang nav a[aria-current] { scroll-initial-target: nearest }
+.top nav a:hover { border-color: #fff9 }
 
-header.hang nav a:hover,
-header.hang nav a[aria-current] {
-  height: 56px;
-  padding-top: 22px;
-}
-
-header nav svg {
-  width: 1.25em;
-  height: 1.25em;
-  margin: -.2em .45em -.25em 0;
-  vertical-align: -.02em;
-}
-
-header nav a:focus-visible, .stations a:focus-visible { outline-offset: -4px }
-
-.search {
-  flex: none;
-  position: relative;
-  z-index: 4;
-  padding: 11px 1rem 0 .5rem;
-}
-
-.search input {
-  width: 11rem;
-  height: 34px;
-  background: #000;
-  color: #fff;
+.top nav a[aria-current] {
   border-color: #fff;
+  scroll-initial-target: nearest;
 }
 
-.search input::placeholder {
-  color: #a6a6a6;
+.top nav a:first-child {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin-right: auto;
+  font-weight: 700;
+  border: 0;
+}
+
+.top svg {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+.top input {
+  width: 10rem;
+  background: #06182580;
+  border-color: #fffa;
+}
+
+.top input::placeholder {
+  color: #dbe5ec;
   opacity: 1;
 }
 
-@media (width < 60rem) {
-  header.hang {
-    display: block;
-    padding-bottom: .75rem;
-  }
-
-  header.plain { display: block }
-  .search, header.plain .search { padding: 4px 1rem 0 }
-  .search input { width: 100% }
+.find {
+  display: flex;
+  margin: -.6rem;
+  padding: .6rem;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  header nav a { transition: height .12s steps(3), padding .12s steps(3) }
+.find svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+/* One of the two. */
+@media (width >= 70rem) {
+  form + .find { display: none }
+}
+
+@media (width < 70rem) {
+  .top form { display: none }
+  .top nav a:first-child { margin-right: 0 }
+}
+
+/* The wall goes on behind the heading of a page, down to the table that it stands on. */
+body:has(.on-the-wall)::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: var(--band, 18.5rem);
+  background: url(wall.webp) 50% 100% / max(100%, var(--drawn, 78rem)) auto no-repeat var(--wall);
+}
+
+@media (prefers-color-scheme: dark) {
+  body:has(.on-the-wall)::before { background-image: url(wall-evening.webp) }
 }
