@@ -29,6 +29,9 @@ assert_eq!(albums.to_string(), "/artists/Burial");
 assert_eq!(albums.q("true love").page(2).to_string(), "/artists/Burial?q=true+love&page=2");
 ```
 
+A field is in the path if the path names it: `artist` is `{artist}`. Every other field of a `get` is in the query, and of a
+`post` in the form. The macro matches the names as it compiles, so a `{parameter}` that is not a field is an error.
+
 `at` takes the path's parameters, and each field of the search has a method giving the address with that field changed.
 A field at its default is left out of the address. One that does not parse is its default, and the others stand; a path
 parameter that does not parse is a 404.
@@ -160,8 +163,9 @@ was read into it, or a message a script raised, goes in an element that is kept:
 `more` on the same path. It is not compared, so the time goes in one too, and what is drawn from the address does not. A
 patch to something inside it still applies.
 
-A page that reconnects after a change is sent whole, so a part whose rows or open state only the browser knows is lost
-then if it is not kept, even where no update has touched it before.
+A page whose tab was hidden, whose connection was lost or whose server restarted is sent whole if anything on it has
+changed since. A part whose rows or open state only the browser knows is lost then if it is not kept, even where no update
+has touched it before.
 
 After an action that sets a cookie, such as signing in or out, the browser loads the page the answer leads to, from its
 top. Nothing typed, opened or kept on the page it was sent from is left. A session layer around the router sets its

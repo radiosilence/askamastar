@@ -14,7 +14,7 @@ use axum::response::{IntoResponse, Response};
 use crate::body::PAGE;
 use crate::drawn::{Written, draw, gather};
 use crate::here::{Drawing, Here, during, within};
-use crate::open::{Open, take};
+use crate::open::{Asked, Open, Was, take};
 use crate::under::start;
 use crate::{Address, Changes, View};
 
@@ -68,6 +68,10 @@ pub trait Page: Address + Send + Sync + 'static {
     ///
     /// An open page is loaded again at each, four times a second at most, and sent what differs; a change that touches
     /// nothing on the page sends nothing.
+    ///
+    /// It is asked each time that the page connects, and once more when all that the page and its parts follow has ended. If
+    /// nothing can still come, the page asks for nothing from then on. So a page that waits for one thing, as with the
+    /// first item of a stream, answers `Changes::default()` once it has that.
     ///
     /// They have to include what the page's own actions change. An action that leads to the page it is on is not followed
     /// by another load, unless its answer sets a cookie or nothing changes the page: these are what show what it did. `cx`
@@ -156,20 +160,21 @@ where
     let page = P::from_request_parts(parts, state)
         .await
         .map_err(|e| Box::new(e.into_response()))?;
-    let address: Arc<str> = page.to_string().into();
+    let asked = Asked::of(&parts.headers, page.to_string());
     // A page that was kept has one, and goes on with that. This may still refuse whoever has been signed out meanwhile.
     let cx = P::Cx::from_request_parts(parts, state)
         .await
         .map_err(|e| Box::new(e.into_response()))?;
+    let Some(seen) = seen else {
+        let open = Open::load(page, cx, asked).await?;
+        return Ok(([(PAGE, start())], open.show()).into_response());
+    };
     let until = parts.extensions.get().cloned();
-    if let Some(seen) = seen
-        && let Some(follow) = take(&parts.headers, &address).await
-    {
-        return Ok(follow(seen, until));
-    }
-    let open = Open::load(page, cx, address).await?;
-    Ok(match seen {
-        Some(seen) => open.follow(seen, until),
-        None => ([(PAGE, start())], open.show(&parts.headers)).into_response(),
-    })
+    let left = match take(&asked).await {
+        Some(Was::Loaded(follow)) => return Ok(follow(seen, until)),
+        Some(Was::Shown(left)) => Some(left),
+        None => None,
+    };
+    let open = Open::load(page, cx, asked).await?;
+    Ok(open.follow(seen, left, until))
 }

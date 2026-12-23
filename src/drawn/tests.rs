@@ -4,12 +4,14 @@ use std::fmt::Write as _;
 use std::time::Instant;
 
 use askama_datastar::PatchElements;
+use axum::http::HeaderMap;
 
 use super::browser::{apply, read, spaced};
 use super::pages::Pages;
 use super::{Drawn, Written};
 use crate::body::Stream;
 use crate::keep::keep;
+use crate::open::Asked;
 
 mod generated;
 mod tree;
@@ -25,9 +27,8 @@ fn drawn(html: &str) -> Drawn {
 
 fn stream() -> Stream {
     Stream {
-        address: "/".into(),
+        asked: Asked::of(&HeaderMap::new(), "/".to_owned()),
         is_whole: true,
-        ticket: None,
     }
 }
 
