@@ -1,18 +1,9 @@
 //! A page that is changed a little at a time, in every way that one can be, and some of which is parts.
 
-use std::fmt::Write as _;
-use std::sync::Arc;
-use std::time::Instant;
-
-use axum::response::Result;
-use futures_util::future::BoxFuture;
-
-use super::super::nested::surround;
-use super::super::{Found, Hold, Loaded, Place, Written};
-use crate::Changes;
+use super::Pages;
+use crate::drawn::Written;
 use crate::drawn::browser::Numbers;
 use crate::keep::keep;
-use crate::part::AnyPart;
 
 /// How an item is written, with the others that are inside it after its text.
 #[derive(Clone, Copy, PartialEq)]
@@ -57,6 +48,7 @@ const NAMES: usize = 40;
 /// About as many as there are on the page.
 const ITEMS: usize = 24;
 
+#[derive(Clone)]
 pub struct Item {
     kind: Kind,
     name: usize,
@@ -65,31 +57,6 @@ pub struct Item {
     /// Which part of the page it was before what is being done to that, if it was one.
     was: Option<usize>,
     inside: Vec<Self>,
-}
-
-/// A part that is never loaded.
-struct Unloaded;
-
-impl AnyPart for Unloaded {
-    fn hash(&self) -> u64 {
-        0
-    }
-
-    fn is(&self, _: &dyn AnyPart) -> bool {
-        false
-    }
-
-    fn changes(&self) -> Changes {
-        unreachable!("nobody follows it")
-    }
-
-    fn load(self: Arc<Self>, _: usize) -> BoxFuture<'static, Result<Written>> {
-        unreachable!("it is drawn already")
-    }
-
-    fn name(&self) -> &'static str {
-        "a part"
-    }
 }
 
 impl Item {
@@ -129,48 +96,81 @@ impl Item {
             .for_each(|item| item.note(next, is_kept));
     }
 
+    /// Any of these, and which part of the page it was before is around that, or is it.
+    fn any(&mut self, numbers: &mut Numbers) -> (&mut Self, Option<usize>) {
+        fn nth<'a>(
+            of: &'a mut Item,
+            n: &mut usize,
+            within: Option<usize>,
+        ) -> Option<(&'a mut Item, Option<usize>)> {
+            let within = of.was.or(within);
+            if *n == 0 {
+                return Some((of, within));
+            }
+            *n -= 1;
+            of.inside.iter_mut().find_map(|item| nth(item, n, within))
+        }
+        let mut n = numbers.below(self.count());
+        nth(self, &mut n, None).unwrap()
+    }
+
+    fn put(&mut self, new: Self, numbers: &mut Numbers) -> Option<usize> {
+        let (item, within) = self.any(numbers);
+        item.inside
+            .insert(numbers.below(item.inside.len() + 1), new);
+        within
+    }
+
     /// Does a few things to it, and says for each which part of the page it was before has all of that in it.
     pub fn change(&mut self, numbers: &mut Numbers) -> Vec<Option<usize>> {
         self.note(&mut 0, false);
-        let times = 1 + numbers.below(3);
-        let mut change = |_| {
-            let (count, nth) = (self.count(), numbers.below(self.count()));
-            self.change_one(&mut { nth }, count, None, numbers)
-        };
-        (0..times).filter_map(&mut change).collect()
+        let mut within = Vec::new();
+        for _ in 0..=numbers.below(3) {
+            let what = numbers.below(12);
+            if what < 6 && self.count() < ITEMS {
+                // Some are in two places at once.
+                let mut new = Self::new(numbers);
+                if what == 0 {
+                    let other = self.any(numbers).0;
+                    if !other.is_all() {
+                        new = other.clone();
+                        new.forget();
+                    }
+                    within.push(self.put(new.clone(), numbers));
+                }
+                within.push(self.put(new, numbers));
+                continue;
+            }
+            let (item, of) = self.any(numbers);
+            within.push(of);
+            let len = item.inside.len();
+            match what {
+                0..6 if len > 0 => {
+                    let mut gone = item.inside.remove(numbers.below(len));
+                    if what == 0 {
+                        // It is somewhere else from now on.
+                        gone.forget();
+                        within.push(self.put(gone, numbers));
+                    }
+                }
+                6 if len > 0 => item.inside.rotate_left(numbers.below(len)),
+                7 if len > 1 => item.inside.swap(0, 1),
+                8 if !item.is_all() => item.kind = KINDS[numbers.below(KINDS.len())],
+                9 if !item.is_all() => item.name = numbers.below(NAMES),
+                _ => item.text = numbers.below(9),
+            }
+        }
+        within
     }
 
-    /// Does something to the `nth` of these. `within` is the part around them.
-    fn change_one(
-        &mut self,
-        nth: &mut usize,
-        count: usize,
-        within: Option<usize>,
-        numbers: &mut Numbers,
-    ) -> Option<Option<usize>> {
-        let within = self.was.or(within);
-        if *nth > 0 {
-            *nth -= 1;
-            let mut inside = self.inside.iter_mut();
-            return inside.find_map(|item| item.change_one(nth, count, within, numbers));
-        }
-        let len = self.inside.len();
-        let is_all = self.name == NAMES;
-        match numbers.below(12) {
-            0..5 if count < ITEMS => {
-                let at = numbers.below(len + 1);
-                self.inside.insert(at, Self::new(numbers));
-            }
-            0..3 | 5 if len > 0 => {
-                self.inside.remove(numbers.below(len));
-            }
-            6 if len > 0 => self.inside.rotate_left(numbers.below(len)),
-            7 if len > 1 => self.inside.swap(0, 1),
-            8 if !is_all => self.kind = KINDS[numbers.below(KINDS.len())],
-            9 if !is_all => self.name = numbers.below(NAMES),
-            _ => self.text = numbers.below(9),
-        }
-        Some(within)
+    fn is_all(&self) -> bool {
+        self.name == NAMES
+    }
+
+    /// It is new where it now is.
+    fn forget(&mut self) {
+        self.was = None;
+        self.inside.iter_mut().for_each(Self::forget);
     }
 
     /// The one that was this part of the page.
@@ -181,37 +181,34 @@ impl Item {
         self.inside.iter().find_map(|item| item.part(was))
     }
 
-    /// It as it is drawn, with the parts that are inside it.
+    /// It as a part is drawn, with the others that are inside it.
     pub fn written(&self) -> Written {
-        let (mut html, mut found) = (String::new(), Vec::new());
-        self.write_inner(&mut html, &mut found, false);
-        surround(&mut found);
-        Written {
-            html,
-            found,
-            began: Instant::now(),
-        }
+        let mut pages = Pages::default();
+        self.write_inner(&mut pages, false);
+        pages.written()
     }
 
-    fn write(&self, html: &mut String, found: &mut Vec<Found>, is_kept: bool) {
-        if !self.is_part {
-            return self.write_inner(html, found, is_kept);
+    /// The page with this on it.
+    pub fn page(&self) -> Written {
+        let mut pages = Pages::default();
+        pages.html += "<body>";
+        self.write_inner(&mut pages, false);
+        pages.html += &format!("<p>{}</p></body>", "foot ".repeat(400));
+        pages.written()
+    }
+
+    fn write(&self, to: &mut Pages, is_kept: bool) {
+        if self.is_part {
+            to.start_part();
         }
-        let (start, node) = (html.len(), found.len());
-        found.push(Found {
-            part: Arc::new(Unloaded),
-            place: Place::new(start..start),
-            hold: Hold::Firm,
-            loaded: Loaded::Around,
-        });
-        self.write_inner(html, found, is_kept);
-        let next = found.len();
-        let place = &mut found[node].place;
-        (place.at.end, place.next) = (html.len(), next);
+        self.write_inner(to, is_kept);
+        if self.is_part {
+            to.end_part();
+        }
     }
 
     /// `is_kept` if it is in something that is. What is there has names of its own.
-    fn write_inner(&self, html: &mut String, found: &mut Vec<Found>, is_kept: bool) {
+    fn write_inner(&self, to: &mut Pages, is_kept: bool) {
         let (text, name) = (self.text, self.name);
         let name = format!("{}{name}", if is_kept { "k" } else { "e" });
         let (start, end) = match self.kind {
@@ -231,12 +228,12 @@ impl Item {
             ),
             Kind::Open => (format!("<div><p id=\"{name}\">{text}"), "</div>"),
         };
-        html.push_str(&start);
+        to.html += &start;
         for (nth, item) in self.inside.iter().enumerate() {
             // Not between all of them, as between tags that are written on one line.
-            html.push_str(["", "\n  "][nth % 2]);
-            item.write(html, found, is_kept || self.kind == Kind::Kept);
+            to.html += ["", "\n  "][nth % 2];
+            item.write(to, is_kept || self.kind == Kind::Kept);
         }
-        write!(html, "{end}").unwrap();
+        to.html += end;
     }
 }

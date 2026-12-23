@@ -1,19 +1,98 @@
 //! What is sent to turn one page into another, and that it does.
 
 use std::fmt::Write as _;
+use std::sync::Arc;
 use std::time::Instant;
 
 use askama_datastar::PatchElements;
+use axum::response::Result;
+use futures_util::future::BoxFuture;
 
 use super::browser::{Numbers, apply, read, spaced};
 use super::elements::Elements;
 use super::markup::Markup;
-use super::nested::nest;
-use super::{Drawn, Node, Written};
+use super::nested::{nest, surround};
+use super::{Drawn, Found, Hold, Loaded, Node, Place, Written};
+use crate::Changes;
 use crate::body::Stream;
 use crate::keep::keep;
+use crate::part::AnyPart;
 
 mod tree;
+
+/// A part that is never loaded.
+struct Unloaded;
+
+impl AnyPart for Unloaded {
+    fn hash(&self) -> u64 {
+        0
+    }
+
+    fn is(&self, _: &dyn AnyPart) -> bool {
+        false
+    }
+
+    fn changes(&self) -> Changes {
+        unreachable!("nobody follows it")
+    }
+
+    fn load(self: Arc<Self>, _: usize) -> BoxFuture<'static, Result<Written>> {
+        unreachable!("it is drawn already")
+    }
+
+    fn name(&self) -> &'static str {
+        "a part"
+    }
+}
+
+/// A page as it is written, with parts.
+#[derive(Default)]
+struct Pages {
+    html: String,
+    found: Vec<Found>,
+    /// Those that have not ended.
+    open: Vec<usize>,
+}
+
+impl Pages {
+    /// One with a part between every `{` and its `}`.
+    fn of(text: &str) -> Written {
+        let mut page = Self::default();
+        for c in text.chars() {
+            match c {
+                '{' => page.start_part(),
+                '}' => page.end_part(),
+                _ => page.html.push(c),
+            }
+        }
+        page.written()
+    }
+
+    fn start_part(&mut self) {
+        self.open.push(self.found.len());
+        self.found.push(Found {
+            part: Arc::new(Unloaded),
+            place: Place::new(self.html.len()..self.html.len()),
+            hold: Hold::Firm,
+            loaded: Loaded::Around,
+        });
+    }
+
+    fn end_part(&mut self) {
+        let next = self.found.len();
+        let place = &mut self.found[self.open.pop().unwrap()].place;
+        (place.at.end, place.next) = (self.html.len(), next);
+    }
+
+    fn written(mut self) -> Written {
+        surround(&mut self.found);
+        Written {
+            html: self.html,
+            found: self.found,
+            began: Instant::now(),
+        }
+    }
+}
 
 /// A page with no parts.
 fn drawn(html: &str) -> Drawn {
@@ -35,6 +114,12 @@ fn texts(events: Vec<PatchElements>) -> Vec<String> {
     let events = events.into_iter();
     let texts = events.map(|event| event.as_datastar_event().to_string());
     texts.collect()
+}
+
+/// What is sent for these parts of it being drawn again.
+fn swap(page: &mut Drawn, parts: &[(usize, &str)]) -> Vec<String> {
+    let parts = parts.iter().map(|(node, html)| (*node, drawn(html)));
+    texts(page.swap(parts.collect(), &stream()))
 }
 
 /// What takes a page to `now`.
@@ -278,22 +363,37 @@ fn rows_that_changed_places_are_sent_in_their_list() {
     assert!(said[0].starts_with("<ul id=\"list\">"), "{said:?}");
 }
 
+/// A page with two lists that are parts.
+fn lists(a: &str, b: &str) -> Drawn {
+    let foot = "long ".repeat(60);
+    Drawn::once(Pages::of(&format!(
+        "<body><div id=\"all\">{{<ul id=\"a\">{a}</ul>}}{{<ul id=\"b\">{b}</ul>}}</div><p>{foot}</p></body>"
+    )))
+}
+
 /// It is in both of them for as long as only the one that it has come to has been loaded again.
 #[test]
 fn a_row_that_was_in_two_lists_for_a_moment_is_sent_alone_afterwards() {
-    let of = |a: &str, b: &str| {
-        let foot = "long ".repeat(60);
-        drawn(&format!(
-            "<body><ul id=\"a\">{a}</ul><ul id=\"b\">{b}</ul><p>{foot}</p></body>"
-        ))
-    };
-    let (row, now) = ("<li id=\"x\">1</li>", "<li id=\"x\">2</li>");
-    let mut page = of(row, "");
-    for is in [of(row, row), of("", row)] {
-        next(&mut page, is);
-    }
-    let said = next(&mut page, of("", now));
-    assert!(said[0].contains(&format!("elements {now}\n")), "{said:?}");
+    let mut page = lists("<li id=\"x\">1</li>", "");
+    swap(&mut page, &[(1, "<ul id=\"b\"><li id=\"x\">1</li></ul>")]);
+    swap(&mut page, &[(0, "<ul id=\"a\"></ul>")]);
+    let said = swap(&mut page, &[(1, "<ul id=\"b\"><li id=\"x\">2</li></ul>")]);
+    let alone = "elements <li id=\"x\">2</li>\n";
+    assert!(said[0].contains(alone), "{said:?}");
+}
+
+/// What is sent for the second would be done to the first.
+#[test]
+fn a_row_that_comes_to_two_lists_at_once_is_sent_with_what_is_around_them() {
+    let mut page = lists("", "");
+    let said = swap(
+        &mut page,
+        &[
+            (0, "<ul id=\"a\"><li id=\"x\">1</li></ul>"),
+            (1, "<ul id=\"b\"><li id=\"x\">1</li></ul>"),
+        ],
+    );
+    assert!(said[0].contains("elements <div id=\"all\">"), "{said:?}");
 }
 
 /// Pages that differ in every way at once, from numbers that are the same each time.
@@ -348,28 +448,13 @@ fn whatever_changes_the_page_ends_as_it_is() {
 /// would be if it were drawn afresh.
 #[test]
 fn a_page_is_what_it_would_be_if_it_were_drawn_afresh() {
-    let draw = |all: &tree::Item| {
-        let Written { html, found, began } = all.written();
-        let (start, end) = ("<body>", format!("<p>{}</p></body>", "foot ".repeat(400)));
-        let mut written = Written {
-            html: start.to_owned(),
-            found: Vec::new(),
-            began,
-        };
-        for mut part in found {
-            part.place.at = part.place.at.start + start.len()..part.place.at.end + start.len();
-            written.found.push(part);
-        }
-        written.html += &(html + &end);
-        written
-    };
     // What is kept is the browser's.
     let compared = |html: &str| spaced(&Markup::of(html.to_owned(), Vec::new()).0.html);
     let known = |node: &Node| (node.place.clone(), node.nth, node.digest);
     let mut numbers = Numbers(11);
     let mut all = tree::Item::all();
-    let mut page = Drawn::once(draw(&all));
-    let mut shown = draw(&all).html;
+    let mut page = Drawn::once(all.page());
+    let mut shown = all.page().html;
     let mut alone = 0;
     for step in 0..6000 {
         let was = page.markup.html.split("<p>foot").next().unwrap().to_owned();
@@ -389,9 +474,9 @@ fn a_page_is_what_it_would_be_if_it_were_drawn_afresh() {
             let part = |part| (part, Drawn::once(all.part(part).unwrap().written()));
             texts(page.swap(parts.into_iter().map(part).collect(), &stream()))
         } else {
-            next(&mut page, Drawn::once(draw(&all)))
+            next(&mut page, Drawn::once(all.page()))
         };
-        let is = Drawn::once(draw(&all));
+        let is = Drawn::once(all.page());
         let of = || {
             let is = is.markup.html.split("<p>foot").next().unwrap();
             format!("after {step}, from {was}\nto {is}\nby {events:#?}")
