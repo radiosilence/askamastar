@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Moved</title>
+    {{ askamastar::head() }}
+  </head>
+  <body{{ askamastar::body() }}>
+    <h1 id="heading">Moved</h1>
+    <main id="all">
+    {#- It has no `id`, so what is around both is sent. -#}
+    <p>{{ done.len() }} done</p>
+    {#- Another element each time something is done, with the same fields in it. -#}
+    <section id="after-{{ done.len() }}">
+      {%- for (id, to) in [("named", "back"), ("nameless", "back"), ("failing", "words")] %}
+      <form{% if *id == "named" %} id="{{ id }}"{% endif %}{{ Do::at().form() }}>
+        <input type="hidden" name="{{ Do::TO }}" value="{{ to }}">
+        <input type="hidden" name="{{ Do::MS }}" value="300">
+        <input id="{{ id }}-name" name="{{ Do::NAME }}" aria-label="{{ id }}">
+        <button id="{{ id }}-send">Send</button>
+      </form>
+      {%- endfor %}
+      <form{{ Moved::at().live_form() }}>
+        <input type="hidden" name="{{ Moved::IS_LIVE }}" value="true">
+        <input id="q" name="{{ Moved::Q }}" value="{{ q }}" aria-label="Find">
+      </form>
+      <form{{ Note::at(done.len()).form() }}>
+        <input id="note" name="{{ Note::TEXT }}" aria-label="Note">
+      </form>
+    </section>
+    </main>
+    <ul id="done">{% for name in done %}<li>{{ name }}</li>{% endfor %}</ul>
+  </body>
+</html>
