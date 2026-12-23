@@ -3,8 +3,7 @@
 # askamastar
 
 A Rust library for web applications whose open pages keep themselves up to date. It is a typed router for
-[axum](https://docs.rs/axum), whose pages are drawn by [Askama](https://docs.rs/askama) and changed in place by
-[Datastar](https://data-star.dev).
+[axum](https://docs.rs/axum), [Askama](https://docs.rs/askama) and [Datastar](https://data-star.dev).
 
 The example is a to-do list that two people share while they move house. [It is running
 here](https://askamastar.radiosilence.dev/list/): open it in two windows and tick something in one. Or run your
