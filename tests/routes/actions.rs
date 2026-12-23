@@ -126,19 +126,19 @@ async fn an_error_in_place_says_what_the_handler_said() {
 async fn what_is_read_in_place_says_only_why_it_failed() {
     #[get("/folder")]
     struct Folder {
-        at: String,
+        name: String,
     }
-    async fn folder(Folder { at }: Folder) -> impl IntoResponse {
-        let answer = match at.as_str() {
+    async fn folder(Folder { name }: Folder) -> impl IntoResponse {
+        let answer = match name.as_str() {
             "gone" => (StatusCode::NOT_FOUND, "There is no such folder.").into_response(),
-            "moved" => Redirect::to("/folder?at=films").into_response(),
+            "moved" => Redirect::to("/folder?name=films").into_response(),
             _ => "Films".into_response(),
         };
         (said("Read"), answer)
     }
     let app: Router = Router::new().handle(folder);
-    let ask = async |at: &str, in_place: bool| {
-        let mut request = Request::get(format!("/folder?at={at}"));
+    let ask = async |name: &str, in_place: bool| {
+        let mut request = Request::get(format!("/folder?name={name}"));
         if in_place {
             request = request.header("datastar-request", "true");
         }

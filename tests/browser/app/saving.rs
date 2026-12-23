@@ -1,7 +1,7 @@
 //! A form with something inside it that asks by itself: for another folder to save what is typed beside it in, or for the
 //! next thing to save.
 
-use askamastar::{Address as _, Page, get, view};
+use askamastar::{Page, get, view};
 use axum::http::StatusCode;
 use axum::response::Result;
 
