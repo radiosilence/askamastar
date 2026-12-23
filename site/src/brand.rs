@@ -16,7 +16,7 @@ pub struct Brand {
     pub name: &'static str,
     /// The colour of what has just changed.
     new: &'static str,
-    /// What is laid over `assets/style.css`.
+    /// What is laid over `assets/style/`.
     pub style: &'static str,
     /// Pictures that are shown in place of the kitchen's of the same names, and others.
     pub pictures: &'static [(&'static str, &'static [u8])],
