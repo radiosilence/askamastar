@@ -1,7 +1,8 @@
 //! How long it is from a click to ten thousand rows laid out again with what it did, in Chrome.
 //!
 //! `cargo bench --bench clicks`, which opens one. Rows are changed and added as in `rows.rs`, on a page that is one view
-//! and on one with each row a part. It says the middle of the times and the shortest, over the loopback.
+//! and on one with each row a part. It says the middle of the times until the first of it is on the page, and until all of
+//! it is laid out, over the loopback.
 
 #[path = "../tests/browser/chrome.rs"]
 #[expect(dead_code, reason = "a click needs little of it")]
@@ -22,7 +23,7 @@ use tokio::net::TcpListener;
 use tokio::time::sleep;
 
 const ROWS: u32 = 10_000;
-const CLICKS: usize = 21;
+const CLICKS: usize = 15;
 
 #[derive(Clone)]
 struct Item {
@@ -175,14 +176,15 @@ async fn add(State(app): State<App>, back: Back, _: Add) -> Back {
     back
 }
 
-/// Notes when the last change to the rows was laid out, since the click before it.
+/// Notes when the first change to the rows was made and the last was laid out, since the click before them.
 const WATCH: &str = "
-    addEventListener('click', event => { clicked = event.timeStamp; took = null }, true);
+    addEventListener('click', event => { clicked = event.timeStamp; made = laid = null }, true);
     new MutationObserver(() => {
+        made ??= performance.now() - clicked;
         document.body.offsetHeight;
-        took = performance.now() - clicked;
+        laid = performance.now() - clicked;
     }).observe(document.querySelector('#rows'), {childList: true, subtree: true, characterData: true});
-    var clicked, took;
+    var clicked, made, laid;
 ";
 
 #[tokio::main]
@@ -204,7 +206,7 @@ async fn main() {
     let at = listener.local_addr().expect("it has one");
     tokio::spawn(async { axum::serve(listener, router).await });
 
-    println!("{:<34}{:>10}{:>14}", "", "middle", "shortest");
+    println!("{:<28}{:>14}{:>14}", "", "on the page", "laid out");
     for (page, path) in [("one view", "/"), ("each a part", "/parts")] {
         let mut chrome = Chrome::open(&format!("http://{at}{path}")).await;
         chrome.read(WATCH).await;
@@ -215,17 +217,21 @@ async fn main() {
             ("a new row", "#add"),
             ("a thousand rows", "#thousand"),
         ] {
-            let mut times = Vec::new();
+            let mut times = [const { Vec::new() }; 2];
             for _ in 0..CLICKS {
                 chrome.press(button).await;
-                chrome.until("took != null").await;
+                chrome.until("laid != null").await;
                 sleep(Duration::from_millis(400)).await;
-                times.push(chrome.read("took").await.as_f64().expect("a time"));
+                for (times, name) in times.iter_mut().zip(["made", "laid"]) {
+                    times.push(chrome.read(name).await.as_f64().expect("a time"));
+                }
             }
-            times.sort_by(f64::total_cmp);
+            let [made, laid] = times.map(|mut times| {
+                times.sort_by(f64::total_cmp);
+                times[CLICKS / 2]
+            });
             let what = format!("{what}, {page}");
-            let (middle, shortest) = (times[CLICKS / 2], times[0]);
-            println!("{what:<34}{middle:>7.1} ms{shortest:>11.1} ms");
+            println!("{what:<28}{made:>11.0} ms{laid:>11.0} ms");
         }
         chrome.close().await;
     }
