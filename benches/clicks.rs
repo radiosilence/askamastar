@@ -7,6 +7,7 @@
 #[expect(dead_code, reason = "a click needs little of it")]
 mod chrome;
 
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -25,8 +26,8 @@ const CLICKS: usize = 21;
 
 #[derive(Clone)]
 struct App {
-    /// Each row's number, and how often it was changed.
-    rows: Arc<Mutex<Vec<(u32, u32)>>>,
+    /// How often each row was changed, by its number. The page has the last first.
+    rows: Arc<Mutex<BTreeMap<u32, u32>>>,
     topics: Topics<Topic>,
 }
 
@@ -39,7 +40,8 @@ enum Topic {
 impl App {
     fn all(&self) -> Vec<Row> {
         let rows = self.rows.lock().expect("nobody panicked");
-        rows.iter().map(|&(id, count)| Row { id, count }).collect()
+        let rows = rows.iter().rev();
+        rows.map(|(&id, &count)| Row { id, count }).collect()
     }
 }
 
@@ -58,8 +60,9 @@ impl Part for Row {
     }
 
     async fn load(id: u32, app: &App) -> axum::response::Result<Self> {
-        let row = app.all().into_iter().find(|row| row.id == id);
-        Ok(row.ok_or(StatusCode::NOT_FOUND)?)
+        let rows = app.rows.lock().expect("nobody panicked");
+        let count = *rows.get(&id).ok_or(StatusCode::NOT_FOUND)?;
+        Ok(Self { id, count })
     }
 
     fn changes(id: u32, app: &App) -> Changes {
@@ -121,8 +124,9 @@ struct Change {
 
 async fn change(State(app): State<App>, back: Back, Change { many }: Change) -> Back {
     let mut rows = app.rows.lock().expect("nobody panicked");
-    let first = (rows.len() - many) / 2;
-    let changed = rows[first..first + many].iter_mut().map(|(id, count)| {
+    let before = (rows.len() - many) / 2;
+    let changed = rows.iter_mut().skip(before).take(many);
+    let changed = changed.map(|(id, count)| {
         *count += 1;
         Topic::Row(*id)
     });
@@ -136,7 +140,7 @@ struct Add;
 async fn add(State(app): State<App>, back: Back, _: Add) -> Back {
     let mut rows = app.rows.lock().expect("nobody panicked");
     let id = u32::try_from(rows.len()).expect("few") + 1;
-    rows.insert(0, (id, 0));
+    rows.insert(id, 0);
     app.topics.changed([Topic::List]);
     back
 }
