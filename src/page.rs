@@ -7,8 +7,8 @@ use std::time::Instant;
 
 use askama_datastar::{Html, address, events, go, is_datastar};
 use axum::extract::{FromRequestParts, OriginalUri, State};
-use axum::http::StatusCode;
 use axum::http::request::Parts;
+use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 
 use crate::body::PAGE;
@@ -135,7 +135,13 @@ where
     let seen = parts.headers.get("last-event-id").filter(|_| in_place);
     let Some(seen) = seen.map(|seen| seen.to_str().unwrap_or_default().to_owned()) else {
         let answer = answer::<P, S>(&state, &mut parts, None).await;
-        return answer.unwrap_or_else(|instead| *instead);
+        return answer.unwrap_or_else(|instead| {
+            let mut error = *instead;
+            // Tells it from what a proxy says while the application is away. It is no page of any path.
+            let no_page = HeaderValue::from_static("none");
+            error.headers_mut().entry(PAGE).or_insert(no_page);
+            error
+        });
     };
     let at = OriginalUri::from_request_parts(&mut parts, &()).await;
     let at = at.map_or_else(

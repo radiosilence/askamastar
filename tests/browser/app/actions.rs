@@ -107,6 +107,9 @@ pub async fn tell(State(app): State<App>, back: Back, Tell { way }: Tell) -> (Sa
         sleep(Duration::from_millis(400)).await;
     }
     app.act(&way);
+    if way == "shown first" {
+        sleep(Duration::from_millis(400)).await;
+    }
     let answer = match way.as_str() {
         "plain" | "late" => Plain::at().redirect().into_response(),
         "here" => back.into_response(),

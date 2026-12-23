@@ -12,6 +12,11 @@
     <p>{{ done }} done</p>
     <form id="find" action="{{ Shared::at() }}"><input id="q" name="{{ Shared::Q }}" value="{{ q }}" aria-label="Find"></form>
     <a id="to-none"{{ Shared::at().stay() }}>All</a>
+    <a id="to-two"{{ Shared::at().q("two") }}>Two</a>
+    <form id="bind"{{ Do::at().form() }}>
+      <input id="bound" name="{{ Do::NAME }}" value="{{ q }} {{ done }}" data-bind:bound aria-label="Bound">
+      <output id="says" data-text="$bound"></output>
+    </form>
     {#- One that fails when the test has it answered. -#}
     <form id="edit"{{ Do::at().form() }}>
       <input type="hidden" name="{{ Do::TO }}" value="held">
@@ -26,18 +31,35 @@
       {%- for colour in ["red", "green", "blue"] %}
       <input type="radio" id="{{ colour }}" name="colour" value="{{ colour }}" aria-label="{{ colour }}"{% if loop.index0 == done %} checked{% endif %}>
       {%- endfor %}
+      <input type="number" id="amount" value="{{ done }}" aria-label="Amount">
       <button>Save</button>
+      <button type="button" id="suggest" data-on:click="@get('/suggest')">Suggest</button>
     </form>
     {#- One that is done at once, and leads nowhere. -#}
     <form id="take"{{ Tell::at("nowhere").form() }}>
       <input id="taken" value="title {{ done }}" aria-label="Taken">
       <button>Take</button>
     </form>
+    {#- One that the page shows as done before it is answered. -#}
+    <form id="take-late"{{ Tell::at("shown first").form() }}>
+      <input id="taken-late" value="title {{ done }}" aria-label="Taken late">
+      <button>Take</button>
+    </form>
+    <form id="itself"{{ Tell::at("nowhere").form() }}>
+      <input id="saved" value="title {{ done }}" data-on:change="el.form.requestSubmit()" aria-label="Saved by itself">
+    </form>
     <form id="names"{{ Do::at().form() }}>
       {%- for name in names %}
       <input name="{{ name }}" aria-label="{{ name }}">
       {%- endfor %}
       <input id="row" name="{{ names[0] }}-row" value="row {{ done }}" aria-label="Row">
+    </form>
+    {#- An amount for each thing, the first of which goes, by one name for all and by names that say the place. -#}
+    <form id="amounts"{{ Do::at().form() }}>
+      {%- for n in done..3 %}
+      <input name="amount" value="{{ n }}" aria-label="Amount of {{ n }}">
+      <input name="amount-{{ loop.index0 }}" value="{{ n }}" aria-label="Amount by place of {{ n }}">
+      {%- endfor %}
     </form>
     {#- Rows without an `id`, the first of which goes each time. -#}
     <ul>

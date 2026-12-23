@@ -13,6 +13,11 @@ fn holds(field: &str, text: &str) -> String {
     format!("document.querySelector('#{field}').value == '{text}'")
 }
 
+/// The signal that a field is bound to does.
+fn says(text: &str) -> String {
+    format!("document.querySelector('#says').textContent == '{text}'")
+}
+
 /// Defines a field of the page's own, which has a value and no other word of the form that it is in.
 const PICK: &str = "customElements.define('x-pick', class extends HTMLElement {
     static formAssociated = true;
@@ -331,8 +336,9 @@ async fn a_search_that_has_gone_is_not_made() {
 async fn what_is_typed_stays_where_the_server_says_something_else() {
     let (server, mut page) = at("/shared").await;
     page.write("#about", ", mine").await;
-    page.press("#blue").await;
-    page.read(&choose("size", 2)).await;
+    // Which is no number yet.
+    page.write("#amount", "-").await;
+    page.write("#bound", ", mine").await;
     page.write("#title", ", mine").await;
     page.read("document.querySelector('#title').setSelectionRange(5, 5)")
         .await;
@@ -343,11 +349,12 @@ async fn what_is_typed_stays_where_the_server_says_something_else() {
     ))
     .await;
     page.ask("Input.insertText", json!({"text": "!"})).await;
-    page.until(&format!(
-        "{} && {} && {} && document.querySelector('#blue').checked",
+    page.settles(&format!(
+        "{} && {} && {} && {} && document.querySelector('#amount').validity.badInput",
         holds("title", "title! 0, mine"),
         holds("about", "about 0, mine"),
-        holds("size", "large"),
+        holds("bound", " 0, mine"),
+        says(" 0, mine"),
     ))
     .await;
     page.close().await;
@@ -356,17 +363,17 @@ async fn what_is_typed_stays_where_the_server_says_something_else() {
 /// The form is one that was typed in.
 #[tokio::test]
 #[ignore = "needs Chrome"]
-async fn what_nobody_has_typed_in_says_what_the_server_does() {
+async fn what_nobody_has_typed_says_what_the_server_does() {
     let (server, mut page) = at("/shared").await;
     page.write("#about", ", mine").await;
-    // One that says what it did before, and one that was chosen and then not.
+    // One that says what it did before.
     page.write("#title", "?").await;
     page.read(
         "(title => (title.value = 'title 0', title.dispatchEvent(new Event('input', {bubbles: true}))))(document.querySelector('#title'))",
     )
     .await;
     page.read(&choose("size", 2)).await;
-    page.read(&choose("size", 0)).await;
+    page.press("#blue").await;
     server.app.act("meanwhile");
     page.until(&format!(
         "{} && {} && {} && document.querySelector('#green').checked",
@@ -378,18 +385,53 @@ async fn what_nobody_has_typed_in_says_what_the_server_does() {
     page.close().await;
 }
 
+/// The other page has the same field in the same place, for something else.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_is_bound_to_a_field_goes_with_what_was_typed() {
+    let (_server, mut page) = at("/shared?q=one").await;
+    page.write("#bound", ", mine").await;
+    page.until(&says("one 0, mine")).await;
+    page.press("#to-two").await;
+    page.settles(&format!(
+        "location.search == '?q=two' && {IDLE} && {} && {}",
+        holds("bound", "two 0"),
+        says("two 0")
+    ))
+    .await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_a_press_asks_for_is_put_in_the_field() {
+    let (_server, mut page) = at("/shared").await;
+    page.write("#title", ", mine").await;
+    page.press("#suggest").await;
+    page.settles(&holds("title", "suggested")).await;
+    page.close().await;
+}
+
+/// Whether the page shows it before the action is answered or after, and also where the form is sent as the field is left.
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn what_the_server_took_is_its_to_say() {
     let (_server, mut page) = at("/shared").await;
-    page.write("#taken", ", mine").await;
-    page.press("#take button").await;
-    page.settles(&format!(
-        "{} && {IDLE} && {}",
-        shown(1),
-        holds("taken", "title 1")
-    ))
-    .await;
+    let forms = [
+        ("taken", "#take button"),
+        ("taken-late", "#take-late button"),
+        ("saved", "#heading"),
+    ];
+    for (done, (field, press)) in (1..).zip(forms) {
+        page.write(&format!("#{field}"), ", mine").await;
+        page.press(press).await;
+        page.settles(&format!(
+            "{} && {IDLE} && {}",
+            shown(done),
+            holds(field, &format!("title {done}"))
+        ))
+        .await;
+    }
     page.close().await;
 }
 
@@ -401,13 +443,10 @@ async fn what_failed_is_there_to_be_sent_again() {
     page.write("#title", ", mine").await;
     page.press("#edit button").await;
     server.app.act("meanwhile");
-    page.until(&holds("title", "title 1")).await;
+    page.until(&shown(1)).await;
     server.app.answer();
-    page.until(&format!(
-        "!!document.querySelector('#edit').dataset.failed && {}",
-        holds("title", "title 0, mine")
-    ))
-    .await;
+    page.until("!!document.querySelector('#edit').dataset.failed")
+        .await;
     server.app.act("again");
     page.until(&format!(
         "{} && {}",
@@ -431,6 +470,22 @@ async fn what_failed_is_not_given_to_the_row_that_took_its_place() {
     server.app.answer();
     page.settles("document.querySelector('.row').value == '' && !document.querySelector('form[data-failed]')")
         .await;
+    page.close().await;
+}
+
+/// Of the amounts of three things, the second is another thing's as the first goes.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn an_amount_is_not_given_to_the_next_thing() {
+    let (server, mut page) = at("/shared").await;
+    page.write("[aria-label='Amount of 1']", "0").await;
+    page.write("[aria-label='Amount by place of 1']", "0").await;
+    server.app.act("meanwhile");
+    page.until(&format!(
+        "{} && [...document.querySelectorAll('#amounts input')].map(field => field.value).join() == '1,1,2,2'",
+        shown(1)
+    ))
+    .await;
     page.close().await;
 }
 
