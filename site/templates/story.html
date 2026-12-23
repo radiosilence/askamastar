@@ -14,10 +14,13 @@
   {% let ahead_of = crate::assets::AHEAD_OF %}
   <div class="lead">
     {{ lead|safe }}
-    <p><a{{ crate::pages::Chapter::at("tutorial").link() }}>Tutorial</a> <code>cargo add askamastar{% if ahead_of.is_some() %} --git https://github.com/radiosilence/askamastar{% endif %}</code></p>
-    {% if let Some(released) = ahead_of %}
-    <p>This describes <code>main</code>, which is ahead of {{ released }}, the last release.</p>
-    {% endif %}
+    <p>
+      <a{{ crate::pages::Chapter::at("tutorial").link() }}>Tutorial</a>
+      {% if let Some(released) = ahead_of %}
+      <span>This describes main, which is ahead of {{ released }}, the last release.</span>
+      {% endif %}
+      <code>cargo add askamastar{% if ahead_of.is_some() %} --git https://github.com/radiosilence/askamastar{% endif %}</code>
+    </p>
   </div>
 </div>
 <div class="story">
