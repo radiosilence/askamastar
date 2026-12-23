@@ -11,6 +11,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 
 use crate::Address;
 use crate::route::from_text;
+use crate::under::own;
 
 /// The page an action was asked for on, for a handler that leaves the person there, with whatever they had searched
 /// for:
@@ -33,10 +34,17 @@ use crate::route::from_text;
 /// was done if it is [live](crate::Page::changes) and otherwise once it is loaded again. [`or`](Self::or) leads
 /// to a page of the application's choosing instead.
 ///
-/// It is the request's `Referer`, less the site's name, so it leads nowhere but this site. A browser leaves it out under
-/// a `Referrer-Policy` of `no-referrer`. An action that takes away the page it is asked for on redirects somewhere else.
+/// It is the request's `Referer`, less the site's name, so it leads nowhere but this site, and nowhere outside the path that
+/// the application is [under](crate::RouterExt::under). A browser leaves it out under a `Referrer-Policy` of `no-referrer`. An action that takes away the page it is asked for on redirects somewhere else.
 #[derive(Clone, Debug)]
-pub struct Back(Option<String>);
+pub struct Back(Option<From>);
+
+#[derive(Clone, Debug)]
+struct From {
+    address: String,
+    /// Where in it the application's own begins, past the path that it is [under](crate::RouterExt::under).
+    own: usize,
+}
 
 impl Back {
     /// That page, if it is an `A`: for an action that does one thing where what it acts on is shown, and another
@@ -74,7 +82,8 @@ impl Back {
     /// whose `id` is text, this is an album called `new` on the former, where axum gives the page to the other route.
     #[must_use]
     pub fn at<A: Address>(&self) -> Option<A> {
-        let at = self.0.as_deref()?;
+        let From { address, own } = self.0.as_ref()?;
+        let at = &address[*own..];
         let (path, query) = at.split_once('?').unwrap_or((at, ""));
         from_text(path, query)
     }
@@ -88,17 +97,22 @@ impl Back {
             let rest = at.strip_prefix('/');
             rest.is_some_and(|rest| !rest.starts_with(['/', '\\']))
         });
-        Self(at.map(str::to_owned))
+        Self(at.and_then(|at| {
+            Some(From {
+                own: at.len() - own(at)?.len(),
+                address: at.to_owned(),
+            })
+        }))
     }
 
     /// That page's address, as a link to it is written.
     pub(crate) fn address(self) -> Option<String> {
-        self.0
+        self.0.map(|from| from.address)
     }
 
     /// Back to that page, or to `other` if the browser did not say.
     pub fn or(self, other: &impl Address) -> Redirect {
-        self.0
+        self.address()
             .map_or_else(|| other.redirect(), |at| Redirect::to(&at))
     }
 }
@@ -106,7 +120,7 @@ impl Back {
 /// A redirect to that page, or a 204 if the browser did not say which it was.
 impl IntoResponse for Back {
     fn into_response(self) -> Response {
-        self.0.map_or_else(
+        self.address().map_or_else(
             || StatusCode::NO_CONTENT.into_response(),
             |at| Redirect::to(&at).into_response(),
         )

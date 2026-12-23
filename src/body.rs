@@ -7,6 +7,7 @@ use askama_datastar::{Html, script};
 use axum::http::HeaderName;
 
 use crate::here::{Drawing, here};
+use crate::under::start;
 
 /// Where [`RouterExt::datastar`](crate::RouterExt::datastar) serves Datastar.
 pub const SCRIPT: &str = "/datastar.js";
@@ -16,9 +17,9 @@ pub const SCRIPT: &str = "/datastar.js";
 /// A page keeps the script it loaded when it is redrawn, since a second one would be a second Datastar.
 #[must_use]
 pub fn head() -> Html {
-    let url = script::url(SCRIPT);
+    let (start, url) = (start(), script::url(SCRIPT));
     Html::trusted(format!(
-        r#"<script type="module" src="{url}" data-ignore-morph></script>"#
+        r#"<script type="module" src="{start}{url}" data-ignore-morph></script>"#
     ))
 }
 

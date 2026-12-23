@@ -12,7 +12,7 @@ A typed router for axum, Askama and Datastar, published to crates.io as `askamas
 
 - **The address is the page's state.** What a page draws depends on its address and what it loads. Nothing is kept in signals, cookies or the stream's own memory that a reload would lose.
 - **A page is drawn one way.** A load, a visit in place and a live update all go through `Page::load` and `View::draw`; tested in `tests/notes.rs`.
-- **An address round-trips.** What `Display` writes, the extractor reads back as the same value, whatever the text; tested in `tests/routes/`.
+- **An address round-trips.** A request to what `Display` writes gives the same value, whatever the text and whatever path the application is at; tested in `tests/routes/`.
 - **What is sent makes the page as it is.** Elements are sent only if doing what is said to the old page makes the new one, space left by what was removed aside; tested in `src/drawn/tests.rs` and `src/open/tests.rs` against thousands of generated pages.
 - **An open page is what loading it again would give**, for an application that tells of what it changes. At a change, each part told of since it *began* to be loaded is loaded again, or what is around it is. One is taken as the page has it only if all that it follows can be asked whether it changed, as `Topics` and `every` can and a stream cannot. A stream that connects loads the whole page and takes nothing from an earlier one, which is what puts right a change nobody told of. Tested in `src/open/tests.rs` against generated trees of parts, and in `tests/parts/` and `tests/kitchen.rs`.
 - **What is inside what is found, not declared.** A part is where it was written in this drawing of the page, and no API asks for its parent, its children or its place; tested in `tests/parts/`.
@@ -88,6 +88,7 @@ mise run fast    # Cargo.lock and format, in seconds; the pre-push hook
 | `src/body.rs` | `head` and `body`: everything the browser is given |
 | `src/keep.rs` | `keep`: what the browser owns |
 | `src/here.rs` | The page being drawn, for `aria-current` and `body` |
+| `src/under.rs` | The path of the site that an application is at, which begins every address |
 | `src/router.rs` | `RouterExt`: pages and handlers on axum's router, and the origin check |
 | `src/answer.rs` | `afresh` and `said`, and how an action sent in place is told where to go, what it did and why it failed |
 | `examples/notes.rs` | A whole application in one file; `tests/notes.rs` runs it |
