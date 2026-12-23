@@ -72,6 +72,30 @@ async fn going_back_shows_the_page_as_it_was_left_before_the_server_answers() {
     page.close().await;
 }
 
+/// Chrome scrolls to a place of its own in a list that is there by the time that it looks, a little higher each time.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_long_list_is_where_it_was_left_each_time_and_once_it_is_loaded_again() {
+    let feed = "/feed?shown=450&fails_at=455";
+    let (_server, mut page) = at(feed).await;
+    page.until(IDLE).await;
+    page.read("scrollTo(0, 5000)").await;
+    page.until("history.state?.y == 5000").await;
+    let there = format!("{} && {IDLE} && scrollY == 5000", shows("Feed", feed));
+    for _ in 0..3 {
+        page.press("#to-plain").await;
+        page.until(&format!("{} && {IDLE}", shows("Plain", "/plain")))
+            .await;
+        page.go(-1).await;
+        page.settles(&there).await;
+    }
+    page.read("location.reload()").await;
+    page.until(&format!("!!document.body?.visit && {there}"))
+        .await;
+    page.settles(&there).await;
+    page.close().await;
+}
+
 /// Neither what is kept nor what Datastar is told to ignore is compared, so the answer could not change it.
 #[tokio::test]
 #[ignore = "needs Chrome"]
