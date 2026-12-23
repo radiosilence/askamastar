@@ -17,8 +17,8 @@ const PIECE: usize = 20;
 const FIRST: usize = 2;
 
 /// What has been done says what is on it: `mark 7` marks a row and `clear 7` takes that off, `drop 7` takes the row away,
-/// `cut` leaves no more than the page has as it opens, and `break` has the whole of it fail until `mend`, `lead` has it lead elsewhere, and `hold`
-/// has every answer wait for what is held.
+/// `cut` leaves no more than the page has as it opens, and `break` has the whole of it fail until `mend`, `lead` has it
+/// lead elsewhere, and `hold` has every answer wait for what is held.
 #[get("/shelf")]
 pub struct Shelf {
     whole: bool,
@@ -26,6 +26,8 @@ pub struct Shelf {
     is_live: bool,
     /// Whether the whole of it waits for what is held.
     is_held: bool,
+    /// Whether each piece is kept by itself.
+    has_kept: bool,
 }
 
 #[view("browser/shelf.html")]

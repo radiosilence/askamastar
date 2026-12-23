@@ -114,7 +114,7 @@ pub trait Address: Route + Serialize + DeserializeOwned + Clone + fmt::Display {
     /// way as it changes comes first, and the newer one a while later.
     ///
     /// The link is `hidden` once all of it is there, has `aria-busy` while it is on its way, and `data-failed` if it did
-    /// not come. A press then asks for it again.
+    /// not come. A press then asks for it again, or goes where it led, as to sign in.
     ///
     /// What is slow about a long list is laying it out, so a piece should be an element of its own that has
     /// `content-visibility: auto`, and `contain-intrinsic-block-size` with about the height it has. A few dozen items each

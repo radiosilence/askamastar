@@ -45,11 +45,11 @@ pub fn rest(id: impl Display) -> Html {
 ///   sent with and its height, and the version that it was all there at. One is held beside those of the page shown, since
 ///   thousands of elements each is a lot for a phone.
 /// - `look` is called after each patch and as a visit ends, and may be at any other time. It finds the elements, and
-///   everything else goes by those that were `shown` then, since looking through a page this long takes a while. A list that the page has no link
-///   to any more is taken off it. An element that is new to the page has what is held put in it, an empty copy of each
-///   piece as high as that was, before the page is scrolled to where it was left. Those in sight are put in place of
-///   theirs before anything is drawn. A page that comes without what was in it, as one that is loaded again does, is as
-///   high as it was at once. The link says how the list stands, whatever it was drawn with.
+///   everything else goes by those that were `shown` then, since looking through a page this long takes a while. A list
+///   that the page has no link to any more is taken off it. An element that is new to the page has what is held put in
+///   it, an empty element for each piece as high as that was, before the page is scrolled to where it was left. Those in
+///   sight are put in place of theirs before anything is drawn. A page that comes without what was in it, as one that is
+///   loaded again does, is as high as it was at once. The link says how the list stands, whatever it was drawn with.
 /// - `work` puts the others back, the nearest first, and then asks for what there is of a version that the page has not
 ///   had. It does one thing at a time. What is asked for is not given up for a newer version, which may come faster than
 ///   the answer does; that is asked for next, a while later. A visit has it `stop`, since the connection is wanted for
@@ -59,9 +59,12 @@ pub fn rest(id: impl Display) -> Html {
 ///   not written over. One that is not is given to Datastar with what takes its place, for what is focused and typed in it
 ///   to stay. Any other is put in as it is, and compared with nothing. The hashes that count are those that were `sent`:
 ///   one that is patched meanwhile stays where the answer has it as it was, and is asked for once more after that, since
-///   the answer may be older than the patch.
+///   the answer may be older than the patch. What is in the element and no piece, as something that an action put
+///   there, is taken out first: the answer has it, if it is of the list. A piece that something took out while the answer
+///   comes has all of it asked for once more.
 /// - One that did not come waits for a press, or for the page to be in sight or connected `again`: a phone that is locked
-///   breaks what is on its way.
+///   breaks what is on its way. The browser may say so only after that, so one that is on its way then is tried once more
+///   if it fails. Where the answer `leads` elsewhere, as to sign in, a press is a visit like any other.
 /// - `turn` is waited for before each, for as many to be put in between two frames as leave those short. What a piece
 ///   takes is mostly the browser's to do after it is there, so the frames are timed and not this.
 /// - A piece that something was patched in is not as it was sent, so its hash is dropped. Datastar writes in it as well,
@@ -82,8 +85,8 @@ const ATTRIBUTES: &str = concat!(
     r#" [Math.max(0, top - innerHeight, -bottom), piece])(piece.copy.getBoundingClientRect())).sort(([a], [b]) => a - b);"#,
     r#" const halt = list => { list?.stop?.abort(); if (list) list.stop = list.asking = null; };"#,
     r#" const put = (box, list) => { halt(list); box.list = list;"#,
-    r#" box.replaceChildren(...list.pieces.map(piece => { const copy = piece.copy = piece.at.cloneNode(false); copy.removeAttribute('id');"#,
-    r#" copy.style.boxSizing = 'border-box'; copy.style.height = piece.high + 'px'; return copy; }));"#,
+    r#" box.replaceChildren(...list.pieces.map(piece => { const copy = piece.copy = document.createElement(piece.at.localName);"#,
+    r#" copy.className = piece.at.className; copy.style.cssText = piece.at.style.cssText; copy.style.boxSizing = 'border-box'; copy.style.height = piece.high + 'px'; return copy; }));"#,
     r#" const was = (!body.by || body.by == 'back') && !list.is_whole && history.state?.rest?.[box.id];"#,
     r#" if (was) { box.style.minHeight = was + 'px'; body.by || scrollTo(0, history.state.y); }"#,
     r#" seen.observe(box, {subtree: true, childList: true, attributes: true, characterData: true});"#,
@@ -92,26 +95,31 @@ const ATTRIBUTES: &str = concat!(
     r#" link.hidden = !!is_whole && !has_failed; link.ariaBusy = asking ? true : null; link.toggleAttribute('data-failed', has_failed);"#,
     r#" if (is_whole || has_failed) box.style.minHeight = ''; };"#,
     r#" const ask = async (box, list, signal, turn) => {"#,
-    r#" const pieces = list.pieces = list.pieces.filter(piece => piece.at.parentNode == box); let text = '';"#,
+    r#" list.retry = list.leads = false; const pieces = list.pieces = list.pieces.filter(piece => piece.at.parentNode == box); let text = '';"#,
+    r#" const known = new Set(pieces.map(({at}) => at)); Array.from(box.children).forEach(one => known.has(one) || one.remove());"#,
     r#" pieces.slice(600).forEach(piece => piece.hash = ''); pieces.forEach(piece => piece.sent = piece.hash);"#,
     r#" const answer = await fetch(list.link.href, {mode: 'same-origin', cache: 'no-store', priority: 'low', signal, headers: {'datastar-request': 'true',"#,
     r#" 'askamastar-rest': encodeURIComponent(box.id), 'askamastar-has': pieces.map(({hash}) => hash).join(' ')}});"#,
     r#" if (answer.redirected) { body.pages.clear(); held.clear(); }"#,
-    r#" if (answer.redirected || !answer.ok || answer.headers.get('askamastar-page') != body.dataset.under) { answer.body?.cancel(); throw 0; }"#,
+    r#" if (answer.redirected || !answer.ok || answer.headers.get('askamastar-page') != body.dataset.under) {"#,
+    r#" list.leads = answer.redirected || answer.ok; answer.body?.cancel(); throw 0; }"#,
     r#" const reader = answer.body.pipeThrough(new TextDecoderStream()).getReader();"#,
     r#" const next = async () => { for (;;) { const end = text.indexOf('\f');"#,
     r#" if (end >= 0) { const one = text.slice(0, end); text = text.slice(end + 1); return one; }"#,
     r#" const {done, value} = await reader.read(); if (done) throw 0; text += value; } };"#,
     r#" const all = (await next()).split(' ').filter(Boolean), wanted = new Set(all); list.version = null;"#,
-    r#" for (const [nth, hash] of all.entries()) { const now = pieces[nth]; if (now?.sent == hash) continue;"#,
+    r#" for (const [nth, hash] of all.entries()) { const now = pieces[nth]; if (now && now.at.parentNode != box) { list.retry = true; throw 0; }"#,
+    r#" if (now?.sent == hash) continue;"#,
     r#" const from = pieces.findIndex((piece, at) => at > nth && piece.sent == hash);"#,
     r#" if (from > 0) { const [piece] = pieces.splice(from, 1); pieces.splice(nth, 0, piece); now.at.before(piece.at); continue; }"#,
     r#" const html = await next(); await turn(); signal.throwIfAborted();"#,
+    r#" const place = now ? Array.from(box.children).indexOf(now.at) : 0; if (place < 0) { list.retry = true; throw 0; }"#,
     r#" if (now && !wanted.has(now.sent)) { const version = body.dataset.seen; body.deafen();"#,
     r#" document.dispatchEvent(new CustomEvent('datastar-fetch', {detail: {type: 'datastar-patch-elements', el: box,"#,
-    r#" argsRaw: {elements: html, selector: '#' + CSS.escape(box.id) + ' > :nth-child(' + (nth + 1) + ')'}}}));"#,
-    r#" body.dataset.seen = version; now.at = box.children[nth]; now.hash = now.sent = hash; }"#,
+    r#" argsRaw: {elements: html, selector: '#' + CSS.escape(box.id) + ' > :nth-child(' + (place + 1) + ')'}}}));"#,
+    r#" body.dataset.seen = version; now.at = box.children[place]; now.hash = now.sent = hash; }"#,
     r#" else { const template = document.createElement('template'); template.innerHTML = html;"#,
+    r#" template.content.querySelectorAll('[data-keep]').forEach(kept => kept.removeAttribute('data-ignore-morph'));"#,
     r#" const at = template.content.firstElementChild; now ? now.at.before(at) : box.append(at); pieces.splice(nth, 0, {at, hash, sent: hash}); } }"#,
     r#" pieces.splice(all.length).forEach(({at}) => at.remove()); };"#,
     r#" const work = async (box, list) => { if (list.stop) return;"#,
@@ -121,7 +129,7 @@ const ATTRIBUTES: &str = concat!(
     r#" if (version != null) { version = null; await new Promise(done => setTimeout(done, 2000)); continue; }"#,
     r#" version = list.link.dataset.version; list.asking = true; says(box, list); await ask(box, list, signal, turn);"#,
     r#" list.version = list.pieces.every(({hash}) => hash) ? version : null; list.is_whole = true; list.asking = false; says(box, list); } }"#,
-    r#" catch { if (!signal.aborted) list.failed = version, setTimeout(rest.look); }"#,
+    r#" catch { if (!signal.aborted) list.retry || (list.failed = version), setTimeout(rest.look); }"#,
     r#" finally { if (list.stop == stop) { list.stop = null; list.asking = false; box.list == list && says(box, list); } } };"#,
     r#" rest.stop = () => boxes().forEach(({list}) => halt(list));"#,
     r#" rest.clear = () => held.clear();"#,
@@ -130,7 +138,8 @@ const ATTRIBUTES: &str = concat!(
     r#" piece.copy || (piece.high = piece.at.getBoundingClientRect().height))); };"#,
     r#" rest.after = () => { const changed = seen.takeRecords(); changed.length && boxes().forEach(({list}) => list?.pieces.forEach(piece =>"#,
     r#" changed.some(({target}) => piece.at.contains(target)) && (piece.hash = ''))); };"#,
-    r#" rest.press = link => { const list = document.getElementById(link.dataset.rest)?.list; if (list) list.failed = null, rest.look(); return !!list; };"#,
+    r#" rest.press = link => { const list = document.getElementById(link.dataset.rest)?.list; if (!list || list.leads) return false;"#,
+    r#" list.failed = null; rest.look(); return true; };"#,
     r#" rest.look = () => { const found = Array.from(body.querySelectorAll('[data-pieces], a[data-visit=rest]'));"#,
     r#" shown = found.filter(one => 'pieces' in one.dataset); const links = new Map(found.filter(one => one.dataset.rest).map(link => [link.dataset.rest, link]));"#,
     r#" shown.forEach(box => { const link = links.get(box.id);"#,
@@ -138,7 +147,7 @@ const ATTRIBUTES: &str = concat!(
     r#" const list = box.list ?? held.get(at(box)) ?? {pieces: []}; list.link = link; held.delete(at(box)); held.set(at(box), list);"#,
     r#" if (!box.list) list.failed = null, put(box, list); says(box, list); work(box, list); });"#,
     r#" [...held.keys()].slice(0, -links.size - 1).forEach(one => held.delete(one)); };"#,
-    r#" const again = () => { document.hidden || boxes().forEach(({list}) => list && (list.failed = null)); document.hidden || rest.look(); };"#,
+    r#" const again = () => { if (document.hidden) return; boxes().forEach(({list}) => list && (list.failed = null, list.retry = !!list.stop)); rest.look(); };"#,
     r#" addEventListener('online', again); document.addEventListener('visibilitychange', again);"#,
     r#" return rest; })(document.body, {}, new Map(), new MutationObserver(() => {})); document.body.rest.look()""#,
 );

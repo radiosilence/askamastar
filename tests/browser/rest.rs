@@ -421,7 +421,7 @@ async fn a_rest_that_fails_waits_to_be_pressed() {
 
 #[tokio::test]
 #[ignore = "needs Chrome"]
-async fn a_rest_that_leads_elsewhere_is_not_put_in() {
+async fn a_rest_that_leads_elsewhere_is_not_put_in_and_a_press_goes_there() {
     let (server, mut page) = at("/plain").await;
     server.app.act("lead");
     page.read("document.body.visit('/shelf')").await;
@@ -430,6 +430,8 @@ async fn a_rest_that_leads_elsewhere_is_not_put_in() {
         has("40")
     ))
     .await;
+    page.press("#all").await;
+    page.until(&shows("Third", "/third")).await;
     page.close().await;
 }
 
@@ -571,5 +573,80 @@ async fn a_rest_that_failed_is_asked_for_as_the_browser_is_connected_again() {
     server.app.act("mend");
     page.read("dispatchEvent(new Event('online'))").await;
     page.settles(&format!("{} && {IDLE}", has("600"))).await;
+    page.close().await;
+}
+
+/// A phone that was locked says that it is in sight before it says that the connection broke.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_rest_that_breaks_after_the_browser_is_connected_again_is_asked_for_once_more() {
+    let (_server, mut page) = at("/plain").await;
+    page.read(
+        "const ask = fetch; window.asked = 0; window.fetch = (to, how) => \
+         how?.headers?.['askamastar-rest'] && !window.asked++ \
+         ? new Promise((_, fail) => window.breaks = () => fail(new TypeError('gone'))) : ask(to, how); null",
+    )
+    .await;
+    page.read("document.body.visit('/shelf')").await;
+    page.until("window.asked == 1").await;
+    page.read("dispatchEvent(new Event('online')), window.breaks()")
+        .await;
+    page.settles(&format!("{} && {IDLE}", has("600"))).await;
+    assert_eq!(page.read("window.asked").await, json!(2));
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_is_kept_in_a_piece_takes_the_first_thing_that_is_put_in_it() {
+    let (_server, mut page) = all_of("/shelf").await;
+    page.read("document.body.put('<p id=\"said-300\">yes</p>')")
+        .await;
+    page.until("document.querySelector('#kept-300 #said-300').textContent == 'yes'")
+        .await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn pieces_that_are_kept_are_there_after_going_back() {
+    let (_server, mut page) = all_of("/shelf?has_kept=true").await;
+    down_to(&mut page, 400).await;
+    let was = page.read(TOP).await;
+    page.press("#to-third").await;
+    page.until(&shows("Third", "/third")).await;
+    page.read(BY_HAND).await;
+    page.go(-1).await;
+    page.until(&format!(
+        "{} && !document.body.ariaBusy && window.drawing.length > 0",
+        shows("Shelf", "/shelf?has_kept=true")
+    ))
+    .await;
+    page.read("window.draw(1000)").await;
+    page.settles(&format!("{} && {IDLE} && {TOP} == {was}", has("600")))
+        .await;
+    page.close().await;
+}
+
+/// The list has it where it belongs as it is asked for the next time.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_something_else_put_among_the_pieces_moves_none_of_them() {
+    let (server, mut page) = all_of("/shelf?is_live=true").await;
+    page.read(
+        "document.dispatchEvent(new CustomEvent('datastar-fetch', {detail: {type: 'datastar-patch-elements', \
+         el: document.body, argsRaw: {selector: '#rest', mode: 'prepend', \
+         elements: '<ul id=\"added\"><li id=\"row-9999\">row 9999.</li></ul>'}}}))",
+    )
+    .await;
+    page.until("document.querySelector('#rest > #added') != null")
+        .await;
+    server.app.act("mark 300");
+    page.settles(&format!(
+        "{} && {IDLE} && document.querySelector('#row-300 b') && !document.querySelector('#added') \
+         && document.querySelectorAll('#rest b').length == 1",
+        has("600")
+    ))
+    .await;
     page.close().await;
 }

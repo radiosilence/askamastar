@@ -93,7 +93,9 @@ place, and goes on with it.
   sight, and with about its own height in `contain-intrinsic-block-size`. A page that is loaded again is scrolled by
   those heights. Two dozen items each is a good size, and in a grid the columns have to divide it. Its end tag has to be written.
 - The link is `hidden` once all of it is there. It has `aria-busy` until then, and `data-failed` if it does not come. A press
-  asks again then, and the page does so by itself when it comes back into sight or is connected again.
+  asks again then, and the page does so by itself when it comes back into sight or is connected again. Where the answer
+  led elsewhere, as to sign in, the press goes there.
+- What an action puts among the pieces is taken out as the list is next asked for, which has it where it belongs.
 
 Any other link or search form on the page is followed in place as well, so a component that writes its own `<a href>`
 needs nothing added. One with a `target`, a `download`, a fragment or `rel="external"` is the browser's.
