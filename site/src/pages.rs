@@ -5,6 +5,7 @@ use axum::Router;
 use axum::http::StatusCode;
 use axum::middleware::from_fn;
 use axum::response::{IntoResponse, Result};
+use koan_kit_web as kit;
 
 use crate::docs::{self, Doc};
 use crate::search::{Found, find};

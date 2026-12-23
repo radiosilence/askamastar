@@ -1,0 +1,92 @@
+/* The README and the docs: more room than the kit's `.prose` gives what somebody has typed, since these are read through. */
+@layer components {
+  .prose > :is(p, ul, ol, h2, h3, h4) {
+    @apply max-w-[46rem];
+  }
+
+  .prose > p,
+  .prose li {
+    @apply text-pretty;
+  }
+
+  .prose li + li {
+    @apply mt-2;
+  }
+
+  .prose h2 {
+    @apply mt-14 scroll-mt-6;
+  }
+
+  .prose h3 {
+    @apply mt-9 scroll-mt-6 font-semibold;
+  }
+
+  .prose > :is(.listing, .figure, .table) {
+    @apply my-6 max-w-[56rem];
+  }
+
+  .listing pre {
+    @apply m-0 border border-rule bg-surface px-4 py-3 text-meta/relaxed;
+  }
+
+  /* Which file of the examples it is cut from. */
+  .listing .whence {
+    @apply mt-1.5 mb-0 text-right text-fine;
+  }
+
+  .listing .whence a {
+    @apply text-muted no-underline hover:text-ink hover:underline;
+  }
+
+  .figure img {
+    @apply h-auto max-w-full;
+  }
+
+  /* A table is moved along by itself where it does not fit. */
+  .table {
+    @apply overflow-x-auto;
+  }
+
+  .table table {
+    @apply m-0 table w-full text-control;
+  }
+
+  .table :is(th, td) {
+    @apply border-x-0 border-t-0 py-2 ps-0 pe-5 align-top last:pe-0;
+  }
+
+  .table th {
+    @apply text-meta text-muted;
+  }
+
+  /* The list beside what is read of it, or in a drawer along the foot where there is no room beside. */
+  .aside {
+    @apply max-xl:fixed max-xl:inset-x-0 max-xl:bottom-0 max-xl:z-10 max-xl:border-t max-xl:border-rule max-xl:bg-bg xl:sticky xl:top-10 xl:self-start;
+  }
+
+  .aside > summary {
+    @apply px-4 py-3 text-control text-ink lowercase lg:px-12 xl:list-none xl:p-0 xl:pb-2 xl:text-meta xl:text-muted;
+  }
+
+  .aside > iframe {
+    @apply block h-[min(70dvh,40rem)] w-full border-rule max-xl:border-t xl:h-[min(100dvh-8rem,46rem)] xl:border;
+  }
+
+  /* Beside the text it is always open. */
+  @variant xl {
+    @supports selector(::details-content) {
+      .aside > summary {
+        @apply pointer-events-none;
+      }
+
+      .aside > summary::-webkit-details-marker {
+        @apply hidden;
+      }
+
+      .aside::details-content {
+        content-visibility: visible;
+        display: block;
+      }
+    }
+  }
+}

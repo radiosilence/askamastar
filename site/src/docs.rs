@@ -3,6 +3,7 @@
 
 mod code;
 mod figure;
+mod highlight;
 mod links;
 mod page;
 

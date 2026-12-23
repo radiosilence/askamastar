@@ -1,0 +1,16 @@
+/*
+ * The site's stylesheet, which `mise run style` compiles into assets/site.css.
+ *
+ * The look is kōan's: its colours, typeface, sizes and controls are koan-kit-web's, taken from the crate through the link
+ * `kit` that the task makes. A page is laid out by the classes in its template. What is here is for markup that has none:
+ * Markdown, and the to-do example, which is as it is in examples/todo/.
+ *
+ * The files that classes are looked for in are named, or a word in the docs would be taken for one.
+ */
+@import "tailwindcss" source(none);
+@source "../templates";
+@source "../src";
+@import "./kit/theme.css";
+@import "./read.css";
+@import "./code.css";
+@import "./list.css";

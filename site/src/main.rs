@@ -8,9 +8,8 @@ mod docs;
 #[cfg(test)]
 mod in_chrome;
 mod lists;
+mod nav;
 mod pages;
-#[cfg(test)]
-mod scene;
 mod search;
 #[cfg(test)]
 mod tests;

@@ -17,6 +17,7 @@ askamastar = { path = ".." }
 axum = "0.8.9"
 comrak = { version = "1.4.0", default-features = false }
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+koan-kit-web = "0.28.0"
 serde = { version = "1.0.230", features = ["derive"] }
 syntect = { version = "5.3.0", default-features = false, features = ["html", "regex-fancy"] }
 tokio = { version = "1.55.0", features = ["macros", "net", "rt-multi-thread", "signal", "time"] }
@@ -35,10 +36,6 @@ unused_async_trait_impl = "allow"
 [profile.release]
 lto = "thin"
 strip = true
-
-[build-dependencies]
-kurbo = "0.13.2"
-write-fonts = "0.56.0"
 
 [dev-dependencies]
 flate2 = "1.1.11"

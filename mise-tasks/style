@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+#MISE description="Compile the site's stylesheet, site/styles/, into site/assets/site.css"
+#MISE tools={node="24", "github:tailwindlabs/tailwindcss"="4.3.5"}
+#
+# The kōan web kit is taken from the crate that site/Cargo.lock names, through the link site/styles/kit, so the stylesheet
+# and the markup of its components are of one version. What is compiled is committed, since the site has it built in and
+# is built without Node; CI refuses one that is not what this makes.
+set -euo pipefail
+cd site
+kit=$(cargo metadata --format-version 1 --locked |
+  python3 -c 'import json, sys; print(next(p["manifest_path"] for p in json.load(sys.stdin)["packages"] if p["name"] == "koan-kit-web"))')
+ln -sfn "$(dirname "$kit")" styles/kit
+node styles/kit/kit-check.mjs templates src ../templates
+tailwindcss --input styles/site.css --output assets/site.css --minify
