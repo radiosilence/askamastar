@@ -98,6 +98,52 @@ async fn a_long_list_is_where_it_was_left_each_time_and_once_it_is_loaded_again(
     page.close().await;
 }
 
+/// The browser is told not to scroll, so going back from a part of the page is the page's to do as well.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn going_back_from_a_part_of_the_page_is_where_it_was_pressed() {
+    let feed = "/feed?shown=450&fails_at=455";
+    let (_server, mut page) = at(feed).await;
+    page.until(IDLE).await;
+    page.read(
+        "document.querySelector('#links').hidden = false; \
+         document.querySelector('#within').style = 'position: fixed; top: 0; left: 0'; scrollTo(0, 5000)",
+    )
+    .await;
+    page.until("history.state?.y == 5000").await;
+    page.press("#within").await;
+    let part = "location.hash == '#heading' && scrollY < 1000 && history.state?.y == scrollY";
+    page.until(part).await;
+    page.go(-1).await;
+    page.settles("location.hash == '' && scrollY == 5000").await;
+    page.go(1).await;
+    page.settles(part).await;
+    page.close().await;
+}
+
+/// A tab that is out of sight may be thrown away, and is then loaded again and scrolled by the browser.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn the_browser_scrolls_a_page_that_was_out_of_sight() {
+    let feed = "/feed?shown=450&fails_at=455";
+    let (_server, mut page) = at(feed).await;
+    page.until(IDLE).await;
+    let scrolls = |by: &str| format!("history.scrollRestoration == '{by}'");
+    let sight = |hidden: bool| {
+        format!(
+            "Object.defineProperty(document, 'hidden', {{value: {hidden}, configurable: true}}); \
+             document.dispatchEvent(new Event('visibilitychange', {{bubbles: true}}))"
+        )
+    };
+    page.read(&format!("scrollTo(0, 5000); {}", sight(true)))
+        .await;
+    page.until("history.state?.y == 5000").await;
+    page.settles(&scrolls("auto")).await;
+    page.read(&sight(false)).await;
+    page.settles(&scrolls("manual")).await;
+    page.close().await;
+}
+
 /// Neither what is kept nor what Datastar is told to ignore is compared, so the answer could not change it.
 #[tokio::test]
 #[ignore = "needs Chrome"]
