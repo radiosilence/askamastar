@@ -7,6 +7,7 @@ mod chrome;
 #[path = "../../examples/kitchen/main.rs"]
 #[expect(dead_code, reason = "the example's own `main`")]
 mod example;
+mod forms;
 mod kept;
 mod lists;
 mod live;
