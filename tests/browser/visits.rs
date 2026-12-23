@@ -1,8 +1,12 @@
 //! Going from page to page, and back.
 
+use std::time::Duration;
+
+use tokio::time::sleep;
+
 use crate::app::Server;
 use crate::chrome::Chrome;
-use crate::{IDLE, at, shows};
+use crate::{IDLE, at, did, shows};
 
 #[tokio::test]
 #[ignore = "needs Chrome"]
@@ -92,6 +96,37 @@ async fn what_is_not_compared_is_as_the_server_draws_it_once_it_answers() {
         shows("Slow", slow)
     ))
     .await;
+    page.close().await;
+}
+
+/// The page that it came with was left before the server answered, and this one has it too.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_came_with_a_stored_page_stays_on_the_next_that_has_it() {
+    let slow = "/slow?is_held=true";
+    let mut server = Server::start();
+    server.app.answer();
+    let mut page = Chrome::open(&server.address(slow)).await;
+    page.until(&shows("Slow", slow)).await;
+    page.press("#to-feed").await;
+    page.until("document.querySelector('#heading').textContent == 'Feed'")
+        .await;
+    server.app.hold();
+    page.go(-1).await;
+    page.until(&shows("Slow", slow)).await;
+    page.press("#to-home").await;
+    page.settles(&format!("{} && {IDLE}", shows("Home", "/")))
+        .await;
+    page.read("document.querySelector('#ignored').textContent = 'playing'")
+        .await;
+    // The whole page is sent to one that has missed something.
+    server.stop();
+    server.app.act("meanwhile");
+    sleep(Duration::from_millis(300)).await;
+    server.start_again();
+    page.until(&did("meanwhile")).await;
+    page.settles("document.querySelector('#ignored').textContent == 'playing'")
+        .await;
     page.close().await;
 }
 

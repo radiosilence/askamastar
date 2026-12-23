@@ -227,7 +227,7 @@ const ATTRIBUTES: &str = concat!(
     r#" el.look = () => (el.eye.disconnect(), el.querySelectorAll('a[data-visit=more]').forEach(a => el.eye.observe(a)));"#,
     r#" el.guard = (elements, page) => !page || el.path(el.dataset.at)"#,
     r#" == el.path(elements.split(' data-at=&quot;')[1].split('&quot;')[0].replaceAll('&amp;' + '#38;', '&amp;'))"#,
-    r#" ? (page && el.old.splice(0).forEach(one => one.remove()), elements?.includes(' data-keep=') && el.hold(elements)) : document.querySelectorAll('[data-keep]').forEach(kept => kept.remove());"#,
+    r#" ? (page && el.old.splice(0).forEach(one => one.remove()), elements?.includes(' data-keep=') && el.hold(elements)) : (el.old = [], document.querySelectorAll('[data-keep]').forEach(kept => kept.remove()));"#,
     r#" el.ours = to => to.origin == location.origin && !to.href.includes('#');"#,
     r#" el.query = (form, by) => (to => (to.search = new URLSearchParams(new FormData(form, by)), to))"#,
     r#"(new URL(form.getAttribute('action') || location, document.baseURI));"#,
