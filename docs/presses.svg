@@ -1,165 +1,164 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 640" width="840" height="640" role="img">
-<title>Five things done to the list, each with the parts of the page that it loads, in red, and what it asks of the database. Tick step 2: step 2. Tick task 7: how many are done and task 7. Rename task 7: task 7. Add a task: how many are done and the list. Ask for a price: the price. Every other part is as it was.</title>
+<title>Five things done to the list, each with the parts of the page that it loads, in green, and what it asks of the database. Tick step 2: step 2. Tick task 7: how many are done and task 7. Rename task 7: task 7. Add a task: how many are done and the list. Ask for a price: the price. Every other part is as it was.</title>
 <style>
-text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;font-weight:500;white-space:pre}
-.a{font-family:system-ui,"Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:400}
-.fk{fill:#101d27}.fw{fill:#fff}.fr{fill:#d8001a}.fb{fill:#ff5c6b}.fq{fill:#5d6b76}.fg{fill:#0b2436}
-.nk{stroke:#101d27}.nw{stroke:#fff}.nr{stroke:#d8001a}.nb{stroke:#ff5c6b}.nq{stroke:#c9d2d9}
-.nk,.nw,.nr,.nb,.nq{fill:none}
+@font-face{font-family:letters;src:url(data:font/woff2;base64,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)}
+text{font-family:letters,ui-monospace,Menlo,Consolas,monospace;white-space:pre}
+.fk{fill:#ccc}.nk{stroke:#ccc}.fs{fill:#fff}.ns{stroke:#fff}.fn{fill:#7dd3a7}.nn{stroke:#7dd3a7}.fq{fill:#919191}.nq{stroke:#919191}.ff{fill:#4d4d4d}.nf{stroke:#4d4d4d}.fc{fill:#2a2a2a}.nc{stroke:#2a2a2a}.fr{fill:#383838}.nr{stroke:#383838}.fg{fill:#1e1e1e}.ng{stroke:#1e1e1e}
+@media(prefers-color-scheme:light){.fk{fill:#333}.nk{stroke:#333}.fs{fill:#111}.ns{stroke:#111}.fn{fill:#1f7a50}.nn{stroke:#1f7a50}.fq{fill:#666}.nq{stroke:#666}.ff{fill:#c4c4c4}.nf{stroke:#c4c4c4}.fc{fill:#f2f2f2}.nc{stroke:#f2f2f2}.fr{fill:#e0e0e0}.nr{stroke:#e0e0e0}.fg{fill:#fff}.ng{stroke:#fff}}
 </style>
-<rect width="840" height="640" rx="12" class="fg"/>
-<text class="fw" x="14" y="36.8" font-size="24" textLength="55.2">Tick</text>
-<text class="fw" x="14" y="61.8" font-size="24" textLength="84">step 2</text>
-<text class="fw" x="636" y="34.6" font-size="18" textLength="63">step 2</text>
-<path class="fw" d="M166 20h446v17h-446z"/>
-<path class="fw" d="M166 41h27v17h-27z"/>
-<path class="fw" d="M196 41h27v17h-27z"/>
-<path class="fw" d="M226 41h27v17h-27z"/>
-<path class="fw" d="M256 41h36v17h-36z"/>
-<path class="fw" d="M256 62h10v17h-10z"/>
-<path class="fr" d="M269 62h10v17h-10z"/>
-<path class="fw" d="M282 62h10v17h-10z"/>
-<path class="fw" d="M295 41h27v17h-27z"/>
-<path class="fw" d="M325 41h27v17h-27z"/>
-<path class="fw" d="M355 41h27v17h-27z"/>
-<path class="fw" d="M355 62h10v17h-10z"/>
-<path class="fw" d="M368 62h10v17h-10z"/>
-<path class="fw" d="M385 41h27v17h-27z"/>
-<path class="fw" d="M415 41h27v17h-27z"/>
-<path class="fw" d="M445 41h27v17h-27z"/>
-<path class="fw" d="M475 41h27v17h-27z"/>
-<path class="fw" d="M475 62h10v17h-10z"/>
-<path class="fw" d="M488 62h10v17h-10z"/>
-<path class="fw" d="M505 41h27v17h-27z"/>
-<path class="fw" d="M535 41h27v17h-27z"/>
-<path class="nw" stroke-width="1" d="M14 102L826 102"/>
-<text class="fw" x="14" y="138.8" font-size="24" textLength="55.2">Tick</text>
-<text class="fw" x="14" y="163.8" font-size="24" textLength="84">task 7</text>
-<text class="fw" x="636" y="136.6" font-size="18" textLength="181.8">how many are done</text>
-<text class="fw" x="636" y="161.6" font-size="18" textLength="63">task 7</text>
-<path class="fw" d="M166 122h446v17h-446z"/>
-<path class="fr" d="M166 143h27v17h-27z"/>
-<path class="fw" d="M196 143h27v17h-27z"/>
-<path class="fw" d="M226 143h27v17h-27z"/>
-<path class="fw" d="M256 143h36v17h-36z"/>
-<path class="fw" d="M256 164h10v17h-10z"/>
-<path class="fw" d="M269 164h10v17h-10z"/>
-<path class="fw" d="M282 164h10v17h-10z"/>
-<path class="fw" d="M295 143h27v17h-27z"/>
-<path class="fw" d="M325 143h27v17h-27z"/>
-<path class="fw" d="M355 143h27v17h-27z"/>
-<path class="fw" d="M355 164h10v17h-10z"/>
-<path class="fw" d="M368 164h10v17h-10z"/>
-<path class="fr" d="M385 143h27v17h-27z"/>
-<path class="fw" d="M415 143h27v17h-27z"/>
-<path class="fw" d="M445 143h27v17h-27z"/>
-<path class="fw" d="M475 143h27v17h-27z"/>
-<path class="fw" d="M475 164h10v17h-10z"/>
-<path class="fw" d="M488 164h10v17h-10z"/>
-<path class="fw" d="M505 143h27v17h-27z"/>
-<path class="fw" d="M535 143h27v17h-27z"/>
-<path class="nw" stroke-width="1" d="M14 204L826 204"/>
-<text class="fw" x="14" y="240.8" font-size="24" textLength="84">Rename</text>
-<text class="fw" x="14" y="265.8" font-size="24" textLength="84">task 7</text>
-<text class="fw" x="636" y="238.6" font-size="18" textLength="63">task 7</text>
-<path class="fw" d="M166 224h446v17h-446z"/>
-<path class="fw" d="M166 245h27v17h-27z"/>
-<path class="fw" d="M196 245h27v17h-27z"/>
-<path class="fw" d="M226 245h27v17h-27z"/>
-<path class="fw" d="M256 245h36v17h-36z"/>
-<path class="fw" d="M256 266h10v17h-10z"/>
-<path class="fw" d="M269 266h10v17h-10z"/>
-<path class="fw" d="M282 266h10v17h-10z"/>
-<path class="fw" d="M295 245h27v17h-27z"/>
-<path class="fw" d="M325 245h27v17h-27z"/>
-<path class="fw" d="M355 245h27v17h-27z"/>
-<path class="fw" d="M355 266h10v17h-10z"/>
-<path class="fw" d="M368 266h10v17h-10z"/>
-<path class="fr" d="M385 245h27v17h-27z"/>
-<path class="fw" d="M415 245h27v17h-27z"/>
-<path class="fw" d="M445 245h27v17h-27z"/>
-<path class="fw" d="M475 245h27v17h-27z"/>
-<path class="fw" d="M475 266h10v17h-10z"/>
-<path class="fw" d="M488 266h10v17h-10z"/>
-<path class="fw" d="M505 245h27v17h-27z"/>
-<path class="fw" d="M535 245h27v17h-27z"/>
-<path class="nw" stroke-width="1" d="M14 306L826 306"/>
-<text class="fw" x="14" y="342.8" font-size="24" textLength="40.8">Add</text>
-<text class="fw" x="14" y="367.8" font-size="24" textLength="84">a task</text>
-<text class="fw" x="636" y="340.6" font-size="18" textLength="181.8">how many are done</text>
-<text class="fw" x="636" y="365.6" font-size="18" textLength="84.6">the list</text>
-<path class="fr" d="M166 326h446v17h-446z"/>
-<path class="fr" d="M166 347h27v17h-27z"/>
-<path class="fr" d="M196 347h27v17h-27z"/>
-<path class="fw" d="M198.5 349.5h22v12h-22z"/>
-<path class="fr" d="M226 347h27v17h-27z"/>
-<path class="fw" d="M228.5 349.5h22v12h-22z"/>
-<path class="fr" d="M256 347h36v17h-36z"/>
-<path class="fw" d="M258.5 349.5h31v12h-31z"/>
-<path class="fr" d="M256 368h10v17h-10z"/>
-<path class="fw" d="M258.5 370.5h5v12h-5z"/>
-<path class="fr" d="M269 368h10v17h-10z"/>
-<path class="fw" d="M271.5 370.5h5v12h-5z"/>
-<path class="fr" d="M282 368h10v17h-10z"/>
-<path class="fw" d="M284.5 370.5h5v12h-5z"/>
-<path class="fr" d="M295 347h27v17h-27z"/>
-<path class="fw" d="M297.5 349.5h22v12h-22z"/>
-<path class="fr" d="M325 347h27v17h-27z"/>
-<path class="fw" d="M327.5 349.5h22v12h-22z"/>
-<path class="fr" d="M355 347h27v17h-27z"/>
-<path class="fw" d="M357.5 349.5h22v12h-22z"/>
-<path class="fr" d="M355 368h10v17h-10z"/>
-<path class="fw" d="M357.5 370.5h5v12h-5z"/>
-<path class="fr" d="M368 368h10v17h-10z"/>
-<path class="fw" d="M370.5 370.5h5v12h-5z"/>
-<path class="fr" d="M385 347h27v17h-27z"/>
-<path class="fw" d="M387.5 349.5h22v12h-22z"/>
-<path class="fr" d="M415 347h27v17h-27z"/>
-<path class="fw" d="M417.5 349.5h22v12h-22z"/>
-<path class="fr" d="M445 347h27v17h-27z"/>
-<path class="fw" d="M447.5 349.5h22v12h-22z"/>
-<path class="fr" d="M475 347h27v17h-27z"/>
-<path class="fw" d="M477.5 349.5h22v12h-22z"/>
-<path class="fr" d="M475 368h10v17h-10z"/>
-<path class="fw" d="M477.5 370.5h5v12h-5z"/>
-<path class="fr" d="M488 368h10v17h-10z"/>
-<path class="fw" d="M490.5 370.5h5v12h-5z"/>
-<path class="fr" d="M505 347h27v17h-27z"/>
-<path class="fw" d="M507.5 349.5h22v12h-22z"/>
-<path class="fr" d="M535 347h27v17h-27z"/>
-<path class="fw" d="M537.5 349.5h22v12h-22z"/>
-<path class="fw" d="M565 347h27v17h-27z"/>
-<path class="nw" stroke-width="1" d="M14 408L826 408"/>
-<text class="fw" x="14" y="444.8" font-size="24" textLength="98.4">Ask for</text>
-<text class="fw" x="14" y="469.8" font-size="24" textLength="98.4">a price</text>
-<text class="fw" x="636" y="442.6" font-size="18" textLength="95.4">the price</text>
-<path class="fw" d="M166 428h446v17h-446z"/>
-<path class="fw" d="M166 449h27v17h-27z"/>
-<path class="fw" d="M196 449h27v17h-27z"/>
-<path class="fw" d="M226 449h27v17h-27z"/>
-<path class="fw" d="M256 449h36v17h-36z"/>
-<path class="fw" d="M256 470h10v17h-10z"/>
-<path class="fw" d="M269 470h10v17h-10z"/>
-<path class="fw" d="M282 470h10v17h-10z"/>
-<path class="fw" d="M295 449h27v17h-27z"/>
-<path class="fw" d="M325 449h27v17h-27z"/>
-<path class="fw" d="M355 449h27v17h-27z"/>
-<path class="fw" d="M355 470h10v17h-10z"/>
-<path class="fw" d="M368 470h10v17h-10z"/>
-<path class="fw" d="M385 449h27v17h-27z"/>
-<path class="fw" d="M415 449h27v17h-27z"/>
-<path class="fw" d="M445 449h27v17h-27z"/>
-<path class="fw" d="M475 449h27v17h-27z"/>
-<path class="fw" d="M475 470h10v17h-10z"/>
-<path class="fw" d="M488 470h10v17h-10z"/>
-<path class="fw" d="M505 449h27v17h-27z"/>
-<path class="fr" d="M535 449h27v17h-27z"/>
-<path class="nw" stroke-width="1" d="M14 510L826 510"/>
-<path class="fr" d="M14 534h21v17h-21z"/>
-<text class="fw" x="48" y="550.8" font-size="24" textLength="84">loaded</text>
-<path class="fr" d="M14 561h21v17h-21z"/>
-<path class="fw" d="M16.5 563.5h16v12h-16z"/>
-<text class="fw" x="48" y="577.8" font-size="24" textLength="703.2">drawn from what was read for the page or the task</text>
-<path class="fw" d="M14 588h21v17h-21z"/>
-<text class="fw" x="48" y="604.8" font-size="24" textLength="127.2">as it was</text>
+<rect width="840" height="640" class="fg"/>
+<text class="fk" x="14" y="36.8" font-size="24" textLength="55.2">Tick</text>
+<text class="fk" x="14" y="61.8" font-size="24" textLength="84">step 2</text>
+<text class="fk" x="636" y="34.6" font-size="18" textLength="63">step 2</text>
+<path class="ff" d="M166 20h446v17h-446z"/>
+<path class="ff" d="M166 41h27v17h-27z"/>
+<path class="ff" d="M196 41h27v17h-27z"/>
+<path class="ff" d="M226 41h27v17h-27z"/>
+<path class="ff" d="M256 41h36v17h-36z"/>
+<path class="ff" d="M256 62h10v17h-10z"/>
+<path class="fn" d="M269 62h10v17h-10z"/>
+<path class="ff" d="M282 62h10v17h-10z"/>
+<path class="ff" d="M295 41h27v17h-27z"/>
+<path class="ff" d="M325 41h27v17h-27z"/>
+<path class="ff" d="M355 41h27v17h-27z"/>
+<path class="ff" d="M355 62h10v17h-10z"/>
+<path class="ff" d="M368 62h10v17h-10z"/>
+<path class="ff" d="M385 41h27v17h-27z"/>
+<path class="ff" d="M415 41h27v17h-27z"/>
+<path class="ff" d="M445 41h27v17h-27z"/>
+<path class="ff" d="M475 41h27v17h-27z"/>
+<path class="ff" d="M475 62h10v17h-10z"/>
+<path class="ff" d="M488 62h10v17h-10z"/>
+<path class="ff" d="M505 41h27v17h-27z"/>
+<path class="ff" d="M535 41h27v17h-27z"/>
+<path fill="none" class="nr" stroke-width="1" d="M14 102L826 102"/>
+<text class="fk" x="14" y="138.8" font-size="24" textLength="55.2">Tick</text>
+<text class="fk" x="14" y="163.8" font-size="24" textLength="84">task 7</text>
+<text class="fk" x="636" y="136.6" font-size="18" textLength="181.8">how many are done</text>
+<text class="fk" x="636" y="161.6" font-size="18" textLength="63">task 7</text>
+<path class="ff" d="M166 122h446v17h-446z"/>
+<path class="fn" d="M166 143h27v17h-27z"/>
+<path class="ff" d="M196 143h27v17h-27z"/>
+<path class="ff" d="M226 143h27v17h-27z"/>
+<path class="ff" d="M256 143h36v17h-36z"/>
+<path class="ff" d="M256 164h10v17h-10z"/>
+<path class="ff" d="M269 164h10v17h-10z"/>
+<path class="ff" d="M282 164h10v17h-10z"/>
+<path class="ff" d="M295 143h27v17h-27z"/>
+<path class="ff" d="M325 143h27v17h-27z"/>
+<path class="ff" d="M355 143h27v17h-27z"/>
+<path class="ff" d="M355 164h10v17h-10z"/>
+<path class="ff" d="M368 164h10v17h-10z"/>
+<path class="fn" d="M385 143h27v17h-27z"/>
+<path class="ff" d="M415 143h27v17h-27z"/>
+<path class="ff" d="M445 143h27v17h-27z"/>
+<path class="ff" d="M475 143h27v17h-27z"/>
+<path class="ff" d="M475 164h10v17h-10z"/>
+<path class="ff" d="M488 164h10v17h-10z"/>
+<path class="ff" d="M505 143h27v17h-27z"/>
+<path class="ff" d="M535 143h27v17h-27z"/>
+<path fill="none" class="nr" stroke-width="1" d="M14 204L826 204"/>
+<text class="fk" x="14" y="240.8" font-size="24" textLength="84">Rename</text>
+<text class="fk" x="14" y="265.8" font-size="24" textLength="84">task 7</text>
+<text class="fk" x="636" y="238.6" font-size="18" textLength="63">task 7</text>
+<path class="ff" d="M166 224h446v17h-446z"/>
+<path class="ff" d="M166 245h27v17h-27z"/>
+<path class="ff" d="M196 245h27v17h-27z"/>
+<path class="ff" d="M226 245h27v17h-27z"/>
+<path class="ff" d="M256 245h36v17h-36z"/>
+<path class="ff" d="M256 266h10v17h-10z"/>
+<path class="ff" d="M269 266h10v17h-10z"/>
+<path class="ff" d="M282 266h10v17h-10z"/>
+<path class="ff" d="M295 245h27v17h-27z"/>
+<path class="ff" d="M325 245h27v17h-27z"/>
+<path class="ff" d="M355 245h27v17h-27z"/>
+<path class="ff" d="M355 266h10v17h-10z"/>
+<path class="ff" d="M368 266h10v17h-10z"/>
+<path class="fn" d="M385 245h27v17h-27z"/>
+<path class="ff" d="M415 245h27v17h-27z"/>
+<path class="ff" d="M445 245h27v17h-27z"/>
+<path class="ff" d="M475 245h27v17h-27z"/>
+<path class="ff" d="M475 266h10v17h-10z"/>
+<path class="ff" d="M488 266h10v17h-10z"/>
+<path class="ff" d="M505 245h27v17h-27z"/>
+<path class="ff" d="M535 245h27v17h-27z"/>
+<path fill="none" class="nr" stroke-width="1" d="M14 306L826 306"/>
+<text class="fk" x="14" y="342.8" font-size="24" textLength="40.8">Add</text>
+<text class="fk" x="14" y="367.8" font-size="24" textLength="84">a task</text>
+<text class="fk" x="636" y="340.6" font-size="18" textLength="181.8">how many are done</text>
+<text class="fk" x="636" y="365.6" font-size="18" textLength="84.6">the list</text>
+<path class="fn" d="M166 326h446v17h-446z"/>
+<path class="fn" d="M166 347h27v17h-27z"/>
+<path class="fn" d="M196 347h27v17h-27z"/>
+<path class="fg" d="M198.5 349.5h22v12h-22z"/>
+<path class="fn" d="M226 347h27v17h-27z"/>
+<path class="fg" d="M228.5 349.5h22v12h-22z"/>
+<path class="fn" d="M256 347h36v17h-36z"/>
+<path class="fg" d="M258.5 349.5h31v12h-31z"/>
+<path class="fn" d="M256 368h10v17h-10z"/>
+<path class="fg" d="M258.5 370.5h5v12h-5z"/>
+<path class="fn" d="M269 368h10v17h-10z"/>
+<path class="fg" d="M271.5 370.5h5v12h-5z"/>
+<path class="fn" d="M282 368h10v17h-10z"/>
+<path class="fg" d="M284.5 370.5h5v12h-5z"/>
+<path class="fn" d="M295 347h27v17h-27z"/>
+<path class="fg" d="M297.5 349.5h22v12h-22z"/>
+<path class="fn" d="M325 347h27v17h-27z"/>
+<path class="fg" d="M327.5 349.5h22v12h-22z"/>
+<path class="fn" d="M355 347h27v17h-27z"/>
+<path class="fg" d="M357.5 349.5h22v12h-22z"/>
+<path class="fn" d="M355 368h10v17h-10z"/>
+<path class="fg" d="M357.5 370.5h5v12h-5z"/>
+<path class="fn" d="M368 368h10v17h-10z"/>
+<path class="fg" d="M370.5 370.5h5v12h-5z"/>
+<path class="fn" d="M385 347h27v17h-27z"/>
+<path class="fg" d="M387.5 349.5h22v12h-22z"/>
+<path class="fn" d="M415 347h27v17h-27z"/>
+<path class="fg" d="M417.5 349.5h22v12h-22z"/>
+<path class="fn" d="M445 347h27v17h-27z"/>
+<path class="fg" d="M447.5 349.5h22v12h-22z"/>
+<path class="fn" d="M475 347h27v17h-27z"/>
+<path class="fg" d="M477.5 349.5h22v12h-22z"/>
+<path class="fn" d="M475 368h10v17h-10z"/>
+<path class="fg" d="M477.5 370.5h5v12h-5z"/>
+<path class="fn" d="M488 368h10v17h-10z"/>
+<path class="fg" d="M490.5 370.5h5v12h-5z"/>
+<path class="fn" d="M505 347h27v17h-27z"/>
+<path class="fg" d="M507.5 349.5h22v12h-22z"/>
+<path class="fn" d="M535 347h27v17h-27z"/>
+<path class="fg" d="M537.5 349.5h22v12h-22z"/>
+<path class="ff" d="M565 347h27v17h-27z"/>
+<path fill="none" class="nr" stroke-width="1" d="M14 408L826 408"/>
+<text class="fk" x="14" y="444.8" font-size="24" textLength="98.4">Ask for</text>
+<text class="fk" x="14" y="469.8" font-size="24" textLength="98.4">a price</text>
+<text class="fk" x="636" y="442.6" font-size="18" textLength="95.4">the price</text>
+<path class="ff" d="M166 428h446v17h-446z"/>
+<path class="ff" d="M166 449h27v17h-27z"/>
+<path class="ff" d="M196 449h27v17h-27z"/>
+<path class="ff" d="M226 449h27v17h-27z"/>
+<path class="ff" d="M256 449h36v17h-36z"/>
+<path class="ff" d="M256 470h10v17h-10z"/>
+<path class="ff" d="M269 470h10v17h-10z"/>
+<path class="ff" d="M282 470h10v17h-10z"/>
+<path class="ff" d="M295 449h27v17h-27z"/>
+<path class="ff" d="M325 449h27v17h-27z"/>
+<path class="ff" d="M355 449h27v17h-27z"/>
+<path class="ff" d="M355 470h10v17h-10z"/>
+<path class="ff" d="M368 470h10v17h-10z"/>
+<path class="ff" d="M385 449h27v17h-27z"/>
+<path class="ff" d="M415 449h27v17h-27z"/>
+<path class="ff" d="M445 449h27v17h-27z"/>
+<path class="ff" d="M475 449h27v17h-27z"/>
+<path class="ff" d="M475 470h10v17h-10z"/>
+<path class="ff" d="M488 470h10v17h-10z"/>
+<path class="ff" d="M505 449h27v17h-27z"/>
+<path class="fn" d="M535 449h27v17h-27z"/>
+<path fill="none" class="nr" stroke-width="1" d="M14 510L826 510"/>
+<path class="fn" d="M14 534h21v17h-21z"/>
+<text class="fk" x="48" y="550.8" font-size="24" textLength="84">loaded</text>
+<path class="fn" d="M14 561h21v17h-21z"/>
+<path class="fg" d="M16.5 563.5h16v12h-16z"/>
+<text class="fk" x="48" y="577.8" font-size="24" textLength="703.2">drawn from what was read for the page or the task</text>
+<path class="ff" d="M14 588h21v17h-21z"/>
+<text class="fk" x="48" y="604.8" font-size="24" textLength="127.2">as it was</text>
 </svg>

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+#MISE description="Draw the picture that is shown with a link to the site, in Chrome"
+#
+# site/assets/card.jpg is the first page as something has just been ticked (site/src/card.rs).
+set -euo pipefail
+cd site
+WRITE_CARD=1 cargo test --locked the_card_is_drawn -- --ignored

@@ -79,10 +79,10 @@ async fn every_page_is_there_with_all_that_it_leads_to() {
 async fn the_first_page_says_what_the_crate_is_and_has_the_list_open_twice() {
     let app = app();
     let page = text(ask(&app, "/", &[]).await).await;
-    let (_, after) = page.split_once("<h1>askamastar</h1>").unwrap();
-    let (lead, story) = after.split_once("class=\"story\"").unwrap();
+    let (_, after) = page.split_once(">askamastar</h1>").unwrap();
+    let (lead, story) = after.split_once("class=\"story ").unwrap();
     assert!(
-        lead.contains("<p>A Rust library for web applications "),
+        lead.contains(">A Rust library for web applications "),
         "{lead}"
     );
     assert!(lead.contains("to-do list"));
@@ -138,17 +138,19 @@ async fn an_address_that_is_as_long_as_one_can_be_is_searched_for() {
 async fn what_the_stylesheet_and_a_link_to_the_site_show_is_there() {
     let app = app();
     let page = text(ask(&app, "/how-it-works", &[]).await).await;
-    let site = text(ask(&app, &assets::url("site.css"), &[]).await).await;
-    let list = text(ask(&app, &assets::url("list.css"), &[]).await).await;
-    let pictures = site.split("url(").skip(1);
-    let pictures: BTreeSet<_> = pictures.chain(list.split("url(").skip(1)).collect();
-    assert!(pictures.len() > 5);
-    for picture in pictures {
-        let (to, _) = picture.split_once(')').unwrap();
-        assert!(to.contains("?v="), "{to} has no version");
-        let answer = ask(&app, &format!("/assets/{to}"), &[]).await;
-        assert_eq!(answer.status(), 200, "{to}");
-    }
+    let style = text(ask(&app, &assets::url("site.css"), &[]).await).await;
+    let files = style.split("url(").skip(1);
+    let files = files.filter_map(|to| to.split([')', '"']).find(|to| !to.is_empty()));
+    let files: BTreeSet<_> = files.filter(|to| !to.starts_with("data:")).collect();
+    // The typeface, which each page asks for before the stylesheet does.
+    let [font] = Vec::from_iter(files)[..] else {
+        panic!("{style}")
+    };
+    let answer = ask(&app, &format!("/assets/{font}"), &[]).await;
+    assert_eq!(answer.status(), 200, "{font}");
+    let kept = answer.headers()["cache-control"].to_str().unwrap();
+    assert!(kept.contains("immutable"), "{kept}");
+    assert!(page.contains(&format!("href=\"/assets/{font}\"")), "{page}");
     let contents = attributes(&page, "content");
     let card = contents.iter().find(|to| to.contains("card.jpg")).unwrap();
     let (_, card) = card.split_once(docs::HERE).unwrap();
@@ -351,17 +353,15 @@ async fn it_works_without_scripts() {
 }
 
 #[test]
-fn the_display_has_every_letter_of_what_it_says() {
-    let letters = include_str!("../letters.txt");
-    let names = letters
-        .split("\n\n")
-        .filter_map(|block| block.lines().next());
-    let known: BTreeSet<char> = names.flat_map(str::chars).collect();
-    let queries = include_str!("../../examples/todo/db.rs");
-    let queries = queries.split('"').skip(1).step_by(2);
-    for text in queries.chain(["Tick something.", "Queries", "Sent no", "0123456789-,"]) {
-        for letter in text.chars() {
-            assert!(known.contains(&letter), "{letter:?} of {text:?}");
-        }
+fn every_word_of_the_code_has_its_colour() {
+    let style = include_str!("../styles/code.css");
+    let mut classes = BTreeSet::new();
+    for doc in docs::all() {
+        let words = doc.body.split("<span class=\"code-").skip(1);
+        classes.extend(words.filter_map(|word| word.split('"').next()));
+    }
+    assert_eq!(classes.len(), 6, "{classes:?}");
+    for class in classes {
+        assert!(style.contains(&format!(".code-{class} {{")), "{class}");
     }
 }

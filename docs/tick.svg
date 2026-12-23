@@ -1,99 +1,76 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 446" width="840" height="446" role="img">
-<title>The list, Moving house, open in two windows, Nell's and Idris's. In both of them the doctor has just been ticked, in red, under Give out the new address. All the rest is as it was. Beside them, the queries for each: step 2. Sent to each: step-2.</title>
+<title>The list, Moving house, open in two windows, Nell's and Idris's. In both of them the doctor has just been ticked, in green, under Give out the new address. All the rest is as it was. Beside them, the queries for each: step 2. Sent to each: step-2.</title>
 <style>
-text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;font-weight:500;white-space:pre}
-.a{font-family:system-ui,"Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:400}
-.fk{fill:#101d27}.fw{fill:#fff}.fr{fill:#d8001a}.fb{fill:#ff5c6b}.fq{fill:#5d6b76}.fg{fill:#0b2436}
-.nk{stroke:#101d27}.nw{stroke:#fff}.nr{stroke:#d8001a}.nb{stroke:#ff5c6b}.nq{stroke:#c9d2d9}
-.nk,.nw,.nr,.nb,.nq{fill:none}
+@font-face{font-family:letters;src:url(data:font/woff2;base64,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)}
+text{font-family:letters,ui-monospace,Menlo,Consolas,monospace;white-space:pre}
+.fk{fill:#ccc}.nk{stroke:#ccc}.fs{fill:#fff}.ns{stroke:#fff}.fn{fill:#7dd3a7}.nn{stroke:#7dd3a7}.fq{fill:#919191}.nq{stroke:#919191}.ff{fill:#4d4d4d}.nf{stroke:#4d4d4d}.fc{fill:#2a2a2a}.nc{stroke:#2a2a2a}.fr{fill:#383838}.nr{stroke:#383838}.fg{fill:#1e1e1e}.ng{stroke:#1e1e1e}
+@media(prefers-color-scheme:light){.fk{fill:#333}.nk{stroke:#333}.fs{fill:#111}.ns{stroke:#111}.fn{fill:#1f7a50}.nn{stroke:#1f7a50}.fq{fill:#666}.nq{stroke:#666}.ff{fill:#c4c4c4}.nf{stroke:#c4c4c4}.fc{fill:#f2f2f2}.nc{stroke:#f2f2f2}.fr{fill:#e0e0e0}.nr{stroke:#e0e0e0}.fg{fill:#fff}.ng{stroke:#fff}}
 </style>
-<rect width="840" height="446" rx="12" class="fg"/>
-<rect class="fk" x="20" y="20" width="298" height="372" rx="26"/>
-<rect class="fw" x="26" y="26" width="286" height="360" rx="20"/>
-<text class="a fk" x="42" y="60" font-size="16" style="font-weight:600">Moving house</text>
-<text class="a fk" x="296" y="60" font-size="13.5" text-anchor="end">3 of 11 done</text>
-<path class="nq" stroke-width="1" d="M42 74L296 74"/>
-<text class="a fk" x="42" y="102" font-size="15" style="font-weight:600">Before the day</text>
-<path class="nq" stroke-width="1" d="M42 114L296 114"/>
-<rect class="fk" x="42" y="122" width="16" height="16" rx="4"/>
-<path class="nw" stroke-width="1.8" d="M46 130.4L49 133.4L54.2 127"/>
-<text class="a fk" x="68" y="135" font-size="14.5" text-decoration="line-through">Book the van</text>
-<text class="a fq" x="296" y="135" font-size="13" text-anchor="end">Idris</text>
-<path class="nq" stroke-width="1" d="M42 146L296 146"/>
-<rect class="fk" x="42" y="154" width="16" height="16" rx="4"/>
-<path class="nw" stroke-width="1.8" d="M46 162.4L49 165.4L54.2 159"/>
-<text class="a fk" x="68" y="167" font-size="14.5" text-decoration="line-through">Have the post sent on</text>
-<text class="a fq" x="296" y="167" font-size="13" text-anchor="end">Nell</text>
-<path class="nq" stroke-width="1" d="M42 178L296 178"/>
-<rect class="fk" x="42" y="186" width="16" height="16" rx="4"/>
-<rect class="fw" x="43.4" y="187.4" width="13.2" height="13.2" rx="2.8"/>
-<text class="a fk" x="68" y="199" font-size="14.5">Give out the new address</text>
-<text class="a fq" x="296" y="199" font-size="13" text-anchor="end">Nell</text>
-<rect class="fk" x="68" y="211" width="16" height="16" rx="4"/>
-<path class="nw" stroke-width="1.8" d="M72 219.4L75 222.4L80.2 216"/>
-<text class="a fk" x="94" y="224" font-size="14.5">The bank</text>
-<rect class="fr" x="68" y="238" width="16" height="16" rx="4"/>
-<path class="nw" stroke-width="1.8" d="M72 246.4L75 249.4L80.2 243"/>
-<text class="a fr" x="94" y="251" font-size="14.5">The doctor</text>
-<rect class="fk" x="68" y="265" width="16" height="16" rx="4"/>
-<rect class="fw" x="69.4" y="266.4" width="13.2" height="13.2" rx="2.8"/>
-<text class="a fk" x="94" y="278" font-size="14.5">Work</text>
-<path class="nq" stroke-width="1" d="M42 291L296 291"/>
-<rect class="fk" x="42" y="299" width="16" height="16" rx="4"/>
-<rect class="fw" x="43.4" y="300.4" width="13.2" height="13.2" rx="2.8"/>
-<text class="a fk" x="68" y="312" font-size="14.5">Give the ladder back</text>
-<path class="nq" stroke-width="1" d="M42 323L296 323"/>
-<rect class="fq" x="42" y="333" width="196" height="30" rx="6"/>
-<rect class="fw" x="43" y="334" width="194" height="28" rx="5"/>
-<rect class="fq" x="246" y="333" width="50" height="30" rx="6"/>
-<rect class="fw" x="247" y="334" width="48" height="28" rx="5"/>
-<text class="a fk" x="271" y="353" font-size="14" text-anchor="middle">Add</text>
-<text class="a fq" x="52" y="353" font-size="14">What else?</text>
-<text class="a fw" x="169" y="418" font-size="16" text-anchor="middle" style="font-weight:600">Nell</text>
-<rect class="fk" x="334" y="20" width="298" height="372" rx="26"/>
-<rect class="fw" x="340" y="26" width="286" height="360" rx="20"/>
-<text class="a fk" x="356" y="60" font-size="16" style="font-weight:600">Moving house</text>
-<text class="a fk" x="610" y="60" font-size="13.5" text-anchor="end">3 of 11 done</text>
-<path class="nq" stroke-width="1" d="M356 74L610 74"/>
-<text class="a fk" x="356" y="102" font-size="15" style="font-weight:600">Before the day</text>
-<path class="nq" stroke-width="1" d="M356 114L610 114"/>
-<rect class="fk" x="356" y="122" width="16" height="16" rx="4"/>
-<path class="nw" stroke-width="1.8" d="M360 130.4L363 133.4L368.2 127"/>
-<text class="a fk" x="382" y="135" font-size="14.5" text-decoration="line-through">Book the van</text>
-<text class="a fq" x="610" y="135" font-size="13" text-anchor="end">Idris</text>
-<path class="nq" stroke-width="1" d="M356 146L610 146"/>
-<rect class="fk" x="356" y="154" width="16" height="16" rx="4"/>
-<path class="nw" stroke-width="1.8" d="M360 162.4L363 165.4L368.2 159"/>
-<text class="a fk" x="382" y="167" font-size="14.5" text-decoration="line-through">Have the post sent on</text>
-<text class="a fq" x="610" y="167" font-size="13" text-anchor="end">Nell</text>
-<path class="nq" stroke-width="1" d="M356 178L610 178"/>
-<rect class="fk" x="356" y="186" width="16" height="16" rx="4"/>
-<rect class="fw" x="357.4" y="187.4" width="13.2" height="13.2" rx="2.8"/>
-<text class="a fk" x="382" y="199" font-size="14.5">Give out the new address</text>
-<text class="a fq" x="610" y="199" font-size="13" text-anchor="end">Nell</text>
-<rect class="fk" x="382" y="211" width="16" height="16" rx="4"/>
-<path class="nw" stroke-width="1.8" d="M386 219.4L389 222.4L394.2 216"/>
-<text class="a fk" x="408" y="224" font-size="14.5">The bank</text>
-<rect class="fr" x="382" y="238" width="16" height="16" rx="4"/>
-<path class="nw" stroke-width="1.8" d="M386 246.4L389 249.4L394.2 243"/>
-<text class="a fr" x="408" y="251" font-size="14.5">The doctor</text>
-<rect class="fk" x="382" y="265" width="16" height="16" rx="4"/>
-<rect class="fw" x="383.4" y="266.4" width="13.2" height="13.2" rx="2.8"/>
-<text class="a fk" x="408" y="278" font-size="14.5">Work</text>
-<path class="nq" stroke-width="1" d="M356 291L610 291"/>
-<rect class="fk" x="356" y="299" width="16" height="16" rx="4"/>
-<rect class="fw" x="357.4" y="300.4" width="13.2" height="13.2" rx="2.8"/>
-<text class="a fk" x="382" y="312" font-size="14.5">Give the ladder back</text>
-<path class="nq" stroke-width="1" d="M356 323L610 323"/>
-<rect class="fq" x="356" y="333" width="196" height="30" rx="6"/>
-<rect class="fw" x="357" y="334" width="194" height="28" rx="5"/>
-<rect class="fq" x="560" y="333" width="50" height="30" rx="6"/>
-<rect class="fw" x="561" y="334" width="48" height="28" rx="5"/>
-<text class="a fk" x="585" y="353" font-size="14" text-anchor="middle">Add</text>
-<text class="a fq" x="366" y="353" font-size="14">What else?</text>
-<text class="a fw" x="483" y="418" font-size="16" text-anchor="middle" style="font-weight:600">Idris</text>
-<text class="a fw" x="658" y="58" font-size="15" style="font-weight:600">Queries for each</text>
-<text class="fw" x="658" y="81.5" font-size="15" textLength="52.5">step 2</text>
-<text class="a fw" x="658" y="174" font-size="15" style="font-weight:600">Sent to each</text>
-<text class="fb" x="658" y="197.5" font-size="15" textLength="52.5">step-2</text>
+<rect width="840" height="446" class="fg"/>
+<path class="fg nr" d="M20.5 20.5h297v371h-297z"/>
+<text class="fs" x="42" y="60" font-size="14">Moving house</text>
+<text class="fk" x="296" y="60" font-size="12" text-anchor="end">3 of 11 done</text>
+<path fill="none" class="nr" stroke-width="1" d="M42 74L296 74"/>
+<text class="fs" x="42" y="102" font-size="13">Before the day</text>
+<path class="fk" d="M42 122h16v16h-16z"/>
+<path fill="none" class="ng" stroke-width="1.8" d="M46 130.4L49 133.4L54.2 127"/>
+<text class="fk" x="68" y="135" font-size="13" text-decoration="line-through">Book the van</text>
+<text class="fq" x="296" y="135" font-size="12" text-anchor="end">Idris</text>
+<path class="fk" d="M42 154h16v16h-16z"/>
+<path fill="none" class="ng" stroke-width="1.8" d="M46 162.4L49 165.4L54.2 159"/>
+<text class="fk" x="68" y="167" font-size="13" text-decoration="line-through">Have the post sent on</text>
+<text class="fq" x="296" y="167" font-size="12" text-anchor="end">Nell</text>
+<path class="fg nk" d="M42.5 186.5h15v15h-15z"/>
+<text class="fk" x="68" y="199" font-size="13">Give out the new address</text>
+<text class="fq" x="296" y="199" font-size="12" text-anchor="end">Nell</text>
+<path class="fk" d="M68 211h16v16h-16z"/>
+<path fill="none" class="ng" stroke-width="1.8" d="M72 219.4L75 222.4L80.2 216"/>
+<text class="fk" x="94" y="224" font-size="13">The bank</text>
+<path class="fn" d="M68 238h16v16h-16z"/>
+<path fill="none" class="ng" stroke-width="1.8" d="M72 246.4L75 249.4L80.2 243"/>
+<text class="fn" x="94" y="251" font-size="13">The doctor</text>
+<path class="fg nk" d="M68.5 265.5h15v15h-15z"/>
+<text class="fk" x="94" y="278" font-size="13">Work</text>
+<path class="fg nk" d="M42.5 299.5h15v15h-15z"/>
+<text class="fk" x="68" y="312" font-size="13">Give the ladder back</text>
+<path class="fc" d="M42 333h196v30h-196z"/>
+<path class="fg nq" d="M246.5 333.5h49v29h-49z"/>
+<text class="fk" x="271" y="352.5" font-size="12" text-anchor="middle">Add</text>
+<text class="fq" x="52" y="353" font-size="13">What else?</text>
+<text class="fq" x="169" y="418" font-size="13" text-anchor="middle">Nell</text>
+<path class="fg nr" d="M334.5 20.5h297v371h-297z"/>
+<text class="fs" x="356" y="60" font-size="14">Moving house</text>
+<text class="fk" x="610" y="60" font-size="12" text-anchor="end">3 of 11 done</text>
+<path fill="none" class="nr" stroke-width="1" d="M356 74L610 74"/>
+<text class="fs" x="356" y="102" font-size="13">Before the day</text>
+<path class="fk" d="M356 122h16v16h-16z"/>
+<path fill="none" class="ng" stroke-width="1.8" d="M360 130.4L363 133.4L368.2 127"/>
+<text class="fk" x="382" y="135" font-size="13" text-decoration="line-through">Book the van</text>
+<text class="fq" x="610" y="135" font-size="12" text-anchor="end">Idris</text>
+<path class="fk" d="M356 154h16v16h-16z"/>
+<path fill="none" class="ng" stroke-width="1.8" d="M360 162.4L363 165.4L368.2 159"/>
+<text class="fk" x="382" y="167" font-size="13" text-decoration="line-through">Have the post sent on</text>
+<text class="fq" x="610" y="167" font-size="12" text-anchor="end">Nell</text>
+<path class="fg nk" d="M356.5 186.5h15v15h-15z"/>
+<text class="fk" x="382" y="199" font-size="13">Give out the new address</text>
+<text class="fq" x="610" y="199" font-size="12" text-anchor="end">Nell</text>
+<path class="fk" d="M382 211h16v16h-16z"/>
+<path fill="none" class="ng" stroke-width="1.8" d="M386 219.4L389 222.4L394.2 216"/>
+<text class="fk" x="408" y="224" font-size="13">The bank</text>
+<path class="fn" d="M382 238h16v16h-16z"/>
+<path fill="none" class="ng" stroke-width="1.8" d="M386 246.4L389 249.4L394.2 243"/>
+<text class="fn" x="408" y="251" font-size="13">The doctor</text>
+<path class="fg nk" d="M382.5 265.5h15v15h-15z"/>
+<text class="fk" x="408" y="278" font-size="13">Work</text>
+<path class="fg nk" d="M356.5 299.5h15v15h-15z"/>
+<text class="fk" x="382" y="312" font-size="13">Give the ladder back</text>
+<path class="fc" d="M356 333h196v30h-196z"/>
+<path class="fg nq" d="M560.5 333.5h49v29h-49z"/>
+<text class="fk" x="585" y="352.5" font-size="12" text-anchor="middle">Add</text>
+<text class="fq" x="366" y="353" font-size="13">What else?</text>
+<text class="fq" x="483" y="418" font-size="13" text-anchor="middle">Idris</text>
+<text class="fq" x="658" y="58" font-size="13">Queries for each</text>
+<text class="fk" x="658" y="80.8" font-size="14" textLength="49">step 2</text>
+<text class="fq" x="658" y="174" font-size="13">Sent to each</text>
+<text class="fn" x="658" y="196.8" font-size="14" textLength="49">step-2</text>
 </svg>

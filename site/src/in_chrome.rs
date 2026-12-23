@@ -48,14 +48,11 @@ pub fn within(name: &str, what: &str) -> String {
 async fn what_is_ticked_in_one_window_of_the_first_page_is_ticked_in_the_other() {
     let at = serve().await;
     let mut page = Chrome::open(&at).await;
-    // The price comes by itself, and is not said.
     for name in ["#nell", "#idris"] {
         let price = within(name, "#quote");
         page.until(&format!("{price}?.textContent.includes('£420')"))
             .await;
     }
-    page.until("document.querySelector('#told').textContent == 'Tick something.'")
-        .await;
     for (from, step) in [("#nell", 2), ("#idris", 3)] {
         let press = within(from, &format!("#step-{step} button"));
         page.read(&format!("{press}.click()")).await;
@@ -63,21 +60,19 @@ async fn what_is_ticked_in_one_window_of_the_first_page_is_ticked_in_the_other()
             let button = within(name, &format!("#step-{step} button"));
             format!("{button}?.ariaChecked == 'true'")
         };
-        // The database may still be asked for what another window opened with.
-        let says = format!(
-            "/^Queries .*step {step}.*Sent .*step-{step}$/.test(document.querySelector('#told').textContent)"
-        );
-        let (nell, idris) = (is_ticked("#nell"), is_ticked("#idris"));
-        page.until(&format!("{nell} && {idris} && {says}")).await;
+        // The database may still be asked for what another window opened with. The price comes by itself, and is not said.
+        let says = |name| {
+            let told = within(name, "#told");
+            format!("/^Queries: .*step {step}.* Sent: step-{step}.$/.test({told}.textContent)")
+        };
+        for name in ["#nell", "#idris"] {
+            page.until(&format!("{} && {}", is_ticked(name), says(name)))
+                .await;
+        }
     }
     page.close().await;
 }
 
-fn edges(of: &str) -> String {
-    format!("document.querySelector('{of}').getBoundingClientRect()")
-}
-
-/// The windows lie over what is read, in a box as large as the room.
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn what_the_first_page_begins_with_can_be_pressed() {
@@ -121,41 +116,65 @@ async fn there_is_a_way_to_the_search_on_every_page_of_a_phone() {
     page.close().await;
 }
 
-/// The frames are laid out as they were drawn and scaled as the picture is. What is read has a least size, so it has the
-/// least room in the narrowest window that has each picture.
+/// Of the page that is open, the least contrast that a text has with what is behind it, and which text that is.
+const LEAST: &str = "(() => {
+    const canvas = Object.assign(document.createElement('canvas'), {width: 1, height: 1});
+    const paint = canvas.getContext('2d', {willReadFrequently: true});
+    const seen = (colours) => {
+        paint.clearRect(0, 0, 1, 1);
+        for (const colour of colours) { paint.fillStyle = colour; paint.fillRect(0, 0, 1, 1); }
+        return paint.getImageData(0, 0, 1, 1).data;
+    };
+    const light = (colour) => [.2126, .7152, .0722].reduce((sum, part, nth) => {
+        const share = colour[nth] / 255;
+        return sum + part * (share <= .04045 ? share / 12.92 : ((share + .055) / 1.055) ** 2.4);
+    }, 0);
+    let least = [21, ''];
+    const known = new Map();
+    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+        const element = texts.currentNode.parentElement;
+        const text = texts.currentNode.textContent.trim();
+        if (!text || !element.checkVisibility() || element.closest('script, style, .skip')) continue;
+        const colours = [getComputedStyle(element).color];
+        for (let around = element; around; around = around.parentElement) {
+            colours.unshift(getComputedStyle(around).backgroundColor);
+        }
+        const key = colours.join();
+        if (known.has(key)) continue;
+        const [one, other] = [seen(colours.slice(0, -1)), seen(colours)].map(light);
+        const contrast = (Math.max(one, other) + .05) / (Math.min(one, other) + .05);
+        known.set(key, contrast);
+        if (contrast < least[0]) least = [contrast, `${text.slice(0, 40)} in ${element.className || element.tagName}`];
+    }
+    return least;
+})()";
+
 #[tokio::test]
 #[ignore = "needs Chrome"]
-async fn what_stands_in_the_room_is_where_the_picture_has_it() {
+async fn every_text_can_be_read_in_the_dark_and_in_the_light() {
     let at = serve().await;
     let mut page = Chrome::open(&at).await;
-    for (width, left, wide) in [
-        (1800, 723.0 / 1440.0, 294.0 / 1440.0),
-        (1290, 723.0 / 1440.0, 294.0 / 1440.0),
-        (1090, 723.0 / 1440.0, 294.0 / 1440.0),
-        (800, 47.0 / 768.0, 310.0 / 768.0),
-        (710, 47.0 / 768.0, 310.0 / 768.0),
-        (390, 25.0 / 390.0, 340.0 / 390.0),
-        (320, 25.0 / 390.0, 340.0 / 390.0),
-    ] {
-        let window =
-            json!({"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": false});
-        page.ask("Emulation.setDeviceMetricsOverride", window).await;
-        page.until(&format!(
-            "(({{left, width}}, room) => Math.abs(left / room - {left}) < .002 && Math.abs(width / room - {wide}) < .002)
-                (document.querySelector('#nell').getBoundingClientRect(), document.querySelector('.room').clientWidth)"
-        ))
-        .await;
-        // And what is read has room above them, or beside them, with what they stand in around them.
-        for read in [".lead", ".lead code"] {
-            for stands in ["#nell", "#told"] {
-                page.until(&format!(
-                    "(edge => {read}.bottom <= {stands}.top - edge || {read}.right <= {stands}.left - edge)
-                        (document.querySelector('.room').clientWidth * .02)",
-                    read = edges(read),
-                    stands = edges(stands),
-                ))
+    for scheme in ["dark", "light"] {
+        let features = json!({"features": [
+            {"name": "prefers-color-scheme", "value": scheme},
+            {"name": "prefers-reduced-motion", "value": "reduce"},
+        ]});
+        page.ask("Emulation.setEmulatedMedia", features).await;
+        let docs = docs::all().iter().map(docs::Doc::address);
+        let others = ["/list/tasks/3", "/window/", "/search?q=part"];
+        for address in docs.chain(others.map(str::to_owned)) {
+            page.ask("Page.navigate", json!({"url": format!("{at}{address}")}))
                 .await;
-            }
+            page.until(&format!(
+                "location.pathname + location.search == '{address}' && document.readyState == 'complete'"
+            ))
+            .await;
+            let least = page.read(LEAST).await;
+            assert!(
+                least[0].as_f64().is_some_and(|contrast| contrast >= 4.5),
+                "{address} {scheme}: {least}"
+            );
         }
     }
     page.close().await;
