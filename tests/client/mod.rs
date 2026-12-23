@@ -67,7 +67,7 @@ pub fn version(page: &str) -> &str {
     attribute(page, "data-seen").unwrap()
 }
 
-fn attribute<'a>(page: &'a str, name: &str) -> Option<&'a str> {
+pub fn attribute<'a>(page: &'a str, name: &str) -> Option<&'a str> {
     let (_, rest) = page.split_once(&format!(" {name}=\""))?;
     rest.split_once('"').map(|(value, _)| value)
 }

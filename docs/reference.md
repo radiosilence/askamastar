@@ -486,6 +486,50 @@ that leads to the live page it is on takes one, and the page's stream shows what
 Links are links and forms are forms, so an application works before Datastar has loaded, and without it. A live form
 needs a button to be sent by, which can go in a `<noscript>`.
 
+# Testing
+
+A page and an action are tested as axum's handlers are, with `oneshot` and no browser. What an open page is sent is the
+answer to a GET of its own address with these headers:
+
+| Header | Its value |
+|---|---|
+| `datastar-request` | `true` |
+| `last-event-id` | `data-seen` of the `<body>`, the version that is shown |
+| `askamastar-ticket` | `data-ticket` of the `<body>`, by which a page that has just been loaded is not loaded again |
+
+```rust,ignore
+#[tokio::test(start_paused = true)]
+async fn a_star_is_sent_to_a_page_that_is_open() {
+    let app = albums::app(shelf());
+    let page = text(ask(&app, "/artists/Burial", &[]).await).await;
+    let seen = attribute(&page, "data-seen").unwrap();
+    let ticket = attribute(&page, "data-ticket").unwrap();
+    let open = [
+        ("datastar-request", "true"),
+        ("last-event-id", seen),
+        ("askamastar-ticket", ticket),
+    ];
+    let mut stream = ask(&app, "/artists/Burial", &open)
+        .await
+        .into_body()
+        .into_data_stream();
+
+    send(&app, "/albums/5/star", "", &[]).await;
+
+    let sent = stream.next().await.unwrap().unwrap();
+    let sent = str::from_utf8(&sent).unwrap();
+    assert!(sent.contains(r#"<li id="album-5""#) && !sent.contains("album-6"));
+}
+```
+
+`ask` and `send` are a GET and a POST with those headers, through `oneshot`. `attribute` reads what an attribute says.
+
+The answer is a `text/event-stream`. A change is one `datastar-patch-elements` event for each element that differs, the
+last with the new version as its `id`, or one with the whole page. An element that has gone is an event with
+`mode remove` and its `selector`. Changes within a quarter of a second of each other come together, and a line that begins
+with a colon says that the server is there. `start_paused` passes over the waiting where nothing that is loaded needs a
+clock of its own.
+
 # Limits
 
 - An application at a path of a site is served with `under("/music")`, and not with axum's `nest`, so that its addresses
