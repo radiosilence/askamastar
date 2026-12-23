@@ -33,6 +33,7 @@ header :is(h1, a) { margin: 0; font-size: 1.25rem; font-weight: 650; text-decora
 progress { width: 10rem; height: .5rem; accent-color: var(--done) }
 
 nav { display: flex; flex-wrap: wrap; gap: 0 1.25rem }
+nav span { padding: .35rem 0; color: var(--muted) }
 nav a { padding: .35rem 0; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent }
 nav a:hover { color: inherit }
 nav a[aria-current] { color: inherit; border-color: currentColor }

@@ -140,12 +140,12 @@ fn of_the_readme(done: &Done) -> [Figure; 2] {
             "tick",
             &tick,
             "The list, Moving house, open in two windows, Nell's and Idris's. In both of them the doctor has just been \
-             ticked, in red, under Give out the new address. All the rest is as it was.",
+             ticked, in green, under Give out the new address. All the rest is as it was.",
         ),
         picture(
             "add",
             &add,
-            "The same two windows. In both of them Label the boxes is new under The kitchen, in red, and so is that 3 \
+            "The same two windows. In both of them Label the boxes is new under The kitchen, in green, and so is that 3 \
              of 12 are done. In Idris's, Measure the so has been typed in the field below it.",
         ),
     ]
@@ -186,7 +186,7 @@ fn of_the_docs(done: &Done, press: &Press, difference: &Moment) -> [Figure; 6] {
             "presses",
             mechanism::presses(&presses),
             format!(
-                "Five things done to the list, each with the parts of the page that it loads, in red, and what it asks \
+                "Five things done to the list, each with the parts of the page that it loads, in green, and what it asks \
                  of the database. {} Every other part is as it was.",
                 costs.join(" ")
             ),

@@ -3,14 +3,14 @@
 use super::{DOT, count};
 use crate::example::list::{Count, Section, Task};
 use crate::scene::Moment;
-use crate::sheet::{Ink, STEP, Sheet, width};
+use crate::sheet::{Ink, STEP, Sheet};
 
 /// Which changes are in what was read.
 pub fn moments() -> Sheet {
     let mut sheet = Sheet::new(840.0, 420.0);
     let (began, drawn) = (250.0, 430.0);
-    sheet.text_mid(began, 16.0, DOT, Ink::White, "began");
-    sheet.text_mid(drawn, 16.0, DOT, Ink::White, "drawn");
+    sheet.text_mid(began, 16.0, DOT, Ink::Plain, "began");
+    sheet.text_mid(drawn, 16.0, DOT, Ink::Plain, "drawn");
     let rows = [
         ("before", 200.0, "it was read:", "nothing to do"),
         ("meanwhile", 392.0, "it may be too late:", "read again"),
@@ -18,18 +18,17 @@ pub fn moments() -> Sheet {
     ];
     for (nth, (when, at, why, so)) in rows.into_iter().enumerate() {
         let y = 96.0 + count(nth) * 120.0;
-        sheet.text(14.0, y - 22.0, DOT, Ink::White, "told");
-        sheet.text(14.0, y + 3.0, DOT, Ink::White, when);
-        sheet.line(&[(162.0, y), (536.0, y)], 3.0, Ink::White);
-        sheet.rect(began, y - 24.0, drawn - began, 48.0, Ink::White);
-        sheet.text(began + 18.0, y - 8.0, DOT, Ink::Black, "reading");
+        sheet.text(14.0, y - 22.0, DOT, Ink::Plain, "told");
+        sheet.text(14.0, y + 3.0, DOT, Ink::Plain, when);
+        sheet.line(&[(162.0, y), (536.0, y)], 3.0, Ink::Plain);
+        super::slip(&mut sheet, (began, y - 24.0), (drawn - began, 48.0));
+        sheet.text(began + 18.0, y - 8.0, DOT, Ink::Plain, "reading");
         flag(&mut sheet, (at, y));
-        sheet.text(560.0, y - 22.0, DOT, Ink::White, why);
+        sheet.text(560.0, y - 22.0, DOT, Ink::Plain, why);
         if so == "read again" {
-            sheet.rect(554.0, y - 1.0, width(so, DOT) + 12.0, 26.0, Ink::White);
-            sheet.text(560.0, y + 3.0, DOT, Ink::Red, so);
+            sheet.text(560.0, y + 3.0, DOT, Ink::Changed, so);
         } else {
-            sheet.text(560.0, y + 3.0, DOT, Ink::White, so);
+            sheet.text(560.0, y + 3.0, DOT, Ink::Plain, so);
         }
     }
     sheet
@@ -37,13 +36,13 @@ pub fn moments() -> Sheet {
 
 /// When a change was told.
 fn flag(sheet: &mut Sheet, (x, y): (f32, f32)) {
-    sheet.line(&[(x, y - 40.0), (x, y + 36.0)], 4.0, Ink::Bright);
+    sheet.line(&[(x, y - 40.0), (x, y + 36.0)], 4.0, Ink::Changed);
     let cloth = [
         (x - 2.0, y - 42.0),
         (x + 26.0, y - 31.0),
         (x - 2.0, y - 20.0),
     ];
-    sheet.shape(&cloth, Ink::Bright);
+    sheet.shape(&cloth, Ink::Changed);
 }
 
 /// What a page is sent for the difference between two drawings of it.
@@ -101,13 +100,13 @@ impl<'a> Listing<'a> {
     fn new(sheet: &'a mut Sheet) -> Self {
         for (x, title) in DRAWINGS.into_iter().zip(["on the page", "drawn now"]) {
             sheet.card((x, TOP), (254.0, 402.0), |sheet| {
-                sheet.text(14.0, 30.0, DOT, Ink::Black, title);
-                sheet.rule(14.0, 58.0, 226.0, Ink::Black);
+                sheet.text(14.0, 30.0, DOT, Ink::Plain, title);
+                sheet.rule(14.0, 58.0, 226.0, Ink::Rule);
             });
         }
         super::slip(sheet, (560.0, TOP), (266.0, 402.0));
-        sheet.text(580.0, TOP + 30.0, DOT, Ink::Black, "sent");
-        sheet.rule(580.0, TOP + 58.0, 226.0, Ink::Black);
+        sheet.text(580.0, TOP + 30.0, DOT, Ink::Plain, "sent");
+        sheet.rule(580.0, TOP + 58.0, 226.0, Ink::Rule);
         Self {
             sheet,
             y: TOP + 74.0,
@@ -125,18 +124,19 @@ impl<'a> Listing<'a> {
         }
     }
 
-    /// What is `deep` in the page, as it `was` and as it `is`: in red where it is new, and on red where it is gone.
+    /// What is `deep` in the page, as it `was` and as it `is`: in the accent where it is new, and on it where it is gone.
     fn line(&mut self, deep: usize, was: Option<&str>, is: Option<&str>, sent: &str) {
         let y = self.y;
         let [before, now] = DRAWINGS.map(|x| x + 14.0 + count(deep) * 2.0 * STEP * DOT);
         match (was, is) {
             (Some(was), None) => {
                 let w = DRAWINGS[0] + 242.0 - before;
-                self.sheet.rect(before - 5.0, y - 5.0, w, 26.0, Ink::Red);
-                self.sheet.text(before, y, DOT, Ink::White, was);
+                self.sheet
+                    .rect(before - 5.0, y - 5.0, w, 26.0, Ink::Changed);
+                self.sheet.text(before, y, DOT, Ink::Ground, was);
             }
             (was, is) => {
-                let ink = if was == is { Ink::Black } else { Ink::Red };
+                let ink = if was == is { Ink::Plain } else { Ink::Changed };
                 for (x, text) in [(before, was), (now, is)] {
                     if let Some(text) = text {
                         self.sheet.text(x, y, DOT, ink, text);
@@ -144,7 +144,7 @@ impl<'a> Listing<'a> {
                 }
             }
         }
-        self.sheet.text(580.0, y, DOT, Ink::Red, sent);
+        self.sheet.text(580.0, y, DOT, Ink::Changed, sent);
         self.y += 32.0;
     }
 }

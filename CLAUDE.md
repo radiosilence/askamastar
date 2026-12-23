@@ -62,8 +62,10 @@ The example is a to-do list that a household shares while it moves house, and st
 tutorial and the site's first page say, in this order, what the crate is, what the example is and where it runs, and how a
 tick travels. All that is there to be looked up goes in `docs/reference.md`.
 
-In a figure, and on the site, red is what has just changed and nothing else is red. The logo has one slip of five in it,
-which is the same thing said once. `tests/figures/logo.rs` draws it, for the README and for the site's tab.
+In a figure, and on the site, what has just changed is in the accent. The logo has one piece of five in it, which is the
+same thing said once. `tests/figures/logo.rs` draws it, for the README and for the site's tab. The figures have the
+colours and the typeface of the site, in the dark and in the light, and carry the letters that they use
+(`tests/figures/font/`), since an image is drawn without the page's own.
 
 ## The site
 
@@ -80,11 +82,11 @@ to the site. `lists.rs` has a list for each visitor, since what a stranger types
 how much each holds. `visitor.rs` knows a visitor by a number in a cookie. The list is at `/list` with the site around it and at `/window` by itself, which is what the other
 pages show in a frame. `sent.js` says what such a window is asked for and sent.
 
-The room behind the first page is a picture of what light does there, which `site/scene/` counts and `mise run scene`
-draws, in Chrome and on a graphics processor. It is drawn for three widths, by day and in the evening, into
-`site/assets/scene/`, so a page has no scene to run. `room.glsl` says where everything is and what it is made of. What is
-live stays HTML and is laid out in the picture's own units, by `room.css`. A page is as complete without scripts and with
-reduced motion. The letters of the display are a font that `site/build.rs` makes from `site/letters.txt`.
+The look is koan-kit-web's: its stylesheet, typeface and components, from crates.io. What the kit lacks goes into the kit.
+`site/styles/` has what is the site's own: the text of the docs, the to-do list, and `code.css`, a class for each kind of
+word in code. `mise run style` compiles them into `site/assets/site.css`, which is committed, and refuses a class that is
+outside the look. Code is coloured by `site/src/docs/highlight.rs` as the site starts, Askama's tags included, so a page
+has no script for it. `mise run card` draws the picture that is shown with a link to the site.
 
 `site.yml` publishes an image for each commit on `main`, and jaritanet deploys it.
 
@@ -155,7 +157,7 @@ mise run fast    # Cargo.lock and format, in seconds; the pre-push hook
 | `examples/downloads/` | A larger one, for what a live queue asks of a page; `tests/downloads.rs` runs it |
 | `examples/one_page.rs` | A to-do list as one page that is loaded whole at each change, where the tutorial starts; `tests/one_page.rs` runs it |
 | `examples/todo/` | The same list made of parts, over a database that is slow and says what it was asked; `tests/todo.rs` runs it |
-| `site/` | The site: `docs/` draws the docs, `lists.rs` serves the to-do list, `search.rs` finds words in the docs, `scene/` draws the room, and `assets/style/` has a file for each thing that is styled, which `assets.rs` joins into a stylesheet for the site and one for the list |
+| `site/` | The site: `docs/` draws the docs, `lists.rs` serves the to-do list, `search.rs` finds words in the docs, `nav.rs` leads to them, and `styles/` is compiled into the one stylesheet by `mise run style` |
 | `benches/plain.rs` | The downloads example's list beside the same page wired by hand, for the README's figures |
 | `benches/rows.rs` | One change among ten thousand rows, the same way, as one view and with each row a part |
 | `benches/clicks.rs` | The same rows in Chrome, from a click to the page laid out again, for the reference's times; run by its name only |

@@ -1,0 +1,43 @@
+/*
+ * The colours of code, one for each class that src/docs/highlight.rs gives a word. They are those of the code on koan.rocks:
+ * what the language itself says is in the accent, a comment is quiet, and three more tell strings, types and names apart.
+ */
+:root {
+  --code-string: #d99a9a;
+  --code-type: #d9a866;
+  --code-name: #7fb4d9;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --code-string: #a33a3a;
+    --code-type: #9a5b00;
+    --code-name: #1f6a9a;
+  }
+}
+
+@layer components {
+  .code-comment {
+    color: var(--muted);
+  }
+
+  .code-keyword {
+    color: var(--brand);
+  }
+
+  .code-string {
+    color: var(--code-string);
+  }
+
+  .code-type {
+    color: var(--code-type);
+  }
+
+  .code-name {
+    color: var(--code-name);
+  }
+
+  .code-tag {
+    color: var(--strong);
+  }
+}

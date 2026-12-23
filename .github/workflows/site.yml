@@ -22,6 +22,7 @@ on:
       - "Cargo.*"
       - "tests/browser/chrome.rs"
       - "tests/client/mod.rs"
+      - "mise-tasks/style"
       - ".github/workflows/site.yml"
 
 permissions:
@@ -54,6 +55,13 @@ jobs:
             .
           save-if: ${{ github.ref == 'refs/heads/main' }}
           cache-on-failure: true
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install: false
+      - name: The stylesheet is what its sources make
+        run: |
+          mise run style
+          git diff --exit-code -- site/assets/site.css
       - run: cargo fmt -- --check
         working-directory: site
       - run: cargo clippy --locked --all-targets -- -D warnings

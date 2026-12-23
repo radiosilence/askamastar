@@ -1,0 +1,215 @@
+/*
+ * The to-do list, on a page of the site or alone in a frame of another. Its templates are the example's, which have hardly a
+ * class, so each thing is found by what it is. The titles are what somebody has typed, and keep their capitals.
+ */
+@layer components {
+  :root {
+    --ticked: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath fill-rule='evenodd' d='M0 0h14v14H0zM3.57 6.93 2.43 8.07 5.5 11.13 11.57 5.07 10.43 3.93 5.5 8.87z'/%3E%3C/svg%3E");
+  }
+
+  .list {
+    @apply min-w-0 px-4 pt-6 pb-10 lg:grid lg:content-start lg:max-w-[72rem] lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-x-14 lg:px-12 lg:pt-10;
+  }
+
+  .list > .says {
+    @apply mt-0 mb-8 max-w-[46rem] text-pretty text-muted lg:col-span-2;
+  }
+
+  .list > header {
+    @apply flex flex-wrap items-center justify-between gap-x-6 gap-y-2 lg:col-span-2;
+  }
+
+  .list > header > h1 {
+    @apply m-0 text-title font-extralight text-strong lowercase;
+  }
+
+  /* The way back, over the title of a task. */
+  .list > header > a {
+    @apply text-control text-muted lowercase hover:text-ink;
+  }
+
+  .list h1 {
+    @apply normal-case;
+  }
+
+  .list h2 {
+    @apply mt-7 mb-1 text-control font-semibold;
+  }
+
+  .list ul {
+    @apply m-0 list-none p-0;
+  }
+
+  #progress {
+    @apply m-0 flex items-center gap-3 text-meta whitespace-nowrap text-muted tabular-nums;
+  }
+
+  progress {
+    @apply h-[3px] w-36 appearance-none border-0 bg-rule;
+  }
+
+  progress::-webkit-progress-bar {
+    @apply bg-rule;
+  }
+
+  progress::-webkit-progress-value {
+    @apply bg-brand;
+  }
+
+  progress::-moz-progress-bar {
+    @apply bg-brand;
+  }
+
+  /* What is shown and whose, as the kit's tabs are. */
+  .list main > nav {
+    @apply mt-4 me-10 inline-flex gap-x-[18px] text-control;
+  }
+
+  /* What the links after it choose. */
+  .list main > nav > span {
+    @apply text-muted lowercase after:content-[":"];
+  }
+
+  .list main > nav a {
+    @apply border-b border-transparent pb-[5px] whitespace-nowrap text-muted lowercase hover:text-ink hover:no-underline;
+  }
+
+  .list main > nav a[aria-current] {
+    @apply border-brand text-ink;
+  }
+
+  [id^="task-"] {
+    @apply grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 py-0.5;
+  }
+
+  [id^="task-"] > a {
+    @apply py-1.5 wrap-anywhere text-ink;
+  }
+
+  [id^="task-"] > span {
+    @apply text-meta text-muted;
+  }
+
+  [id^="task-"] > ul {
+    @apply col-start-2 col-end-[-1];
+  }
+
+  [id^="task-"]:has(> form [aria-checked="true"]) > a,
+  [id^="step-"] [aria-checked="true"] {
+    @apply text-muted line-through;
+  }
+
+  /* The kit's box, on a button that posts what it is to be. */
+  .list [role="checkbox"] {
+    @apply min-h-8 justify-start gap-2.5 border-0 p-0 text-start text-control wrap-anywhere normal-case hover:bg-transparent hover:text-strong active:bg-transparent;
+  }
+
+  .list [role="checkbox"]::before {
+    content: "";
+    @apply size-3.5 flex-none border border-muted;
+  }
+
+  .list [role="checkbox"][aria-checked="true"]::before {
+    @apply border-0 bg-brand;
+    mask: var(--ticked) center / 100%;
+  }
+
+  .list section > form {
+    @apply mt-1.5 flex gap-2;
+  }
+
+  .list section > form > input {
+    @apply flex-1;
+  }
+
+  .list .edit {
+    @apply mt-5 grid justify-items-start gap-4;
+  }
+
+  .list .edit > input {
+    @apply w-full;
+  }
+
+  .list fieldset label {
+    @apply me-5 text-control;
+  }
+
+  .list legend {
+    @apply mb-2 text-control text-muted lowercase;
+  }
+
+  .list main > form:last-child {
+    @apply mt-8;
+  }
+
+  #quote p {
+    @apply mt-1 mb-2 text-control;
+  }
+
+  .list form[data-failed]::after {
+    content: "That did not work. Try again.";
+    @apply self-center text-meta text-bad;
+  }
+
+  .list form[data-failed]:not([data-failed=""])::after {
+    content: attr(data-failed);
+  }
+
+  /* What it cost. */
+  .list aside {
+    @apply text-meta text-muted;
+  }
+
+  .list aside ol {
+    @apply m-0 list-none p-0 leading-relaxed;
+  }
+
+  #queries ol {
+    @apply max-h-72 overflow-hidden;
+  }
+
+  /* What came last of both, along the foot where they are not in sight. */
+  #told {
+    @apply sticky bottom-0 -mx-4 block border-t border-rule bg-bg px-4 py-2.5 text-fine text-ink empty:hidden lg:hidden;
+  }
+
+  .window .list {
+    @apply block px-4 pt-0 pb-0 text-control;
+  }
+
+  .window .list > header {
+    @apply sticky top-0 z-10 -mx-4 flex-nowrap bg-bg px-4 pt-3 pb-2;
+  }
+
+  .window .list > header > :is(h1, a) {
+    @apply flex-none text-body font-normal;
+  }
+
+  .window #progress {
+    @apply min-w-0 gap-2 text-fine;
+  }
+
+  .window progress {
+    @apply w-14 min-w-4;
+  }
+
+  .window .list main {
+    @apply pb-6;
+  }
+
+  .window .list main > nav {
+    @apply mt-1 me-8 gap-x-3 text-meta;
+  }
+
+  .window .list h2 {
+    @apply mt-5;
+  }
+
+  .window .list aside {
+    @apply hidden;
+  }
+
+  .window #told {
+    @apply block empty:hidden;
+  }
+}

@@ -1,84 +1,83 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 470" width="840" height="470" role="img">
 <title>The list as cards inside one another. The page is the widest. In it are how many are done, eleven tasks and the price, and in task 3 are three steps, each with what it follows. Below is the page's markup as one line of text, where step 2 is a stretch of it, and new markup for that step takes the stretch's place.</title>
 <style>
-text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;font-weight:500;white-space:pre}
-.a{font-family:system-ui,"Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:400}
-.fk{fill:#101d27}.fw{fill:#fff}.fr{fill:#d8001a}.fb{fill:#ff5c6b}.fq{fill:#5d6b76}.fg{fill:#0b2436}
-.nk{stroke:#101d27}.nw{stroke:#fff}.nr{stroke:#d8001a}.nb{stroke:#ff5c6b}.nq{stroke:#c9d2d9}
-.nk,.nw,.nr,.nb,.nq{fill:none}
+@font-face{font-family:letters;src:url(data:font/woff2;base64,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)}
+text{font-family:letters,ui-monospace,Menlo,Consolas,monospace;white-space:pre}
+.fk{fill:#ccc}.nk{stroke:#ccc}.fs{fill:#fff}.ns{stroke:#fff}.fn{fill:#7dd3a7}.nn{stroke:#7dd3a7}.fq{fill:#919191}.nq{stroke:#919191}.ff{fill:#4d4d4d}.nf{stroke:#4d4d4d}.fc{fill:#2a2a2a}.nc{stroke:#2a2a2a}.fr{fill:#383838}.nr{stroke:#383838}.fg{fill:#1e1e1e}.ng{stroke:#1e1e1e}
+@media(prefers-color-scheme:light){.fk{fill:#333}.nk{stroke:#333}.fs{fill:#111}.ns{stroke:#111}.fn{fill:#1f7a50}.nn{stroke:#1f7a50}.fq{fill:#666}.nq{stroke:#666}.ff{fill:#c4c4c4}.nf{stroke:#c4c4c4}.fc{fill:#f2f2f2}.nc{stroke:#f2f2f2}.fr{fill:#e0e0e0}.nr{stroke:#e0e0e0}.fg{fill:#fff}.ng{stroke:#fff}}
 </style>
-<rect width="840" height="470" rx="12" class="fg"/>
-<rect class="fw" x="14" y="14" width="812" height="48" rx="5"/>
+<rect width="840" height="470" class="fg"/>
+<path class="fc nr" d="M14.5 14.5h811v47h-811z"/>
 <text class="fk" x="26" y="46.8" font-size="24" textLength="112.8">the page</text>
 <text class="fk" x="758.8" y="46.8" font-size="24" textLength="55.2">List</text>
-<rect class="fw" x="14" y="66" width="34" height="140" rx="5"/>
+<path class="fc nr" d="M14.5 66.5h33v139h-33z"/>
 <g transform="translate(22.6 198) rotate(-90)">
 <text class="fk" x="0" y="16.8" font-size="24" textLength="112.8">how many</text>
 </g>
-<rect class="fw" x="52" y="66" width="34" height="140" rx="5"/>
+<path class="fc nr" d="M52.5 66.5h33v139h-33z"/>
 <g transform="translate(60.6 198) rotate(-90)">
 <text class="fk" x="0" y="16.8" font-size="24" textLength="84">task 1</text>
 </g>
-<rect class="fw" x="90" y="66" width="34" height="140" rx="5"/>
+<path class="fc nr" d="M90.5 66.5h33v139h-33z"/>
 <g transform="translate(98.6 198) rotate(-90)">
 <text class="fk" x="0" y="16.8" font-size="24" textLength="84">task 2</text>
 </g>
-<rect class="fw" x="128" y="66" width="348" height="48" rx="5"/>
+<path class="fc nr" d="M128.5 66.5h347v47h-347z"/>
 <text class="fk" x="140" y="98.8" font-size="24" textLength="84">task 3</text>
 <text class="fk" x="365.6" y="98.8" font-size="24" textLength="98.4">Task(3)</text>
-<rect class="fw" x="128" y="118" width="112" height="88" rx="5"/>
+<path class="fc nr" d="M128.5 118.5h111v87h-111z"/>
 <text class="fk" x="143" y="152.8" font-size="24" textLength="84">step 1</text>
 <text class="fk" x="139.9" y="187.4" font-size="22" textLength="90.2">Step(1)</text>
-<rect class="fw" x="244" y="118" width="112" height="88" rx="5"/>
-<text class="fr" x="259" y="152.8" font-size="24" textLength="84">step 2</text>
-<text class="fr" x="255.9" y="187.4" font-size="22" textLength="90.2">Step(2)</text>
-<rect class="fw" x="360" y="118" width="116" height="88" rx="5"/>
+<path class="fc nr" d="M244.5 118.5h111v87h-111z"/>
+<text class="fn" x="259" y="152.8" font-size="24" textLength="84">step 2</text>
+<text class="fn" x="255.9" y="187.4" font-size="22" textLength="90.2">Step(2)</text>
+<path class="fc nr" d="M360.5 118.5h115v87h-115z"/>
 <text class="fk" x="375" y="152.8" font-size="24" textLength="84">step 3</text>
 <text class="fk" x="371.9" y="187.4" font-size="22" textLength="90.2">Step(3)</text>
-<path class="nb" stroke-width="3" d="M244 210L244 232L116.4 262L116.4 286"/>
-<path class="nb" stroke-width="3" d="M356 210L356 232L573.4 262L573.4 286"/>
-<rect class="fw" x="14" y="286" width="812" height="52" rx="5"/>
+<path fill="none" class="nn" stroke-width="3" d="M244 210L244 232L116.4 262L116.4 286"/>
+<path fill="none" class="nn" stroke-width="3" d="M356 210L356 232L573.4 262L573.4 286"/>
+<path class="fc nr" d="M14.5 286.5h811v51h-811z"/>
 <text class="fk" x="24" y="319.8" font-size="24" textLength="84">…&lt;/li></text>
-<path class="fr" d="M114.9 286h458v52h-458z"/>
-<text class="fw" x="120.4" y="319.8" font-size="24" textLength="444">&lt;li id=&quot;step-2&quot;>…=&quot;false&quot;…&lt;/li></text>
+<path class="fn" d="M114.9 286h458v52h-458z"/>
+<text class="fg" x="120.4" y="319.8" font-size="24" textLength="444">&lt;li id=&quot;step-2&quot;>…=&quot;false&quot;…&lt;/li></text>
 <text class="fk" x="582.4" y="319.8" font-size="24" textLength="242.4">&lt;li id=&quot;step-3&quot;>…</text>
-<path class="nb" stroke-width="3" d="M344.4 390L344.4 356"/>
-<path class="fb" d="M344.4 346L337.4 357L351.4 357z"/>
-<rect class="fw" x="114.9" y="396" width="458" height="52" rx="5"/>
-<text class="fr" x="120.4" y="429.8" font-size="24" textLength="429.6">&lt;li id=&quot;step-2&quot;>…=&quot;true&quot;…&lt;/li></text>
-<rect class="fw" x="480" y="66" width="34" height="140" rx="5"/>
+<path fill="none" class="nn" stroke-width="3" d="M344.4 390L344.4 356"/>
+<path class="fn" d="M344.4 346L337.4 357L351.4 357z"/>
+<path class="fc nr" d="M115.4 396.5h457v51h-457z"/>
+<text class="fn" x="120.4" y="429.8" font-size="24" textLength="429.6">&lt;li id=&quot;step-2&quot;>…=&quot;true&quot;…&lt;/li></text>
+<path class="fc nr" d="M480.5 66.5h33v139h-33z"/>
 <g transform="translate(488.6 198) rotate(-90)">
 <text class="fk" x="0" y="16.8" font-size="24" textLength="84">task 4</text>
 </g>
-<rect class="fw" x="518" y="66" width="34" height="140" rx="5"/>
+<path class="fc nr" d="M518.5 66.5h33v139h-33z"/>
 <g transform="translate(526.6 198) rotate(-90)">
 <text class="fk" x="0" y="16.8" font-size="24" textLength="84">task 5</text>
 </g>
-<rect class="fw" x="556" y="66" width="34" height="140" rx="5"/>
+<path class="fc nr" d="M556.5 66.5h33v139h-33z"/>
 <g transform="translate(564.6 198) rotate(-90)">
 <text class="fk" x="0" y="16.8" font-size="24" textLength="84">task 6</text>
 </g>
-<rect class="fw" x="594" y="66" width="34" height="140" rx="5"/>
+<path class="fc nr" d="M594.5 66.5h33v139h-33z"/>
 <g transform="translate(602.6 198) rotate(-90)">
 <text class="fk" x="0" y="16.8" font-size="24" textLength="84">task 7</text>
 </g>
-<rect class="fw" x="632" y="66" width="34" height="140" rx="5"/>
+<path class="fc nr" d="M632.5 66.5h33v139h-33z"/>
 <g transform="translate(640.6 198) rotate(-90)">
 <text class="fk" x="0" y="16.8" font-size="24" textLength="84">task 8</text>
 </g>
-<rect class="fw" x="670" y="66" width="34" height="140" rx="5"/>
+<path class="fc nr" d="M670.5 66.5h33v139h-33z"/>
 <g transform="translate(678.6 198) rotate(-90)">
 <text class="fk" x="0" y="16.8" font-size="24" textLength="84">task 9</text>
 </g>
-<rect class="fw" x="708" y="66" width="34" height="140" rx="5"/>
+<path class="fc nr" d="M708.5 66.5h33v139h-33z"/>
 <g transform="translate(716.6 198) rotate(-90)">
 <text class="fk" x="0" y="16.8" font-size="24" textLength="98.4">task 10</text>
 </g>
-<rect class="fw" x="746" y="66" width="34" height="140" rx="5"/>
+<path class="fc nr" d="M746.5 66.5h33v139h-33z"/>
 <g transform="translate(754.6 198) rotate(-90)">
 <text class="fk" x="0" y="16.8" font-size="24" textLength="98.4">task 11</text>
 </g>
-<rect class="fw" x="784" y="66" width="34" height="140" rx="5"/>
+<path class="fc nr" d="M784.5 66.5h33v139h-33z"/>
 <g transform="translate(792.6 198) rotate(-90)">
 <text class="fk" x="0" y="16.8" font-size="24" textLength="127.2">the price</text>
 </g>

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -10 84 84" width="84" height="84" role="img">
-<title>A star of five slips of paper, one of them red.</title>
-<style>path{fill:#fff}path.r{fill:#e8001c}</style>
+<title>A star of five pieces, one of them green.</title>
+<style>rect{fill:#1e1e1e}@media(prefers-color-scheme:light){rect{fill:#fff}}path{fill:#fff}path.r{fill:#7dd3a7}@media(prefers-color-scheme:light){path{fill:#111}path.r{fill:#1f7a50}}</style>
 <rect x="-10" y="-10" width="84" height="84"/>
 <path d="M32.00 3.60L39.46 22.85L27.79 31.49L24.73 22.36Z"/>
 <path class="r" d="M61.48 25.02L45.48 38.06L33.65 29.64L41.40 23.90Z"/>

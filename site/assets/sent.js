@@ -1,15 +1,17 @@
-// Shows what this window of the list is sent, as it comes. It is red for a moment, and its name goes on the list beside the
-// page. A page that has this window in a frame is told as well.
+// Shows what this window of the list is sent, as it comes. It is lit for a moment, and its name goes on the list beside the
+// page.
 //
 // Datastar tells the document of whatever it puts on the page, in an event of its own. What is written here is under `keep`
 // in the template, so the server leaves it alone.
 
-const RED = { color: "var(--red)", "--done": "var(--red)" };
+const LIT = { color: "var(--brand)", backgroundColor: "color-mix(in srgb, var(--brand) 18%, var(--bg))" };
 const MOST = 8;
 const WHOLE = "the page";
+/** The firm answers when it does, whatever was pressed meanwhile. */
+const BY_ITSELF = ["quote", "the price"];
 
 document.addEventListener("datastar-fetch", ({ detail: { type, el, argsRaw } }) => {
-  if (type === "started" && el.method === "post") tell({ isPress: true });
+  if (type === "started" && el.method === "post") said = undefined;
   if (type !== "datastar-patch-elements") return;
   const sent = names(argsRaw);
 
@@ -22,7 +24,7 @@ document.addEventListener("datastar-fetch", ({ detail: { type, el, argsRaw } }) 
       else if (element instanceof HTMLTimeElement) continue;
       else {
         if (name === WHOLE) count = asked();
-        redden(element);
+        light(element);
         show(name);
       }
     }
@@ -48,7 +50,7 @@ function show(name) {
   const lines = document.getElementById("sent");
   lines.prepend(line);
   lines.children[MOST]?.remove();
-  redden(line);
+  light(line);
   tell({ sent: [name] });
 }
 
@@ -59,37 +61,36 @@ function asked() {
 
 let count = asked();
 
-/** What the database was asked follows every press, and only the lines that are new are red. */
+/** What the database was asked follows every press, and only the lines that are new are lit. */
 function showAsked() {
   const lines = document.querySelectorAll("#queries li");
   const fresh = Array.from(lines).slice(0, Math.max(0, asked() - count));
   count = asked();
-  fresh.forEach(redden);
+  fresh.forEach(light);
   // A window asks for all that it shows each minute, as it connects again, and is sent nothing for it.
   tell({ asked: fresh.map((line) => line.textContent) });
 }
 
-function redden(element) {
-  element?.animate([RED, { ...RED, offset: 0.8 }, {}], 2500);
+function light(element) {
+  element?.animate([LIT, { ...LIT, offset: 0.7 }, {}], 2000);
 }
 
 let said;
 let over;
 
 /** What comes of one press comes in several pieces, at most a quarter of a second after one another, and is said together. */
-function tell({ isPress = false, asked = [], sent = [] }) {
-  const isFirst = isPress || !said;
-  if (isFirst) said = { asked: new Set(), sent: new Set() };
-  asked.forEach((name) => said.asked.add(name));
-  sent.forEach((name) => said.sent.add(name));
+function tell({ asked = [], sent = [] }) {
+  const isOfPress = (name) => !BY_ITSELF.includes(name);
+  said ??= { asked: new Set(), sent: new Set() };
+  asked.filter(isOfPress).forEach((name) => said.asked.add(name));
+  sent.filter(isOfPress).forEach((name) => said.sent.add(name));
   clearTimeout(over);
   over = setTimeout(() => (said = undefined), 700);
 
-  if (parent !== window) parent.postMessage({ isPress, isFirst, asked, sent }, location.origin);
   const line = document.getElementById("told");
-  if (line && said.sent.size) {
+  if (said.sent.size) {
     line.textContent = `Queries: ${list(said.asked)}. Sent: ${list(said.sent)}.`;
-    redden(line);
+    light(line);
   }
 }
 

@@ -2,22 +2,25 @@
 {% block title %}{{ doc.title }} · askamastar{% endblock %}
 {% block name %}{{ doc.title }}{% endblock %}
 {% block says %}{% if !doc.says.is_empty() %}<meta name="description" property="og:description" content="{{ doc.says }}">{% endif %}{% endblock %}
+{% block nav %}{{ crate::nav::Nav::at(doc.address()) }}{% endblock %}
 {% block main %}
-<div class="chapter on-the-wall">
-  <h1>{{ doc.title }}</h1>
-  <details class="contents" id="contents" data-preserve-attr="open">
-    <summary>On this page</summary>
-    <nav aria-label="On this page">
-      <ol>
-        {% for (id, title) in doc.contents() %}
-        <li><a href="#{{ id }}">{{ title }}</a></li>
-        {% endfor %}
-      </ol>
-    </nav>
-  </details>
-  <article>{{ doc.body|safe }}</article>
+<div{% if doc.has_list %} class="xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:gap-x-10"{% endif %}>
+  <div class="min-w-0">
+    <h1 class="mb-6 text-display font-thin">{{ doc.title }}</h1>
+    <details class="disclosure mb-6 text-control lg:hidden" id="contents" data-preserve-attr="open">
+      <summary>On this page</summary>
+      <nav aria-label="On this page">
+        <ol class="m-0 list-none p-0">
+          {% for (id, title) in doc.contents() %}
+          <li><a class="block py-1.5 text-muted" href="#{{ id }}">{{ title }}</a></li>
+          {% endfor %}
+        </ol>
+      </nav>
+    </details>
+    <article class="prose">{{ doc.body|safe }}</article>
+  </div>
   {% if doc.has_list %}
-  <details class="aside" id="list" data-preserve-attr="open">
+  <details class="disclosure aside" id="list" data-preserve-attr="open">
     <summary>The list</summary>
     <iframe src="{{ crate::lists::WINDOW }}/" title="The list" loading="lazy"></iframe>
   </details>

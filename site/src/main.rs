@@ -4,13 +4,14 @@
 //! `cargo run` in `site/`, then open <http://127.0.0.1:3000>.
 
 mod assets;
+#[cfg(test)]
+mod card;
 mod docs;
 #[cfg(test)]
 mod in_chrome;
 mod lists;
+mod nav;
 mod pages;
-#[cfg(test)]
-mod scene;
 mod search;
 #[cfg(test)]
 mod tests;

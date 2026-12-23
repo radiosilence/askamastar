@@ -1,0 +1,34 @@
+{#- Down the side where there is room for that, and along the top of a phone. -#}
+{%- let entry = "block text-control whitespace-nowrap text-muted lowercase hover:text-ink hover:no-underline aria-[current=page]:border-brand aria-[current=page]:text-strong max-lg:border-b max-lg:border-transparent max-lg:pb-1.5 lg:border-l-2 lg:border-rule lg:py-1 lg:pl-3 lg:hover:border-muted" -%}
+<header class="border-rule max-lg:border-b max-lg:px-4 max-lg:pt-3 lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto lg:border-r lg:px-5 lg:py-6">
+  <div class="flex items-center gap-3">
+    <a class="wordmark inline-flex items-center gap-2.5" href="/"{% if self.is_here("/") %} aria-current="page"{% endif %}><span class="size-6 flex-none">{{ LOGO.as_str()|safe }}</span>askamastar</a>
+    <a class="release pt-1.5" href="/changelog" aria-label="Version {{ VERSION }}">{{ VERSION }}</a>
+    {# The page of the search has a field of its own, which takes the focus once what had it is gone. #}
+    {%- if !self.is_here("/search") %}
+    <a class="find icon-button ms-auto -me-3 lg:hidden" href="/search" aria-label="Search">{{ kit::icon::SEARCH.svg(18) }}</a>
+    {%- endif %}
+  </div>
+  {% if self.is_here("/search") %}
+  <div class="mt-4 mb-5 h-(--control-height) max-lg:hidden"></div>
+  {% else %}
+  <form role="search" action="/search" class="mt-4 mb-5 max-lg:hidden">
+    {{ kit::FilterField::new(kit::Input::search("q").placeholder("search").label("Search"), "Clear").class("w-full") }}
+  </form>
+  {% endif %}
+  <nav aria-label="Pages" class="max-lg:-mx-4 max-lg:mt-2 max-lg:flex max-lg:gap-x-[18px] max-lg:overflow-x-auto max-lg:px-4">
+    <a class="{{ entry }}" href="{{ WHOLE }}/"{% if self.is_here(WHOLE) %} aria-current="page"{% endif %}>The list</a>
+    {%- for doc in docs::chapters() %}
+    <a class="{{ entry }}" href="{{ doc.address() }}"{% if self.is_here(&doc.address()) %} aria-current="page"{% endif %}>{{ doc.title }}</a>
+    {%- if self.is_here(&doc.address()) %}
+    <ol class="m-0 list-none border-l-2 border-rule p-0 pb-2 text-meta max-lg:hidden">
+      {%- for (id, title) in doc.contents() %}
+      <li><a class="block py-1 pl-6 text-muted hover:text-ink hover:no-underline" href="#{{ id }}">{{ title }}</a></li>
+      {%- endfor %}
+    </ol>
+    {%- endif %}
+    {%- endfor %}
+    <a class="{{ entry }}" href="{{ docs::API }}">API</a>
+    <a class="{{ entry }}" href="https://github.com/radiosilence/askamastar">GitHub</a>
+  </nav>
+</header>

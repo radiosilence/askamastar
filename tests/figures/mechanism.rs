@@ -17,7 +17,7 @@ fn count(of: usize) -> f32 {
     f32::from(u16::try_from(of).unwrap())
 }
 
-/// A white card with nothing on it yet.
+/// A card with nothing on it yet.
 fn slip(sheet: &mut Sheet, at: (f32, f32), size: (f32, f32)) {
-    sheet.rounded(at, size, 5.0, Ink::White);
+    sheet.framed(at, size, Ink::Card, Ink::Rule);
 }
