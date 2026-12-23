@@ -69,7 +69,7 @@
   }
 
   details.aside > iframe {
-    @apply m-0 block h-[min(70dvh,40rem)] w-full border-rule max-xl:border-t xl:h-[min(100dvh-8rem,46rem)] xl:border;
+    @apply block p-0 h-[min(70dvh,40rem)] w-full border-rule max-xl:border-t xl:h-[min(100dvh-8rem,46rem)] xl:border;
   }
 
   /* Beside the text it is always open. */
