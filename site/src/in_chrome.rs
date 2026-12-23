@@ -193,9 +193,13 @@ async fn what_is_lit_can_be_read() {
         page.ask("Emulation.setEmulatedMedia", features).await;
         page.press(&format!("#step-{step} button")).await;
         page.until(&format!(
-            "document.getAnimations().forEach(each => {{ each.pause(); each.currentTime = 0; }}),
-            document.querySelector('#step-{step} button').ariaChecked == 'true' &&
-            ['#step-{step}', '#sent li', '#queries li'].every(lit => document.querySelector(lit)?.getAnimations().length)"
+            "(() => {{
+                const [fades, lit] = [true, false].map(is => document.getAnimations().filter(each => each instanceof CSSTransition == is));
+                lit.forEach(each => {{ each.pause(); each.currentTime = 0; }});
+                const isLit = name => lit.some(each => each.effect.target.matches(name));
+                return !fades.length && document.querySelector('#step-{step} button').ariaChecked == 'true' &&
+                    ['#step-{step}', '#sent li', '#queries li'].every(isLit);
+            }})()"
         ))
         .await;
         let least = page.read(LEAST).await;
