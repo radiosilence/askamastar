@@ -80,7 +80,7 @@ pub fn highlight(language: &str, code: &str) -> Result<String, String> {
     let mut html = String::new();
     let mut from = 0;
     for run in kinds.chunk_by(PartialEq::eq) {
-        let text = escape(&code[from..from + run.len()], Html).map_err(|e| e.to_string())?;
+        let Ok(text) = escape(&code[from..from + run.len()], Html);
         from += run.len();
         match run[0].class() {
             Some(class) => write!(html, "<span class=\"{class}\">{text}</span>"),

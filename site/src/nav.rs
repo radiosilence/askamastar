@@ -7,7 +7,7 @@ use askamastar::view;
 use koan_kit_web as kit;
 
 use crate::assets::{LOGO, VERSION};
-use crate::docs::{API, chapters};
+use crate::docs;
 use crate::lists::WHOLE;
 
 #[view("nav.html")]

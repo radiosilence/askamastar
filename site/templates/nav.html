@@ -11,7 +11,7 @@
   </form>
   <nav aria-label="Pages" class="max-lg:-mx-4 max-lg:mt-2 max-lg:flex max-lg:gap-x-[18px] max-lg:overflow-x-auto max-lg:px-4">
     <a class="{{ entry }}" href="{{ WHOLE }}/"{% if self.is_here(WHOLE) %} aria-current="page"{% endif %}>The list</a>
-    {%- for doc in chapters() %}
+    {%- for doc in docs::chapters() %}
     <a class="{{ entry }}" href="{{ doc.address() }}"{% if self.is_here(&doc.address()) %} aria-current="page"{% endif %}>{{ doc.title }}</a>
     {%- if self.is_here(&doc.address()) %}
     <ol class="m-0 list-none border-l-2 border-rule p-0 pb-2 text-meta max-lg:hidden">
@@ -21,7 +21,7 @@
     </ol>
     {%- endif %}
     {%- endfor %}
-    <a class="{{ entry }}" href="{{ API }}">API</a>
+    <a class="{{ entry }}" href="{{ docs::API }}">API</a>
     <a class="{{ entry }}" href="https://github.com/radiosilence/askamastar">GitHub</a>
   </nav>
 </header>

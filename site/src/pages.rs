@@ -7,6 +7,7 @@ use axum::middleware::from_fn;
 use axum::response::{IntoResponse, Result};
 use koan_kit_web as kit;
 
+use crate::assets::AHEAD_OF;
 use crate::docs::{self, Doc};
 use crate::search::{Found, find};
 use crate::visitor::known;
@@ -29,6 +30,8 @@ pub struct Search {
 #[view("story.html")]
 pub struct StoryView {
     doc: &'static Doc,
+    /// The command that adds the crate that the page describes.
+    add: &'static str,
 }
 
 #[view("chapter.html")]
@@ -53,6 +56,10 @@ impl Page for Story {
     async fn load(&self, (): &()) -> Result<StoryView> {
         Ok(StoryView {
             doc: docs::named("").expect("the README is always there"),
+            add: match AHEAD_OF {
+                Some(_) => "cargo add askamastar --git https://github.com/radiosilence/askamastar",
+                None => "cargo add askamastar",
+            },
         })
     }
 }

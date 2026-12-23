@@ -16,8 +16,7 @@
       <a class="button primary" href="{{ crate::lists::WHOLE }}/">Open the list</a>
       <a class="button"{{ crate::pages::Chapter::at("tutorial").link() }}>Tutorial</a>
     </p>
-    {% let git = if ahead_of.is_some() { " --git https://github.com/radiosilence/askamastar" } else { "" } %}
-    {{ kit::CopyField::new("To add the crate", format!("cargo add askamastar{git}"), "copy").copied("copied").grows() }}
+    {{ kit::CopyField::new("To add the crate", add, "copy").copied("copied").grows() }}
   </div>
 </div>
 <div class="windows mt-8 grid max-w-[70rem] gap-x-8 gap-y-5 md:grid-cols-2">
