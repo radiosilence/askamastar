@@ -237,12 +237,14 @@ async fn what_an_open_page_is_sent_is_compressed_and_comes_at_once() {
             read.write_all(&bytes.unwrap()).unwrap();
         }
         let said = std::str::from_utf8(&read.get_ref()[from..]).unwrap();
-        assert!(
-            said.contains(&format!("<div id=\"dish-2\" class=\"{stage}\">")),
-            "{said}"
-        );
-        assert!(said.ends_with("\n\n"), "{said}");
-        assert_eq!(said.matches("event: ").count(), 1, "{said}");
+        // The dish, and the list of what the database was asked.
+        let events: Vec<_> = said.split_terminator("\n\n").collect();
+        let [dish, asked] = events[..] else {
+            panic!("{said}")
+        };
+        let now = format!("<div id=\"dish-2\" class=\"{stage}\">");
+        assert!(dish.contains(&now), "{dish}");
+        assert!(asked.contains("<section id=\"queries\">"), "{asked}");
     }
 }
 
