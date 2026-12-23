@@ -48,8 +48,9 @@ async fn what_is_ticked_in_one_window_of_the_first_page_is_ticked_in_the_other()
             let button = within(name, &format!("#step-{step} button"));
             format!("{button}?.ariaChecked == 'true'")
         };
+        // The database may still be asked for what another window opened with.
         let says = format!(
-            "document.querySelector('#told').textContent == 'Asked step {step}Sent step-{step}'"
+            "/^Asked .*step {step}.*Sent step-{step}$/.test(document.querySelector('#told').textContent)"
         );
         let (nell, idris) = (is_ticked("#nell"), is_ticked("#idris"));
         page.until(&format!("{nell} && {idris} && {says}")).await;
@@ -108,7 +109,7 @@ async fn a_tick_says_beside_the_list_what_was_asked_and_sent() {
     list.until(&format!("{asked} && {sent}")).await;
     let told = within(".aside iframe", "#told");
     docs.until(&format!(
-        "{told}.textContent == 'Asked step 2. Sent step-2.'"
+        "/^Asked .*step 2.* Sent step-2.$/.test({told}.textContent)"
     ))
     .await;
     list.close().await;

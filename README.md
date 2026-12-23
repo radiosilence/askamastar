@@ -6,7 +6,7 @@ A typed router for server-rendered applications on [axum](https://docs.rs/axum),
 [Datastar](https://data-star.dev). A page that somebody has open is sent what changes on it, when it changes.
 
 The example is a to-do list that two people share while they move house. [It is running
-here](https://askamastar.radiosilence.dev/list): open it in two windows and tick something in one. Or run your own:
+here](https://askamastar.radiosilence.dev/list/): open it in two windows and tick something in one. Or run your own:
 
 ```sh
 cargo run --example todo

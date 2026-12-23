@@ -9,7 +9,7 @@ const MOST = 8;
 const WHOLE = "the page";
 
 document.addEventListener("datastar-fetch", ({ detail: { type, el, argsRaw } }) => {
-  if (type === "started" && el.method === "post") tell({ pressed: true });
+  if (type === "started" && el.method === "post") tell({ isPress: true });
   if (type !== "datastar-patch-elements") return;
   const sent = names(argsRaw);
 
@@ -73,23 +73,24 @@ function redden(element) {
   element?.animate([RED, { ...RED, offset: 0.8 }, {}], 2500);
 }
 
-let said = { asked: [], sent: [] };
+let said;
 let over;
 
-/** One press is answered in several pieces, which are said together. */
-function tell({ pressed = false, asked = [], sent = [] }) {
-  if (pressed) said = { asked: [], sent: [] };
-  said.asked.push(...asked);
-  said.sent.push(...sent);
+/** What comes of one press comes in several pieces, at most a quarter of a second after one another, and is said together. */
+function tell({ isPress = false, asked = [], sent = [] }) {
+  const isFirst = isPress || !said;
+  if (isFirst) said = { asked: new Set(), sent: new Set() };
+  asked.forEach((name) => said.asked.add(name));
+  sent.forEach((name) => said.sent.add(name));
   clearTimeout(over);
-  over = setTimeout(() => (said = { asked: [], sent: [] }), 1500);
+  over = setTimeout(() => (said = undefined), 700);
 
-  if (parent !== window) parent.postMessage({ pressed, ...said }, location.origin);
+  if (parent !== window) parent.postMessage({ isPress, isFirst, asked, sent }, location.origin);
   const line = document.getElementById("told");
-  if (line && said.sent.length) {
-    line.textContent = `Asked ${once(said.asked)}. Sent ${once(said.sent)}.`;
+  if (line && said.sent.size) {
+    line.textContent = `Asked ${list(said.asked)}. Sent ${list(said.sent)}.`;
     redden(line);
   }
 }
 
-const once = (names) => [...new Set(names)].join(", ") || "nothing";
+const list = (names) => [...names].join(", ") || "nothing";

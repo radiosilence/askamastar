@@ -1,6 +1,6 @@
 This builds a to-do list that a household shares while it moves house. Whatever one of them ticks shows wherever the list
 is open, and by the end a tick costs the one query that reads what was ticked. [It is running
-here](https://askamastar.radiosilence.dev/list), to be opened in two windows.
+here](https://askamastar.radiosilence.dev/list/), to be opened in two windows.
 
 It starts as a single page,
 [`examples/one_page.rs`](https://github.com/radiosilence/askamastar/blob/main/examples/one_page.rs), and ends as

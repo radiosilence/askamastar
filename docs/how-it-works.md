@@ -3,7 +3,7 @@ and something else was not.
 
 The figures are of [`examples/todo`](https://github.com/radiosilence/askamastar/tree/main/examples/todo), a to-do list
 that a household shares while it moves house, which the [tutorial](crate::tutorial) builds. It lists what its database is
-asked beside the page, so each of them can be tried, [here](https://askamastar.radiosilence.dev/list) or with
+asked beside the page, so each of them can be tried, [here](https://askamastar.radiosilence.dev/list/) or with
 
 ```sh
 cargo run --example todo
