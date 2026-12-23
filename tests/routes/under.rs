@@ -3,10 +3,12 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 
-use askamastar::{Address as _, Back, Changes, Live, Page, Part, RouterExt, Topics, get, post, view};
+use askamastar::{
+    Address as _, Back, Changes, Live, Page, Part, RouterExt, Topics, get, post, view,
+};
 use axum::Router;
 use axum::body::Body;
-use axum::extract::{FromRef, Request, State};
+use axum::extract::{Request, State};
 use axum::http::StatusCode;
 use axum::middleware::{Next, from_fn};
 use axum::response::{IntoResponse as _, Response, Result};
@@ -23,7 +25,7 @@ struct Home {
 #[post("/star")]
 struct Star;
 
-#[derive(Clone, Default, FromRef)]
+#[derive(Clone, Default)]
 struct App {
     stars: Arc<AtomicU32>,
     changed: Topics<()>,

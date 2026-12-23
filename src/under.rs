@@ -66,9 +66,7 @@ async fn answer(path: Arc<str>, request: Request, next: Next) -> Response {
     }
     // A stream is drawn as it is read, which is from now on.
     let mut body = body.into_data_stream();
-    let read = poll_fn(move |cx| {
-        holding(&UNDER, Arc::clone(&path), || body.poll_next_unpin(cx))
-    });
+    let read = poll_fn(move |cx| holding(&UNDER, Arc::clone(&path), || body.poll_next_unpin(cx)));
     Response::from_parts(parts, Body::from_stream(read))
 }
 
