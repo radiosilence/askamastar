@@ -122,9 +122,9 @@ async fn many_that_change_at_once_are_loaded_once_if_they_were_read_so() {
         assert_eq!(loaded(&did), ["load 1", "load 2", "load 3"]);
         assert_eq!(sent, ["row-1", "row-2", "row-3"]);
     }
-    let mut page = open(20, "plain").await;
-    let (did, _) = page.change_all(1..=20).await;
-    assert_eq!(loaded(&did).len(), 20, "each is read by itself");
+    let mut page = open(100, "plain").await;
+    let (did, _) = page.change_all(1..=100).await;
+    assert_eq!(loaded(&did).len(), 100, "each is read by itself");
 }
 
 /// Two rows are due, and the second changes once more as the first is loaded. It is loaded after that, so the next that is told

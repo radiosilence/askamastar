@@ -235,7 +235,7 @@ impl Part for TicketCard {
         let tally = dishes.iter().collect();
         let dishes = dishes.into_iter();
         Ok(Self {
-            waited: Waited { ticket: id, since }.into_live(kitchen),
+            waited: Waited::live((id, since), kitchen).await?,
             tally: TallyLine { ticket: id, tally }.into_live(kitchen),
             dishes: dishes
                 .map(|dish| DishRow { dish }.into_live(kitchen))

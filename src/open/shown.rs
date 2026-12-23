@@ -38,10 +38,10 @@ pub struct Loading {
 /// A part, by its place among those of the page, that has been loaded by itself and drawn.
 pub type Fresh = (usize, Written);
 
-/// Whether so many of `all` are to be loaded that reading them together takes less. One by itself takes about as long as
-/// thirty more that are read with others.
+/// Whether so many of `all` are to be loaded that reading them together takes less. One by itself takes about as long as 32
+/// that are read with others, and what reads those reads more than them.
 fn are_many(due: usize, all: usize) -> bool {
-    due > 8 && due > all / 32
+    due > 32 && due > all / 32
 }
 
 /// What an open page has of a part, which it therefore follows.
@@ -154,7 +154,7 @@ impl Shown {
                 debug!(
                     part = nodes[node].part.name(),
                     "loaded with what is around it: something had what it says before that was on the page, such as a \
-                     filter that changes its block, or that was loading"
+                     filter that does more than write its block where it goes, or a string"
                 );
                 node = self.outer(node, around)?;
             }

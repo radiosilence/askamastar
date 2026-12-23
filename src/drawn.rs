@@ -18,7 +18,6 @@ mod diff;
 mod digest;
 mod elements;
 mod html;
-mod mark;
 mod markup;
 pub mod nested;
 #[cfg(test)]

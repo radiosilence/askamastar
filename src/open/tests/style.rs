@@ -28,7 +28,7 @@ pub enum Style {
     Lines,
     /// What is inside is gathered by something else first.
     Gathered,
-    /// The same, and that changes every line of it.
+    /// The same, and that changes some of it.
     Altered,
     /// The same, and that is written here twice.
     Echoed,
@@ -141,7 +141,7 @@ impl Block {
             }
             Style::Gathered => page.write_str(&inside().collect::<String>())?,
             Style::Altered => {
-                page.write_str(&inside().collect::<String>().replace('\n', "\n!"))?;
+                page.write_str(&inside().collect::<String>().replace("</div>", "!</div>"))?;
             }
             Style::Echoed => page.write_str(&inside().collect::<String>().repeat(2))?,
             Style::Sourced => {

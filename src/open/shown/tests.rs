@@ -24,11 +24,11 @@ fn due(page: &str, changed: impl IntoIterator<Item = usize>) -> Option<Vec<usize
 
 #[test]
 fn a_few_are_loaded_by_themselves_and_many_by_what_reads_them() {
-    assert_eq!(due(&"{}".repeat(8), 0..8), Some((0..8).collect()));
-    assert_eq!(due(&"{}".repeat(9), 0..9), None);
-    let thousand = "{}".repeat(1000);
-    assert_eq!(due(&thousand, 500..531), Some((500..531).collect()));
-    assert_eq!(due(&thousand, 500..532), None);
+    assert_eq!(due(&"{}".repeat(200), 0..32), Some((0..32).collect()));
+    assert_eq!(due(&"{}".repeat(200), 0..33), None);
+    let thousands = "{}".repeat(3200);
+    assert_eq!(due(&thousands, 500..600), Some((500..600).collect()));
+    assert_eq!(due(&thousands, 500..601), None);
 }
 
 #[test]
@@ -38,25 +38,25 @@ fn many_that_are_each_read_alone_are_loaded_so() {
 
 #[test]
 fn many_in_one_list_are_loaded_by_that_and_not_by_what_it_is_in() {
-    let list = "{}".repeat(9);
+    let list = "{}".repeat(33);
     let page = format!("{{}}{{{list}}}{{}}");
-    assert_eq!(due(&page, 2..11), Some(vec![1]));
-    assert_eq!(due(&page, 0..12), Some(vec![0, 1, 11]));
+    assert_eq!(due(&page, 2..35), Some(vec![1]));
+    assert_eq!(due(&page, 0..36), Some(vec![0, 1, 35]));
 }
 
 #[test]
 fn a_few_in_each_of_many_lists_are_loaded_by_what_reads_the_lists() {
-    let first_in_each = || (0..9).map(|list| list * 3 + 1);
-    assert_eq!(due(&"{{}{}}".repeat(9), first_in_each()), None);
-    let alone = due(&"[{}{}]".repeat(9), first_in_each());
+    let first_in_each = || (0..33).map(|list| list * 3 + 1);
+    assert_eq!(due(&"{{}{}}".repeat(33), first_in_each()), None);
+    let alone = due(&"[{}{}]".repeat(33), first_in_each());
     assert_eq!(alone, Some(first_in_each().collect()));
 }
 
 #[test]
 fn many_lists_that_are_each_loaded_whole_are_loaded_by_what_reads_them() {
-    let rows = |lists: usize| (0..lists * 10).filter(|node| node % 10 > 0);
-    let list = "{}".repeat(9);
-    assert_eq!(due(&format!("{{{list}}}").repeat(9), rows(9)), None);
-    let few = due(&format!("{{{list}}}").repeat(8), rows(8));
-    assert_eq!(few, Some((0..8).map(|list| list * 10).collect()));
+    let rows = |lists: usize| (0..lists * 40).filter(|node| node % 40 > 0);
+    let list = format!("{{{}}}", "{}".repeat(39));
+    // Each of 40 lists is one load, and more than 32 of those are many. They are not one in 32 of 1600.
+    assert_eq!(due(&list.repeat(40), rows(40)).unwrap().len(), 40);
+    assert_eq!(due(&list.repeat(33), rows(33)).unwrap().len(), 33);
 }

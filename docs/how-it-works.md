@@ -29,15 +29,14 @@ was when it began to be written and when it ended. One that began and ended with
 one that the templates made this time, so a part that an `{% if %}` leaves out is not in it, and one that has moved to
 another list is in that.
 
-A filter, or a component that is written as one, has what is in its block before that is on the page. It can pass that on,
-trim it, write it twice or look something up in it, and if a part in there says something else next time, so may the
-filter. So it is not given what the part says. It has a comment in the part's place, and once all is drawn the part goes
-wherever that comment came to. What is around a part is then the same whatever the part says, and the part can be loaded
-and sent by itself.
+A filter, or a component that is written as one, has a say in what becomes of its block. One that writes something before
+it and something after it, and the block itself straight on to the page, writes the same whatever a part in there says. The
+part is noted where it came to, and can be loaded and sent by itself. A part can tell, because its first character is
+written as a character: it comes to the page as one unless there is something on the way that looks at the text.
 
-A filter that changes text changes the comment too, and one may leave it out. Then it is given what the part says after
-all, and the part is loaded with what is around it. So is one that is made into a string while its page is loaded. The log
-names each of these, at `debug`.
+One that makes a string of its block, to trim it, write it twice or look for something in it, may write something else once
+the part says something else. The part is then loaded with what is around it. So is one that is made into a string while
+its page is loaded, and one in a block that says nothing when the page is drawn. The log names each of these, at `debug`.
 
 A part is asked once what it [follows](crate::Part::changes), when it first appears on a page. The page keeps an index
 from each topic to the parts that follow it, and is the only thing that the application tells, however many parts it has.
@@ -76,8 +75,8 @@ What is inside a part that is loaded depends on how it was made:
   changed since it was loaded, its markup is taken as it is. Serving a ticket loads the list of tickets and finds all the
   others where they were.
 
-If many of those that one load read have changed at once, that is loaded in their place. Marking a thousand messages as
-read is one query for each open page.
+If many of those that one load read have changed at once, more than 32 and more than one in 32, that is loaded in their
+place. Marking a thousand messages as read is one query for each open page.
 
 `tests/kitchen.rs` has each of these presses and its queries.
 

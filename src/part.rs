@@ -85,10 +85,12 @@ use crate::{Changes, View};
 /// When something around it is loaded, a part is as well, by whichever of these it was made with:
 ///
 /// - [`into_live`](Self::into_live), for what the loader has read already. It is drawn again from that. This is the one
-///   for a list that one query can read. If many of them change at once, that is loaded in their place, and once.
+///   for a list that one query can read. If many of them change at once, more than 32 and more than one in 32, that is
+///   loaded in their place, and once.
 /// - [`live`](Self::live), for what the part reads itself. One that is on the page is taken as it is, and neither loaded
 ///   nor drawn, if all that it follows are [`Topics`](crate::Topics) and [`every`](crate::every()), and none has changed
-///   since. This is the one for what is slow to read, and for what every page has, such as a count in the layout.
+///   since. This is the one for what is slow to read, for what every page has, such as a count in the layout, and for
+///   what takes no reading, such as how long ago something was.
 ///
 /// A page that is opened, or that connects again as each does within a minute or so, is loaded whole.
 ///
@@ -108,10 +110,10 @@ use crate::{Changes, View};
 /// It is sent by the `id` of the one element that it is. Without one, or with one that is on the page twice, the element
 /// around it that has one is sent, and in the end the page: it is right, and more than it had to be.
 ///
-/// One in the block of a filter, or of a component that is written as one, is loaded by itself as well. The filter is not
-/// given what the part says but a comment in its place, so what it writes around that does not depend on the part. One
-/// that changes the comment, as it would change any text, or that leaves it out, is given what the part says after all,
-/// and the part is loaded with what is around it. So is one that is written while something is loaded, as into a string.
+/// One in the block of a filter, or of a component that is written as one, is loaded by itself as well if the filter
+/// writes its block straight to where it goes, as `write!(f, "<div>{block}</div>")` does. If it makes a string of the
+/// block, or has a writer of its own for it, what it writes may depend on what the part says, so the part is loaded with
+/// what is around it. So is one that is written while something is loaded, as into a string.
 ///
 /// One inside something [kept](crate::keep()) is the browser's with the rest of it, and is loaded with the page alone.
 ///
@@ -153,6 +155,9 @@ pub trait Part: View + Send + Sized + 'static {
     }
 
     /// The one with this key, loaded, unless the page has it already as it now is.
+    ///
+    /// An error is one of [`load`](Self::load). It is drawn once it is written, so one of its template is an error of what
+    /// it is written into.
     ///
     /// Several are loaded at once if they are waited for at once, as `try_join_all` does. In a task of its own it is always
     /// loaded, since what the page has is not known there.
@@ -204,7 +209,7 @@ enum What<P> {
 
 impl<P: Part> FastWritable for Live<P> {
     fn write_into(&self, dest: &mut dyn fmt::Write, values: &dyn Values) -> askama::Result<()> {
-        place(dest, &self.part, &self.loaded, &|dest| match &self.what {
+        place(dest, &self.part, &self.loaded, |dest| match &self.what {
             What::Read(view, gathered) => {
                 paste(dest, "", gathered)?;
                 view.write(dest, values)

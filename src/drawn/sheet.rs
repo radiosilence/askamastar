@@ -3,8 +3,8 @@
 //! A part writes itself into the middle of whatever template it is in, and only the text as a whole knows how far along
 //! that is. So what is written on is held beside the call that draws, as the page is in [`here`](crate::here).
 //!
-//! What is in the block of a filter is not written on it, since the filter has that first. It is given a
-//! [mark](super::mark) in place of each part.
+//! What is in the block of a filter is written to whatever the filter gives it. If that only passes it on, a part is where
+//! its text comes to. If not, the filter may make anything of what the part says.
 
 use std::cell::RefCell;
 use std::fmt;
@@ -17,7 +17,6 @@ use std::time::Instant;
 
 use askama::NO_VALUES;
 
-use super::mark::Marks;
 use super::nested::{Nested as _, Place, surround};
 use super::written::{Found, Loaded, Written};
 use crate::View;
@@ -32,25 +31,27 @@ mod tests;
 struct Sheet {
     html: String,
     found: Vec<Found>,
-    /// Where in memory its [`Pen`] is. What is given that writes straight onto this. `None` while something is loaded, since
-    /// nothing is written here then.
+    /// Where in memory its [`Pen`] is. `None` while something is loaded, since nothing is written here then.
     pen: Option<usize>,
-    /// Of the innermost part that is being written, or of the view outside of any.
-    marks: Marks,
+    /// How many texts came here, and how many single characters.
+    calls: (usize, usize),
 }
-
-/// What was written on a sheet, and the parts in it.
-pub type Drawing = (String, Vec<Found>);
-
-/// What writes something, the same each time.
-type Write<'a> = &'a dyn Fn(&mut dyn fmt::Write) -> askama::Result<()>;
 
 /// What a template is given to write with.
 struct Pen(Rc<RefCell<Sheet>>);
 
 impl fmt::Write for Pen {
     fn write_str(&mut self, text: &str) -> fmt::Result {
-        self.0.borrow_mut().html.push_str(text);
+        let mut sheet = self.0.borrow_mut();
+        sheet.html.push_str(text);
+        sheet.calls.0 += 1;
+        Ok(())
+    }
+
+    fn write_char(&mut self, c: char) -> fmt::Result {
+        let mut sheet = self.0.borrow_mut();
+        sheet.html.push(c);
+        sheet.calls.1 += 1;
         Ok(())
     }
 }
@@ -70,15 +71,18 @@ pub fn draw(
     began: Instant,
     room: usize,
 ) -> askama::Result<Written> {
-    let (html, found) = fill(room + room / 8, &|pen| {
+    let (html, found) = fill(room + room / 8, |pen| {
         paste(pen, "", gathered)?;
         view.write(pen, NO_VALUES)
     })?;
     Ok(Written { html, found, began })
 }
 
-/// What `write` writes on a sheet of its own.
-fn fill(room: usize, write: Write<'_>) -> askama::Result<Drawing> {
+/// What `write` writes on a sheet of its own, and the parts in that.
+fn fill(
+    room: usize,
+    write: impl FnOnce(&mut dyn fmt::Write) -> askama::Result<()>,
+) -> askama::Result<(String, Vec<Found>)> {
     let sheet = Rc::<RefCell<Sheet>>::default();
     let mut pen = Pen(Rc::clone(&sheet));
     *sheet.borrow_mut() = Sheet {
@@ -86,24 +90,12 @@ fn fill(room: usize, write: Write<'_>) -> askama::Result<Drawing> {
         pen: Some(address(&pen)),
         ..Sheet::default()
     };
-    holding(&SHEET, Rc::clone(&sheet), || onto(&sheet, &mut pen, write))?;
+    holding(&SHEET, Rc::clone(&sheet), || write(&mut pen))?;
     let Sheet {
         html, mut found, ..
     } = sheet.take();
     surround(&mut found);
     Ok((html, found))
-}
-
-/// Has `write` write onto its sheet, again if a mark did not come through what had it.
-fn onto(sheet: &RefCell<Sheet>, pen: &mut dyn fmt::Write, write: Write<'_>) -> askama::Result<()> {
-    let around = mem::take(&mut sheet.borrow_mut().marks);
-    let (start, first) = sheet.borrow().ends();
-    let mut written = write(pen);
-    while written.is_ok() && !sheet.borrow_mut().settle(start, first) {
-        written = write(pen);
-    }
-    sheet.borrow_mut().marks = around;
-    written
 }
 
 /// Runs `load`, with the parts that it writes itself, as into markup that it hands to a component. What it loads for has
@@ -125,90 +117,87 @@ pub fn place(
     pen: &mut dyn fmt::Write,
     part: &Arc<dyn AnyPart>,
     loaded: &Loaded,
-    write: Write<'_>,
+    write: impl FnOnce(&mut dyn fmt::Write) -> askama::Result<()>,
 ) -> askama::Result<()> {
     let Some(sheet) = SHEET.with_borrow(Clone::clone) else {
         return write(pen);
     };
     if sheet.borrow().pen != Some(address(pen)) {
-        let drawing = fill(0, &|pen| place(pen, part, loaded, write))?;
-        let given = sheet.borrow_mut().hand(drawing);
-        return Ok(pen.write_str(&given)?);
+        let (html, found) = fill(0, |pen| place(pen, part, loaded, write))?;
+        return Ok(hand(&sheet, pen, &html, found)?);
     }
-    let node = {
-        let Sheet { html, found, .. } = &mut *sheet.borrow_mut();
-        found.push(Found {
-            part: Arc::clone(part),
-            place: Place::new(html.len()..html.len()),
-            is_gathered: false,
-            loaded: loaded.clone(),
-        });
-        found.len() - 1
-    };
-    onto(&sheet, pen, write)?;
-    let Sheet { html, found, .. } = &mut *sheet.borrow_mut();
-    let next = found.len();
-    let place = &mut found[node].place;
-    (place.at.end, place.next) = (html.len(), next);
+    let node = sheet.borrow_mut().start(part, loaded);
+    write(pen)?;
+    sheet.borrow_mut().end(node);
     Ok(())
 }
 
 /// Writes what was written on a sheet of its own, noting the parts in it.
 pub fn paste(pen: &mut dyn fmt::Write, html: &str, found: &[Found]) -> askama::Result<()> {
     if let Some(sheet) = SHEET.with_borrow(Clone::clone) {
-        sheet.borrow_mut().note(found.iter().cloned());
+        let start = sheet.borrow().html.len();
+        sheet.borrow_mut().note(start, found.iter().cloned());
     }
     Ok(pen.write_str(html)?)
 }
 
+/// Writes a part, which was drawn by itself, to something that is not the pen of this sheet.
+///
+/// It is here if each call comes here as it was made: an empty text, a single character, and the rest. A formatter passes
+/// them on so. A writer that looks at the text is given a character as text and has no use for an empty one, unless it was
+/// written to pass both on.
+fn hand(
+    sheet: &RefCell<Sheet>,
+    pen: &mut dyn fmt::Write,
+    html: &str,
+    mut found: Vec<Found>,
+) -> fmt::Result {
+    let (start, (texts, chars)) = (sheet.borrow().html.len(), sheet.borrow().calls);
+    let mut rest = html.chars();
+    let mut is_here = false;
+    if let Some(first) = rest.next() {
+        pen.write_str("")?;
+        pen.write_char(first)?;
+        is_here = sheet.borrow().calls == (texts + 1, chars + 1);
+        pen.write_str(rest.as_str())?;
+    }
+    let mut sheet = sheet.borrow_mut();
+    if !is_here || sheet.html[start..] != *html {
+        for part in &mut found {
+            (part.is_gathered, part.place.at) = (true, 0..0);
+        }
+    }
+    sheet.note(start, found);
+    Ok(())
+}
+
 impl Sheet {
-    /// How much there is, and how many parts.
-    fn ends(&self) -> (usize, usize) {
-        (self.html.len(), self.found.len())
+    /// Notes a part that is written next, and says which of those found it is.
+    fn start(&mut self, part: &Arc<dyn AnyPart>, loaded: &Loaded) -> usize {
+        let start = self.html.len();
+        self.found.push(Found {
+            part: Arc::clone(part),
+            place: Place::new(start..start),
+            is_gathered: false,
+            loaded: loaded.clone(),
+        });
+        self.found.len() - 1
     }
 
-    /// Notes the parts of something that was written on a sheet of its own, and comes here next.
-    fn note(&mut self, found: impl IntoIterator<Item = Found>) {
-        let (start, first) = self.ends();
+    /// Notes that it has been written.
+    fn end(&mut self, node: usize) {
+        let next = self.found.len();
+        let place = &mut self.found[node].place;
+        (place.at.end, place.next) = (self.html.len(), next);
+    }
+
+    /// Notes the parts of something that was written on a sheet of its own, and starts here.
+    fn note(&mut self, start: usize, found: impl IntoIterator<Item = Found>) {
+        let first = self.found.len();
         self.found.extend(found.into_iter().map(|mut part| {
             part.shift(start.cast_signed());
             part.place.next += first;
             part
         }));
-    }
-
-    /// What something else is given of a part that is in it, which was drawn by itself.
-    fn hand(&mut self, part: Drawing) -> String {
-        let given = match self.pen {
-            Some(_) => self.marks.add(part),
-            None => Err(part),
-        };
-        given.unwrap_or_else(|(html, mut found)| {
-            for part in &mut found {
-                (part.is_gathered, part.place.at) = (true, 0..0);
-            }
-            self.note(found);
-            html
-        })
-    }
-
-    /// Has the parts in place of their marks in what was written since there was this much. If they cannot be, that is
-    /// taken off again.
-    fn settle(&mut self, start: usize, first: usize) -> bool {
-        if self.marks.is_empty() {
-            return true;
-        }
-        let html = self.html.split_off(start);
-        let mut found = self.found.split_off(first);
-        for part in &mut found {
-            part.shift(-start.cast_signed());
-            part.place.next -= first;
-        }
-        let Some((html, found)) = self.marks.put((html, found)) else {
-            return false;
-        };
-        self.note(found);
-        self.html += &html;
-        true
     }
 }
