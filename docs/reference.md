@@ -350,6 +350,23 @@ A server that stops gracefully waits for what it has begun to answer, which an o
 the streams of open pages as the application begins to stop. Each page stays as it is, and its browser opens the stream
 again.
 
+What an open page is sent is compressed if the application says so. tower-http's `CompressionLayer` leaves event streams
+out until it is given another predicate, and passes on each event as it is sent:
+
+```rust,ignore
+let compressible = SizeAbove::default()
+    .and(NotForContentType::IMAGES)
+    .and(NotForContentType::const_new("font/woff2"));
+let compression = CompressionLayer::new()
+    .no_br()
+    .no_zstd()
+    .compress_when(compressible);
+```
+
+Each stream keeps an encoder for as long as it is open, so this one is gzip, whose window is 32 kB. With 200 kitchens
+open, the crate's site takes 0.4 MB for each, and 0.1 MB if nothing is compressed. It takes 0.7 MB with brotli and 1 MB
+with zstd, which is what a browser that accepts all three is given where neither is turned off.
+
 # How it works
 
 A page is loaded and drawn one way, whatever asked for it:
