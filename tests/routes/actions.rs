@@ -294,6 +294,28 @@ async fn a_form_with_nothing_ticked_has_an_empty_list() {
     }
 }
 
+#[tokio::test]
+async fn a_field_may_have_a_default_of_its_own() {
+    fn first() -> Vec<u32> {
+        vec![1]
+    }
+    #[post("/download")]
+    struct Download {
+        #[serde(default = "first")]
+        files: Vec<u32>,
+        #[serde(default)]
+        after: Option<u32>,
+    }
+    async fn download(Download { files, after }: Download) -> String {
+        format!("{files:?} {after:?}")
+    }
+    let app: Router = Router::new().handle(download);
+    for (form, said) in [("", "[1] None"), ("files=2&after=", "[2] None")] {
+        let answer = send(&app, "/download", form).await;
+        assert_eq!(answer, (StatusCode::OK, said.to_owned()), "{form}");
+    }
+}
+
 /// `<option value="">` is how a form says that nobody was chosen, and a number that was not filled in is empty too.
 #[tokio::test]
 async fn a_field_that_is_left_empty_is_none() {

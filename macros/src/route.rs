@@ -105,7 +105,9 @@ fn shape(method: Method, path: &LitStr, params: &[String], item: &mut ItemStruct
         let ident = field.ident.clone().expect("the fields are named");
         let ty = field.ty.clone();
         // A form sends an empty text for what was left empty, whatever would be read from it.
-        let maybe_empty = method == Method::Post && is_option_of_one(&ty) && !has_reader(field)?;
+        let maybe_empty = method == Method::Post
+            && is_option_of_one(&ty)
+            && !is_told(field, &["with", "deserialize_with"])?;
         if maybe_empty {
             let reader = "::askamastar::__private::maybe";
             field
@@ -147,13 +149,14 @@ fn shape(method: Method, path: &LitStr, params: &[String], item: &mut ItemStruct
             field.attrs.push(parse_quote!(#[serde(default = #at)]));
             shape
                 .defaults
-                .push(quote!(#[doc(hidden)] fn #default() -> #ty { #expr }));
+                .push(quote!(#[doc(hidden)] #[allow(clippy::unnecessary_wraps)] fn #default() -> #ty { #expr }));
             shape.rest.push((ident, ty, quote!(Self::#default())));
         } else {
             // An address may leave out any of its search. A form says everything it was asked for, or is refused, but it
             // has nothing to say an empty list with. serde takes an `Option` that is left out as `None`, unless it has a
-            // reader.
-            if method == Method::Get || is_one_of(&ty, &LISTS) || maybe_empty {
+            // reader, and takes no second default.
+            let is_left_out = is_one_of(&ty, &LISTS) || maybe_empty;
+            if method == Method::Get || is_left_out && !is_told(field, &["default"])? {
                 field.attrs.push(parse_quote!(#[serde(default)]));
             }
             let default = quote!(::core::default::Default::default());
@@ -194,21 +197,20 @@ fn is_option_of_one(ty: &Type) -> bool {
     })
 }
 
-/// Whether serde is told how to read `field`.
-fn has_reader(field: &Field) -> Result<bool> {
-    let mut has = false;
+/// Whether serde is told any of `these` of a field.
+fn is_told(field: &Field, these: &[&str]) -> Result<bool> {
+    let mut is_told = false;
     for attr in field
         .attrs
         .iter()
         .filter(|attr| attr.path().is_ident("serde"))
     {
-        let said = attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
-        let readers = ["with", "deserialize_with"];
-        has |= said
+        let told = attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
+        is_told |= told
             .iter()
-            .any(|said| readers.iter().any(|name| said.path().is_ident(name)));
+            .any(|told| these.iter().any(|this| told.path().is_ident(this)));
     }
-    Ok(has)
+    Ok(is_told)
 }
 
 /// The types that can hold a value written as nothing at all, which reads back as the default.
