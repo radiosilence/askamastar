@@ -8,6 +8,7 @@ mod filters;
 mod opening;
 #[path = "../client/sent.rs"]
 mod sent;
+mod stopping;
 mod streams;
 mod waiting;
 

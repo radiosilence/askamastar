@@ -24,6 +24,7 @@ use axum::http::header::{
     CONTENT_SECURITY_POLICY, HeaderName, HeaderValue, REFERRER_POLICY, X_CONTENT_TYPE_OPTIONS,
 };
 use axum::middleware::from_fn_with_state;
+use futures_util::FutureExt as _;
 use tokio::net::TcpListener;
 use tokio::sync::watch;
 use tokio::time::timeout;
@@ -85,11 +86,10 @@ async fn main() -> std::io::Result<()> {
     let (pressed, heard) = watch::channel(());
     let kitchen = Kitchen::default();
     tokio::spawn(begin_when_quiet(kitchen.clone(), heard));
-    // Open pages would hold a graceful stop up for good, and connect again by themselves.
-    tokio::select! {
-        served = axum::serve(listener, app(kitchen, pressed)) => served,
-        () = asked_to_stop() => Ok(()),
-    }
+    let stopping = asked_to_stop().shared();
+    axum::serve(listener, app(kitchen, pressed).open_until(stopping.clone()))
+        .with_graceful_shutdown(stopping)
+        .await
 }
 
 /// A process that is the first of its container is not stopped by a signal that it does not listen for.

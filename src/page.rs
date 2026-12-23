@@ -157,14 +157,15 @@ where
     let cx = P::Cx::from_request_parts(parts, state)
         .await
         .map_err(|e| Box::new(e.into_response()))?;
+    let until = parts.extensions.get().cloned();
     if let Some(seen) = seen
         && let Some(follow) = take(&parts.headers, &address).await
     {
-        return Ok(follow(seen));
+        return Ok(follow(seen, until));
     }
     let open = Open::load(page, cx, address).await?;
     Ok(match seen {
-        Some(seen) => open.follow(seen),
+        Some(seen) => open.follow(seen, until),
         None => ([(PAGE, start())], open.show(&parts.headers)).into_response(),
     })
 }

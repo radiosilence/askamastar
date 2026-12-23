@@ -22,6 +22,20 @@ async fn one_that_follows_a_stream_is_loaded_whenever_what_it_is_in_is() {
     assert_eq!(loaded(&did).len(), 4, "{did:?}");
 }
 
+/// As one made with `stream!` does.
+#[tokio::test(start_paused = true)]
+async fn one_may_begin_to_listen_as_it_is_first_polled() {
+    let app = App::of(2);
+    let router = app.router();
+    app.change_as_it_loads("1", 1);
+    let shown = text(ask(&router, "/?how=watched", &[]).await).await;
+    app.did();
+    let mut page = Following::of(&router, "/?how=watched", &shown).await;
+    assert!(page.next().await.is_some(), "it changed as it was loaded");
+    // The other was loaded after that.
+    assert_eq!(loaded(&app.did()), ["load 1"]);
+}
+
 /// A stream cannot say if any has changed between when they were read and when it was asked for.
 #[tokio::test(start_paused = true)]
 async fn many_that_were_read_together_and_follow_a_stream_are_read_together_again() {
