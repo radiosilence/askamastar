@@ -3,17 +3,17 @@
 <style>
 text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;font-weight:500;white-space:pre}
 .a{font-family:system-ui,"Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:400}
-.fk{fill:#101d27}.fw{fill:#fff}.fr{fill:#d8001a}.fb{fill:#ff5c6b}.fq{fill:#5d6b76}
+.fk{fill:#101d27}.fw{fill:#fff}.fr{fill:#d8001a}.fb{fill:#ff5c6b}.fq{fill:#5d6b76}.fg{fill:#0b2436}
 .nk{stroke:#101d27}.nw{stroke:#fff}.nr{stroke:#d8001a}.nb{stroke:#ff5c6b}.nq{stroke:#c9d2d9}
 .nk,.nw,.nr,.nb,.nq{fill:none}
 </style>
-<rect width="840" height="446" rx="12" fill="#0b2436"/>
+<rect width="840" height="446" rx="12" class="fg"/>
 <rect class="fk" x="20" y="20" width="298" height="372" rx="26"/>
 <rect class="fw" x="26" y="26" width="286" height="360" rx="20"/>
-<text class="a fk" x="42" y="60" font-size="16" font-weight="600">Moving house</text>
+<text class="a fk" x="42" y="60" font-size="16" style="font-weight:600">Moving house</text>
 <text class="a fr" x="296" y="60" font-size="13.5" text-anchor="end">3 of 12 done</text>
 <path class="nq" stroke-width="1" d="M42 74L296 74"/>
-<text class="a fk" x="42" y="102" font-size="15" font-weight="600">The kitchen</text>
+<text class="a fk" x="42" y="102" font-size="15" style="font-weight:600">The kitchen</text>
 <path class="nq" stroke-width="1" d="M42 114L296 114"/>
 <rect class="fk" x="42" y="122" width="16" height="16" rx="4"/>
 <path class="nw" stroke-width="1.8" d="M46 130.4L49 133.4L54.2 127"/>
@@ -50,13 +50,13 @@ text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",m
 <rect class="fw" x="247" y="339" width="48" height="28" rx="5"/>
 <text class="a fk" x="271" y="358" font-size="14" text-anchor="middle">Add</text>
 <text class="a fq" x="52" y="358" font-size="14">What else?</text>
-<text class="a fw" x="169" y="418" font-size="16" text-anchor="middle" font-weight="600">Nell</text>
+<text class="a fw" x="169" y="418" font-size="16" text-anchor="middle" style="font-weight:600">Nell</text>
 <rect class="fk" x="334" y="20" width="298" height="372" rx="26"/>
 <rect class="fw" x="340" y="26" width="286" height="360" rx="20"/>
-<text class="a fk" x="356" y="60" font-size="16" font-weight="600">Moving house</text>
+<text class="a fk" x="356" y="60" font-size="16" style="font-weight:600">Moving house</text>
 <text class="a fr" x="610" y="60" font-size="13.5" text-anchor="end">3 of 12 done</text>
 <path class="nq" stroke-width="1" d="M356 74L610 74"/>
-<text class="a fk" x="356" y="102" font-size="15" font-weight="600">The kitchen</text>
+<text class="a fk" x="356" y="102" font-size="15" style="font-weight:600">The kitchen</text>
 <path class="nq" stroke-width="1" d="M356 114L610 114"/>
 <rect class="fk" x="356" y="122" width="16" height="16" rx="4"/>
 <path class="nw" stroke-width="1.8" d="M360 130.4L363 133.4L368.2 127"/>
@@ -93,11 +93,11 @@ text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",m
 <rect class="fw" x="561" y="339" width="48" height="28" rx="5"/>
 <text class="a fk" x="585" y="358" font-size="14" text-anchor="middle">Add</text>
 <text class="a fk" x="366" y="358" font-size="14">Measure the so|</text>
-<text class="a fw" x="483" y="418" font-size="16" text-anchor="middle" font-weight="600">Idris</text>
-<text class="a fw" x="658" y="58" font-size="15" font-weight="600">Asked, for each</text>
+<text class="a fw" x="483" y="418" font-size="16" text-anchor="middle" style="font-weight:600">Idris</text>
+<text class="a fw" x="658" y="58" font-size="15" style="font-weight:600">Asked, for each</text>
 <text class="fw" x="658" y="81.5" font-size="15" textLength="151.5">how many are done</text>
 <text class="fw" x="658" y="105.5" font-size="15" textLength="70.5">the list</text>
-<text class="a fw" x="658" y="174" font-size="15" font-weight="600">Sent to each</text>
+<text class="a fw" x="658" y="174" font-size="15" style="font-weight:600">Sent to each</text>
 <text class="fb" x="658" y="197.5" font-size="15" textLength="70.5">progress</text>
 <text class="fb" x="658" y="221.5" font-size="15" textLength="61.5">task-12</text>
 </svg>

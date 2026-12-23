@@ -3,11 +3,11 @@
 <style>
 text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;font-weight:500;white-space:pre}
 .a{font-family:system-ui,"Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:400}
-.fk{fill:#101d27}.fw{fill:#fff}.fr{fill:#d8001a}.fb{fill:#ff5c6b}.fq{fill:#5d6b76}
+.fk{fill:#101d27}.fw{fill:#fff}.fr{fill:#d8001a}.fb{fill:#ff5c6b}.fq{fill:#5d6b76}.fg{fill:#0b2436}
 .nk{stroke:#101d27}.nw{stroke:#fff}.nr{stroke:#d8001a}.nb{stroke:#ff5c6b}.nq{stroke:#c9d2d9}
 .nk,.nw,.nr,.nb,.nq{fill:none}
 </style>
-<rect width="840" height="420" rx="12" fill="#0b2436"/>
+<rect width="840" height="420" rx="12" class="fg"/>
 <text class="fw" x="16" y="66.8" font-size="24" textLength="199.2">a browser asks</text>
 <text class="fw" x="16" y="91.8" font-size="24" textLength="213.6">for the address</text>
 <path class="nw" stroke-width="3" d="M246 72L306 72"/>

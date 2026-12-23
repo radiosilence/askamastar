@@ -3,12 +3,12 @@
 <style>
 text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;font-weight:500;white-space:pre}
 .a{font-family:system-ui,"Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:400}
-.fk{fill:#101d27}.fw{fill:#fff}.fr{fill:#d8001a}.fb{fill:#ff5c6b}.fq{fill:#5d6b76}
+.fk{fill:#101d27}.fw{fill:#fff}.fr{fill:#d8001a}.fb{fill:#ff5c6b}.fq{fill:#5d6b76}.fg{fill:#0b2436}
 .nk{stroke:#101d27}.nw{stroke:#fff}.nr{stroke:#d8001a}.nb{stroke:#ff5c6b}.nq{stroke:#c9d2d9}
 .nk,.nw,.nr,.nb,.nq{fill:none}
 @media (prefers-reduced-motion:no-preference){.go{animation:go .9s 1s backwards}.go.b{--from:214px}.go.a{--from:404px}@keyframes go{from{transform:translateX(var(--from))}}}
 </style>
-<rect width="840" height="596" rx="12" fill="#0b2436"/>
+<rect width="840" height="596" rx="12" class="fg"/>
 <path class="nw" stroke-width="2" d="M100 60L100 580"/>
 <g transform="translate(58.4 18)">
 <rect class="fw" x="0" y="0" width="83.2" height="48" rx="6"/>
@@ -31,18 +31,22 @@ text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",m
 </g>
 <path class="nw" stroke-width="3" d="M100 134L516 134"/>
 <path class="fw" d="M522 134L511 127L511 141z"/>
+<path class="fg" d="M177.6 102h268.8v26h-268.8z"/>
 <text class="fw" x="183.6" y="122.8" font-size="24" textLength="256.8">POST /steps/2/tick</text>
 <path class="nw" stroke-width="3" d="M524 176L738 176"/>
 <path class="fw" d="M744 176L733 169L733 183z"/>
+<path class="fg" d="M594.2 144h81.6v26h-81.6z"/>
 <text class="fw" x="600.2" y="164.8" font-size="24" textLength="69.6">write</text>
 <rect class="fw" x="382" y="200" width="284" height="66" rx="5"/>
 <text class="fr" x="395.6" y="228.8" font-size="24" textLength="256.8">changed([Step(2)])</text>
 <text class="fk" x="417.2" y="254.8" font-size="24" textLength="213.6">who follows it?</text>
 <path class="nw" stroke-width="3" d="M524 312L738 312"/>
 <path class="fw" d="M744 312L733 305L733 319z"/>
+<path class="fg" d="M587 280h96v26h-96z"/>
 <text class="fw" x="593" y="300.8" font-size="24" textLength="84">step 2</text>
 <path class="nw" stroke-width="3" d="M524 354L738 354"/>
 <path class="fw" d="M744 354L733 347L733 361z"/>
+<path class="fg" d="M587 322h96v26h-96z"/>
 <text class="fw" x="593" y="342.8" font-size="24" textLength="84">step 2</text>
 <rect class="fw" x="382" y="376" width="284" height="66" rx="5"/>
 <text class="fk" x="410" y="404.8" font-size="24" textLength="228">draw it, compare</text>

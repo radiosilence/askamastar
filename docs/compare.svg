@@ -1,24 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 440" width="840" height="440" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 450" width="840" height="450" role="img">
 <title>Two listings of the first section, as it is on the page and as it is drawn now. Task 1 is gone and is removed. Task 2 is the same text and is passed over. In step 2, on task 3, whether it is ticked differs, which has no id, so step 2 is sent. Task 12 is new and is sent. So is how many are done.</title>
 <style>
 text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;font-weight:500;white-space:pre}
 .a{font-family:system-ui,"Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:400}
-.fk{fill:#101d27}.fw{fill:#fff}.fr{fill:#d8001a}.fb{fill:#ff5c6b}.fq{fill:#5d6b76}
+.fk{fill:#101d27}.fw{fill:#fff}.fr{fill:#d8001a}.fb{fill:#ff5c6b}.fq{fill:#5d6b76}.fg{fill:#0b2436}
 .nk{stroke:#101d27}.nw{stroke:#fff}.nr{stroke:#d8001a}.nb{stroke:#ff5c6b}.nq{stroke:#c9d2d9}
 .nk,.nw,.nr,.nb,.nq{fill:none}
 </style>
-<rect width="840" height="440" rx="12" fill="#0b2436"/>
+<rect width="840" height="450" rx="12" class="fg"/>
 <g transform="translate(14 24)">
-<rect class="fw" x="0" y="0" width="254" height="388" rx="6"/>
+<rect class="fw" x="0" y="0" width="254" height="402" rx="6"/>
 <text class="fk" x="14" y="46.8" font-size="24" textLength="156">on the page</text>
 <path class="nk" stroke-width="1" d="M14 58L240 58"/>
 </g>
 <g transform="translate(280 24)">
-<rect class="fw" x="0" y="0" width="254" height="388" rx="6"/>
+<rect class="fw" x="0" y="0" width="254" height="402" rx="6"/>
 <text class="fk" x="14" y="46.8" font-size="24" textLength="127.2">drawn now</text>
 <path class="nk" stroke-width="1" d="M14 58L240 58"/>
 </g>
-<rect class="fw" x="560" y="24" width="266" height="388" rx="5"/>
+<rect class="fw" x="560" y="24" width="266" height="402" rx="5"/>
 <text class="fk" x="580" y="70.8" font-size="24" textLength="55.2">sent</text>
 <path class="nk" stroke-width="1" d="M580 82L806 82"/>
 <text class="fk" x="28" y="114.8" font-size="24" textLength="112.8">progress</text>

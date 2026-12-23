@@ -1,19 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 980" width="340" height="980" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 950" width="340" height="950" role="img">
 <title>The list, Moving house, open in two windows, Nell's and Idris's. In both of them the doctor has just been ticked, in red, under Give out the new address. All the rest is as it was. Beside them, asked for each: step 2. Sent to each: step-2.</title>
 <style>
 text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;font-weight:500;white-space:pre}
 .a{font-family:system-ui,"Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:400}
-.fk{fill:#101d27}.fw{fill:#fff}.fr{fill:#d8001a}.fb{fill:#ff5c6b}.fq{fill:#5d6b76}
+.fk{fill:#101d27}.fw{fill:#fff}.fr{fill:#d8001a}.fb{fill:#ff5c6b}.fq{fill:#5d6b76}.fg{fill:#0b2436}
 .nk{stroke:#101d27}.nw{stroke:#fff}.nr{stroke:#d8001a}.nb{stroke:#ff5c6b}.nq{stroke:#c9d2d9}
 .nk,.nw,.nr,.nb,.nq{fill:none}
 </style>
-<rect width="340" height="980" rx="12" fill="#0b2436"/>
+<rect width="340" height="950" rx="12" class="fg"/>
 <rect class="fk" x="21" y="20" width="298" height="372" rx="26"/>
 <rect class="fw" x="27" y="26" width="286" height="360" rx="20"/>
-<text class="a fk" x="43" y="60" font-size="16" font-weight="600">Moving house</text>
+<text class="a fk" x="43" y="60" font-size="16" style="font-weight:600">Moving house</text>
 <text class="a fk" x="297" y="60" font-size="13.5" text-anchor="end">3 of 11 done</text>
 <path class="nq" stroke-width="1" d="M43 74L297 74"/>
-<text class="a fk" x="43" y="102" font-size="15" font-weight="600">Before the day</text>
+<text class="a fk" x="43" y="102" font-size="15" style="font-weight:600">Before the day</text>
 <path class="nq" stroke-width="1" d="M43 114L297 114"/>
 <rect class="fk" x="43" y="122" width="16" height="16" rx="4"/>
 <path class="nw" stroke-width="1.8" d="M47 130.4L50 133.4L55.2 127"/>
@@ -49,13 +49,13 @@ text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",m
 <rect class="fw" x="248" y="334" width="48" height="28" rx="5"/>
 <text class="a fk" x="272" y="353" font-size="14" text-anchor="middle">Add</text>
 <text class="a fq" x="53" y="353" font-size="14">What else?</text>
-<text class="a fw" x="170" y="418" font-size="16" text-anchor="middle" font-weight="600">Nell</text>
+<text class="a fw" x="170" y="418" font-size="16" text-anchor="middle" style="font-weight:600">Nell</text>
 <rect class="fk" x="21" y="440" width="298" height="372" rx="26"/>
 <rect class="fw" x="27" y="446" width="286" height="360" rx="20"/>
-<text class="a fk" x="43" y="480" font-size="16" font-weight="600">Moving house</text>
+<text class="a fk" x="43" y="480" font-size="16" style="font-weight:600">Moving house</text>
 <text class="a fk" x="297" y="480" font-size="13.5" text-anchor="end">3 of 11 done</text>
 <path class="nq" stroke-width="1" d="M43 494L297 494"/>
-<text class="a fk" x="43" y="522" font-size="15" font-weight="600">Before the day</text>
+<text class="a fk" x="43" y="522" font-size="15" style="font-weight:600">Before the day</text>
 <path class="nq" stroke-width="1" d="M43 534L297 534"/>
 <rect class="fk" x="43" y="542" width="16" height="16" rx="4"/>
 <path class="nw" stroke-width="1.8" d="M47 550.4L50 553.4L55.2 547"/>
@@ -91,9 +91,9 @@ text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",m
 <rect class="fw" x="248" y="754" width="48" height="28" rx="5"/>
 <text class="a fk" x="272" y="773" font-size="14" text-anchor="middle">Add</text>
 <text class="a fq" x="53" y="773" font-size="14">What else?</text>
-<text class="a fw" x="170" y="838" font-size="16" text-anchor="middle" font-weight="600">Idris</text>
-<text class="a fw" x="30" y="876" font-size="15" font-weight="600">Asked, for each</text>
+<text class="a fw" x="170" y="838" font-size="16" text-anchor="middle" style="font-weight:600">Idris</text>
+<text class="a fw" x="30" y="876" font-size="15" style="font-weight:600">Asked, for each</text>
 <text class="fw" x="30" y="899.5" font-size="15" textLength="52.5">step 2</text>
-<text class="a fw" x="180" y="876" font-size="15" font-weight="600">Sent to each</text>
+<text class="a fw" x="180" y="876" font-size="15" style="font-weight:600">Sent to each</text>
 <text class="fb" x="180" y="899.5" font-size="15" textLength="52.5">step-2</text>
 </svg>

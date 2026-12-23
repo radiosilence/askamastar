@@ -1,19 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 980" width="340" height="980" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 950" width="340" height="950" role="img">
 <title>The same two windows. In both of them Label the boxes is new under The kitchen, in red, and so is that 3 of 12 are done. In Idris's, Measure the so has been typed in the field below it. Beside them, asked for each: how many are done and the list. Sent to each: progress and task-12.</title>
 <style>
 text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;font-weight:500;white-space:pre}
 .a{font-family:system-ui,"Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:400}
-.fk{fill:#101d27}.fw{fill:#fff}.fr{fill:#d8001a}.fb{fill:#ff5c6b}.fq{fill:#5d6b76}
+.fk{fill:#101d27}.fw{fill:#fff}.fr{fill:#d8001a}.fb{fill:#ff5c6b}.fq{fill:#5d6b76}.fg{fill:#0b2436}
 .nk{stroke:#101d27}.nw{stroke:#fff}.nr{stroke:#d8001a}.nb{stroke:#ff5c6b}.nq{stroke:#c9d2d9}
 .nk,.nw,.nr,.nb,.nq{fill:none}
 </style>
-<rect width="340" height="980" rx="12" fill="#0b2436"/>
+<rect width="340" height="950" rx="12" class="fg"/>
 <rect class="fk" x="21" y="20" width="298" height="372" rx="26"/>
 <rect class="fw" x="27" y="26" width="286" height="360" rx="20"/>
-<text class="a fk" x="43" y="60" font-size="16" font-weight="600">Moving house</text>
+<text class="a fk" x="43" y="60" font-size="16" style="font-weight:600">Moving house</text>
 <text class="a fr" x="297" y="60" font-size="13.5" text-anchor="end">3 of 12 done</text>
 <path class="nq" stroke-width="1" d="M43 74L297 74"/>
-<text class="a fk" x="43" y="102" font-size="15" font-weight="600">The kitchen</text>
+<text class="a fk" x="43" y="102" font-size="15" style="font-weight:600">The kitchen</text>
 <path class="nq" stroke-width="1" d="M43 114L297 114"/>
 <rect class="fk" x="43" y="122" width="16" height="16" rx="4"/>
 <path class="nw" stroke-width="1.8" d="M47 130.4L50 133.4L55.2 127"/>
@@ -50,13 +50,13 @@ text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",m
 <rect class="fw" x="248" y="339" width="48" height="28" rx="5"/>
 <text class="a fk" x="272" y="358" font-size="14" text-anchor="middle">Add</text>
 <text class="a fq" x="53" y="358" font-size="14">What else?</text>
-<text class="a fw" x="170" y="418" font-size="16" text-anchor="middle" font-weight="600">Nell</text>
+<text class="a fw" x="170" y="418" font-size="16" text-anchor="middle" style="font-weight:600">Nell</text>
 <rect class="fk" x="21" y="440" width="298" height="372" rx="26"/>
 <rect class="fw" x="27" y="446" width="286" height="360" rx="20"/>
-<text class="a fk" x="43" y="480" font-size="16" font-weight="600">Moving house</text>
+<text class="a fk" x="43" y="480" font-size="16" style="font-weight:600">Moving house</text>
 <text class="a fr" x="297" y="480" font-size="13.5" text-anchor="end">3 of 12 done</text>
 <path class="nq" stroke-width="1" d="M43 494L297 494"/>
-<text class="a fk" x="43" y="522" font-size="15" font-weight="600">The kitchen</text>
+<text class="a fk" x="43" y="522" font-size="15" style="font-weight:600">The kitchen</text>
 <path class="nq" stroke-width="1" d="M43 534L297 534"/>
 <rect class="fk" x="43" y="542" width="16" height="16" rx="4"/>
 <path class="nw" stroke-width="1.8" d="M47 550.4L50 553.4L55.2 547"/>
@@ -93,11 +93,11 @@ text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",m
 <rect class="fw" x="248" y="759" width="48" height="28" rx="5"/>
 <text class="a fk" x="272" y="778" font-size="14" text-anchor="middle">Add</text>
 <text class="a fk" x="53" y="778" font-size="14">Measure the so|</text>
-<text class="a fw" x="170" y="838" font-size="16" text-anchor="middle" font-weight="600">Idris</text>
-<text class="a fw" x="30" y="876" font-size="15" font-weight="600">Asked, for each</text>
+<text class="a fw" x="170" y="838" font-size="16" text-anchor="middle" style="font-weight:600">Idris</text>
+<text class="a fw" x="30" y="876" font-size="15" style="font-weight:600">Asked, for each</text>
 <text class="fw" x="30" y="899.5" font-size="15" textLength="151.5">how many are done</text>
 <text class="fw" x="30" y="923.5" font-size="15" textLength="70.5">the list</text>
-<text class="a fw" x="180" y="876" font-size="15" font-weight="600">Sent to each</text>
+<text class="a fw" x="180" y="876" font-size="15" style="font-weight:600">Sent to each</text>
 <text class="fb" x="180" y="899.5" font-size="15" textLength="70.5">progress</text>
 <text class="fb" x="180" y="923.5" font-size="15" textLength="61.5">task-12</text>
 </svg>

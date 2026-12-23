@@ -3,11 +3,11 @@
 <style>
 text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;font-weight:500;white-space:pre}
 .a{font-family:system-ui,"Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:400}
-.fk{fill:#101d27}.fw{fill:#fff}.fr{fill:#d8001a}.fb{fill:#ff5c6b}.fq{fill:#5d6b76}
+.fk{fill:#101d27}.fw{fill:#fff}.fr{fill:#d8001a}.fb{fill:#ff5c6b}.fq{fill:#5d6b76}.fg{fill:#0b2436}
 .nk{stroke:#101d27}.nw{stroke:#fff}.nr{stroke:#d8001a}.nb{stroke:#ff5c6b}.nq{stroke:#c9d2d9}
 .nk,.nw,.nr,.nb,.nq{fill:none}
 </style>
-<rect width="840" height="470" rx="12" fill="#0b2436"/>
+<rect width="840" height="470" rx="12" class="fg"/>
 <rect class="fw" x="14" y="14" width="812" height="48" rx="5"/>
 <text class="fk" x="26" y="46.8" font-size="24" textLength="112.8">the page</text>
 <text class="fk" x="758.8" y="46.8" font-size="24" textLength="55.2">List</text>

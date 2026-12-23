@@ -23,9 +23,13 @@ async fn of_a_list(n: u32, how: &str) -> [usize; 5] {
     let again = loads(&app, &mut page).await;
     app.change(Topic::Row(2), |rows| *rows.get_mut(&2).unwrap() += 1);
     let changes = loads(&app, &mut page).await;
-    app.change(Topic::Rows, |rows| drop(rows.insert(n + 1, 0)));
+    app.change(Topic::Rows, |rows| {
+        rows.insert(n + 1, 0);
+    });
     let added = loads(&app, &mut page).await;
-    app.change(Topic::Rows, |rows| drop(rows.remove(&1)));
+    app.change(Topic::Rows, |rows| {
+        rows.remove(&1);
+    });
     [opens, again, changes, added, loads(&app, &mut page).await]
 }
 
