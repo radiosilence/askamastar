@@ -14,6 +14,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::here::{Relation, relation};
+use crate::rest;
 
 /// A path, its method, and what a request to it says. [`get`](macro@crate::get) and [`post`](macro@crate::post)
 /// implement it.
@@ -91,6 +92,38 @@ pub trait Address: Route + Serialize + DeserializeOwned + Clone + fmt::Display {
     #[must_use]
     fn more(&self) -> Html {
         link_to(&self.to_string(), " data-visit=\"more\"")
+    }
+
+    /// [`link`](Self::link)'s attributes, for a link that leads to the same page with all of a long list on it, which has
+    /// the first of it now: `<a{{ at.whole(true).rest("rest", version) }}>All {{ total }}</a>`.
+    ///
+    /// ```html
+    /// {% for piece in first %}<ul class="piece">..</ul>{% endfor %}
+    /// <div{{ askamastar::rest("rest") }}>{% for piece in others %}<ul class="piece">..</ul>{% endfor %}</div>
+    /// {% if !at.whole %}<a{{ at.whole(true).rest("rest", version) }}>All {{ total }}</a>{% endif %}
+    /// ```
+    ///
+    /// Once the page is shown, the page that the link leads to is asked for by itself, and what is in its element `id` is
+    /// put in this page's, a piece at a time, so that a press is heard between two. The address stays as it is. A visit
+    /// gives it up, and coming back goes on with it. What has come is held as the page is left and is there when somebody
+    /// comes back, at the place where they were. Without scripts it is a link to all of the list.
+    ///
+    /// `version` says what the list is, such as a count of its changes or a hash of its rows. When it is another one the
+    /// list is asked for again, and only the pieces that the page does not have are sent. So it has to change with
+    /// everything that the list shows, also with what an action answers with a view of one item. A list that is on its
+    /// way as it changes comes first, and the newer one a while later.
+    ///
+    /// The link is `hidden` once all of it is there, has `aria-busy` while it is on its way, and `data-failed` if it did
+    /// not come. A press then asks for it again.
+    ///
+    /// What is slow about a long list is laying it out, so a piece should be an element of its own that has
+    /// `content-visibility: auto`, and `contain-intrinsic-block-size` with about the height it has. A few dozen items each
+    /// is a good size. In a grid that is a number which every count of columns divides, for no row to end early.
+    ///
+    /// It is for a list that has an end. One that may be longer than anybody wants has [`more`](Self::more).
+    #[must_use]
+    fn rest(&self, id: impl fmt::Display, version: impl fmt::Display) -> Html {
+        rest::link(&self.to_string(), id, version)
     }
 
     /// The attributes of a form that searches this page: `<form{{ at.form() }}>`. The address's constants name its

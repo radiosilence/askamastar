@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Shelf</title>
+    {{ askamastar::head() }}
+    <style>
+      body { margin: 0; padding-top: 6rem }
+      header { position: fixed; z-index: 1; inset: 0 0 auto; height: 5rem; background: white }
+      header form { display: inline-block }
+      ul { margin: 0; padding: 0 }
+      li, #all { display: block; box-sizing: border-box; height: 5rem }
+      #rest > ul { content-visibility: auto; contain-intrinsic-block-size: auto 100rem }
+      [hidden] { display: none }
+    </style>
+  </head>
+  <body{{ askamastar::body() }} data-signals:lit="false">
+    <header>
+      <h1 id="heading">Shelf</h1>
+      <a id="to-plain"{{ Plain::at().link() }}>Plain</a>
+      <a id="to-third"{{ Third::at().link() }}>Third</a>
+      <a id="to-shelf"{{ at.whole(false).link() }}>Shelf</a>
+      <a id="fours"{{ at.whole(false).q("4").stay() }}>Fours</a>
+      <button id="light" data-on:click="$lit = !$lit">Light</button>
+      <form id="find"{{ at.live_form() }}><input name="{{ Shelf::Q }}" value="{{ at.q }}" aria-label="Find"></form>
+      <form id="sign-out"{{ SignOut::at().form() }}><button>Sign out</button></form>
+      <form id="here"{{ Do::at().form() }}>
+        <input type="hidden" name="{{ Do::NAME }}" value="mark 300">
+        <input type="hidden" name="{{ Do::TO }}" value="back">
+        <button>Mark one</button>
+      </form>
+    </header>
+    <main id="shelf">
+      {%- for piece in first %}
+      <ul>{% for row in piece %}{{ row }}{% endfor %}</ul>
+      {%- endfor %}
+      <div{{ askamastar::rest("rest") }}>
+        {%- for piece in others %}
+        <ul data-attr:data-lit="$lit ? 'yes' : 'no'">{% for row in piece %}{{ row }}{% endfor %}</ul>
+        {%- endfor %}
+      </div>
+      {%- if total > 40 && !at.whole %}
+      <a id="all"{{ at.whole(true).rest("rest", version) }}>All {{ total }}</a>
+      {%- endif %}
+    </main>
+  </body>
+</html>

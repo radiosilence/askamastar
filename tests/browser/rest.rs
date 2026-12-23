@@ -1,0 +1,460 @@
+//! A list whose rest comes by itself.
+
+use std::time::Duration;
+
+use serde_json::json;
+use tokio::time::sleep;
+
+use crate::chrome::Chrome;
+use crate::{IDLE, at, shows};
+
+/// Notes how many pieces come with each answer that has the rest of the list.
+const COUNTS: &str = "window.came = []; const ask = fetch; window.fetch = async (to, how) => { \
+     const answer = await ask(to, how); \
+     if (how?.headers?.['askamastar-rest'] && answer.ok && !answer.redirected) answer.clone().text() \
+     .then(said => window.came.push(said.split('\\f').length - 2)).catch(() => {}); \
+     return answer; }; null";
+
+/// Has nothing drawn, and so nothing put in, until the test says `draw(times)`.
+const BY_HAND: &str = "window.drawing = []; window.on = 0; window.requestAnimationFrame = draw => \
+     (window.on > 0 ? (window.on--, setTimeout(() => draw(performance.now()))) : window.drawing.push(draw), 0); \
+     window.draw = times => { window.on = times; window.drawing.splice(0).forEach(draw => requestAnimationFrame(draw)); }; null";
+
+/// Those that are in it, each once and in order.
+fn has(rows: &str) -> String {
+    format!(
+        "(rows => rows.length == {rows} && rows.every((n, nth) => !nth || n > rows[nth - 1]))\
+         ([...document.querySelectorAll('#shelf li')].map(li => +li.id.slice(4)))"
+    )
+}
+
+/// What is under the header, and where from the top of the window.
+const TOP: &str = "(li => li && li.id + ' at ' + Math.round(li.getBoundingClientRect().top))\
+     (document.elementsFromPoint(300, 120).find(one => one.localName == 'li'))";
+
+async fn all_of(path: &str) -> (crate::Server, Chrome) {
+    let (server, mut page) = at(path).await;
+    page.until(&format!("{} && {IDLE}", has("600"))).await;
+    (server, page)
+}
+
+/// Goes down to the row, and waits for that to be in the history. What is above it may turn out higher than was thought.
+async fn down_to(page: &mut Chrome, row: u32) {
+    page.until(&format!(
+        "(off => Math.abs(off) > 1 ? (scrollBy(0, off), false) : history.state?.y == scrollY)\
+         (document.querySelector('#row-{row}').getBoundingClientRect().top - 103)"
+    ))
+    .await;
+    let top = page.read(TOP).await;
+    assert!(
+        top.as_str()
+            .is_some_and(|top| top.starts_with(&format!("row-{row} "))),
+        "{top}"
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn the_rest_of_a_list_comes_by_itself() {
+    let (server, mut page) = at("/plain").await;
+    let entries = page.read("history.length").await;
+    page.read("document.body.visit('/shelf')").await;
+    page.settles(&format!(
+        "{} && {} && {IDLE} && document.querySelector('#all').hidden",
+        has("600"),
+        shows("Shelf", "/shelf")
+    ))
+    .await;
+    assert_eq!(
+        page.read("history.length").await,
+        json!(entries.as_u64().unwrap() + 1)
+    );
+    assert_eq!(
+        server.app.loads(),
+        3,
+        "the page before, this one, and all of it once"
+    );
+    page.close().await;
+}
+
+/// A page that has no such list is as if there were no such thing.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_page_without_a_list_is_given_nothing_for_one() {
+    let (_server, mut page) = at("/plain").await;
+    page.press("#to-third").await;
+    page.until(&shows("Third", "/third")).await;
+    page.go(-1).await;
+    page.settles(&shows("Plain", "/plain")).await;
+    assert_eq!(page.read("'rest' in document.body").await, json!(false));
+    assert_eq!(page.read("'rest' in history.state").await, json!(false));
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_press_is_followed_while_the_rest_is_on_its_way() {
+    let (server, mut page) = at("/shelf?is_held=true").await;
+    page.until("document.querySelector('#all').ariaBusy == 'true'")
+        .await;
+    page.press("#to-third").await;
+    page.until(&shows("Third", "/third")).await;
+    server.app.answer();
+    page.settles(&format!("{} && {IDLE}", shows("Third", "/third")))
+        .await;
+    page.go(-1).await;
+    page.settles(&format!("{} && {IDLE}", has("600"))).await;
+    page.close().await;
+}
+
+/// One that is on its way already is not asked for again by a press, and nor is the page left for it.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn the_link_waits_for_what_is_on_its_way() {
+    let (server, mut page) = at("/shelf?is_held=true").await;
+    page.until("document.querySelector('#all').ariaBusy == 'true'")
+        .await;
+    page.press("#all").await;
+    sleep(Duration::from_millis(300)).await;
+    server.app.answer();
+    page.settles(&format!(
+        "{} && location.search == '?is_held=true'",
+        has("600")
+    ))
+    .await;
+    assert_eq!(server.app.loads(), 2);
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_list_that_was_left_half_way_goes_on_from_there() {
+    let (_server, mut page) = at("/plain").await;
+    page.read(COUNTS).await;
+    page.read(BY_HAND).await;
+    page.read("document.body.visit('/shelf')").await;
+    page.until(&shows("Shelf", "/shelf")).await;
+    page.until("window.drawing.length > 0").await;
+    page.read("window.draw(4)").await;
+    page.until("document.querySelectorAll('#rest > ul').length > 5 && window.drawing.length > 0")
+        .await;
+    let had = page
+        .read("document.querySelectorAll('#rest > ul').length")
+        .await;
+    let had = had.as_u64().unwrap();
+    assert!(had < 28);
+    page.press("#to-third").await;
+    page.until(&shows("Third", "/third")).await;
+    page.go(-1).await;
+    page.read("window.draw(1000)").await;
+    page.settles(&format!("{} && {IDLE}", has("600"))).await;
+    page.until("window.came.length == 2").await;
+    assert_eq!(page.read("window.came").await, json!([28, 28 - had]));
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn going_back_has_the_same_row_in_the_same_place_before_the_answer_and_after_it() {
+    let (server, mut page) = all_of("/shelf").await;
+    down_to(&mut page, 400).await;
+    let was = page.read(TOP).await;
+    page.press("#to-third").await;
+    page.until(&shows("Third", "/third")).await;
+    let loads = server.app.loads();
+    server.app.act("hold");
+    // What is in sight is known to the browser as it draws, so each frame is looked at after that.
+    page.read(&format!(
+        "window.saw = []; const drawn = new MessageChannel(); \
+         drawn.port1.onmessage = ({{data: at}}) => {{ if (at == '/shelf') window.saw.push({TOP}); }}; \
+         const look = () => {{ drawn.port2.postMessage(location.pathname); requestAnimationFrame(look); }}; look()"
+    ))
+    .await;
+    page.go(-1).await;
+    page.until("window.saw.length > 20").await;
+    let saw = "[...new Set(window.saw)]";
+    assert_eq!(page.read(saw).await, json!([was]), "before the answer");
+    server.app.answer();
+    page.settles(&format!("{} && {IDLE} && {TOP} == {was}", has("600")))
+        .await;
+    assert_eq!(
+        server.app.loads(),
+        loads + 1,
+        "the page alone, since it has the rest"
+    );
+    assert_eq!(page.read(saw).await, json!([was]), "and as it came");
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_page_that_comes_without_its_list_is_where_it_was() {
+    for how in ["reload", "forgotten", "elsewhere"] {
+        let (_server, mut page) = all_of("/shelf").await;
+        down_to(&mut page, 400).await;
+        let was = page.read(TOP).await;
+        match how {
+            "reload" => {
+                page.ask("Page.reload", json!({})).await;
+            }
+            "forgotten" => {
+                page.press("#to-third").await;
+                page.until(&shows("Third", "/third")).await;
+                page.read("document.body.pages.clear(), document.body.rest.clear()")
+                    .await;
+                page.go(-1).await;
+            }
+            _ => {
+                page.read("location.assign('/file')").await;
+                page.until("location.pathname == '/file'").await;
+                page.go(-1).await;
+            }
+        }
+        page.until(&format!("{} && {IDLE}", has("600"))).await;
+        page.settles(&format!(
+            "{TOP} == {was} && !document.querySelector('#rest').style.minHeight"
+        ))
+        .await;
+        page.close().await;
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_search_has_nothing_of_the_list_before_it() {
+    let (_server, mut page) = all_of("/shelf").await;
+    page.read(
+        "window.saw = []; document.addEventListener('datastar-fetch', ({detail}) => \
+         detail.type == 'datastar-patch-elements' && window.saw.push(document.querySelectorAll('#shelf li').length))",
+    )
+    .await;
+    // Three rows, and no link to more of them.
+    page.write("#find input", "row 59").await;
+    page.settles(&format!(
+        "location.search == '?q=row+59' && {} && {IDLE}",
+        has("11")
+    ))
+    .await;
+    let saw = page.read("window.saw.at(-1)").await;
+    assert_eq!(saw, json!(11), "in the task that put it there");
+    // Others, which have more to them.
+    page.press("#fours").await;
+    page.settles(&format!(
+        "location.search == '?q=4' && {} && {IDLE}",
+        has("195")
+    ))
+    .await;
+    assert_eq!(
+        page.read("[...document.querySelectorAll('#shelf li')].every(li => li.id.includes('4'))")
+            .await,
+        json!(true)
+    );
+    page.go(-1).await;
+    page.settles(&format!("{} && {IDLE}", has("11"))).await;
+    page.close().await;
+}
+
+/// It has no link, and so nothing that knows of the list.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_page_with_all_of_a_list_can_be_left_for_part_of_it() {
+    let (_server, mut page) = at("/shelf?whole=true").await;
+    page.until(&has("600")).await;
+    page.press("#fours").await;
+    page.settles(&format!(
+        "location.search == '?q=4' && {} && {IDLE}",
+        has("195")
+    ))
+    .await;
+    page.go(-1).await;
+    page.settles(&format!(
+        "location.search == '?whole=true' && {}",
+        has("600")
+    ))
+    .await;
+    page.close().await;
+}
+
+/// All of it is the page's own there.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_page_with_all_of_a_list_is_told_of_changes_to_it() {
+    let (server, mut page) = at("/shelf?whole=true&is_live=true").await;
+    page.until(&has("600")).await;
+    page.read("window.row = document.querySelector('#row-310')")
+        .await;
+    server.app.act("mark 300");
+    page.settles("document.querySelector('#row-300 b') != null")
+        .await;
+    server.app.act("drop 500");
+    page.settles(&has("599")).await;
+    assert_eq!(
+        page.read("window.row == document.querySelector('#row-310')")
+            .await,
+        json!(true)
+    );
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_change_to_one_row_brings_one_piece() {
+    let (server, mut page) = all_of("/shelf?is_live=true").await;
+    page.read(COUNTS).await;
+    page.read("window.row = document.querySelector('#row-310')")
+        .await;
+    // A piece that was out of sight cannot be pressed until it is drawn.
+    down_to(&mut page, 304).await;
+    page.write("#row-305 input", "half a word").await;
+    server.app.act("mark 300");
+    page.settles(&format!(
+        "document.querySelector('#row-300 b') != null && {}",
+        has("600")
+    ))
+    .await;
+    assert_eq!(page.read("window.came").await, json!([1]));
+    let same = "[window.row == document.querySelector('#row-310'), document.activeElement.value]";
+    assert_eq!(page.read(same).await, json!([true, "half a word"]));
+
+    // One in what the page itself has comes by its stream, and is no change to the rest.
+    server.app.act("mark 3");
+    page.until("document.querySelector('#row-3 b') != null")
+        .await;
+    page.until("window.came.length == 2").await;
+    assert_eq!(page.read("window.came").await, json!([1, 0]));
+
+    // One that is gone moves each that comes after it.
+    server.app.act("drop 300");
+    page.settles(&format!(
+        "{} && !document.querySelector('#row-300')",
+        has("599")
+    ))
+    .await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_list_that_changes_faster_than_it_comes_gets_there() {
+    let (server, mut page) = at("/shelf?is_live=true&is_held=true").await;
+    page.until("document.querySelector('#all').ariaBusy == 'true'")
+        .await;
+    for n in 0..10 {
+        server.app.act(&format!("mark {}", 100 + n));
+        sleep(Duration::from_millis(100)).await;
+    }
+    let loads = server.app.loads();
+    server.app.answer();
+    page.until(&format!(
+        "{} && document.querySelectorAll('#rest b').length == 10",
+        has("600")
+    ))
+    .await;
+    page.settles(IDLE).await;
+    assert!(
+        server.app.loads() <= loads + 3,
+        "asked for once more, not for each"
+    );
+    page.close().await;
+}
+
+/// What was patched is not what was sent, so a row that is again as it was at first is not taken for one that the page has.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_an_action_changed_in_the_rest_can_be_undone_by_somebody_else() {
+    let (server, mut page) = all_of("/shelf?is_live=true").await;
+    down_to(&mut page, 300).await;
+    page.press("#row-301 button").await;
+    page.settles("document.querySelector('#row-301 b') != null")
+        .await;
+    server.app.act("clear 301");
+    page.settles(&format!(
+        "document.querySelector('#row-301 b') == null && {}",
+        has("600")
+    ))
+    .await;
+    page.close().await;
+}
+
+/// Datastar writes in a piece by its attributes. That is no change to what was sent.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_a_signal_writes_in_a_piece_does_not_have_it_sent_again() {
+    let (server, mut page) = all_of("/shelf?is_live=true").await;
+    page.until("document.querySelectorAll('#rest [data-lit]').length == 28")
+        .await;
+    page.press("#light").await;
+    page.until("document.querySelectorAll('#rest [data-lit=yes]').length == 28")
+        .await;
+    page.read(COUNTS).await;
+    server.app.act("mark 300");
+    page.until("document.querySelector('#row-300 b') != null")
+        .await;
+    page.until("window.came.length > 0").await;
+    assert_eq!(page.read("window.came").await, json!([1]));
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_rest_that_fails_waits_to_be_pressed() {
+    let (server, mut page) = at("/plain").await;
+    server.app.act("break");
+    page.read("document.body.visit('/shelf')").await;
+    let failed = "document.querySelector('#all')?.hasAttribute('data-failed') && !document.querySelector('#all').hidden";
+    page.settles(&format!("{failed} && {}", has("40"))).await;
+    assert_eq!(server.app.loads(), 3, "one try");
+    page.press("#all").await;
+    page.settles(failed).await;
+    assert_eq!(server.app.loads(), 4, "and one for the press");
+    server.app.act("mend");
+    page.press("#all").await;
+    page.settles(&format!(
+        "{} && {IDLE} && location.search == ''",
+        has("600")
+    ))
+    .await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_rest_that_leads_elsewhere_is_not_put_in() {
+    let (server, mut page) = at("/plain").await;
+    server.app.act("lead");
+    page.read("document.body.visit('/shelf')").await;
+    page.settles(&format!(
+        "document.querySelector('#all')?.hasAttribute('data-failed') && {}",
+        has("40")
+    ))
+    .await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn nothing_of_a_list_outlives_a_sign_out() {
+    let (_server, mut page) = all_of("/shelf").await;
+    page.read("window.loaded = 'once'").await;
+    page.press("#sign-out button").await;
+    page.until(&shows("Home", "/")).await;
+    assert_eq!(page.read("window.loaded ?? null").await, json!(null));
+    assert_eq!(page.read("'rest' in document.body").await, json!(false));
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn an_action_that_leads_back_shows_what_it_did_in_the_rest() {
+    for path in ["/shelf", "/shelf?is_live=true"] {
+        let (_server, mut page) = all_of(path).await;
+        down_to(&mut page, 300).await;
+        page.press("#here button").await;
+        page.settles(&format!(
+            "document.querySelector('#row-300 b') != null && {} && {IDLE} && {TOP}.startsWith('row-300 ')",
+            has("600")
+        ))
+        .await;
+        page.close().await;
+    }
+}

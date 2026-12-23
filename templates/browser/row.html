@@ -1,0 +1,3 @@
+<li id="row-{{ n }}">row {{ n }}.{% if is_marked %} <b>marked</b>{% endif %}
+  <form{{ Mark::at(n).form() }}><input name="note" aria-label="Note on {{ n }}"><button>Mark</button></form>
+</li>
