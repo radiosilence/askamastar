@@ -270,6 +270,7 @@ fn escaped(address: &str) -> String {
 }
 
 /// Where an open page asks for what changes on it.
+#[derive(Clone)]
 pub struct Stream {
     pub address: Arc<str>,
     /// Whether that is all that changes, by the page's own [`changes`](crate::Page::changes), or only what its parts show.

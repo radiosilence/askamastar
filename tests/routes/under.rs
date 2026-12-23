@@ -215,6 +215,11 @@ async fn an_application_can_be_in_one_that_is_at_a_path_itself() {
 
 #[tokio::test]
 async fn the_root_is_where_it_is_without_a_path() {
-    let written = async |app: Router| text(ask(&app, "GET", "/?q=a", &[]).await).await;
+    let written = async |app: Router| {
+        let page = text(ask(&app, "GET", "/?q=a", &[]).await).await;
+        let (before, ticket) = page.split_once(" data-ticket=\"").unwrap();
+        let (_, after) = ticket.split_once('"').unwrap();
+        [before, after].concat()
+    };
     assert_eq!(written(app().under("/")).await, written(app()).await);
 }

@@ -35,6 +35,7 @@ impl Following {
     }
 
     /// As one opens it again that has shown this `page` for a while.
+    #[allow(dead_code, reason = "most of the pages here are followed as they open")]
     pub async fn again(app: &Router, address: &str, page: &str) -> Self {
         Self::with(app, address, &[IN_PLACE, seen(page)]).await
     }

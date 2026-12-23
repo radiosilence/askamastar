@@ -3,6 +3,7 @@
 use std::time::Duration;
 
 use axum::Router;
+use tokio::runtime::Builder;
 use tokio::time::sleep;
 
 use crate::app::{App, Topic};
@@ -98,6 +99,17 @@ async fn it_is_kept_for_ten_seconds() {
     assert_eq!(app.followers(), 0);
     let headers = [seen(&page), ticket(&page)];
     assert_eq!(loads(&app, &router, address, &headers).await, 4);
+}
+
+/// What a page was loaded from is not kept from closing as the application ends.
+#[test]
+fn it_goes_with_its_application() {
+    let app = App::of(3);
+    let runtime = Builder::new_current_thread().enable_time().build().unwrap();
+    runtime.block_on(async { ask(&app.router(), "/?how=watched", &[]).await });
+    assert_eq!(app.followers(), 3);
+    drop(runtime);
+    assert_eq!(app.followers(), 0);
 }
 
 #[tokio::test(start_paused = true)]

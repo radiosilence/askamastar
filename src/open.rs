@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex};
 
 use askama_datastar::{Html, Pace, PatchElements, events, paced};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::sse::Event;
 use axum::response::{IntoResponse as _, Response};
 use futures_util::StreamExt as _;
@@ -22,10 +22,11 @@ mod shown;
 mod tests;
 
 pub use follows::{Told, lock};
-pub use kept::{Ticket, Who, take};
+pub use kept::{Ticket, take};
 pub use shown::{Had, Loading, Shown, had};
 
 use follows::{Follows, PAGE};
+use kept::{Asked, keep};
 
 /// A page as it was loaded, and what it follows from before that on.
 pub struct Open<P: Page> {
@@ -62,28 +63,28 @@ impl<P: Page> Open<P> {
         })
     }
 
-    /// The page for whoever asked for it. If anything on it can change, this is kept for them to follow.
-    pub fn show(mut self, who: Who) -> Html {
+    /// The page, for whoever asked for it with these `headers`. If anything on it can change, this is kept for them to
+    /// follow.
+    pub fn show(self, headers: &HeaderMap) -> Html {
         if lock(&self.follows).is_empty() {
             return self.drawn.whole(None);
         }
-        self.stream.ticket = Ticket::new();
-        let html = self.drawn.whole(Some(&self.stream));
-        if let Some(ticket) = self.stream.ticket {
-            kept::keep(kept::Page {
-                ticket,
-                who,
-                address: Arc::clone(&self.stream.address),
-                size: self.drawn.size(),
-                follow: Box::new(|seen| self.follow(seen)),
-            });
+        let ticket = Ticket::new();
+        let stream = Stream {
+            ticket,
+            ..self.stream.clone()
+        };
+        let html = self.drawn.whole(Some(&stream));
+        if let Some(ticket) = ticket {
+            let asked = Asked::of(headers, &stream.address);
+            let size = self.drawn.size();
+            keep(ticket, asked, size, Box::new(|seen| self.follow(seen)));
         }
         html
     }
 
     /// Answers with what changes on it from the version that is `seen`, for as long as anybody is there to be sent it.
-    pub fn follow(mut self, seen: &str) -> Response {
-        self.stream.ticket = None;
+    pub fn follow(self, seen: &str) -> Response {
         let version = self.drawn.version();
         let is_new = version != seen;
         if lock(&self.follows).is_empty() {

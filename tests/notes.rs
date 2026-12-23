@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use axum::Router;
 use axum::http::StatusCode;
-use client::{Following, IN_PLACE, ask, send, text, version};
+use client::{Following, IN_PLACE, ask, send, text, ticket, version};
 use futures_util::StreamExt as _;
 use notes::Notes;
 
@@ -27,7 +27,8 @@ async fn a_page_is_the_same_however_it_is_asked_for() {
     let (_, app) = board(&["moss", "fern"]).await;
     let whole = text(ask(&app, "/?q=moss", &[]).await).await;
     let in_place = text(ask(&app, "/?q=moss&datastar=%7B%7D", &[IN_PLACE]).await).await;
-    assert_eq!(whole, in_place);
+    let same = |page: &str| page.replace(ticket(page).1, "");
+    assert_eq!(same(&whole), same(&in_place));
     assert!(whole.contains(">moss</a>") && !whole.contains(">fern</a>"));
     assert!(whole.contains(r#"name="q" value="moss""#), "{whole}");
     assert!(whole.contains(r#"data-at="/?q=moss""#), "{whole}");
@@ -85,7 +86,7 @@ async fn a_page_that_missed_something_is_brought_up_to_date() {
     let (notes, app) = board(&["moss"]).await;
     let page = text(ask(&app, "/", &[]).await).await;
     notes.add("fern").await;
-    let mut following = Following::of(&app, "/", &page).await;
+    let mut following = Following::again(&app, "/", &page).await;
     let sent = following.next().await.unwrap();
     assert!(sent.contains(">fern</a>") && sent.contains("</body>"));
 }

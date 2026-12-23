@@ -10,7 +10,8 @@ use axum::http::header::{AUTHORIZATION, COOKIE};
 use axum::http::{HeaderMap, HeaderName, HeaderValue};
 use axum::response::Response;
 use tokio::runtime::Handle;
-use tokio::time::sleep;
+use tokio::sync::oneshot::{self, Sender};
+use tokio::time::timeout;
 
 use super::lock;
 
@@ -23,59 +24,70 @@ const WAIT: Duration = Duration::from_secs(10);
 const MOST: usize = 1024;
 const ROOM: usize = 32 << 20;
 
-static KEPT: Mutex<Kept> = Mutex::new(Kept {
-    pages: VecDeque::new(),
-    size: 0,
-});
+static KEPT: Mutex<Kept> = Mutex::new(Kept::new());
 
 /// Says which page is asked for. Nobody can guess one, and it is good once.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Ticket(u128);
 
-/// What a request says of who makes it.
+/// What is asked for, and what is said of who asks. What they may see was asked as the page was loaded, and is not asked
+/// again for one that was kept.
 #[derive(PartialEq, Eq)]
-pub struct Who([Vec<HeaderValue>; 2]);
+pub struct Asked {
+    address: Arc<str>,
+    who: [Vec<HeaderValue>; 2],
+}
 
 /// Answers with what has changed on a page since the version that it is given.
 pub type Follow = Box<dyn FnOnce(&str) -> Response + Send>;
 
-pub struct Page {
-    pub ticket: Ticket,
-    /// Whoever it was loaded for. What they may see was asked as it was loaded, and is not asked again.
-    pub who: Who,
-    pub address: Arc<str>,
-    /// How many bytes it takes, about.
-    pub size: usize,
-    pub follow: Follow,
-}
-
+/// The oldest first.
 struct Kept {
-    /// The oldest first.
     pages: VecDeque<Page>,
     size: usize,
 }
 
-/// Keeps `page` for a while.
-pub fn keep(page: Page) {
-    // Nothing would tell when the time is over.
+/// A page that is kept, by a task that is asked for it: what it was loaded from then goes when its application does, which
+/// it would outlast in a static.
+struct Page {
+    ticket: Ticket,
+    asked: Asked,
+    size: usize,
+    ask: Sender<Sender<Follow>>,
+}
+
+/// Keeps a page that takes about `size` bytes for whoever comes with its `ticket` and asks as they did for it.
+pub fn keep(ticket: Ticket, asked: Asked, size: usize, follow: Follow) {
     let Ok(runtime) = Handle::try_current() else {
         return;
     };
-    let ticket = page.ticket;
-    // What goes is the application's in part, and is dropped once nothing is locked.
-    let _gone = lock(&KEPT).add(page);
+    let (ask, comes) = oneshot::channel::<Sender<Follow>>();
     runtime.spawn(async move {
-        sleep(WAIT).await;
-        let _gone = lock(&KEPT).remove(ticket);
+        match timeout(WAIT, comes).await {
+            Ok(Ok(asker)) => drop(asker.send(follow)),
+            // It made room for another.
+            Ok(Err(_)) => {}
+            Err(_) => drop(lock(&KEPT).remove(ticket)),
+        }
+    });
+    lock(&KEPT).add(Page {
+        ticket,
+        asked,
+        size,
+        ask,
     });
 }
 
-/// What answers for the page at `address` that was kept for whoever asks for it with these headers.
-pub fn take(headers: &HeaderMap, address: &str) -> Option<Follow> {
+/// What answers for the page at `address`, if it was kept for whoever asks for it with these `headers`.
+pub async fn take(headers: &HeaderMap, address: &Arc<str>) -> Option<Follow> {
     let ticket = Ticket::read(headers.get(TICKET)?)?;
     let page = lock(&KEPT).remove(ticket)?;
-    let is_theirs = page.who == Who::of(headers) && *page.address == *address;
-    is_theirs.then_some(page.follow)
+    if page.asked != Asked::of(headers, address) {
+        return None;
+    }
+    let (asker, answer) = oneshot::channel();
+    page.ask.send(asker).ok()?;
+    answer.await.ok()
 }
 
 impl Ticket {
@@ -97,86 +109,81 @@ impl Display for Ticket {
     }
 }
 
-impl Who {
-    pub fn of(headers: &HeaderMap) -> Self {
+impl Asked {
+    pub fn of(headers: &HeaderMap, address: &Arc<str>) -> Self {
         let said = |name| headers.get_all(name).iter().cloned().collect();
-        Self([COOKIE, AUTHORIZATION].map(said))
+        Self {
+            address: Arc::clone(address),
+            who: [COOKIE, AUTHORIZATION].map(said),
+        }
     }
 }
 
 impl Kept {
-    /// Adds one, and gives back those that there is no more room for.
-    fn add(&mut self, page: Page) -> Vec<Page> {
+    const fn new() -> Self {
+        Self {
+            pages: VecDeque::new(),
+            size: 0,
+        }
+    }
+
+    fn add(&mut self, page: Page) {
         self.size += page.size;
         self.pages.push_back(page);
-        let mut gone = Vec::new();
         while self.pages.len() > MOST || self.size > ROOM {
             let oldest = self.pages.pop_front();
-            gone.extend(oldest.inspect(|page| self.size -= page.size));
+            self.size -= oldest.map_or(self.size, |page| page.size);
         }
-        gone
     }
 
     fn remove(&mut self, ticket: Ticket) -> Option<Page> {
         let at = self.pages.iter().position(|page| page.ticket == ticket)?;
-        let page = self.pages.remove(at);
-        page.inspect(|page| self.size -= page.size)
+        let page = self.pages.remove(at)?;
+        self.size -= page.size;
+        Some(page)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::collections::VecDeque;
+    use axum::http::HeaderMap;
+    use tokio::sync::oneshot;
 
-    use axum::http::{HeaderMap, StatusCode};
-    use axum::response::IntoResponse as _;
+    use super::{Asked, Kept, MOST, Page, ROOM, Ticket};
 
-    use super::{Kept, MOST, Page, ROOM, Ticket, Who};
-
-    fn page(ticket: usize, size: usize) -> Page {
-        Page {
-            ticket: Ticket(ticket as u128),
-            who: Who::of(&HeaderMap::new()),
-            address: "/".into(),
-            size,
-            follow: Box::new(|_| StatusCode::OK.into_response()),
+    /// The tickets that are good once pages of these sizes have come one after another, and how many bytes those take.
+    fn good(kept: &mut Kept, sizes: &[usize]) -> (Vec<u128>, usize) {
+        for (ticket, &size) in sizes.iter().enumerate() {
+            kept.add(Page {
+                ticket: Ticket(ticket as u128),
+                asked: Asked::of(&HeaderMap::new(), &"/".into()),
+                size,
+                ask: oneshot::channel().0,
+            });
         }
-    }
-
-    /// The tickets of those that made room, as each of these sizes came in turn.
-    fn gone(kept: &mut Kept, sizes: impl IntoIterator<Item = usize>) -> Vec<u128> {
-        let pages = sizes.into_iter().enumerate();
-        let gone = pages.flat_map(|(ticket, size)| kept.add(page(ticket, size)));
-        gone.map(|page| page.ticket.0).collect()
+        let tickets = kept.pages.iter().map(|page| page.ticket.0);
+        (tickets.collect(), kept.size)
     }
 
     #[test]
     fn the_oldest_make_room() {
-        let mut kept = Kept {
-            pages: VecDeque::new(),
-            size: 0,
-        };
-        assert_eq!(gone(&mut kept, vec![1; MOST + 2]), [0, 1]);
-        assert_eq!(kept.size, MOST);
-        assert_eq!(kept.remove(Ticket(2)).unwrap().ticket.0, 2);
-        assert!(kept.remove(Ticket(2)).is_none(), "it is good once");
-        assert_eq!((kept.pages.len(), kept.size), (MOST - 1, MOST - 1));
-
-        kept.pages.clear();
-        kept.size = 0;
+        let mut many = Kept::new();
+        let (tickets, size) = good(&mut many, &vec![2; MOST + 2]);
+        assert_eq!((tickets[0], tickets.len(), size), (2, MOST, MOST * 2));
         let half = ROOM / 2;
-        assert_eq!(gone(&mut kept, [half, half, 1, half]), [0, 1]);
-        assert_eq!(kept.size, half + 1);
+        let large = good(&mut Kept::new(), &[half, half, 1, half]);
+        assert_eq!(large, (vec![2, 3], half + 1));
+        let larger_than_all = good(&mut Kept::new(), &[1, ROOM + 1]);
+        assert_eq!(larger_than_all, (vec![], 0));
     }
 
     #[test]
-    fn one_that_there_is_no_room_for_is_not_kept() {
-        let mut kept = Kept {
-            pages: VecDeque::new(),
-            size: 0,
-        };
-        assert_eq!(gone(&mut kept, [1, ROOM + 1]), [0, 1]);
-        assert_eq!((kept.pages.len(), kept.size), (0, 0));
+    fn a_ticket_is_good_once() {
+        let mut kept = Kept::new();
+        good(&mut kept, &[1, 10, 100]);
+        assert!(kept.remove(Ticket(1)).is_some_and(|page| page.size == 10));
+        assert!(kept.remove(Ticket(1)).is_none());
+        assert_eq!((kept.pages.len(), kept.size), (2, 101));
     }
 
     #[test]
