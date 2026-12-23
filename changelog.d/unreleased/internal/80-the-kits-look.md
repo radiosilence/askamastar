@@ -1,0 +1,1 @@
+- **The site and the figures have the look of kōan's web interface.** The site is drawn with koan-kit-web, its code is coloured, Askama's tags included, and the figures follow it in the dark and in the light.

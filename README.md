@@ -1,4 +1,4 @@
-<img alt="A star of five slips of paper, one of them green." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/logo.svg">
+<img alt="A star of five pieces, one of them green." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/logo.svg">
 
 # askamastar
 

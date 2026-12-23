@@ -62,7 +62,7 @@ The example is a to-do list that a household shares while it moves house, and st
 tutorial and the site's first page say, in this order, what the crate is, what the example is and where it runs, and how a
 tick travels. All that is there to be looked up goes in `docs/reference.md`.
 
-In a figure, and on the site, what has just changed is in the accent. The logo has one slip of five in it, which is the
+In a figure, and on the site, what has just changed is in the accent. The logo has one piece of five in it, which is the
 same thing said once. `tests/figures/logo.rs` draws it, for the README and for the site's tab. The figures have the
 colours and the typeface of the site, in the dark and in the light, and carry the letters that they use
 (`tests/figures/font/`), since an image is drawn without the page's own.

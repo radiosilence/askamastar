@@ -1,4 +1,4 @@
-//! The logo: five slips of paper, each laid over the next with room for a spike in the middle, which make a star. One of
+//! The logo: five pieces, each laid over the next with room for a spike in the middle, which make a star. One of
 //! them has changed.
 
 use std::f32::consts::TAU;
@@ -11,11 +11,11 @@ type Point = (f32, f32);
 pub struct Star {
     /// From the middle to a tip.
     pub reach: f32,
-    /// Where two slips meet, as a part of that.
+    /// Where two pieces meet, as a part of that.
     pub waist: f32,
     /// The room in the middle.
     pub hole: f32,
-    /// Between two slips.
+    /// Between two pieces.
     pub gap: f32,
     pub middle: Point,
 }
@@ -72,15 +72,15 @@ impl Line {
 }
 
 impl Star {
-    /// Clockwise from the one at the top, the corners of each slip.
-    fn slips(&self) -> [[Point; 4]; 5] {
+    /// Clockwise from the one at the top, the corners of each piece.
+    fn pieces(&self) -> [[Point; 4]; 5] {
         let at = |far: f32, fifths: f32| {
             let (sin, cos) = (fifths * TAU / 5.0).sin_cos();
             (far * sin, -far * cos)
         };
         let fifths = [0.0_f32, 1.0, 2.0, 3.0, 4.0];
         let waists = fifths.map(|nth| at(self.reach * self.waist, nth + 0.5));
-        // Each slip is cut along a line from a waist that goes past the middle, as far from it as the hole is wide.
+        // Each piece is cut along a line from a waist that goes past the middle, as far from it as the hole is wide.
         let cuts = waists.map(|from| {
             let far = from.0.hypot(from.1);
             let (sin, cos) = ((-from.1).atan2(-from.0) + (self.hole / far).asin()).sin_cos();
@@ -105,48 +105,48 @@ impl Star {
     }
 
     fn drawn(&self) -> String {
-        let mut slips = String::new();
-        for (nth, corners) in self.slips().iter().enumerate() {
+        let mut pieces = String::new();
+        for (nth, corners) in self.pieces().iter().enumerate() {
             let class = if nth == 1 { " class=\"r\"" } else { "" };
             let [a, b, c, d] = corners.map(|(x, y)| format!("{x:.2} {y:.2}"));
-            writeln!(slips, "<path{class} d=\"M{a}L{b}L{c}L{d}Z\"/>").unwrap();
+            writeln!(pieces, "<path{class} d=\"M{a}L{b}L{c}L{d}Z\"/>").unwrap();
         }
-        slips
+        pieces
     }
 }
 
-pub const SAYS: &str = "A star of five slips of paper, one of them green.";
+pub const SAYS: &str = "A star of five pieces, one of them green.";
 
-/// What the slips are filled with, in the dark and in the light.
+/// What the pieces are filled with, in the dark and in the light.
 fn colours() -> String {
     let [dark, light] = [0, 1].map(|nth| {
-        let (slip, changed) = (STRONG[nth], CHANGED[nth]);
-        format!("path{{fill:{slip}}}path.r{{fill:{changed}}}")
+        let (piece, changed) = (STRONG[nth], CHANGED[nth]);
+        format!("path{{fill:{piece}}}path.r{{fill:{changed}}}")
     });
     format!("{dark}@media(prefers-color-scheme:light){{{light}}}")
 }
 
 /// On a ground of its own, as the figures are, so that it is seen on a page of any colour.
 pub fn logo() -> String {
-    let (slips, colours, [dark, light]) = (LOGO.drawn(), colours(), GROUND);
+    let (pieces, colours, [dark, light]) = (LOGO.drawn(), colours(), GROUND);
     format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -10 84 84" width="84" height="84" role="img">
 <title>{SAYS}</title>
 <style>rect{{fill:{dark}}}@media(prefers-color-scheme:light){{rect{{fill:{light}}}}}{colours}</style>
 <rect x="-10" y="-10" width="84" height="84"/>
-{slips}</svg>
+{pieces}</svg>
 "#
     )
 }
 
 /// In a browser's tab there is no room for a ground, and the browser says what colour the tab is.
 pub fn icon() -> String {
-    let (slips, colours) = (ICON.drawn(), colours());
+    let (pieces, colours) = (ICON.drawn(), colours());
     format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
 <title>{SAYS}</title>
 <style>{colours}</style>
-{slips}</svg>
+{pieces}</svg>
 "#
     )
 }
