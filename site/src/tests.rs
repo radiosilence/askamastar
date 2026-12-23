@@ -13,7 +13,7 @@ use tokio::time::sleep;
 use crate::assets::{self, AHEAD_OF};
 use crate::pass::kitchen::Kitchen;
 use crate::{QUIET, app, begin_when_quiet, docs};
-use client::{Following, ask, send, text, version};
+use client::{Following, ask, send, text};
 
 fn site() -> (Kitchen, Router) {
     let kitchen = Kitchen::default();
@@ -166,7 +166,7 @@ async fn a_press_shows_on_every_page_that_has_the_kitchen() {
     let (_, app) = site();
     for (address, id) in [("/tutorial", 2), ("/how-it-works", 5), ("/kitchen", 9)] {
         let page = text(ask(&app, address, &[]).await).await;
-        let mut open = Following::of(&app, address, version(&page)).await;
+        let mut open = Following::of(&app, address, &page).await;
         assert_eq!(open.next().await, None, "{address} was sent again");
         let from = [
             ("host", "here"),
@@ -188,7 +188,7 @@ async fn a_press_shows_on_every_page_that_has_the_kitchen() {
 async fn a_page_that_connects_again_lists_what_it_did_and_is_sent_nothing() {
     let (_, app) = site();
     let page = text(ask(&app, "/kitchen", &[]).await).await;
-    let mut open = Following::of(&app, "/kitchen", version(&page)).await;
+    let mut open = Following::of(&app, "/kitchen", &page).await;
     send(&app, "/kitchen/dishes/2/stage", "stage=cooking", &[]).await;
     let mut sent = String::new();
     while let Some(more) = open.next().await {
@@ -198,7 +198,7 @@ async fn a_page_that_connects_again_lists_what_it_did_and_is_sent_nothing() {
     let (_, seen) = sent.rsplit_once("\nid: ").unwrap();
     let seen = seen.lines().next().unwrap();
     for _ in 0..3 {
-        let mut again = Following::of(&app, "/kitchen", seen).await;
+        let mut again = Following::again(&app, "/kitchen", seen).await;
         assert_eq!(again.next().await, None);
     }
 

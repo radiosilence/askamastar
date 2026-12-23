@@ -1,0 +1,1 @@
+- **A stream of changes may begin to listen as it is first polled.** It is polled just before the page is loaded, so one made with `stream!` tells of what changes while the page loads. What it says at that moment is not a change, so one that starts with the value there is, as `WatchStream::new` does, no longer has the page loaded twice.

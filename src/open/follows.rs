@@ -2,17 +2,19 @@
 
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
-use std::future::Future as _;
+use std::convert::Infallible;
+use std::future::{Future as _, poll_fn};
 use std::mem;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 
+use askama_datastar::Pace;
 use foldhash::fast::FixedState;
 use futures_util::stream::{BoxStream, SelectAll, Stream, StreamExt as _};
 use futures_util::task::AtomicWaker;
-use tokio::time::{self, Sleep, sleep_until};
+use tokio::time::{self, Sleep, sleep, sleep_until};
 
 use crate::Changes;
 use crate::changes::Source;
@@ -118,15 +120,22 @@ impl Follows {
         self.subscriptions.is_empty() && self.streams.is_empty() && self.ticks.next.is_empty()
     }
 
-    /// Whether anybody has been told since this was [taken](Self::take). `None` once nobody can be.
-    pub fn poll_told(&mut self, cx: &mut Context<'_>) -> Poll<Option<()>> {
-        self.told.waker.register(cx.waker());
+    /// Notes whom the streams have told. It is ready once that is so many that they may never be done.
+    fn poll_streams(&mut self, cx: &mut Context<'_>) -> Poll<()> {
         for _ in 0..AT_ONCE {
             match self.streams.poll_next_unpin(cx) {
                 Poll::Ready(Some(who)) => self.told.tell([who], Instant::now()),
-                Poll::Ready(None) | Poll::Pending => break,
+                Poll::Ready(None) | Poll::Pending => return Poll::Pending,
             }
         }
+        Poll::Ready(())
+    }
+
+    /// Whether anybody has been told since this was [taken](Self::take). `None` once nobody can be.
+    pub fn poll_told(&mut self, cx: &mut Context<'_>) -> Poll<Option<()>> {
+        self.told.waker.register(cx.waker());
+        // Those that are not done are asked again once whom they told has been loaded.
+        let _ = self.poll_streams(cx);
         self.ticks.poll(cx, &self.told);
         if !self.late.is_empty() || !lock(&self.told.who).is_empty() {
             Poll::Ready(Some(()))
@@ -144,6 +153,15 @@ impl Follows {
         let now = Instant::now();
         told.extend(self.late.drain(..).map(|who| (who, now)));
         told
+    }
+}
+
+/// Notes whom the streams tell while nobody follows the page yet, since one that is not polled may keep what writes to it
+/// waiting.
+pub async fn hear(follows: Arc<Mutex<Follows>>) -> Infallible {
+    loop {
+        poll_fn(|cx| lock(&follows).poll_streams(cx)).await;
+        sleep(Pace::default().throttle).await;
     }
 }
 

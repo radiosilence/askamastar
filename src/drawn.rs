@@ -157,6 +157,12 @@ impl Drawn {
         format!("{:016x}", self.digest)
     }
 
+    /// How many bytes it takes, about, before anything on it has changed: all that was drawn, and for each part what that is
+    /// and follows.
+    pub fn size(&self) -> usize {
+        self.markup.drawn_at(self.markup.html.len()) + self.nodes.len() * 256
+    }
+
     /// The page whole, for a browser, with where that asks for what changes on it, if anything can.
     pub fn whole(&self, stream: Option<&Stream>) -> Html {
         let html = self.markup.drawn(0..self.markup.html.len());

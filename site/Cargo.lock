@@ -123,6 +123,7 @@ dependencies = [
  "foldhash",
  "form_urlencoded",
  "futures-util",
+ "getrandom",
  "http-body",
  "memchr",
  "percent-encoding",
