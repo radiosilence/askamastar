@@ -1,7 +1,11 @@
 //! An action that is sent in place.
 
-use crate::chrome::Chrome;
-use crate::{IDLE, at, did, shows};
+use std::time::Duration;
+
+use serde_json::json;
+use tokio::time::sleep;
+
+use crate::{IDLE, app, at, did, shows};
 
 #[tokio::test]
 #[ignore = "needs Chrome"]

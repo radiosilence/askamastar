@@ -1,7 +1,6 @@
 //! What a view is drawn for, and what becomes of one that cannot be.
 
-use std::fmt;
-use std::fmt::Display;
+use std::fmt::{self, Display};
 use std::sync::Arc;
 
 use askamastar::{Address, DrawError, Page, RouterExt, View, get, post, view};
@@ -11,6 +10,8 @@ use axum::extract::State;
 use axum::http::{Request, StatusCode};
 use tokio::sync::Barrier;
 use tower::ServiceExt as _;
+
+use crate::{Rename, Tab};
 
 #[view("parts/row.html")]
 struct Row<T: Display> {
@@ -88,7 +89,7 @@ async fn a_view_is_markup_in_another_and_as_an_answer() {
 }
 
 /// A view whose template fails.
-struct Broken;
+pub struct Broken;
 
 impl View for Broken {
     fn draw(&self) -> askama::Result<String> {
@@ -130,7 +131,7 @@ struct Parts {
     name: String,
 }
 
-struct Drawn(String);
+pub struct Drawn(pub String);
 
 impl View for Drawn {
     fn draw(&self) -> askama::Result<String> {

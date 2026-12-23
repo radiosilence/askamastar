@@ -1,13 +1,13 @@
 //! An address is read back as it was written, and says no more than it has to.
 
-use askamastar::{Address, RouterExt, get, post};
+use askamastar::{RouterExt, get, post};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
 use serde::{Deserialize, Serialize};
 use tower::ServiceExt as _;
 
-use crate::{Tab, at, send};
+use crate::{Album, Rename, Tab, at, rename, send};
 
 #[tokio::test]
 async fn an_address_is_read_back_as_it_was_written() {

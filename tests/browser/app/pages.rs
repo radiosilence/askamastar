@@ -3,7 +3,7 @@
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use askamastar::{Changes, Live, Page, Part, get, instead, view, watch};
+use askamastar::{Address as _, Changes, Live, Page, Part, get, instead, view, watch};
 use axum::extract::{FromRequestParts, State};
 use axum::http::StatusCode;
 use axum::http::request::Parts;
@@ -11,6 +11,7 @@ use axum::response::{Redirect, Result};
 use tokio::time::sleep;
 
 use super::App;
+use super::actions::{Do, Gate, Note, NoteOn, SignOut, SignOutLayered, Step, Tell};
 
 #[get("/")]
 pub struct Home {

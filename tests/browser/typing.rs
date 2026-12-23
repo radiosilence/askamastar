@@ -2,9 +2,10 @@
 
 use std::time::Duration;
 
+use serde_json::json;
 use tokio::time::sleep;
 
-use crate::{at, did, shows};
+use crate::{IDLE, at, did, shows};
 
 #[tokio::test]
 #[ignore = "needs Chrome"]

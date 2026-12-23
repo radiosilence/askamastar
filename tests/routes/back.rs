@@ -7,7 +7,7 @@ use axum::http::{Request, StatusCode};
 use axum::response::Redirect;
 use tower::ServiceExt as _;
 
-use crate::{Album, at};
+use crate::Tab;
 
 #[tokio::test]
 async fn back_is_to_a_page_of_this_site_or_to_the_other() {

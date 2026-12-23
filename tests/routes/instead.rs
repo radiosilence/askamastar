@@ -7,7 +7,8 @@ use axum::http::{Request, StatusCode};
 use axum::response::{IntoResponse, Response};
 use tower::ServiceExt as _;
 
-use crate::text;
+use crate::views::{Broken, Drawn};
+use crate::{Rename, Tab, text};
 
 /// A live page of a job, for some of which there is something else to draw.
 #[get("/jobs/{name}")]
