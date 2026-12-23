@@ -350,6 +350,18 @@ A server that stops gracefully waits for what it has begun to answer, which an o
 the streams of open pages as the application begins to stop. Each page stays as it is, and its browser opens the stream
 again.
 
+What an open page is sent is compressed if the application says so. tower-http's `CompressionLayer` leaves event streams
+out until it is given another predicate, and passes on each event as it is sent:
+
+```rust,ignore
+let compressible = SizeAbove::default()
+    .and(NotForContentType::IMAGES)
+    .and(NotForContentType::const_new("font/woff2"));
+let compression = CompressionLayer::new().compress_when(compressible);
+```
+
+It costs an encoder for each open page, whose window is up to 4 MB with brotli.
+
 # How it works
 
 A page is loaded and drawn one way, whatever asked for it:

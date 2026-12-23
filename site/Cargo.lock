@@ -151,6 +151,7 @@ dependencies = [
  "askama_datastar",
  "askamastar",
  "axum",
+ "brotli-decompressor",
  "comrak",
  "futures-util",
  "kurbo",

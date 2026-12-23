@@ -29,6 +29,7 @@ use tokio::net::TcpListener;
 use tokio::sync::watch;
 use tokio::time::{sleep, timeout};
 use tower_http::compression::CompressionLayer;
+use tower_http::compression::predicate::{NotForContentType, Predicate as _, SizeAbove};
 use tower_http::set_header::SetResponseHeaderLayer;
 
 use pass::kitchen::Kitchen;
@@ -43,6 +44,11 @@ fn app(kitchen: Kitchen, pressed: watch::Sender<()>) -> Router {
         |name: HeaderName, value: HeaderValue| SetResponseHeaderLayer::if_not_present(name, value);
     let policy = Csp::new().datastar().to_string();
     let policy = HeaderValue::from_str(&policy).expect("a policy is printable");
+    // What is said here takes the place of the default, which leaves out the streams of open pages.
+    let compressible = SizeAbove::default()
+        .and(NotForContentType::IMAGES)
+        .and(NotForContentType::const_new("font/woff2"));
+    let compression = CompressionLayer::new().compress_when(compressible);
     Router::new()
         .merge(pages::router())
         .merge(pass::router(pressed))
@@ -51,7 +57,7 @@ fn app(kitchen: Kitchen, pressed: watch::Sender<()>) -> Router {
         .datastar()
         .fallback(pages::missing)
         .with_state(kitchen)
-        .layer(CompressionLayer::new())
+        .layer(compression)
         .layer(header(CONTENT_SECURITY_POLICY, policy))
         .layer(header(
             X_CONTENT_TYPE_OPTIONS,
