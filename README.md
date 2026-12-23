@@ -79,7 +79,7 @@ form under it:
 <ul id="section-{{ loop.index }}">{% for task in tasks %}{{ task }}{% endfor %}</ul>
 <form{{ Add::at(section).form() }}>
   <input name="{{ Add::TITLE }}" aria-label="What else: {{ section }}" placeholder="What else?"
-    maxlength="80" required>
+    maxlength="{{ LONGEST }}" required>
   <button>Add</button>
 </form>
 ```
