@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+#MISE description="Draw the figures in docs/ again"
+#
+# The figures of the README and the docs, from a run of the kitchen example, and their alt text in the pages that show
+# them. tests/figures/ draws them, and fails if a file is not what it draws.
+set -euo pipefail
+WRITE_FIGURES=1 cargo test --locked --test figures the_figures_are_what_is_drawn_now -- --quiet

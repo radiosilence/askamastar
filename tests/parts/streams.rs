@@ -1,7 +1,7 @@
 //! A part that follows a stream, which only says that something changed as it does.
 
 use crate::app::{App, Topic};
-use crate::client::{Following, ask, text};
+use crate::client::{Following, ask, text, version};
 use crate::{loaded, open, open_at};
 
 #[tokio::test(start_paused = true)]
@@ -29,7 +29,7 @@ async fn many_that_were_read_together_and_follow_a_stream_are_read_together_agai
     let router = app.router();
     let shown = text(ask(&router, "/?how=readwatched", &[]).await).await;
     app.did();
-    let mut page = Following::again(&router, "/?how=readwatched", &shown).await;
+    let mut page = Following::again(&router, "/?how=readwatched", version(&shown)).await;
     assert!(page.next().await.is_none());
     assert_eq!(loaded(&app.did()), ["load all"; 2]);
 }
@@ -50,7 +50,7 @@ async fn a_page_with_other_rows_each_time_is_loaded_once_more_and_not_for_ever()
     let router = app.router();
     let shown = text(ask(&router, "/?how=others", &[]).await).await;
     app.did();
-    let mut page = Following::again(&router, "/?how=others", &shown).await;
+    let mut page = Following::again(&router, "/?how=others", version(&shown)).await;
     for _ in 0..10 {
         page.next().await;
     }

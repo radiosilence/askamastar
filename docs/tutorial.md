@@ -10,9 +10,10 @@ cargo run --example pass
 cargo run --example kitchen
 ```
 
-They depend on `askamastar`, `axum`, `serde` with its `derive`, `tokio` and `futures-util`, and share `kitchen.rs`, which
-has the tickets and the dishes and knows nothing of the web. Its database is a pretence that takes 20 ms over each query
-and prints what it was asked, since that is what this keeps count of.
+They depend on `askamastar`, `axum`, `serde` with its `derive`, `tokio` and `futures-util`. They share `kitchen.rs`, which
+has the tickets and the dishes and knows nothing of the web, and `log.rs`, which remembers what the database was asked so
+that a page can list it. The database is a pretence that takes 20 ms over each query and prints it, since queries are what
+this keeps count of.
 
 # A page
 
@@ -53,7 +54,7 @@ window](#every-window), below. The view is an Askama template with two calls in 
 `<body>`, which bring the behaviour of everything that follows:
 
 ```html
-  {{ askamastar::head() }}
+{{ askamastar::head() }}
 ```
 
 ```html
@@ -83,23 +84,23 @@ async fn step(State(app): State<App>, back: Back, Step { id, stage }: Step) -> R
 The form in the template is written by that address, with names that the compiler checks:
 
 ```html
-            <form{{ Step::at(dish.id).form() }}>
+<form{{ Step::at(dish.id).form() }}>
 ```
 
 ```html
-              {% when Stage::Waiting %}<button name="{{ Step::STAGE }}" value="{{ Stage::Cooking }}">Start</button>
+{% when Stage::Waiting %}<button name="{{ Step::STAGE }}" value="{{ Stage::Cooking }}">Start</button>
 ```
 
 The router takes a page by its type and an action by its handler, and finds the paths on them. `datastar` is the route
 that the browser gets Datastar from:
 
 ```rust,ignore
-    Router::new()
-        .page::<Pass>()
-        .handle(step)
-        .datastar()
-        .route("/style.css", axum::routing::get(style))
-        .with_state(app)
+Router::new()
+    .page::<Pass>()
+    .handle(step)
+    .datastar()
+    .route("/style.css", axum::routing::get(style))
+    .with_state(app)
 ```
 
 The answer to an action says where to go next, which is [`Back`](crate::Back) to the page that the button was on. That
@@ -126,11 +127,11 @@ them and compared with what that window has. One dish differs, so one dish is se
 The terminal has what the database was asked for the press, once for each window:
 
 ```text
-the open tickets
+open tickets
 ticket 1
 ticket 4
-ticket 10
-ticket 15
+ticket 8
+ticket 11
 …
 ```
 
@@ -153,19 +154,17 @@ pub enum Topic {
     Dish(u32),
     /// Which dishes a station has to cook.
     Station(Station),
-    /// What the database was asked.
-    Queries,
 }
 ```
 
 [`Topics`](crate::Topics) of those go beside the data. Whatever is done says what it changed, once that is there to be read:
 
 ```rust,ignore
-        let mut changed = vec![Topic::Dish(id)];
-        if stage == Stage::Ready {
-            changed.extend([Topic::Tally(dish.ticket), Topic::Station(dish.station)]);
-        }
-        self.topics.changed(changed);
+let mut changed = vec![Topic::Dish(id)];
+if stage == Stage::Ready {
+    changed.extend([Topic::Tally(dish.ticket), Topic::Station(dish.station)]);
+}
+self.topics.changed(changed);
 ```
 
 # A dish by itself
@@ -254,7 +253,7 @@ impl Part for TicketCard {
 The template writes each like any other value:
 
 ```html
-  <ul>{% for dish in dishes %}<li>{{ dish }}</li>{% endfor %}</ul>
+<ul>{% for dish in dishes %}<li>{{ dish }}</li>{% endfor %}</ul>
 ```
 
 That is all there is to say about what is in what. Where each part is written is noted as the page is drawn, so when dish 2
@@ -434,7 +433,7 @@ A dish that is started at the pass changes here too, and nothing was written to 
 
 # What each press costs
 
-<img alt="Five presses on the pass with the parts that each loads and the queries it makes. Start: the dish, one query. Ready: the dish, the ticket's tally and the station's count, three. Cancel: the ticket, whose other parts are drawn from the same query, and the station's count, two. Serve: the list of tickets, one. Another order: that list, the new ticket and the counts of three stations, five. Every other part is neither loaded nor drawn." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/presses.svg">
+<img alt="Five presses on the pass, each with the parts of the page that it loads, in red, and what it asks of the database. Start dish 2: dish 2. Cancel dish 3: pastry count and ticket 1. Ready dish 2: dish 2, grill count and tally 1. Serve ticket 1: open tickets. Take an order: open tickets, pastry count and ticket 22. Every other part is as it was." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/presses.svg">
 
 Start asks for the dish, whether there are three tickets or three hundred, and shows 20 ms after the press. Ready asks for
 three things at once and takes as long. The list beside the page of what was asked is a part too, so each of these can be

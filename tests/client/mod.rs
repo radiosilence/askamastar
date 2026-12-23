@@ -34,10 +34,10 @@ impl Following {
         Self::with(app, address, &[IN_PLACE, seen(page), ticket(page)]).await
     }
 
-    /// As one opens it again that has shown this `page` for a while.
+    /// As one opens it again that has shown the page for a while, and has this version of it.
     #[allow(dead_code, reason = "most of the pages here are followed as they open")]
-    pub async fn again(app: &Router, address: &str, page: &str) -> Self {
-        Self::with(app, address, &[IN_PLACE, seen(page)]).await
+    pub async fn again(app: &Router, address: &str, version: &str) -> Self {
+        Self::with(app, address, &[IN_PLACE, ("last-event-id", version)]).await
     }
 
     async fn with(app: &Router, address: &str, headers: &[(&str, &str)]) -> Self {

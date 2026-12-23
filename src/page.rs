@@ -43,10 +43,11 @@ pub trait Page: Address + Send + Sync + 'static {
     /// What it needs of the request: axum's `State<App>`, or an extractor of the application's own that reads the
     /// session too. One that refuses the request, as when nobody is signed in, answers it.
     ///
-    /// It is kept for as long as the page is open, and for ten seconds after a page is sent to somebody who does not open
-    /// its stream, so it holds nothing that there are few of, such as a connection to the database. A stream goes on with
-    /// the one that the page was loaded with, and each one after that, about once a minute, with a new one. That is how
-    /// long a page may still be sent to somebody who may no longer see it.
+    /// It is asked for each time that the page connects: as it opens, and about once a minute from then on. That is how long
+    /// a page may still be sent to somebody who may no longer see it.
+    ///
+    /// One is kept for as long as the page is open, and for ten seconds after a page is sent to somebody who does not open
+    /// its stream, so it holds nothing that there are few of, such as a connection to the database.
     type Cx: Send + Sync + 'static;
     /// What it draws.
     type View: View + Send;
@@ -152,14 +153,15 @@ where
         .await
         .map_err(|e| Box::new(e.into_response()))?;
     let address: Arc<str> = page.to_string().into();
+    // A page that was kept has one, and goes on with that. This may still refuse whoever has been signed out meanwhile.
+    let cx = P::Cx::from_request_parts(parts, state)
+        .await
+        .map_err(|e| Box::new(e.into_response()))?;
     if let Some(seen) = seen
         && let Some(follow) = take(&parts.headers, &address).await
     {
         return Ok(follow(seen));
     }
-    let cx = P::Cx::from_request_parts(parts, state)
-        .await
-        .map_err(|e| Box::new(e.into_response()))?;
     let open = Open::load(page, cx, address).await?;
     Ok(match seen {
         Some(seen) => open.follow(seen),

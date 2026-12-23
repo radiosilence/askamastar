@@ -25,7 +25,7 @@ pub use follows::{Told, lock};
 pub use kept::{Ticket, take};
 pub use shown::{Had, Loading, Shown, had};
 
-use follows::{Follows, PAGE};
+use follows::{Follows, PAGE, hear};
 use kept::{Asked, keep};
 
 /// A page as it was loaded, and what it follows from before that on.
@@ -78,7 +78,9 @@ impl<P: Page> Open<P> {
         if let Some(ticket) = ticket {
             let asked = Asked::of(headers, &stream.address);
             let size = self.drawn.size();
-            keep(ticket, asked, size, Box::new(|seen| self.follow(seen)));
+            let hear = hear(Arc::clone(&self.follows));
+            let follow = Box::new(|seen: &str| self.follow(seen));
+            keep(ticket, asked, size, hear, follow);
         }
         html
     }

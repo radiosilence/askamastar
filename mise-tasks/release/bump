@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-#MISE description="Keep askamastar's pin on its macros exact"
+#MISE description="Move what the shared release task does not: the pin on the macros, and the site's lockfile"
 #MISE hide=true
 #
-# Run by `mise run release` with the new version. The shared task writes a pin
-# without its `=`, and the code the macros generate is only for the askamastar
-# of their own version.
+# Run by `mise run release` with the new version, before it commits. The shared
+# task writes a pin without its `=`, and the code the macros generate is only
+# for the askamastar of their own version. It also knows of one lockfile, and
+# the site, which is a workspace of its own, has the version in another.
 set -euo pipefail
 sed -i.bak -E '/^askamastar-macros = /s/version = "=?([0-9.]+)"/version = "=\1"/' Cargo.toml
 rm -f Cargo.toml.bak
 grep -q "^askamastar-macros = .*version = \"=$1\"" Cargo.toml
+cargo update --quiet --manifest-path site/Cargo.toml askamastar askamastar-macros
+grep -A1 '^name = "askamastar"' site/Cargo.lock | grep -q "^version = \"$1\""

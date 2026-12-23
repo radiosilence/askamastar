@@ -2,13 +2,16 @@
 //! would otherwise be loaded twice: to show it, and to find what has changed since.
 
 use std::collections::VecDeque;
+use std::convert::Infallible;
 use std::fmt::{self, Display, Formatter};
+use std::pin::pin;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use axum::http::header::{AUTHORIZATION, COOKIE};
 use axum::http::{HeaderMap, HeaderName, HeaderValue};
 use axum::response::Response;
+use futures_util::future::{Either, select};
 use tokio::runtime::Handle;
 use tokio::sync::oneshot::{self, Sender};
 use tokio::time::timeout;
@@ -31,8 +34,7 @@ static KEPT: Mutex<Kept> = Mutex::new(Kept::new());
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Ticket(u128);
 
-/// What is asked for, and what is said of who asks. What they may see was asked as the page was loaded, and is not asked
-/// again for one that was kept.
+/// What is asked for, and what is said of who asks. What was loaded for them is for nobody else.
 #[derive(PartialEq, Eq)]
 pub struct Asked {
     address: Arc<str>,
@@ -57,14 +59,22 @@ struct Page {
     ask: Sender<Sender<Follow>>,
 }
 
-/// Keeps a page that takes about `size` bytes for whoever comes with its `ticket` and asks as they did for it.
-pub fn keep(ticket: Ticket, asked: Asked, size: usize, follow: Follow) {
+/// Keeps a page that takes about `size` bytes for whoever comes with its `ticket` and asks as they did for it. Until then it
+/// goes on to `hear` of what changes.
+pub fn keep(
+    ticket: Ticket,
+    asked: Asked,
+    size: usize,
+    hear: impl Future<Output = Infallible> + Send + 'static,
+    follow: Follow,
+) {
     let Ok(runtime) = Handle::try_current() else {
         return;
     };
     let (ask, comes) = oneshot::channel::<Sender<Follow>>();
     runtime.spawn(async move {
-        match timeout(WAIT, comes).await {
+        let Either::Left((comes, _)) = select(pin!(timeout(WAIT, comes)), pin!(hear)).await;
+        match comes {
             Ok(Ok(to)) => drop(to.send(follow)),
             // It made room for another.
             Ok(Err(_)) => {}
@@ -84,7 +94,10 @@ pub async fn take(headers: &HeaderMap, address: &Arc<str>) -> Option<Follow> {
     let ticket = Ticket::read(headers.get(TICKET)?)?;
     let page = lock(&KEPT).remove(ticket)?;
     if page.asked != Asked::of(headers, address) {
-        debug!(%address, "loaded again as it opens: its cookies or `Authorization` are not those it was asked for with");
+        debug!(
+            %address,
+            "loaded again as it opens: what was kept is for another address, other cookies or another `Authorization`"
+        );
         return None;
     }
     let (to, follow) = oneshot::channel();

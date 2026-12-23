@@ -18,6 +18,7 @@ mod keep;
 mod open;
 mod page;
 mod part;
+pub mod reference;
 mod route;
 mod router;
 mod topics;

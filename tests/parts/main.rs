@@ -9,6 +9,7 @@ mod opening;
 #[path = "../client/sent.rs"]
 mod sent;
 mod streams;
+mod waiting;
 
 use std::collections::BTreeMap;
 
@@ -162,7 +163,7 @@ async fn what_was_told_of_before_its_group_was_loaded_is_in_it() {
     let shown = text(ask(&router, "/grouped", &[]).await).await;
     app.did();
     app.change_as_it_loads("all", 2);
-    let mut page = Following::again(&router, "/grouped", &shown).await;
+    let mut page = Following::again(&router, "/grouped", version(&shown)).await;
     while page.next().await.is_some() {}
     assert_eq!(loaded(&app.did()), ["load all", "load group"]);
 }
@@ -176,7 +177,7 @@ async fn what_changes_before_it_is_followed_is_loaded_again() {
     let shown = text(ask(&router, address, &[]).await).await;
     app.did();
     app.change_as_it_loads("2", 1);
-    let mut page = Following::again(&router, address, &shown).await;
+    let mut page = Following::again(&router, address, version(&shown)).await;
     let mut sent = Vec::new();
     while let Some(said) = page.next().await {
         sent.extend(sent::sent(&said));
@@ -315,7 +316,7 @@ async fn a_page_that_connects_again_loads_everything() {
     let shown = text(ask(&router, "/?how=plain", &[]).await).await;
     for _ in 0..2 {
         app.did();
-        let mut page = Following::again(&router, "/?how=plain", &shown).await;
+        let mut page = Following::again(&router, "/?how=plain", version(&shown)).await;
         assert!(page.next().await.is_none());
         assert_eq!(loaded(&app.did()).len(), 3);
     }
