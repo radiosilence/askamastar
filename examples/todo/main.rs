@@ -82,12 +82,19 @@ struct AskPrice {}
 
 type Refusal = (StatusCode, &'static str);
 
-/// What somebody typed, if it says anything.
+/// How many letters a title may have. The browser is told as well, but anything can be sent.
+const LONGEST: usize = 80;
+
+/// What somebody typed, if it says anything and everybody's page has room for it.
 fn title(typed: &str) -> Result<&str, Refusal> {
-    match typed.trim() {
-        "" => Err((StatusCode::BAD_REQUEST, "Say what has to be done.")),
-        title => Ok(title),
+    let title = typed.trim();
+    if title.is_empty() {
+        return Err((StatusCode::BAD_REQUEST, "Say what has to be done."));
     }
+    if title.chars().count() > LONGEST {
+        return Err((StatusCode::BAD_REQUEST, "Say it in 80 letters or fewer."));
+    }
+    Ok(title)
 }
 
 async fn tick(State(db): State<Db>, back: Back, Tick { id, done }: Tick) -> Redirect {
