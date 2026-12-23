@@ -113,8 +113,9 @@ use crate::{Changes, View};
 /// One in the block of a filter, or of a component that is written as one, is loaded by itself as well if the filter
 /// writes its block straight to where it goes, as `write!(f, "<div>{block}</div>")` does. If it makes a string of the
 /// block, or has a writer of its own for it, what it writes may depend on what the part says, so the part is loaded with
-/// what is around it. So is one that is written while something is loaded, as into a string. A writer that passes on an
-/// empty text and a single character as they are is trusted to do so with all that it is given.
+/// what is around it. So is one that is written while something is loaded, as into a string. What a part says comes to a
+/// writer in pieces, and one that passes on an empty text and a single character as they are is trusted to do so with all
+/// of them.
 ///
 /// One inside something [kept](crate::keep()) is the browser's with the rest of it, and is loaded with the page alone.
 ///

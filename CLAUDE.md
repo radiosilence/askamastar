@@ -37,7 +37,7 @@ change. Each test in `tests/browser/` is something that has been wrong or could 
 Use its `press`, `write` and `go`, not a script's `.click()` or `history.back()`: Chrome skips history entries made
 without a real click.
 
-The attributes depend on the `evt.detail` of `datastar-fetch` events, on Datastar passing on events of its own prefix that it does not know (`datastar-go`, `datastar-failed`, `datastar-said`) to `document`, the last of which applications hear as Datastar sends it, on it patching from a `datastar-fetch` event it did not send itself, with `{type: 'datastar-patch-elements', el, argsRaw: {elements}}` as its `detail`, and on its `retry` and `requestCancellation` options. Check those against the release notes when `askama_datastar` moves to a new Datastar.
+The attributes depend on the `evt.detail` of `datastar-fetch` events, on Datastar passing on events of its own prefix that it does not know (`datastar-go`, `datastar-failed`, `datastar-said`) to `document`, the last of which applications hear as Datastar sends it, on it keeping the `id` of an event that says nothing else (`datastar-version`) for when it connects again, on it patching from a `datastar-fetch` event it did not send itself, with `{type: 'datastar-patch-elements', el, argsRaw: {elements}}` as its `detail`, and on its `retry` and `requestCancellation` options. Check those against the release notes when `askama_datastar` moves to a new Datastar.
 
 ## Macros
 

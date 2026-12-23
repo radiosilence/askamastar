@@ -36,8 +36,8 @@ written as a character: it comes to the page as one unless there is something on
 
 One that makes a string of its block, to trim it, write it twice or look for something in it, may write something else once
 the part says something else. The part is then loaded with what is around it. So is one that is made into a string while
-its page is loaded. One in a block that says nothing when the page is drawn is loaded by itself until it says something, and
-what is around it once then, to find where that goes. The log names each of these, at `debug`.
+its page is loaded. One in a block that says nothing when the page is drawn is loaded by itself until it says something,
+and what is around it once then, to find where that goes. The log names each of these, at `debug`.
 
 A part is asked once what it [follows](crate::Part::changes), when it first appears on a page. The page keeps an index
 from each topic to the parts that follow it, and is the only thing that the application tells, however many parts it has.
