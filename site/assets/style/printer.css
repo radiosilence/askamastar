@@ -53,12 +53,12 @@
   position: absolute;
   z-index: 4;
   bottom: calc(100% - (var(--above) - 37) * var(--u));
-  left: min(50% + 75px, 100% - 9.25rem);
-  max-width: 8.75rem;
+  right: max(.5rem, 50% - 15.5rem);
   padding: 12px 10px 8px;
   color: #000;
   font-size: .875rem;
   line-height: 1.2;
+  white-space: nowrap;
   text-decoration: none;
   background: linear-gradient(#c9bfae, #ece4d6);
   mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% / 8px 100% repeat-x;
