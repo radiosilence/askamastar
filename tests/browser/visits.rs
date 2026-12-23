@@ -72,7 +72,8 @@ async fn going_back_shows_the_page_as_it_was_left_before_the_server_answers() {
     page.close().await;
 }
 
-/// Chrome scrolls to a place of its own in a list that is there by the time that it looks, a little higher each time.
+/// Chrome scrolls to a place of its own in a list that is there by the time that it looks, a little higher each time. It
+/// does so in some lists and not in this one, so what is checked is that it was told not to.
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn a_long_list_is_where_it_was_left_each_time_and_once_it_is_loaded_again() {
@@ -87,7 +88,8 @@ async fn a_long_list_is_where_it_was_left_each_time_and_once_it_is_loaded_again(
         page.until(&format!("{} && {IDLE}", shows("Plain", "/plain")))
             .await;
         page.go(-1).await;
-        page.settles(&there).await;
+        page.settles(&format!("{there} && history.scrollRestoration == 'manual'"))
+            .await;
     }
     page.read("location.reload()").await;
     page.until(&format!("!!document.body?.visit && {there}"))
