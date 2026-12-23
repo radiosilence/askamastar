@@ -23,6 +23,9 @@ impl Action {
     /// `action`, a field of `type="hidden"`, or a button with a name. It is another thing's form then, as where the next
     /// row takes the place of one that has gone, and is as the server wrote it.
     ///
+    /// Give the form an `id`, or its fields, where what is around it may be another element the next time, such as one
+    /// whose own `id` has changed. It is found again by those. Without them what was typed goes with the old element.
+    ///
     /// What they choose in it by pressing something is theirs as well, such as a folder for the link typed beside it. That
     /// goes in an ordinary field which is not shown, `<input name="folder" value="/films" hidden>`, and the link stays
     /// as another folder is chosen.
