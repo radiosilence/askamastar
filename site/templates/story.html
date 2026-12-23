@@ -1,12 +1,12 @@
 {% extends "layout.html" %}
 {% block title %}askamastar{% endblock %}
 {% block says %}<meta name="description" property="og:description" content="{{ doc.says }}">{% endblock %}
-{% block head %}<script type="module" src="{{ crate::assets::url("windows.js") }}"></script>{% endblock %}
 {% block nav %}{{ crate::nav::Nav::at("/") }}{% endblock %}
 {% block main %}
 {% let (is, more, rest) = doc.lead() %}
 {% let ahead_of = crate::assets::AHEAD_OF %}
-<div class="lead max-w-[46rem]">
+<div class="lead grid max-w-[70rem] items-center gap-x-8 lg:grid-cols-[minmax(0,46rem)_minmax(0,1fr)]">
+  <div>
   <h1 class="m-0 text-display font-thin">askamastar</h1>
   <p class="my-4 text-title-sm font-extralight text-pretty text-strong">{{ is|safe }}</p>
   <p class="my-3 text-pretty">{{ more|safe }}</p>
@@ -18,6 +18,8 @@
     </p>
     {{ kit::CopyField::new("To add the crate", add, "copy").copied("copied").grows() }}
   </div>
+  </div>
+  <div class="size-52 justify-self-center text-strong max-lg:hidden">{{ crate::assets::LOGO.as_str()|safe }}</div>
 </div>
 <div class="windows mt-8 grid max-w-[70rem] gap-x-8 gap-y-5 md:grid-cols-2">
   {% for name in ["Nell", "Idris"] %}
@@ -26,7 +28,6 @@
     <iframe class="block h-[21rem] w-full border border-rule md:h-[31rem]" id="{{ name|lower }}" src="{{ crate::lists::WINDOW }}/" title="The list, as {{ name }} has it"></iframe>
   </figure>
   {% endfor %}
-  <output id="told" class="notice my-0 max-md:row-start-2 md:col-span-2">Tick something.</output>
 </div>
 <div class="story mt-10">
   {% if let Some(released) = ahead_of %}

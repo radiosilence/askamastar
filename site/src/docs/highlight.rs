@@ -52,8 +52,6 @@ static SCOPES: LazyLock<Vec<(Scope, Kind)>> = LazyLock::new(|| {
         ("entity.other.attribute-name", Kind::Name),
         ("keyword.operator", Kind::Plain),
         ("keyword", Kind::Keyword),
-        ("punctuation.definition.string", Kind::String),
-        ("punctuation", Kind::Plain),
         ("storage.type.numeric", Kind::Type),
         ("storage", Kind::Keyword),
         ("string", Kind::String),
@@ -113,7 +111,7 @@ fn kinds(syntax: &SyntaxReference, code: &str) -> Result<Vec<Kind>, String> {
         kinds.resize(begins + line.len(), kind(&stack));
     }
     if syntax.name == "Rust" {
-        types(code, &mut kinds);
+        words(code, &mut kinds);
     }
     Ok(kinds)
 }
@@ -129,8 +127,9 @@ fn kind(stack: &ScopeStack) -> Kind {
     known.unwrap_or_default()
 }
 
-/// The syntax for Rust leaves a type of one's own as it is, but it begins with a capital.
-fn types(code: &str, kinds: &mut [Kind]) {
+/// What the syntax for Rust leaves as it is: a type of one's own, which begins with a capital, and two operators that are
+/// words.
+fn words(code: &str, kinds: &mut [Kind]) {
     let is_word = |c: char| c.is_alphanumeric() || c == '_';
     let mut from = 0;
     for word in code.split(|c| !is_word(c)) {
@@ -140,6 +139,8 @@ fn types(code: &str, kinds: &mut [Kind]) {
         let is_plain = kinds[place.clone()].iter().all(|kind| *kind == Kind::Plain);
         if is_plain && word.starts_with(char::is_uppercase) {
             kinds[place].fill(Kind::Type);
+        } else if is_plain && ["as", "in"].contains(&word) {
+            kinds[place].fill(Kind::Keyword);
         }
     }
 }
@@ -200,7 +201,7 @@ mod tests {
     use super::*;
 
     /// The words of `code` that have a colour, each with what it is.
-    fn words(language: &str, code: &str) -> Vec<(String, String)> {
+    fn coloured(language: &str, code: &str) -> Vec<(String, String)> {
         let html = highlight(language, code).unwrap();
         let words = html.split("<span class=\"code-").skip(1);
         words
@@ -223,7 +224,7 @@ mod tests {
 
     #[test]
     fn the_words_of_each_language_have_their_colours() {
-        let rust = words(
+        let rust = coloured(
             "rust",
             "// Once.\nfn tick(id: u32) -> List { db.tick(\"a\", 1) }",
         );
@@ -234,19 +235,19 @@ mod tests {
         has(&rust, "List", "type");
         has(&rust, "&#34;a&#34;", "string");
         has(&rust, "1", "type");
-        has(&words("sh", "cargo add tokio # now"), "cargo", "name");
+        has(&coloured("sh", "cargo add tokio # now"), "cargo", "name");
         has(
-            &words("toml", "askama = \"0.16\""),
+            &coloured("toml", "askama = \"0.16\""),
             "&#34;0.16&#34;",
             "string",
         );
-        has(&words("css", ".a { color: red }"), "color", "name");
+        has(&coloured("css", ".a { color: red }"), "color", "name");
     }
 
     #[test]
     fn a_tag_of_askama_is_read_wherever_it_is() {
         let html = "<li id=\"a-{{ a.b() }}\"{{ link }}>{% if let Some(who) = who %}b{% endif %}</li>{# c #}";
-        let words = words("html", html);
+        let words = coloured("html", html);
         has(&words, "li", "tag");
         has(&words, "id", "name");
         has(&words, "b", "name");

@@ -1,15 +1,15 @@
 // Shows what this window of the list is sent, as it comes. It is lit for a moment, and its name goes on the list beside the
-// page. A page that has this window in a frame is told as well.
+// page.
 //
 // Datastar tells the document of whatever it puts on the page, in an event of its own. What is written here is under `keep`
 // in the template, so the server leaves it alone.
 
-const LIT = { color: "var(--brand)", backgroundColor: "color-mix(in srgb, var(--brand) 18%, transparent)" };
+const LIT = { color: "var(--brand)", backgroundColor: "color-mix(in srgb, var(--brand) 18%, var(--bg))" };
 const MOST = 8;
 const WHOLE = "the page";
 
 document.addEventListener("datastar-fetch", ({ detail: { type, el, argsRaw } }) => {
-  if (type === "started" && el.method === "post") tell({ isPress: true });
+  if (type === "started" && el.method === "post") said = undefined;
   if (type !== "datastar-patch-elements") return;
   const sent = names(argsRaw);
 
@@ -77,17 +77,15 @@ let said;
 let over;
 
 /** What comes of one press comes in several pieces, at most a quarter of a second after one another, and is said together. */
-function tell({ isPress = false, asked = [], sent = [] }) {
-  const isFirst = isPress || !said;
-  if (isFirst) said = { asked: new Set(), sent: new Set() };
+function tell({ asked = [], sent = [] }) {
+  said ??= { asked: new Set(), sent: new Set() };
   asked.forEach((name) => said.asked.add(name));
   sent.forEach((name) => said.sent.add(name));
   clearTimeout(over);
   over = setTimeout(() => (said = undefined), 700);
 
-  if (parent !== window) parent.postMessage({ isPress, isFirst, asked, sent }, location.origin);
   const line = document.getElementById("told");
-  if (line && said.sent.size) {
+  if (said.sent.size) {
     line.textContent = `Queries: ${list(said.asked)}. Sent: ${list(said.sent)}.`;
     light(line);
   }

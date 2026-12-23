@@ -10,7 +10,7 @@
   {{ askamastar::head() }}
   <script type="module" src="{{ crate::assets::url("sent.js") }}"></script>
 </head>
-<body{{ askamastar::body() }} class="{% if is_in_a_window %}window{% else %}lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]{% endif %}">
+<body{{ askamastar::body() }} class="{% if is_in_a_window %}window{% else %}lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]{% endif %}">
   {% if !is_in_a_window %}{{ crate::nav::Nav::at(crate::lists::WHOLE) }}{% endif %}
   <div class="list">
     {% if !is_in_a_window %}

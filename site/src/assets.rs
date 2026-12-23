@@ -22,10 +22,6 @@ static ASSETS: LazyLock<Vec<(&str, Asset)>> = LazyLock::new(|| {
             Asset::new(include_bytes!("../assets/sent.js"), SCRIPT),
         ),
         (
-            "windows.js",
-            Asset::new(include_bytes!("../assets/windows.js"), SCRIPT),
-        ),
-        (
             "icon.svg",
             Asset::new(include_bytes!("../assets/icon.svg"), "image/svg+xml"),
         ),

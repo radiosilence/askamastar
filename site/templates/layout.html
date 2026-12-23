@@ -13,7 +13,7 @@
 </head>
 <body{{ askamastar::body() }}>
   {{ kit::SkipLink::new("Skip to the page", "main") }}
-  <div class="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
+  <div class="lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
     {% block nav %}{{ crate::nav::Nav::at("") }}{% endblock %}
     <main id="main" tabindex="-1" class="min-w-0 px-4 pt-6 pb-16 outline-none lg:px-12 lg:pt-10">{% block main %}{% endblock %}</main>
   </div>
