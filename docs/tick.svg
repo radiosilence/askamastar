@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 446" width="840" height="446" role="img">
-<title>The list, Moving house, open in two windows, Nell's and Idris's. In both of them the doctor has just been ticked, in red, under Give out the new address. All the rest is as it was. Beside them, asked for each: step 2. Sent to each: step-2.</title>
+<title>The list, Moving house, open in two windows, Nell's and Idris's. In both of them the doctor has just been ticked, in red, under Give out the new address. All the rest is as it was. Beside them, the queries for each: step 2. Sent to each: step-2.</title>
 <style>
 text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;font-weight:500;white-space:pre}
 .a{font-family:system-ui,"Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:400}
@@ -92,7 +92,7 @@ text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",m
 <text class="a fk" x="585" y="353" font-size="14" text-anchor="middle">Add</text>
 <text class="a fq" x="366" y="353" font-size="14">What else?</text>
 <text class="a fw" x="483" y="418" font-size="16" text-anchor="middle" style="font-weight:600">Idris</text>
-<text class="a fw" x="658" y="58" font-size="15" style="font-weight:600">Asked, for each</text>
+<text class="a fw" x="658" y="58" font-size="15" style="font-weight:600">Queries for each</text>
 <text class="fw" x="658" y="81.5" font-size="15" textLength="52.5">step 2</text>
 <text class="a fw" x="658" y="174" font-size="15" style="font-weight:600">Sent to each</text>
 <text class="fb" x="658" y="197.5" font-size="15" textLength="52.5">step-2</text>
