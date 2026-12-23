@@ -1,0 +1,1 @@
+- **`cargo bench --bench clicks` times a click among ten thousand rows in Chrome.** The reference's times are now those it gives, and what an open page takes in memory was weighed again at 0.3.1.

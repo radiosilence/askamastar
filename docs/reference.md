@@ -489,9 +489,9 @@ And a change to a list of ten thousand rows, 2.7 MB of page:
 | A row added | 0.5 kB | 6.2 ms |
 | A row added, each a part | 0.5 kB | 7.2 ms |
 
-In Chrome, at v0.1.0, one of those rows was changed 16 ms after the click that asked for it, and one was added in 22 ms,
-most of it the browser laying ten thousand rows out again. A thousand changed at once were sent as the list and took
-170 ms.
+In Chrome (`cargo bench --bench clicks`), one of those rows is changed 35 ms after the click that asked for it, and one is
+added in 30 ms, whether or not each is a part. The last 10 ms of either are the browser laying ten thousand rows out
+again. A thousand changed at once take 180 ms.
 
 An update is about the size of the smallest that could be written by hand, without anybody working out what a change
 touches. It costs the server more to find, because the whole page is drawn to be sure that nothing else on it moved: of
