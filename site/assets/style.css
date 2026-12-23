@@ -71,9 +71,9 @@ header.plain nav { gap: 1.6rem; height: 52px }
 header.plain nav a { height: auto; padding: 18px 0 0; color: inherit; border: 0; filter: none }
 header.plain nav a:hover { text-decoration: underline; text-underline-offset: .35em }
 header.plain .search { padding-top: 12px }
-header nav { flex: 1; min-width: 0; display: flex; gap: 7px; padding: 0 1rem; height: 62px; overflow-x: auto; scrollbar-width: none }
+header nav { flex: 1; min-width: 0; display: flex; gap: 7px; padding: 0 1rem; height: 62px; overflow-x: auto; scroll-padding-inline: 1rem; scrollbar-width: none }
 header nav a { flex: none; height: 44px; padding: 11px 13px 0; font: 1.125rem / 1 var(--dots); text-decoration: none; border-image-width: 0 8px 22px; filter: drop-shadow(0 12px 3px #000b) }
-header nav a[aria-current] { scroll-initial-target: nearest; scroll-margin-inline: 1rem }
+header.hang nav a[aria-current] { scroll-initial-target: nearest }
 header.hang nav a:hover, header.hang nav a[aria-current] { height: 56px; padding-top: 22px }
 header nav svg { width: 1.25em; height: 1.25em; margin: -.2em .45em -.25em 0; vertical-align: -.02em }
 header nav a:focus-visible, .stations a:focus-visible { outline-offset: -4px }
