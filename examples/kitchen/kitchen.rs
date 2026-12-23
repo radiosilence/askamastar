@@ -25,7 +25,7 @@ pub struct Kitchen {
 }
 
 /// What can change.
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Hash)]
 pub enum Topic {
     /// Which tickets are open.
     Tickets,

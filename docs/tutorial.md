@@ -154,7 +154,7 @@ The page cannot tell that only one dish changed, but the kitchen can. It has a t
 
 ```rust,ignore
 /// What can change.
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Hash)]
 pub enum Topic {
     /// Which tickets are open.
     Tickets,
@@ -324,6 +324,8 @@ impl Page for Pass {
 
 [`live`](crate::Part::live) makes a part by its key. It loads the ticket, unless the window that this is for has it as it
 now is. When a table orders, the page reads which tickets there are and then the new one, and the others stay as they were.
+One query for them all and `into_live` would be fewer as the page opens, and would read every ticket again at each
+order. [The reference](crate::reference#parts) has the two side by side.
 
 # What every page has
 

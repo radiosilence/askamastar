@@ -71,7 +71,7 @@ pub struct Said(String);
 /// `detail.argsRaw.text` the words:
 ///
 /// ```html
-/// <output data-on:datastar-fetch="evt.detail.type == 'datastar-said' && (el.textContent = evt.detail.argsRaw.text)"></output>
+/// <output{{ askamastar::keep("said") }} data-on:datastar-fetch="evt.detail.type == 'datastar-said' && (el.textContent = evt.detail.argsRaw.text)"></output>
 /// ```
 ///
 /// It is the event in which a component hears [why an action failed](crate::Action::form), whose type is `error`.
