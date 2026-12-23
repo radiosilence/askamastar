@@ -86,12 +86,10 @@ async fn a_search_typed_as_an_action_is_answered_is_still_made() {
 #[ignore = "needs Chrome"]
 async fn what_was_typed_on_a_row_is_not_sent_for_another() {
     let (server, mut page) = at("/feed?shown=60&is_live=true").await;
-    let typed = |text| {
-        format!(
-            "['.by-path', '.by-field', '.by-button'].every(at => document.querySelector(at).value == '{text}')"
-        )
-    };
-    for at in [".by-path", ".by-field", ".by-button"] {
+    let fields = [".by-path", ".by-field", ".by-button", ".by-form"];
+    let typed =
+        |text| format!("{fields:?}.every(at => document.querySelector(at).value == '{text}')");
+    for at in fields {
         page.write(at, "mine").await;
     }
     page.press("#month").await;
@@ -100,7 +98,7 @@ async fn what_was_typed_on_a_row_is_not_sent_for_another() {
     page.until(&typed("")).await;
 
     // Somebody else takes the first row away, and the second takes its place.
-    for at in [".by-path", ".by-field", ".by-button"] {
+    for at in fields {
         page.write(at, "mine").await;
     }
     page.until(&typed("mine")).await;

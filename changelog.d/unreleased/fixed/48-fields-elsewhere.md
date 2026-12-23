@@ -1,0 +1,1 @@
+- **A form is another thing's wherever the field is that says so.** What was typed in a form is put back as the server wrote it once the form posts another hidden field. That was seen of fields inside the form and not of those that belong to it by `form="…"`, so what was typed for one thing could be posted for another.
