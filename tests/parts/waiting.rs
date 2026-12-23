@@ -1,7 +1,8 @@
-//! What a page is to its application between being shown and being followed.
+//! What a page is to its application until somebody follows it.
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
+use std::task::Poll;
 use std::time::Duration;
 
 use askamastar::{Changes, Page, RouterExt as _, View, get};
@@ -10,7 +11,7 @@ use axum::extract::FromRequestParts;
 use axum::http::StatusCode;
 use axum::http::request::Parts;
 use futures_util::StreamExt as _;
-use futures_util::stream::{once, pending};
+use futures_util::stream::{empty, once, pending, poll_fn};
 use tokio::sync::{mpsc, watch};
 use tokio::time::{sleep, timeout};
 use tokio_stream::wrappers::{ReceiverStream, WatchStream};
@@ -30,12 +31,14 @@ impl View for Count {
     }
 }
 
-/// Whoever may see it, for as long as they may.
+/// Somebody who may see it for as long as they are let in.
 #[derive(Clone)]
 struct Visitor {
     is_let_in: Arc<AtomicBool>,
     loaded: Arc<AtomicUsize>,
-    changes: Arc<dyn Fn() -> Changes + Send + Sync>,
+    /// Told as the page is loaded for the first time.
+    changed: watch::Sender<()>,
+    changes: Arc<dyn Fn(&watch::Sender<()>) -> Changes + Send + Sync>,
 }
 
 impl FromRequestParts<Self> for Visitor {
@@ -54,19 +57,25 @@ impl Page for Counted {
 
     async fn load(&self, visitor: &Visitor) -> axum::response::Result<Count> {
         let before = visitor.loaded.fetch_add(1, Ordering::Relaxed);
+        if before == 0 {
+            visitor.changed.send_replace(());
+        }
         Ok(Count(before + 1))
     }
 
     fn changes(&self, visitor: &Visitor) -> Option<Changes> {
-        Some((visitor.changes)())
+        Some((visitor.changes)(&visitor.changed))
     }
 }
 
 /// The page as somebody was just given it, that changes at these times.
-async fn given(changes: impl Fn() -> Changes + Send + Sync + 'static) -> (Visitor, Router, String) {
+async fn given(
+    changes: impl Fn(&watch::Sender<()>) -> Changes + Send + Sync + 'static,
+) -> (Visitor, Router, String) {
     let visitor = Visitor {
         is_let_in: Arc::new(AtomicBool::new(true)),
         loaded: Arc::default(),
+        changed: watch::Sender::default(),
         changes: Arc::new(changes),
     };
     let router = Router::new().page::<Counted>().with_state(visitor.clone());
@@ -75,39 +84,53 @@ async fn given(changes: impl Fn() -> Changes + Send + Sync + 'static) -> (Visito
     (visitor, router, page)
 }
 
+/// How often it has been loaded once somebody has followed it for a while.
+async fn loaded(visitor: &Visitor, router: &Router, page: &str) -> usize {
+    let mut following = Following::of(router, "/counted", page).await;
+    let _ = timeout(Duration::from_secs(2), following.next()).await;
+    visitor.loaded.load(Ordering::Relaxed)
+}
+
 /// As when they sign out everywhere from another browser, and this one still has its cookie.
 #[tokio::test(start_paused = true)]
 async fn whoever_may_no_longer_see_it_is_not_let_in() {
-    let (visitor, router, page) = given(|| pending().into()).await;
+    let (visitor, router, page) = given(|_| pending().into()).await;
     visitor.is_let_in.store(false, Ordering::Relaxed);
     let headers = [IN_PLACE, seen(&page), ticket(&page)];
     let answer = text(ask(&router, "/counted", &headers).await).await;
     assert!(answer.contains(r#"data-go="/counted""#), "{answer}");
 }
 
-/// As one does that connects to a database for it.
+/// As one made with `stream!` does.
 #[tokio::test(start_paused = true)]
-async fn a_stream_may_begin_to_listen_once_it_is_polled() {
-    let changed = watch::Sender::new(());
-    let of = changed.clone();
-    let (_, router, page) = given(move || {
-        let of = of.clone();
-        let listen = async move { WatchStream::from_changes(of.subscribe()) };
-        once(listen).flatten().into()
+async fn a_stream_may_begin_to_listen_as_it_is_first_polled() {
+    let (visitor, router, page) = given(|changed| {
+        let changed = changed.clone();
+        let listens = async move { WatchStream::from_changes(changed.subscribe()) };
+        once(listens).flatten().into()
     })
     .await;
-    changed.send_replace(());
-    let mut following = Following::of(&router, "/counted", &page).await;
-    let said = following.next().await.expect("it has changed");
-    assert!(said.contains(">2<"), "{said}");
+    assert_eq!(loaded(&visitor, &router, &page).await, 2, "it had changed");
 }
 
-/// Where each page has to have taken a change before the next is made.
+#[tokio::test(start_paused = true)]
+async fn what_a_stream_says_at_once_was_so_before() {
+    let (visitor, router, page) = given(|_| once(async {}).chain(pending()).into()).await;
+    assert_eq!(loaded(&visitor, &router, &page).await, 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_page_whose_stream_is_over_is_not_followed() {
+    let (_, _, page) = given(|_| empty().into()).await;
+    assert!(!page.contains(" data-live="), "{page}");
+}
+
+/// As where each page has to have taken a change before the next is made.
 #[tokio::test(start_paused = true)]
 async fn nobody_waits_for_it_to_be_followed() {
     let (tell, told) = mpsc::channel(1);
     let told = Mutex::new(Some(told));
-    let (_, router, page) = given(move || {
+    let (visitor, router, page) = given(move |_| {
         let told = told.lock().unwrap().take().expect("it is loaded once");
         ReceiverStream::new(told).into()
     })
@@ -116,7 +139,24 @@ async fn nobody_waits_for_it_to_be_followed() {
         let tells = timeout(Duration::from_secs(1), tell.send(()));
         tells.await.expect("there is room").unwrap();
     }
-    let mut following = Following::of(&router, "/counted", &page).await;
-    let said = following.next().await.expect("it has changed");
-    assert!(said.contains(">2<"), "{said}");
+    assert_eq!(loaded(&visitor, &router, &page).await, 2);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_stream_that_never_waits_is_asked_now_and_then() {
+    let polled = Arc::new(AtomicUsize::new(0));
+    let polls = Arc::clone(&polled);
+    let (_visitor, _router, _page) = given(move |_| {
+        let polls = Arc::clone(&polls);
+        poll_fn(move |_| {
+            polls.fetch_add(1, Ordering::Relaxed);
+            Poll::Ready(Some(()))
+        })
+        .into()
+    })
+    .await;
+    let before = polled.load(Ordering::Relaxed);
+    sleep(Duration::from_secs(1)).await;
+    let polled = polled.load(Ordering::Relaxed) - before;
+    assert!((1..=5 * 1024).contains(&polled), "{polled} times");
 }

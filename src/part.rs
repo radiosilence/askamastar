@@ -179,7 +179,7 @@ pub trait Part: View + Send + Sized + 'static {
                     });
                 }
                 Some(Had::Before) => None,
-                None => Some(Arc::new(Mutex::new(Some(part.changes())))),
+                None => Some(Arc::new(Mutex::new(Some(part.changes().begun())))),
             };
             let (view, gathered, began) = part.read().await?;
             Ok(Live {

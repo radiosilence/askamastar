@@ -156,8 +156,8 @@ impl Follows {
     }
 }
 
-/// Notes whom the streams tell while nobody follows the page yet. One that is not polled may not have begun to listen, or may
-/// keep what writes to it waiting.
+/// Notes whom the streams tell while nobody follows the page yet, since one that is not polled may keep what writes to it
+/// waiting.
 pub async fn hear(follows: Arc<Mutex<Follows>>) -> Infallible {
     loop {
         poll_fn(|cx| lock(&follows).poll_streams(cx)).await;

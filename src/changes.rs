@@ -1,6 +1,7 @@
 //! When what is shown may have changed.
 
 use std::sync::Arc;
+use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
 use futures_util::stream::{BoxStream, Stream, StreamExt as _, unfold};
@@ -27,9 +28,9 @@ use crate::topics::Bus;
 /// }
 /// ```
 ///
-/// Any stream of `()` can be made into one with `into`. It has to listen from when it is made, as a subscription to a channel
-/// does: one that begins to as it is first polled does not tell of what changed while the page was loaded. Several that come
-/// while a page is being loaded are one, and so are several that come sooner than it is loaded again.
+/// Any stream of `()` can be made into one with `into`. It is first polled just before what it is for is loaded, so it may begin
+/// to listen then, and what it says at once, as one does that starts with the value there is, is no change. Several that
+/// come while a page is being loaded are one, and so are several that come sooner than it is loaded again.
 pub struct Changes(pub(crate) SmallVec<[Source; 1]>);
 
 /// Where some of them come from.
@@ -49,6 +50,16 @@ impl Changes {
     #[must_use]
     pub fn or(mut self, other: impl Into<Self>) -> Self {
         self.0.append(&mut other.into().0);
+        self
+    }
+
+    /// Has each stream begin to listen, before what it is for is loaded.
+    pub(crate) fn begun(mut self) -> Self {
+        let mut cx = Context::from_waker(Waker::noop());
+        self.0.retain(|source| match source {
+            Source::Stream(changes) => changes.poll_next_unpin(&mut cx) != Poll::Ready(None),
+            Source::Topics(..) | Source::Every(_) => true,
+        });
         self
     }
 
