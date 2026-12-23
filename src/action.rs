@@ -24,7 +24,9 @@ impl Action {
     /// row takes the place of one that has gone, and is as the server wrote it.
     ///
     /// Give the form an `id`, or its fields, where what is around it may be another element the next time, such as one
-    /// whose own `id` has changed. It is found again by those. Without them what was typed goes with the old element.
+    /// whose own `id` has changed. It is found again by those as the page is shown. Without them what was typed goes with
+    /// the old element. It goes with it on a page that is open, too, which is told to take the one element away and then
+    /// to put the other there, so what is around a form on a live page keeps its `id`.
     ///
     /// What they choose in it by pressing something is theirs as well, such as a folder for the link typed beside it. That
     /// goes in an ordinary field which is not shown, `<input name="folder" value="/films" hidden>`, and the link stays

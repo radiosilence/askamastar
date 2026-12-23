@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Mixed</title>
+    {{ askamastar::head() }}
+  </head>
+  <body{{ askamastar::body() }}>
+    <h1 id="heading">Mixed</h1>
+    <main id="all">
+    {#- It has no `id`, so what is around all of it is sent. -#}
+    <p>{{ done }} done</p>
+    {%- for (list, sheets) in lists %}
+    <ul id="{{ list }}">
+      {%- for sheet in sheets %}
+      <li><form{% if let Some(id) = sheet.id %} id="{{ id }}"{% endif %}{{ Do::at().form() }}>
+        <input type="hidden" name="{{ Do::TO }}" value="words">
+        <input type="hidden" name="{{ Do::MS }}" value="{{ sheet.ms }}">
+        {%- for field in sheet.fields %}
+        <input id="{{ field }}" name="{{ Do::NAME }}" aria-label="{{ field }}">
+        {%- endfor %}
+        <button>Send</button>
+      </form></li>
+      {%- endfor %}
+    </ul>
+    {%- endfor %}
+    {#- A search in another element each time, which the server says is busy at first. -#}
+    <section id="search-{{ done }}">
+      <form{{ Mixed::at().form() }}{% if *done == 0 %} aria-busy="true"{% endif %}>
+        <input id="find" name="{{ Mixed::Q }}" value="{{ q }}" aria-label="Find">
+      </form>
+    </section>
+    </main>
+  </body>
+</html>

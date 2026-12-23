@@ -79,7 +79,7 @@ const SEEN: &str = "data-seen=\"\"";
 ///   so what this one kept is taken off before that is put on: Datastar changes a field only where the markup differs,
 ///   and two pages of one kind may draw it the same. A visit that is `near` stays on its page for as long as it leads
 ///   to the same path.
-/// - `free` finishes closing a `<dialog>` that was the modal one when an update took its `open` away. The browser still
+/// - `shut` finishes closing a `<dialog>` that was the modal one when an update took its `open` away. The browser still
 ///   has everything else on the page inert, and nothing in sight to close.
 /// - `look` has `eye` tell when a link to [`more`](crate::Address::more) is near the window, which it does again of one
 ///   that was there already, and the list `grow`s. Each address is asked for once without a press: `spent` has those
@@ -112,12 +112,14 @@ const SEEN: &str = "data-seen=\"\"";
 ///   leaves it at no version `data-seen` can name. Datastar knows the version for the stream it has open; one opened
 ///   afresh asks for the whole page. A page that is no longer live ends the stream that brought it, which Datastar would open
 ///   again.
-/// - Whatever is put on the page, a form that `posts` something else than before, by its action, a hidden field or a
-///   button that has a name, wherever that is, is as the server wrote it. Datastar matches what has no `id` by where it
-///   is, so the form of one row can become the form of another, and what was typed for the first would be sent for the
-///   second. Where all that is around a form is new, so may the form be, and its fields that have an `id` have `move`d
-///   to it with what they hold. It is the form `now`: what holds of the one from then on holds of the other. Only those
-///   `touched` have anything to lose: typed in, sent, or failed. A page may have a form in each of thousands of rows.
+/// - Whatever is put on the page, what was typed in a form stays only in one that `posts` the same: by its action, its
+///   hidden fields and its buttons that have a name, wherever those are. Datastar matches what has no `id` by where it
+///   is, so the form of one row can become the form of another. It also takes a field that has an `id` to wherever that
+///   is now, out of its form if need be. What was typed for the one would then be sent for the other. So the forms are
+///   `settle`d: each field is as the server wrote it, unless the form it is in now posts what the one before did. The
+///   first of those is that form from then on, and what is typed in it, is on its way or has failed is told of it, unless
+///   it has as much of its own. The element that it had is `free` of all that. Only what was `touched` is compared: typed
+///   in, sent, or failed. A page may have a form in each of thousands of rows.
 /// - A stream that has said nothing for 40 seconds, against a heartbeat every 15, is taken for lost.
 ///
 /// A form's fields hide its own properties of the same names, and a field may be called `dataset` or `reset`. So nothing
@@ -125,25 +127,32 @@ const SEEN: &str = "data-seen=\"\"";
 const ATTRIBUTES: &str = concat!(
     r#" data-init="el.moves = el.waiting = 0; el.sent = new WeakMap(); el.spent = new Set(); el.touched = new Set(); el.here = () => location.pathname + location.search;"#,
     r#" el.reset = form => HTMLFormElement.prototype.reset.call(form);"#,
-    r#" el.renew = form => (el.reset(form), el.touched.delete(form), form.ariaBusy = null, form.removeAttribute('data-failed'),"#,
-    r#" el.sent.has(form) && ((copy, at) => (form.replaceWith(copy), copy.querySelectorAll('*')[at]?.focus({preventScroll: true})))"#,
+    r#" el.free = form => (el.touched.delete(form), form.ariaBusy = null, form.removeAttribute('data-failed'),"#,
+    r#" el.sent.has(form) && ((copy, at) => (form.replaceWith(copy), el.touched.add(copy), copy.querySelectorAll('*')[at]?.focus({preventScroll: true})))"#,
     r#"(form.cloneNode(true), Array.from(form.querySelectorAll('*')).indexOf(document.activeElement)));"#,
-    r#" el.blank = field => field.form || field.closest('[data-ignore-morph]') || Array.from(field.attributes).some(({name}) => name.startsWith('data-bind'))"#,
-    r#" || (field.options ? Array.from(field.options).forEach(option => option.selected = option.defaultSelected)"#,
+    r#" el.renew = form => (el.reset(form), el.free(form));"#,
+    r#" el.clear = field => field.options ? Array.from(field.options).forEach(option => option.selected = option.defaultSelected)"#,
     r#" : ['checkbox', 'radio'].includes(field.type) ? field.checked = field.defaultChecked"#,
-    r#" : field.type == 'file' ? field.value = '' : field.value == field.defaultValue || (field.value = field.defaultValue));"#,
+    r#" : field.type == 'file' ? field.value = '' : 'defaultValue' in field"#,
+    r#" ? field.value == field.defaultValue || (field.value = field.defaultValue) : field.formResetCallback?.();"#,
+    r#" el.blank = field => field.form || field.closest('[data-ignore-morph]')"#,
+    r#" || Array.from(field.attributes).some(({name}) => name.startsWith('data-bind')) || el.clear(field);"#,
     r#" el.fields = form => Array.from(Reflect.get(HTMLFormElement.prototype, 'elements', form));"#,
     r#" el.posts = form => [form.getAttribute('action'), ...el.fields(form)"#,
     r#".filter(field => field.name && ['hidden', 'submit'].includes(field.type)).map(field => [field.name, field.value])].join('\n');"#,
-    r#" el.now = (form, fields) => el.contains(form) ? form : fields.map(field => field.form).find(now => now && el.contains(now)) ?? form;"#,
-    r#" el.move = (form, now) => now == form || (el.touched.add(now), el.typing == form && (el.typing = now),"#,
-    r#" ['aria-busy', 'data-failed'].forEach(name => form.hasAttribute(name) && now.setAttribute(name, form.getAttribute(name))),"#,
-    r#" (sent => sent && (sent.form = now, el.sent.set(now, sent)))(el.sent.get(form)));"#,
+    r#" el.settle = forms => (forms.map(([form, posts, fields]) => (same => ("#,
+    r#"fields.forEach(field => !field.form || same.includes(field.form) || el.clear(field)),"#,
+    r#" [form, same[0], el.typing == form, el.sent.get(form), form.hasAttribute('data-preserve-attr') ? form.getAttribute('data-failed') : null]))"#,
+    r#"([...new Set([form, ...fields.map(field => field.form)])].filter(now => now && el.contains(now) && el.posts(now) == posts)))"#,
+    r#".filter(([form, now]) => now != form).map(moved => (el.contains(moved[0]) && el.free(moved[0]), moved))"#,
+    r#".forEach(([, now, typing, sent, failed]) => !now || el.touched.has(now) || (el.touched.add(now), typing && (el.typing = now),"#,
+    r#" sent && (sent.form = now, el.sent.set(now, sent), now.ariaBusy = true), failed == null || now.setAttribute('data-failed', failed))),"#,
+    r#" forms.forEach(([, , fields]) => fields.forEach(field => field.form && el.touched.add(field.form))));"#,
     r#" el.hold = elements => document.querySelectorAll('[data-keep]').forEach(kept => kept.toggleAttribute('data-ignore-morph',"#,
     r#" !!elements?.includes(' id=&quot;' + kept.getAttribute('id').replaceAll('&amp;', '&amp;' + '#38;')"#,
     r#".replaceAll('&quot;', '&amp;' + '#34;') + '&quot; data-keep=')));"#,
     r#" el.hold();"#,
-    r#" el.free = () => document.querySelectorAll('dialog:modal:not([open])').forEach(shut => (shut.open = true, shut.close()));"#,
+    r#" el.shut = () => document.querySelectorAll('dialog:modal:not([open])').forEach(shut => (shut.open = true, shut.close()));"#,
     r#" el.near = () => ['typing', 'stay', 'more', 'grow'].includes(el.by);"#,
     r#" el.path = at => el.near() ? at.split('?')[0] : at;"#,
     r#" el.eye = new IntersectionObserver(seen => seen.forEach(({isIntersecting, target: a}) => isIntersecting && !el.ariaBusy"#,
@@ -216,8 +225,8 @@ const ATTRIBUTES: &str = concat!(
     r#"(evt.detail, el.sent.get(evt.detail.el), evt.detail.type == 'datastar-patch-elements'"#,
     r#" && evt.detail.argsRaw.elements?.includes('</body>'))""#,
     r#" data-on:datastar-fetch="(({type, el: from, argsRaw}) => (from == el && (type.startsWith('datastar-')"#,
-    r#" ? (el.heard = Date.now(), el.lost = false) : type == 'retrying' && (el.lost = true)), type == 'datastar-patch-elements' && (el.hold(), el.free(), el.look(),"#,
-    r#" el.forms?.forEach(([form, posts, fields]) => (now => posts == el.posts(now) ? el.move(form, now) : el.renew(now))(el.now(form, fields))),"#,
+    r#" ? (el.heard = Date.now(), el.lost = false) : type == 'retrying' && (el.lost = true)), type == 'datastar-patch-elements' && (el.hold(), el.shut(), el.look(),"#,
+    r#" el.forms && el.settle(el.forms),"#,
     r#" !argsRaw.elements?.includes('</body>')"#,
     r#" ? el.dataset.seen = '' : ('live' in el.dataset || el.following?.abort(), el.shown === false && !['typing', 'grow', 'answer'].includes(el.by)"#,
     r#" && el.querySelectorAll('form[data-visit=live]').forEach(el.renew), el.shown = true, el.dataset.at == el.at ||"#,
