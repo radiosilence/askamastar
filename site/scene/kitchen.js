@@ -69,9 +69,9 @@ function glowOf({ w, h, data }) {
 }
 
 /** The end of a slip that curls, beside the same paper hung flat, as the border of whatever is printed on one. */
-async function slip({ careful }, layer, paper) {
+async function slip({ draw }, layer, paper) {
   const top = 14 - LONG, density = 2, tooth = 9 * density, side = 24;
-  const curled = await careful({ layer, view: [LEFT, top, PERIOD, 82], density, passes: 40 });
+  const curled = await draw({ layer, view: [LEFT, top, PERIOD, 82], density, passes: 240 });
 
   // Every tooth is under another part of the lamps. What they have in common is their shape.
   const covers = new Float32Array(tooth * curled.h), shade = [];
