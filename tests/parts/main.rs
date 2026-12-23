@@ -4,8 +4,10 @@ mod app;
 #[path = "../client/mod.rs"]
 #[expect(dead_code, reason = "nothing is posted here")]
 mod client;
+mod filters;
 #[path = "../client/sent.rs"]
 mod sent;
+mod streams;
 
 use std::collections::BTreeMap;
 
@@ -185,16 +187,6 @@ async fn two_that_change_places_are_each_loaded_once_told() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn one_that_has_gone_is_not_followed_any_more() {
-    let mut page = open(3, "watched").await;
-    assert_eq!(page.app.followers(), 3);
-    page.app
-        .change(Topic::Rows, |rows| rows.retain(|id, _| *id == 1));
-    page.comes().await;
-    assert_eq!(page.app.followers(), 1);
-}
-
-#[tokio::test(start_paused = true)]
 async fn one_that_is_gone_is_left_to_what_it_is_in() {
     let mut page = open(3, "plain").await;
     let (did, sent) = page.loses(3).await;
@@ -215,25 +207,6 @@ async fn one_that_cannot_be_found_by_itself_is_sent_with_what_it_is_in() {
     assert_eq!(did, ["load 1", "draw 1", "load 1", "draw 1"]);
     assert_eq!(sent, ["page"]);
     assert_eq!(page.changes(2).await.1, ["row-2"]);
-}
-
-#[tokio::test(start_paused = true)]
-async fn one_in_the_block_of_a_filter_is_loaded_by_itself_if_that_passes_it_on() {
-    let mut page = open(3, "passed").await;
-    for _ in 0..2 {
-        let (did, sent) = page.changes(2).await;
-        assert_eq!(did, ["load 2", "draw 2"]);
-        assert_eq!(sent, ["row-2"]);
-    }
-    let (did, sent) = page.grows().await;
-    assert_eq!(did, ["load all", "follow 4", "load 4", "draw 4"]);
-    assert_eq!(sent, ["heading", "rows"]);
-    assert_eq!(page.changes(4).await.0, ["load 4", "draw 4"]);
-
-    let mut page = open(2, "gathered").await;
-    let (did, sent) = page.changes(2).await;
-    assert_eq!(did, ["load all", "load 1", "draw 1", "load 2", "draw 2"]);
-    assert_eq!(sent, ["row-2"]);
 }
 
 #[tokio::test(start_paused = true)]
@@ -264,35 +237,6 @@ async fn one_beside_what_is_kept_is_the_pages() {
         assert_eq!(sent, [format!("row-{id}")]);
     }
     assert_eq!(page.grows().await.1, ["heading", "4", "row-4"]);
-}
-
-/// What it follows cannot be asked if it has changed.
-#[tokio::test(start_paused = true)]
-async fn one_that_follows_a_stream_is_loaded_whenever_what_it_is_in_is() {
-    let mut page = open(2, "watched").await;
-    let (did, _) = page.grows().await;
-    assert_eq!(loaded(&did).len(), 4, "{did:?}");
-}
-
-/// A stream cannot say if any has changed between when they were read and when it was asked for.
-#[tokio::test(start_paused = true)]
-async fn many_that_were_read_together_and_follow_a_stream_are_read_together_again() {
-    let app = App::of(300);
-    let router = app.router();
-    let shown = text(ask(&router, "/?how=readwatched", &[]).await).await;
-    app.did();
-    let mut page = Following::of(&router, "/?how=readwatched", version(&shown)).await;
-    assert!(page.next().await.is_none());
-    assert_eq!(loaded(&app.did()), ["load all"; 2]);
-}
-
-/// What they were read with is what is loaded again for them, which need not be the page.
-#[tokio::test(start_paused = true)]
-async fn one_that_follows_a_stream_has_what_it_is_in_loaded_again_and_no_more() {
-    let mut page = open_at(2, "/grouped?how=readwatched").await;
-    let (did, sent) = page.grows().await;
-    assert_eq!(loaded(&did), ["load group"; 2]);
-    assert_eq!(sent, ["group"]);
 }
 
 /// An action on such a page shows what it did by loading it, which one that is told of all that changes has no need of.

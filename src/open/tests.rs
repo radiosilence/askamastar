@@ -15,6 +15,7 @@ use crate::drawn::Markup;
 use crate::drawn::browser::{apply, spaced};
 
 mod blocks;
+mod style;
 
 use blocks::{App, BLOCKS, Blocks};
 

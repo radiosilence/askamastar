@@ -55,7 +55,7 @@ pub async fn follow<P: Page>(
     let version = drawn.version();
     let is_new = version != seen;
     if follows.is_empty() {
-        // Datastar asks again after anything but the second, which it takes for the end.
+        // Nothing is asked for after either: the first has no address to ask, and Datastar takes the second for the end.
         return Ok(if is_new {
             events([drawn.whole(None).patch().id(version).into()])
         } else {

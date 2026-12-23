@@ -255,6 +255,27 @@ mod tests {
         }
     }
 
+    /// Outside of one, an element does not end in `/>`, and what comes next is in it.
+    #[test]
+    fn a_drawing_ends_with_what_it_is_in() {
+        for (html, expected) in [
+            (
+                "<p><svg><g></p><div id=\"a\"/>1</div>",
+                "<div id=\"a\"/>1</div>",
+            ),
+            (
+                "<p><svg><svg><g/></svg><g></svg><div id=\"a\"/>1</div>",
+                "<div id=\"a\"/>1</div>",
+            ),
+            (
+                "<ul><li id=\"a\"><math></li><li>1</li></ul>",
+                "<li id=\"a\"><math></li>",
+            ),
+        ] {
+            assert_eq!(read(html).all[0].html(html), expected);
+        }
+    }
+
     /// Datastar would not find these, or would put back something else.
     #[test]
     fn what_cannot_be_sent_alone_is_not() {

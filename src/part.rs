@@ -142,7 +142,8 @@ pub trait Part: View + Send + Sized + 'static {
     ///
     /// What it follows is asked for once it is on a page. [`Topics`](crate::Topics) can say what has changed since it was
     /// read, and a stream such as [`watch`](crate::watch()) cannot, so for one that follows a stream what is around it is
-    /// loaded once more.
+    /// loaded once more. Where that reads others each time, as a random choice does, follow topics: a change to one in the
+    /// moment between is not seen otherwise until the page connects again.
     fn into_live(self, cx: &Self::Cx) -> Live<Self> {
         Live {
             part: Of::<Self>::new(self.key(), cx, true),

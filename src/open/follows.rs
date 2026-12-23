@@ -31,6 +31,10 @@ pub struct Follows {
     subscriptions: Vec<Subscription>,
     streams: SelectAll<Numbered>,
     ticks: Ticks,
+    /// Those that have read something which may have changed as they did, to be loaded once more for that.
+    late: Vec<usize>,
+    /// Whether that is all that anything is loaded for now.
+    is_again: bool,
 }
 
 /// A stream, with whom it is for.
@@ -64,9 +68,10 @@ impl Follows {
         let is_late = new.changes.is_none();
         let changes = new.changes.unwrap_or_else(|| new.part.changes());
         let can_be_asked = changes.can_be_asked();
-        if is_late && !can_be_asked {
-            // It was read with what is around it, and may have changed since. One load of that is enough for any number.
-            self.told.tell([around], Instant::now());
+        if is_late && !can_be_asked && !self.is_again {
+            // It was read with what is around it, and may have changed since. One load of that is enough for any number, and if
+            // that reads others in their place, so would the next.
+            self.late.push(around);
         }
         self.follow(self.last, changes, new.began);
         Followed {
@@ -123,7 +128,7 @@ impl Follows {
             }
         }
         self.ticks.poll(cx, &self.told);
-        if !lock(&self.told.who).is_empty() {
+        if !self.late.is_empty() || !lock(&self.told.who).is_empty() {
             Poll::Ready(Some(()))
         } else if self.is_empty() {
             Poll::Ready(None)
@@ -132,9 +137,13 @@ impl Follows {
         }
     }
 
-    /// Who has been told since this was last asked.
-    pub fn take(&self) -> Moments {
-        mem::take(&mut lock(&self.told.who))
+    /// Who has been told since this was last asked, and who is to be loaded once more.
+    pub fn take(&mut self) -> Moments {
+        let mut told = mem::take(&mut *lock(&self.told.who));
+        self.is_again = told.is_empty();
+        let now = Instant::now();
+        told.extend(self.late.drain(..).map(|who| (who, now)));
+        told
     }
 }
 
