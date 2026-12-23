@@ -3,10 +3,12 @@
 {% block heading %}<h1>Moving house</h1>{% endblock %}
 {% block main %}
 <nav>
+  <span>Show</span>
   <a{{ at.left(false).stay() }}>All</a>
   <a{{ at.left(true).stay() }}>To do</a>
 </nav>
 <nav>
+  <span>Whose</span>
   <a{{ at.whose(None::<Person>).stay() }}>Everybody’s</a>
   {% for person in Person::ALL %}<a{{ at.whose(Some(person)).stay() }}>{{ person }}’s</a>
   {% endfor %}

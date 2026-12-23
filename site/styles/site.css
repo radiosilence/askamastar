@@ -14,3 +14,10 @@
 @import "./read.css";
 @import "./code.css";
 @import "./list.css";
+
+/* What was pressed, until its answer comes. One that comes at once is not seen to wait. */
+@layer components {
+  :is(a, form)[aria-busy="true"] {
+    @apply opacity-60 transition-opacity delay-150;
+  }
+}

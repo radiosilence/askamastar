@@ -7,6 +7,8 @@
 const LIT = { color: "var(--brand)", backgroundColor: "color-mix(in srgb, var(--brand) 18%, var(--bg))" };
 const MOST = 8;
 const WHOLE = "the page";
+/** The firm answers when it does, whatever was pressed meanwhile. */
+const BY_ITSELF = ["quote", "the price"];
 
 document.addEventListener("datastar-fetch", ({ detail: { type, el, argsRaw } }) => {
   if (type === "started" && el.method === "post") said = undefined;
@@ -78,9 +80,10 @@ let over;
 
 /** What comes of one press comes in several pieces, at most a quarter of a second after one another, and is said together. */
 function tell({ asked = [], sent = [] }) {
+  const isOfPress = (name) => !BY_ITSELF.includes(name);
   said ??= { asked: new Set(), sent: new Set() };
-  asked.forEach((name) => said.asked.add(name));
-  sent.forEach((name) => said.sent.add(name));
+  asked.filter(isOfPress).forEach((name) => said.asked.add(name));
+  sent.filter(isOfPress).forEach((name) => said.sent.add(name));
   clearTimeout(over);
   over = setTimeout(() => (said = undefined), 700);
 

@@ -57,7 +57,12 @@
 
   /* What is shown and whose, as the kit's tabs are. */
   .list main > nav {
-    @apply mt-4 me-7 inline-flex gap-x-[18px] text-control;
+    @apply mt-4 me-10 inline-flex gap-x-[18px] text-control;
+  }
+
+  /* What the links after it choose. */
+  .list main > nav > span {
+    @apply text-muted lowercase after:content-[":"];
   }
 
   .list main > nav a {
@@ -136,10 +141,6 @@
     @apply mt-1 mb-2 text-control;
   }
 
-  .list form[aria-busy="true"] {
-    @apply opacity-60 transition-opacity delay-150;
-  }
-
   .list form[data-failed]::after {
     content: "That did not work. Try again.";
     @apply self-center text-meta text-bad;
@@ -192,7 +193,7 @@
   }
 
   .window .list main > nav {
-    @apply mt-1 me-4 gap-x-3 text-meta;
+    @apply mt-1 me-8 gap-x-3 text-meta;
   }
 
   .window .list h2 {
