@@ -32,6 +32,13 @@
         <input type="hidden" name="{{ Do::TO }}" value="back">
         <button>Star</button>
       </form>
+      {#- Sent as by a button that knows of Datastar alone. -#}
+      <form id="plainly" action="{{ Do::at() }}">
+        <input type="hidden" name="{{ Do::NAME }}" value="star">
+        <input type="hidden" name="{{ Do::MS }}" value="1500">
+        <input type="hidden" name="{{ Do::TO }}" value="back">
+        <button type="button" data-on:click="@post(el.form.getAttribute('action'), {contentType: 'form'})">Star</button>
+      </form>
       {#- What is ticked in a list whose rows open onto buttons that are not its own. -#}
       <form id="picks"{{ Do::at().form() }}>
         <input id="pick" type="checkbox" name="{{ Do::NAME }}" value="picked" aria-label="Pick">

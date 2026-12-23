@@ -66,11 +66,12 @@ const SEEN: &str = "data-seen=\"\"";
 /// - `told` is whether the page's own stream shows what an action did, so that an answer leading to the page the person is
 ///   on needs no visit. Not when that is told only of the page's parts, is between tries, or has been quiet for longer than
 ///   its heartbeat.
-/// - `leave` goes where an answer says. If that is `afresh`, because the answer set a cookie or was a whole page, the
-///   browser loads it. The page may have been somebody's who has just signed out, and nothing they typed, opened or were
-///   sent should outlast that, which only another document is sure of. It is then `gone`: nothing is read into it, and it
-///   is loaded again if the browser brings it back as it was. A person who had moved on meanwhile stays where they are,
-///   loaded again.
+/// - `leave` goes where an answer says. An address that the page had while its list was `shorter`, as for an action
+///   sent before the list grew, is taken for the one it has now. If the answer is `afresh`, because it set a cookie or
+///   was a whole page, the browser loads it. The page may have been somebody's who has just signed out, and nothing they
+///   typed, opened or were sent should outlast that, which only another document is sure of. It is then `gone`: nothing
+///   is read into it, and it is loaded again if the browser brings it back as it was. A person who had moved on
+///   meanwhile stays where they are, loaded again.
 /// - `say` tells of what an action [`said`](crate::said()) it did, in the event Datastar passes on from an answer that
 ///   says only that. `leave` does so once the page the answer leads to is shown, since what listens on this one, and
 ///   what that would show, may go with it. Where the browser loads the page there is nothing left to tell. The words are
@@ -145,7 +146,7 @@ const SEEN: &str = "data-seen=\"\"";
 /// A form's fields hide its own properties of the same names, and a field may be called `dataset` or `reset`. So nothing
 /// is read from a form by a name that a field in Rust could have.
 const ATTRIBUTES: &str = concat!(
-    r#" data-init="el.moves = el.waiting = 0; el.sent = new WeakMap(); el.spent = new Set(); el.touched = new Set(); el.typed = new Set(); el.here = () => location.pathname + location.search;"#,
+    r#" data-init="el.moves = el.waiting = 0; el.sent = new WeakMap(); el.spent = new Set(); el.touched = new Set(); el.typed = new Set(); el.shorter = new Set(); el.here = () => location.pathname + location.search;"#,
     r#" el.tell = field => field.dispatchEvent(new Event('datastar-prop-change', {bubbles: true}));"#,
     r#" el.reset = form => (HTMLFormElement.prototype.reset.call(form), el.typed.forEach(field => el.of(field) == form && el.typed.delete(field) && el.tell(field)));"#,
     r#" el.free = form => {"#,
@@ -251,7 +252,8 @@ const ATTRIBUTES: &str = concat!(
     r#" el.say = (from, text) => text && document.dispatchEvent(new CustomEvent('datastar-fetch',"#,
     r#" {detail: {type: 'datastar-said', el: from, argsRaw: {text}}}));"#,
     r#" el.leave = (to, afresh, from, text) => to.origin == location.origin && !afresh"#,
-    r#" ? Promise.resolve(el.told(to) || el.visit(to.href, 'answer', from)).then(() => el.say(from, text))"#,
+    r#" ? (to => Promise.resolve(el.told(to) || el.visit(to.href, 'answer', from)).then(() => el.say(from, text)))"#,
+    r#"(el.shorter.has(to.href) ? new URL(el.dataset.at, location) : to)"#,
     r#" : to.protocol == 'javascript:' || (el.visiting?.abort(), el.gone = afresh,"#,
     r#" to.origin == location.origin && (to.hash = ''), location.assign(to.href));"#,
     r#" el.told = to => to.href == new URL(el.dataset.at, location) && el.here() == el.dataset.at"#,
@@ -303,7 +305,7 @@ const ATTRIBUTES: &str = concat!(
     r#" !argsRaw.elements?.includes('</body>')"#,
     r#" ? el.dataset.seen = '' : ('live' in el.dataset || el.following?.abort(), el.shown === false && !['typing', 'grow', 'answer'].includes(el.by)"#,
     r#" && el.querySelectorAll('form[data-visit=live]').forEach(el.renew), el.shown = true, el.dataset.at == el.at ||"#,
-    r#" (stays => (stays || (el.moves++, el.typing = null, el.querySelectorAll('form').forEach(el.renew),"#,
+    r#" (stays => (stays && ['more', 'grow'].includes(el.by) ? el.shorter.add(new URL(el.at, location).href) : el.shorter.clear(), stays || (el.moves++, el.typing = null, el.querySelectorAll('form').forEach(el.renew),"#,
     r#" el.querySelectorAll('input, select, textarea').forEach(el.blank),"#,
     r#" el.querySelectorAll(':popover-open').forEach(open => open.hidePopover())),"#,
     r#" el.dataset.at == el.here() || (el.by == 'back' || el.by == 'typing' || stays && el.near() && el.by != 'stay'"#,
