@@ -10,7 +10,7 @@
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template: auto 1fr / 12fr 14fr;
+  grid-template: auto auto 1fr / 12fr 14fr;
   gap: 0 14px;
   width: min(100% - 3.5rem, 33rem);
   margin: 0 auto -19px;
@@ -26,7 +26,7 @@
 
 .printout section {
   display: grid;
-  grid-row: span 2;
+  grid-row: span 3;
   grid-template-rows: subgrid;
 }
 
@@ -37,15 +37,41 @@
   border-bottom: 2.5px dotted;
 }
 
+.printout p {
+  margin-top: 8px;
+  line-height: 1.2;
+  white-space: normal;
+}
+
 .printout li:nth-child(n + 9) { display: none }
 
 .printout ol {
+  grid-row: 3;
   display: flex;
   flex-direction: column-reverse;
   height: calc(8 * 1.2em);
   margin-top: 8px;
   line-height: 1.2;
 }
+
+/* The last of it again, on a slip that stands on the rail beside the lamp, for whoever cannot see the printout. Whoever
+   presses something on a ticket has the rail before them, and there is no button over it. */
+.slip {
+  position: absolute;
+  z-index: 4;
+  bottom: calc(100% - (var(--above) - 37) * var(--u));
+  right: max(.5rem, 50% - 15.5rem);
+  padding: 12px 10px 8px;
+  color: #000;
+  font-size: .875rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-decoration: none;
+  background: linear-gradient(#c9bfae, #ece4d6);
+  mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% / 8px 100% repeat-x;
+}
+
+.slip span { display: block }
 
 .printer {
   display: flex;
