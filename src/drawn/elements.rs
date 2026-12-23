@@ -128,7 +128,7 @@ impl Elements {
                 .partition_point(|element| element.place.at.start < end)
         };
         let old = before(at.start)..before(at.end);
-        // If none is here, this could be in the middle of a drawing or a text.
+        // With none here, nothing here can be sent alone.
         let around = self.all[old.clone()].first()?.place.around;
         let had = Read::of(was, at).whole()?;
         let read = Read::of(is, &(0..is.html.len())).whole()?;
