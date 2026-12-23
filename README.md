@@ -3,8 +3,8 @@
 # askamastar
 
 A Rust library for web applications whose open pages keep themselves up to date. It is a typed router for
-[axum](https://docs.rs/axum). A page is drawn by an [Askama](https://docs.rs/askama) template, and when something on it
-changes, [Datastar](https://data-star.dev), a small script in the browser, puts the new HTML in place of the old.
+[axum](https://docs.rs/axum), whose pages are drawn by [Askama](https://docs.rs/askama) and changed in place by
+[Datastar](https://data-star.dev).
 
 The example is a to-do list that two people share while they move house. [It is running
 here](https://askamastar.radiosilence.dev/list/): open it in two windows and tick something in one. Or run your
@@ -137,8 +137,8 @@ At eight that evening both phones say 11 of 12. What is left is *Give the ladder
 
 askamastar is a router for axum. An address is a struct, a page is an address with what it loads and the Askama template
 it is drawn by, and links, forms and handlers are checked against the struct when the application is compiled. The browser
-is sent HTML and Datastar. What askamastar does there is written in attributes on the `<body>`, the same 12 kB on every
-page, or 4 kB compressed, and there is no other script.
+is sent HTML, and Datastar, a small script that puts new HTML in place of the old. What askamastar does there is written in
+attributes on the `<body>`, the same 12 kB on every page, or 4 kB compressed. There is no other script.
 
 ```toml
 [dependencies]

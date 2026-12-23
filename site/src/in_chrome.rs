@@ -81,13 +81,16 @@ async fn what_stands_in_the_room_is_where_the_picture_has_it() {
                 (document.querySelector('#nell').getBoundingClientRect(), document.querySelector('.room').clientWidth)"
         ))
         .await;
-        // And what is read has room above them.
-        let under = "document.querySelector('.lead').getBoundingClientRect()";
-        let over = "document.querySelector('#nell').getBoundingClientRect()";
-        page.until(&format!(
-            "{under}.bottom <= {over}.top || {under}.right <= {over}.left"
-        ))
-        .await;
+        // And what is read has room above them, or beside them, with what they stand in around them.
+        let read = "document.querySelector('.lead').getBoundingClientRect()";
+        for stands in ["#nell", "#told"] {
+            let there = format!("document.querySelector('{stands}').getBoundingClientRect()");
+            page.until(&format!(
+                "(edge => {read}.bottom <= {there}.top - edge || {read}.right <= {there}.left - edge)
+                    (document.querySelector('.room').clientWidth * .02)"
+            ))
+            .await;
+        }
     }
     page.close().await;
 }
