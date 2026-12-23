@@ -440,8 +440,8 @@ let compression = CompressionLayer::new()
 ```
 
 Each stream keeps an encoder for as long as it is open, so this one is gzip, whose window is 32 kB. With 200 windows
-open on a live page, the crate's site takes 0.4 MB for each, and 0.1 MB if nothing is compressed. It takes 0.7 MB with brotli and 1 MB
-with zstd, which is what a browser that accepts all three is given where neither is turned off.
+open on its to-do list, the crate's site takes 0.3 MB for each, and 0.1 MB if nothing is compressed. It takes 0.7 MB with
+brotli and 1 MB with zstd, which is what a browser that accepts all three is given where neither is turned off.
 
 # How it works
 
@@ -600,7 +600,7 @@ skip. `start_paused` passes over the waiting where nothing that is loaded needs 
 - `Cx` is read when a page opens, and again when an action's answer sets a cookie. What else can change while the page is
   open, such as a session kept on the server, is read in `load`.
 - A server keeps the last drawing of each open page that is live, and an entry for each part of it. Ten thousand rows are
-  about 4 MB for each viewer, or 8 MB with each row a part.
+  about 4 MB for each viewer, or 7 MB with each row a part.
 - A part is loaded by itself on a page of the router. In a handler's answer it is a view and no more, until the page around
   it is next loaded.
 - Behind a proxy, `Host` has to be passed on unchanged: where a browser does not send `Sec-Fetch-Site`, as on plain HTTP,
