@@ -83,6 +83,20 @@ async fn the_first_page_has_the_name_on_tickets_and_one_of_them_is_new() {
 }
 
 #[tokio::test]
+async fn what_the_crate_is_comes_right_after_its_name() {
+    let (_, app) = site();
+    let page = text(ask(&app, "/", &[]).await).await;
+    let says = "<p>A typed router for ";
+    assert_eq!(page.matches(says).count(), 1);
+    let (_, after) = page.split_once("</h1>").unwrap();
+    let (lead, story) = after.split_once("class=\"story\"").unwrap();
+    assert!(lead.contains(says));
+    assert!(lead.contains("href=\"/tutorial\""));
+    assert!(lead.contains("cargo add askamastar"));
+    assert!(story.contains("<p>Pauline had"));
+}
+
+#[tokio::test]
 async fn what_the_stylesheet_and_a_link_to_the_site_show_is_there() {
     let (_, app) = site();
     let page = text(ask(&app, "/how-it-works", &[]).await).await;

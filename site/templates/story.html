@@ -10,9 +10,14 @@
     <span aria-hidden="true"{% if slip.is_last %} class="new"{% endif %}><b>{{ slip.letter }}</b> <small>Table {{ slip.table }}{% for dish in slip.dishes %}<br>{{ dish }}{% endfor %}</small></span>
     {% endfor %}
   </h1>
+  {% let (lead, rest) = doc.lead() %}
+  <div class="lead">
+    {{ lead|safe }}
+    <p><a{{ crate::pages::Chapter::at("tutorial").link() }}>Tutorial</a> <code>cargo add askamastar</code></p>
+  </div>
 </div>
 <div class="story">
-  <article>{{ doc.body|safe }}</article>
+  <article>{{ rest|safe }}</article>
 </div>
 <div class="end hang">
   <div class="lamps"></div>

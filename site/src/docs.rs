@@ -95,6 +95,13 @@ impl Doc {
         format!("/{}", self.name)
     }
 
+    /// The body in two: its first paragraph, and all that is after it.
+    pub fn lead(&self) -> (&str, &str) {
+        const END: &str = "</p>";
+        let end = self.body.find(END).map_or(0, |at| at + END.len());
+        self.body.split_at(end)
+    }
+
     /// The headings to choose from at the head of the page, each with its `id`.
     pub fn contents(&self) -> impl Iterator<Item = (&str, &str)> {
         let sections = self.sections.iter().filter(|section| section.level == 2);
