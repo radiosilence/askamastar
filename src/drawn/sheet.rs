@@ -11,6 +11,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::future::{Future, poll_fn};
+use std::mem;
 use std::ops::Range;
 use std::pin::pin;
 use std::rc::Rc;
@@ -39,13 +40,17 @@ struct Sheet {
     /// Where in memory its [`Pen`] is. What is handed that writes straight onto it. 0 while something is loaded, since nothing
     /// is written on it then.
     pen: usize,
-    /// The parts that a mark stands for, by what that says, each as it was drawn by itself.
-    marked: HashMap<u64, Drawing, FixedState>,
-    lost: Lost,
+    handed: Handed,
 }
 
-/// The parts whose mark something changed or left out. It is given what they say.
-type Lost = HashSet<u64, FixedState>;
+/// The parts that something else was handed in the innermost one that is being written, or if that is none in what is.
+#[derive(Default)]
+struct Handed {
+    /// Those that a mark stands for, by what that says, each as it was drawn by itself.
+    marked: HashMap<u64, Drawing, FixedState>,
+    /// Those whose mark was changed or left out by what had it. It is given what they say.
+    lost: HashSet<u64, FixedState>,
+}
 
 /// What was written on a sheet, and the parts in it.
 type Drawing = (String, Vec<Found>);
@@ -87,22 +92,38 @@ pub fn draw(
 
 /// What `write` writes on a sheet of its own.
 fn fill(room: usize, write: Write<'_>) -> askama::Result<Drawing> {
-    let mut lost = Lost::default();
-    loop {
-        let sheet = Rc::<RefCell<Sheet>>::default();
-        let mut pen = Pen(Rc::clone(&sheet));
-        *sheet.borrow_mut() = Sheet {
-            html: String::with_capacity(room),
-            pen: address(&pen),
-            lost,
-            ..Sheet::default()
-        };
-        holding(&SHEET, Rc::clone(&sheet), || write(&mut pen))?;
-        match sheet.take().settled() {
-            Ok(drawing) => return Ok(drawing),
-            Err(these) => lost = these,
-        }
+    let sheet = Rc::<RefCell<Sheet>>::default();
+    let mut pen = Pen(Rc::clone(&sheet));
+    *sheet.borrow_mut() = Sheet {
+        html: String::with_capacity(room),
+        pen: address(&pen),
+        ..Sheet::default()
+    };
+    holding(&SHEET, Rc::clone(&sheet), || onto(&sheet, &mut pen, write))?;
+    let Sheet {
+        html, mut found, ..
+    } = sheet.take();
+    surround(&mut found);
+    Ok((html, found))
+}
+
+/// Has `write` write onto its sheet, again if what it hands on there takes that.
+fn onto(sheet: &RefCell<Sheet>, pen: &mut dyn fmt::Write, write: Write<'_>) -> askama::Result<()> {
+    let (start, first, around) = {
+        let Sheet {
+            html,
+            found,
+            handed,
+            ..
+        } = &mut *sheet.borrow_mut();
+        (html.len(), found.len(), mem::take(handed))
+    };
+    write(pen)?;
+    while !sheet.borrow_mut().settle(start, first) {
+        write(pen)?;
     }
+    sheet.borrow_mut().handed = around;
+    Ok(())
 }
 
 /// Runs `load`, with the parts that it writes itself, as into markup that it hands to a component. What it loads for has
@@ -144,7 +165,7 @@ pub fn place(
         });
         found.len() - 1
     };
-    write(pen)?;
+    onto(&sheet, pen, write)?;
     let Sheet { html, found, .. } = &mut *sheet.borrow_mut();
     let next = found.len();
     let place = &mut found[node].place;
@@ -176,38 +197,38 @@ impl Sheet {
 
     /// Takes a part, as it was drawn by itself, that is written in something else, and says what that is given.
     fn hand(&mut self, (html, found): Drawing) -> String {
+        let Handed { marked, lost } = &mut self.handed;
         let part = &found[0].part;
         let name = part.hash();
         let is_another = |(_, marked): &Drawing| !marked[0].part.is(&**part);
-        if self.pen == 0
-            || self.lost.contains(&name)
-            || self.marked.get(&name).is_some_and(is_another)
-        {
+        if self.pen == 0 || lost.contains(&name) || marked.get(&name).is_some_and(is_another) {
             self.note(found, true);
             return html;
         }
-        self.marked.insert(name, (html, found));
+        marked.insert(name, (html, found));
         mark(name)
     }
 
-    /// All that is on it, with each part where its mark is. If one is not there, or is not as it was, this says whose are lost,
-    /// and all of it is to be written again.
-    fn settled(self) -> Result<Drawing, Lost> {
-        let Self {
-            mut html,
-            mut found,
-            marked,
-            mut lost,
-            ..
-        } = self;
-        surround(&mut found);
+    /// Puts each part that was handed on since there was this much here where its mark is. If a mark is not there, or is not as
+    /// it was, this takes off all that was written since, to be written again.
+    fn settle(&mut self, start: usize, first: usize) -> bool {
+        let Handed { marked, lost } = &mut self.handed;
         if marked.is_empty() {
-            return Ok((html, found));
+            return true;
         }
-        let (mut missing, mut changed): (Lost, Lost) =
-            (marked.keys().copied().collect(), Lost::default());
-        let (mut texts, mut swaps) = (Vec::new(), Vec::new());
+        let marked = mem::take(marked);
+        let mut html = self.html.split_off(start);
+        let mut found = self.found.split_off(first);
+        for part in &mut found {
+            part.shift(-start.cast_signed());
+            part.place.next -= first;
+        }
+        surround(&mut found);
+
         let before = |end: usize| found.partition_point(|part| part.place.at.start < end);
+        let (mut missing, mut changed) =
+            (marked.keys().copied().collect::<HashSet<_>>(), Vec::new());
+        let (mut texts, mut swaps) = (Vec::new(), Vec::new());
         for (name, at) in marks(&html) {
             let Some((html, new)) = marked.get(&name) else {
                 continue;
@@ -215,7 +236,7 @@ impl Sheet {
             // What was gathered while some of it was on the page has no place in it.
             let is_apart = |at: &Range<usize>| before(at.start + 1) == before(at.end);
             let Some(at) = at.filter(is_apart) else {
-                changed.insert(name);
+                changed.push(name);
                 continue;
             };
             missing.remove(&name);
@@ -235,13 +256,14 @@ impl Sheet {
             });
             texts.push((at, html));
         }
-        missing.extend(changed);
-        if !missing.is_empty() {
-            lost.extend(missing);
-            return Err(lost);
+        if !missing.is_empty() || !changed.is_empty() {
+            lost.extend(missing.into_iter().chain(changed));
+            return false;
         }
         splice(&mut html, &texts);
         nested::swap(&mut found, swaps);
-        Ok((html, found))
+        self.note(found, false);
+        self.html += &html;
+        true
     }
 }

@@ -33,7 +33,7 @@ impl View for Of {
     }
 }
 
-/// What is drawn, and what each part in it says there. Nothing for one that was gathered.
+/// What is drawn, and what each part in it says there, which is nothing for one that was gathered.
 fn drawn(text: fn(&[Says]) -> String, parts: Vec<Says>) -> (String, Vec<String>) {
     let written = draw(&Of(text, parts), &[], Instant::now(), 0);
     let Written { html, found, .. } = written.unwrap();
@@ -68,5 +68,5 @@ fn a_mark_stands_for_one_part() {
     let both = |parts: &[Says]| format!("{}, {}", parts[0], parts[1]);
     let (html, parts) = drawn(both, vec![Says("one"), Says("two")]);
     assert_eq!(html, "one, two");
-    assert_eq!(parts, ["one", ""]);
+    assert_eq!(parts, ["", "one"]);
 }
