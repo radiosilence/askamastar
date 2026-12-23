@@ -75,12 +75,11 @@ it, and the others come by themselves, a piece at a time:
 ```
 
 ```rust,ignore
-async fn load(&self, app: &State<App>) -> Result<IndexView> {
-    let shown = if self.whole { usize::MAX } else { Index::FIRST };
-    let (titles, total, version) = app.titles(shown).await;
-    let mut pieces = titles.chunks(Index::PIECE).map(<[_]>::to_vec);
-    let first = pieces.by_ref().take(3).collect();
-    let others = pieces.collect();
+let shown = if self.whole { usize::MAX } else { Index::FIRST };
+let (titles, total, version) = app.titles(shown).await;
+let mut pieces = titles.chunks(Index::PIECE).map(<[_]>::to_vec);
+let first = pieces.by_ref().take(3).collect();
+let others = pieces.collect();
 ```
 
 The link leads to the same page with all of it, which is what somebody without scripts gets. With them it is asked for
