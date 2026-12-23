@@ -25,12 +25,22 @@ pub async fn text(response: Response) -> String {
 
 pub const IN_PLACE: (&str, &str) = ("datastar-request", "true");
 
-/// The stream of the page at `address`, for a page that has `version` of it.
+/// The stream of the page at an address.
 pub struct Following(pub axum::body::BodyDataStream);
 
 impl Following {
-    pub async fn of(app: &Router, address: &str, version: &str) -> Self {
-        let response = ask(app, address, &[IN_PLACE, ("last-event-id", version)]).await;
+    /// As a browser opens it that was just given this `page`.
+    pub async fn of(app: &Router, address: &str, page: &str) -> Self {
+        Self::with(app, address, &[IN_PLACE, seen(page), ticket(page)]).await
+    }
+
+    /// As one opens it again that has shown this `page` for a while.
+    pub async fn again(app: &Router, address: &str, page: &str) -> Self {
+        Self::with(app, address, &[IN_PLACE, seen(page)]).await
+    }
+
+    async fn with(app: &Router, address: &str, headers: &[(&str, &str)]) -> Self {
+        let response = ask(app, address, headers).await;
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(response.headers()["content-type"], "text/event-stream");
         Self(response.into_body().into_data_stream())
@@ -53,8 +63,24 @@ impl Following {
 
 /// What the page says its version is.
 pub fn version(page: &str) -> &str {
-    let (_, rest) = page.split_once("data-seen=\"").unwrap();
-    rest.split_once('"').unwrap().0
+    attribute(page, "data-seen").unwrap()
+}
+
+fn attribute<'a>(page: &'a str, name: &str) -> Option<&'a str> {
+    let (_, rest) = page.split_once(&format!(" {name}=\""))?;
+    rest.split_once('"').map(|(value, _)| value)
+}
+
+/// What a browser says of the `page` that it shows as it asks for what changes on it.
+pub fn seen(page: &str) -> (&str, &str) {
+    ("last-event-id", version(page))
+}
+
+pub fn ticket(page: &str) -> (&str, &str) {
+    (
+        "askamastar-ticket",
+        attribute(page, "data-ticket").unwrap_or_default(),
+    )
 }
 
 /// Posts `form`.

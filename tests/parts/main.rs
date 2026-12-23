@@ -5,6 +5,7 @@ mod app;
 #[expect(dead_code, reason = "nothing is posted here")]
 mod client;
 mod filters;
+mod opening;
 #[path = "../client/sent.rs"]
 mod sent;
 mod streams;
@@ -29,7 +30,7 @@ async fn open_at(rows: u32, address: &str) -> Open {
     let app = App::of(rows);
     let router = app.router();
     let shown = text(ask(&router, address, &[]).await).await;
-    let page = Following::of(&router, address, version(&shown)).await;
+    let page = Following::of(&router, address, &shown).await;
     let mut open = Open { app, page };
     assert_eq!(open.comes().await.1, [""; 0], "nothing has changed");
     open
@@ -161,7 +162,7 @@ async fn what_was_told_of_before_its_group_was_loaded_is_in_it() {
     let shown = text(ask(&router, "/grouped", &[]).await).await;
     app.did();
     app.change_as_it_loads("all", 2);
-    let mut page = Following::of(&router, "/grouped", version(&shown)).await;
+    let mut page = Following::again(&router, "/grouped", &shown).await;
     while page.next().await.is_some() {}
     assert_eq!(loaded(&app.did()), ["load all", "load group"]);
 }
@@ -175,7 +176,7 @@ async fn what_changes_before_it_is_followed_is_loaded_again() {
     let shown = text(ask(&router, address, &[]).await).await;
     app.did();
     app.change_as_it_loads("2", 1);
-    let mut page = Following::of(&router, address, version(&shown)).await;
+    let mut page = Following::again(&router, address, &shown).await;
     let mut sent = Vec::new();
     while let Some(said) = page.next().await {
         sent.extend(sent::sent(&said));
@@ -192,7 +193,7 @@ async fn two_that_change_places_are_each_loaded_once_told() {
     app.change(Topic::Rows, |rows| rows.extend([(0, 1), (1, 2), (2, 0)]));
     let router = app.router();
     let shown = text(ask(&router, "/nested", &[]).await).await;
-    let mut page = Following::of(&router, "/nested", version(&shown)).await;
+    let mut page = Following::of(&router, "/nested", &shown).await;
     while page.next().await.is_some() {}
     app.did();
     app.change(Topic::Row(2), |rows| rows.extend([(0, 2), (1, 0), (2, 1)]));
@@ -314,7 +315,7 @@ async fn a_page_that_connects_again_loads_everything() {
     let shown = text(ask(&router, "/?how=plain", &[]).await).await;
     for _ in 0..2 {
         app.did();
-        let mut page = Following::of(&router, "/?how=plain", version(&shown)).await;
+        let mut page = Following::again(&router, "/?how=plain", &shown).await;
         assert!(page.next().await.is_none());
         assert_eq!(loaded(&app.did()).len(), 3);
     }

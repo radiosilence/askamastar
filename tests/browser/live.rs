@@ -57,7 +57,7 @@ async fn a_press_asks_for_what_it_changed_and_leaves_the_rest_of_every_page_alon
     let (at, running) = app::serve(any, |_| example::app(kitchen.clone()));
     let mut pass = Chrome::open(&format!("http://{at}/")).await;
     let mut grill = Chrome::open(&format!("http://{at}/stations/grill")).await;
-    let opening = 2 * (6 + 5);
+    let opening = 6 + 5;
     for page in [&mut pass, &mut grill] {
         // What the two asked for as they opened is on both of them.
         page.settles(&format!(

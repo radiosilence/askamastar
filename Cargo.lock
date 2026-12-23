@@ -87,6 +87,7 @@ dependencies = [
  "foldhash",
  "form_urlencoded",
  "futures-util",
+ "getrandom",
  "memchr",
  "percent-encoding",
  "serde",

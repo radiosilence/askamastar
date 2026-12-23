@@ -11,7 +11,7 @@ mod sent;
 use std::time::Duration;
 
 use axum::Router;
-use client::{Following, ask, send, text, version};
+use client::{Following, ask, send, text};
 use example::Kitchen;
 use example::kitchen::QUERY;
 use tokio::time::{Instant, advance};
@@ -42,7 +42,7 @@ async fn open(address: &str, ago: Duration) -> Open {
     advance(ago).await;
     let app = example::app(kitchen.clone());
     let shown = text(ask(&app, address, &[]).await).await;
-    let mut page = Following::of(&app, address, version(&shown)).await;
+    let mut page = Following::of(&app, address, &shown).await;
     while page.next().await.is_some() {}
     Open { kitchen, app, page }
 }

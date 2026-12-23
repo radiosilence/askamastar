@@ -27,6 +27,7 @@ fn stream() -> Stream {
     Stream {
         address: "/".into(),
         is_whole: true,
+        ticket: None,
     }
 }
 
