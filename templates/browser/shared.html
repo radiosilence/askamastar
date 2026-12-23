@@ -12,7 +12,7 @@
     <p>{{ done }} done</p>
     <form id="find" action="{{ Shared::at() }}"><input id="q" name="{{ Shared::Q }}" value="{{ q }}" aria-label="Find"></form>
     <a id="to-none"{{ Shared::at().stay() }}>All</a>
-    <a id="to-two"{{ Shared::at().q("two") }}>Two</a>
+    <a id="to-two" href="{{ Shared::at().q("two") }}">Two</a>
     <form id="bind"{{ Do::at().form() }}>
       <input id="bound" name="{{ Do::NAME }}" value="{{ q }} {{ done }}" data-bind:bound aria-label="Bound">
       <output id="says" data-text="$bound"></output>

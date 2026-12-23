@@ -52,8 +52,8 @@ const SEEN: &str = "data-seen=\"\"";
 ///   It is not stored either, since going back could then load what one person was sent for the next. It brings whether
 ///   the server is `absent`, which a proxy in front of it may say. A request that fails says nothing of the kind, since
 ///   it does so too where the address leads to another site, so the server is asked for the script that the page has
-///   already. It is given five seconds, or as long as it takes in a browser that cannot join
-///   that limit to the visit's own.
+///   already. It is given five seconds, or as long as it takes in a browser that cannot join that limit to
+///   the visit's own.
 /// - `stays` tells of a visit that nothing answered, and is whether something that heard it has the page stay. Going back
 ///   has by then changed the address, also for a link that was pressed before the page came, so the browser is taken to the
 ///   entry that the page had, which `mark` keeps, or given another if that has gone since. Where a browser cannot say

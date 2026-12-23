@@ -400,7 +400,8 @@ tells of it, whose default is to leave:
 It is sent where nothing answers a visit, and where a proxy says so with a 502, a 503 or a 504. `detail.argsRaw.to` is
 the address that was asked for. `detail.el` is the `<body>`, or a form whose action was done and led there: words that say
 "try again" would have it done twice. An error of the application's own from `load` is none of these, whatever its status,
-and is shown by the browser.
+and is shown by the browser. A `Content-Security-Policy` of your own needs `'self'` in its `connect-src`, or every visit looks
+like one that nothing answers.
 
 # The router
 
