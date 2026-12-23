@@ -633,6 +633,10 @@ skip. `start_paused` passes over the waiting where nothing that is loaded needs 
   `<option value="">`, unless an empty text is a value of its type: an `Option<String>` is `Some("")`, and so is one of a
   type that takes any text.
 - A search has no field called `link`, `stay`, `more`, `rest`, `form`, `live_form` or `redirect`, which are methods of every address.
+- On a page of thousands of elements, a style rule that asks of any element whether it is the last, such as
+  `.panel > :last-child` or what Tailwind writes for `space-y`, `divide-y` and `last:`, has Safari work out every style again
+  whenever anything is patched: for 5,000 tiles that is a quarter of a second. Datastar puts an element after the
+  `<body>` as it patches, and the rule asks it of the `<body>` as well. One that names its element, `li:last-child`, does not.
 - What is inside an `<svg>`, a `<math>`, a `<pre>` or a `<template>` is not sent alone, and neither is an element whose
   end tag is left out or whose `id` is anything but ASCII letters, digits and `-_.:`. What is around it is.
 - A list whose items change places is sent whole.
