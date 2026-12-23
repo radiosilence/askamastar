@@ -7,7 +7,7 @@ use std::ops::Range;
 
 use super::html::{TEXT, one_of, tag};
 use super::markup::Markup;
-use super::nested::{self, Swap, directly, nest};
+use super::nested::{self, Swap, directly};
 use super::read::{Element, Ids, Read, WHOLE};
 use super::same::Same;
 
@@ -18,7 +18,7 @@ pub struct Elements {
     pub all: Vec<Element>,
     /// Every `id` on the page that is none of theirs: it is of what cannot be sent alone, or several have it. One that has
     /// gone since may still be here.
-    pub taken: Ids<String>,
+    taken: Ids<String>,
     /// Whether another could be sent alone if it were the only one with its `id`.
     is_doubled: bool,
 }
@@ -27,29 +27,23 @@ pub struct Elements {
 pub struct Reread {
     pub swap: Swap<Element>,
     taken: Ids<String>,
+    is_doubled: bool,
 }
 
 impl Reread {
     /// `read` is to take the place of what is `at` this place in the page, which has the elements `old` in it and is itself
     /// inside `around`.
     fn new(read: Read<'_>, at: Range<usize>, old: Range<usize>, around: Option<usize>) -> Self {
-        let Read {
-            html,
-            mut all,
-            taken,
-            ..
-        } = read;
-        nest(&mut all);
-        let len = html.len();
         Self {
             swap: Swap {
                 at,
-                len,
+                len: read.html.len(),
                 old,
                 around,
-                new: all,
+                new: read.all,
             },
-            taken: owned(&taken),
+            taken: owned(&read.taken),
+            is_doubled: read.is_doubled,
         }
     }
 }
@@ -60,28 +54,11 @@ fn owned(ids: &Ids<&str>) -> Ids<String> {
 
 impl Elements {
     pub fn of(page: &Markup) -> Self {
-        let Read {
-            html,
-            mut all,
-            mut taken,
-            ..
-        } = Read::of(page, &(0..page.html.len()));
-        let mut ids: Ids<&str> = Ids::default();
-        ids.reserve(all.len());
-        let mut is_doubled = false;
-        for element in &all {
-            let id = element.name(html);
-            if taken.contains(id) || !ids.insert(id) {
-                taken.insert(id);
-                is_doubled = true;
-            }
-        }
-        all.retain(|element| !taken.contains(element.name(html)));
-        nest(&mut all);
+        let read = Read::of(page, &(0..page.html.len()));
         Self {
-            all,
-            taken: owned(&taken),
-            is_doubled,
+            all: read.all,
+            taken: owned(&read.taken),
+            is_doubled: read.is_doubled,
         }
     }
 
@@ -98,9 +75,6 @@ impl Elements {
 
     /// Those between the ones that are the same. `None` if that takes reading what is around them too.
     fn between(&self, was: &Markup, is: &Markup, same: Same) -> Option<Reread> {
-        if self.is_doubled {
-            return None;
-        }
         let all = &self.all;
         // The innermost that has all of the change inside it.
         let mut around = all
@@ -132,8 +106,9 @@ impl Elements {
         let start = before.map_or(inner.start, |before| all[before].place.at.end);
         let end = after.map_or(inner.end, |after| all[after].place.at.start);
 
+        let had = Read::of(was, &(start..end));
         let read = Read::of(is, &(start..end - same.was_after + same.is_after)).whole()?;
-        self.added(was, old.clone(), &read)?;
+        self.added(was, &had, &old, &read)?;
         Some(Reread::new(read, start..end, old, around))
     }
 
@@ -155,28 +130,33 @@ impl Elements {
         let old = before(at.start)..before(at.end);
         // If none is here, this could be in the middle of a drawing or a text.
         let around = self.all[old.clone()].first()?.place.around;
-        Read::of(was, at).whole()?;
+        let had = Read::of(was, at).whole()?;
         let read = Read::of(is, &(0..is.html.len())).whole()?;
-        let mut ids = self.added(was, old.clone(), &read)?.into_iter();
+        let mut ids = self.added(was, &had, &old, &read)?.into_iter();
         let is_alone = ids.all(|id| added.insert(id.to_owned()));
         is_alone.then(|| Reread::new(read, at.clone(), old, around))
     }
 
-    /// Each `id` that comes to the page with `new`, in place of `old`. `None` if one of those that can be sent alone would
-    /// not be the only one with its own.
-    fn added<'a>(&self, was: &Markup, old: Range<usize>, new: &Read<'a>) -> Option<Ids<&'a str>> {
-        let mut added = new.ids();
-        let is_taken = |id: &&str| new.taken.contains(id) || self.taken.contains(*id);
-        if added.len() < new.all.len() || added.iter().any(is_taken) {
+    /// Each `id` that comes to the page with `new`, in place of what it `had` there, `old` among that. `None` if that could
+    /// make another than those the only one with its `id`, or one that is not.
+    fn added<'a>(
+        &self,
+        was: &Markup,
+        had: &Read<'_>,
+        old: &Range<usize>,
+        new: &Read<'a>,
+    ) -> Option<Ids<&'a str>> {
+        let is_taken = |id: &str| self.taken.contains(id);
+        let mut gone = had.ids.difference(&new.ids);
+        let mut alone = new.all.iter().map(|element| element.name(new.html));
+        if alone.any(is_taken) || self.is_doubled && gone.any(|id| is_taken(id)) {
             return None;
         }
-        let name = |element: &Element| element.name(&was.html);
-        let gone: Ids<&str> = self.all[old.clone()].iter().map(name).collect();
-        added.retain(|id| !gone.contains(id));
-        let taken = new.taken.iter().filter(|id| !self.taken.contains(**id));
-        added.extend(taken);
+        let added = new.ids.difference(&had.ids).copied();
+        let added: Ids<&str> = added.filter(|id| !is_taken(id)).collect();
         let mut others = self.all[..old.start].iter().chain(&self.all[old.end..]);
-        let is_apart = added.is_empty() || !others.any(|element| added.contains(name(element)));
+        let is_apart =
+            added.is_empty() || !others.any(|element| added.contains(element.name(&was.html)));
         is_apart.then_some(added)
     }
 
@@ -184,6 +164,7 @@ impl Elements {
     pub fn swap(&mut self, parts: Vec<Reread>) {
         let swaps = parts.into_iter().map(|part| {
             self.taken.extend(part.taken);
+            self.is_doubled |= part.is_doubled;
             part.swap
         });
         nested::swap(&mut self.all, swaps.collect());

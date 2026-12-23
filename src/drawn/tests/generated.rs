@@ -6,7 +6,6 @@ use super::{next, sent, stream, texts, tree};
 use crate::drawn::browser::{Numbers, apply, spaced};
 use crate::drawn::elements::Elements;
 use crate::drawn::markup::Markup;
-use crate::drawn::nested::nest;
 use crate::drawn::{Drawn, Node};
 
 /// They differ in every way at once.
@@ -73,7 +72,6 @@ fn a_page_is_what_it_would_be_if_it_were_drawn_afresh() {
         let was = page.markup.html.split("<p>foot").next().unwrap().to_owned();
         let changed = all.change(&mut numbers);
         let parts: Option<Vec<usize>> = changed.into_iter().collect();
-        let is_whole = parts.is_none();
         let events = if let Some(mut parts) = parts {
             parts.sort_unstable();
             let mut next = 0;
@@ -103,14 +101,8 @@ fn a_page_is_what_it_would_be_if_it_were_drawn_afresh() {
             "{}",
             of()
         );
-        let elements = page.elements.as_ref().unwrap();
-        let mut expected = Elements::of(&is.markup).all;
-        if !is_whole {
-            // One whose name something else had that is gone may not be known to be alone yet.
-            expected.retain(|element| !elements.taken.contains(element.name(&is.markup.html)));
-            nest(&mut expected);
-        }
-        assert_eq!(elements.all, expected, "{}", of());
+        let elements = &page.elements.as_ref().unwrap().all;
+        assert_eq!(*elements, Elements::of(&is.markup).all, "{}", of());
         alone += usize::from(events.iter().any(|event| !event.contains("id=\"e40\"")));
     }
     assert!(alone > 2000, "{alone}");

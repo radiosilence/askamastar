@@ -9,7 +9,7 @@ use foldhash::fast::FixedState;
 
 use super::html::{Tag, Token, Tokens, one_of};
 use super::markup::Markup;
-use super::nested::{Nested, Place, shift, stretch};
+use super::nested::{Nested, Place, nest, shift, stretch};
 
 /// An element with an `id`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -76,11 +76,14 @@ pub type Ids<T> = HashSet<T, FixedState>;
 pub struct Read<'a> {
     /// What it was read from. All places are in this.
     pub html: &'a str,
-    /// The elements that can be sent alone, if no other has the same `id`, in the order they start. It is yet to be worked out
-    /// which are inside which.
+    /// The elements that can be sent alone, in the order they start.
     pub all: Vec<Element>,
-    /// Every other `id`, those in what is kept among them, since an element would be found there too.
+    /// Every `id`, those in what is kept among them, since an element would be found there too.
+    pub ids: Ids<&'a str>,
+    /// Those that several have, or something that cannot be sent alone.
     pub taken: Ids<&'a str>,
+    /// Whether another could be sent alone if it were the only one with its `id`.
+    pub is_doubled: bool,
     /// Whether every element that starts there ends there, and no other does.
     is_whole: bool,
 }
@@ -91,47 +94,32 @@ const UNKNOWN: usize = usize::MAX;
 impl<'a> Read<'a> {
     /// What is `at` this place in `page`.
     pub fn of(page: &'a Markup, at: &Range<usize>) -> Self {
-        let html = &page.html[at.clone()];
+        let taken: Ids<&str> = page.ids_kept(at).collect();
         let mut reading = Reading {
             read: Self {
-                html,
+                html: &page.html[at.clone()],
                 all: Vec::new(),
-                taken: page.ids_kept(at).collect(),
+                ids: taken.clone(),
+                taken,
+                is_doubled: false,
                 is_whole: true,
             },
             open: Vec::new(),
             whole: 0,
         };
-        for token in Tokens::of(html, 0) {
+        for token in Tokens::of(reading.read.html, 0) {
             match token {
                 Token::Start(tag) => reading.start(tag),
                 Token::End { at, name } => reading.end(at, name),
                 Token::Broken => reading.read.is_whole = false,
             }
         }
-        let Reading { mut read, open, .. } = reading;
-        read.is_whole &= open.is_empty();
-        if !read.is_whole {
-            read.all.retain(|element| {
-                let is_known = element.place.at.end != UNKNOWN;
-                if !is_known {
-                    read.taken.insert(element.name(read.html));
-                }
-                is_known
-            });
-        }
-        read
+        reading.done()
     }
 
     /// `None` if something that was read starts or ends in what was not.
     pub fn whole(self) -> Option<Self> {
         self.is_whole.then_some(self)
-    }
-
-    /// The `id` of each that can be sent alone.
-    pub fn ids(&self) -> Ids<&'a str> {
-        let ids = self.all.iter().map(|element| element.name(self.html));
-        ids.collect()
     }
 }
 
@@ -155,9 +143,13 @@ impl<'a> Reading<'a> {
         let (name, is_whole, end) = (tag.name, tag.is_whole, tag.at.end);
         let element = tag.id.and_then(|id| {
             let read = &mut self.read;
-            let is_fixed = self.whole > 0 || one_of(&FIXED, name);
-            if is_fixed || !is_plain(&read.html[id.clone()]) {
-                read.taken.insert(&read.html[id]);
+            let named = &read.html[id.clone()];
+            let is_another = !read.ids.insert(named);
+            let is_fixed = self.whole > 0 || one_of(&FIXED, name) || !is_plain(named);
+            if is_another || is_fixed {
+                read.taken.insert(named);
+            }
+            if is_fixed {
                 return None;
             }
             read.all.push(Element {
@@ -186,6 +178,23 @@ impl<'a> Reading<'a> {
         }
         let ended = self.open.drain(ended..);
         self.whole -= ended.filter(|open| one_of(&WHOLE, open.name)).count();
+    }
+
+    fn done(self) -> Read<'a> {
+        let Self { mut read, open, .. } = self;
+        read.is_whole &= open.is_empty();
+        let html = read.html;
+        if !read.is_whole {
+            let is_open = |element: &mut Element| element.place.at.end == UNKNOWN;
+            let open = read.all.extract_if(.., is_open);
+            read.taken.extend(open.map(|element| element.name(html)));
+        }
+        let found = read.all.len();
+        read.all
+            .retain(|element| !read.taken.contains(element.name(html)));
+        read.is_doubled = read.all.len() < found;
+        nest(&mut read.all);
+        read
     }
 }
 
