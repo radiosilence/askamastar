@@ -68,7 +68,7 @@ impl Reader {
             doc: Doc {
                 name: source.name,
                 title: source.title,
-                has_kitchen: source.has_kitchen,
+                has_list: source.has_list,
                 says: String::new(),
                 body: String::new(),
                 sections: vec![before_any_heading],
@@ -156,7 +156,7 @@ mod tests {
             title: "The page",
             path: "page.md",
             text,
-            has_kitchen: false,
+            has_list: false,
         })
     }
 

@@ -53,7 +53,7 @@ async fn the_pictures_are_drawn() {
     let Ok(care) = std::env::var("CARE") else {
         return;
     };
-    let (_, site) = serve().await;
+    let site = serve().await;
     let mut page = Chrome::open(&site).await;
     let index = format!("{}/index.html?care={care}", serve_the_scene().await);
     page.ask("Page.navigate", json!({ "url": index })).await;
@@ -73,23 +73,25 @@ async fn the_pictures_are_drawn() {
     page.close().await;
 }
 
-/// The first page as it is once it hangs still, without its navigation and its text.
+/// The first page once its two windows show the list, without its navigation.
 #[tokio::test]
 #[ignore = "has the pictures in it, once they are built in: `mise run scene`"]
 async fn the_card_is_drawn() {
     if std::env::var_os("CARE").is_none() {
         return;
     }
-    let (_, site) = serve().await;
+    let site = serve().await;
     let mut page = Chrome::open(&site).await;
     let window = json!({"width": 1200, "height": 900, "deviceScaleFactor": 1, "mobile": false});
     page.ask("Emulation.setDeviceMetricsOverride", window).await;
     let still = json!({"features": [{"name": "prefers-reduced-motion", "value": "reduce"}]});
     page.ask("Emulation.setEmulatedMedia", still).await;
-    let hide = "document.querySelectorAll('header, .lead').forEach((it) => it.style.visibility = 'hidden')";
-    page.read(hide).await;
-    sleep(Duration::from_secs(1)).await;
-    let clip = json!({"x": 0, "y": 0, "width": 1200, "height": 630, "scale": 1});
+    page.read("document.querySelector('.top').style.visibility = 'hidden'")
+        .await;
+    page.until("document.querySelector('#told').textContent.includes('Sent')")
+        .await;
+    sleep(Duration::from_secs(3)).await;
+    let clip = json!({"x": 0, "y": 40, "width": 1200, "height": 630, "scale": 1});
     let card = json!({"format": "jpeg", "quality": 82, "clip": clip});
     let card: Value = page.ask("Page.captureScreenshot", card).await;
     let card = bytes(&mut page, card["data"].as_str().unwrap()).await;

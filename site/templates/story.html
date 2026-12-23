@@ -1,35 +1,41 @@
 {% extends "layout.html" %}
 {% block title %}askamastar{% endblock %}
 {% block says %}<meta name="description" property="og:description" content="{{ doc.says }}">{% endblock %}
-{% block header %}plain{% endblock %}
+{% block head %}
+  <link rel="preload" href="{{ crate::assets::url("dots.ttf") }}" as="font" type="font/ttf" crossorigin>
+  <script type="module" src="{{ crate::assets::url("room.js") }}"></script>
+{% endblock %}
 {% block main %}
-<div class="cover hang">
-  <div class="lamps"></div>
-  <h1 class="rail" aria-label="askamastar">
-    {% for slip in cover %}
-    <span aria-hidden="true"{% if slip.is_last %} class="new"{% endif %}><b>{{ slip.letter }}</b> <small>Table {{ slip.table }}{% for dish in slip.dishes %}<br>{{ dish }}{% endfor %}</small></span>
-    {% endfor %}
-  </h1>
-  {% let (lead, rest) = doc.lead() %}
-  {% let ahead_of = crate::assets::AHEAD_OF %}
+{% let (is, more, rest) = doc.lead() %}
+{% let ahead_of = crate::assets::AHEAD_OF %}
+<div class="room">
+  {# In solid letters, in the picture of the room. #}
+  <h1>askamastar</h1>
   <div class="lead">
-    {{ lead|safe }}
+    <p>{{ is|safe }}<span>{{ more|safe }}</span></p>
+    <p>The example is a to-do list that Nell and Idris share while they move house. Both have it open here: tick something on one.</p>
     <p>
+      <a href="{{ crate::lists::WHOLE }}/">Open the list</a>
       <a{{ crate::pages::Chapter::at("tutorial").link() }}>Tutorial</a>
-      {% if let Some(released) = ahead_of %}
-      <span>This describes main
-        {%- if let Some(commit) = crate::assets::COMMIT %} at <a href="https://github.com/radiosilence/askamastar/commit/{{ commit }}">{{ &commit[..7] }}</a>{% endif -%}
-        , which is ahead of {{ released }}, the last release.</span>
-      {% endif %}
-      <code>cargo add askamastar{% if ahead_of.is_some() %} --git https://github.com/radiosilence/askamastar{% endif %}</code>
     </p>
+    <p><code>cargo add askamastar{% if ahead_of.is_some() %} --git https://github.com/radiosilence/askamastar{% endif %}</code></p>
+  </div>
+  {# Each is where it is in the picture. #}
+  <div class="things">
+    {% for name in ["Nell", "Idris"] %}
+    <iframe id="{{ name|lower }}" src="{{ crate::lists::WINDOW }}/" title="The list, as {{ name }} has it"></iframe>
+    <b class="{{ name|lower }}" aria-hidden="true">{{ name }}</b>
+    <i class="{{ name|lower }}"></i>
+    {% endfor %}
+    <output id="told">Tick something.</output>
   </div>
 </div>
 <div class="story">
+  {% if let Some(released) = ahead_of %}
+  <p>This describes main
+    {%- if let Some(commit) = crate::assets::COMMIT %} at <a href="https://github.com/radiosilence/askamastar/commit/{{ commit }}">{{ &commit[..7] }}</a>{% endif -%}
+    , which is ahead of {{ released }}, the last release.</p>
+  {% endif %}
   <article>{{ rest|safe }}</article>
-</div>
-<div class="end hang">
-  <div class="lamps"></div>
-  <img class="star" src="{{ crate::assets::url("star.webp") }}" alt="" width="380" height="430" loading="lazy">
 </div>
 {% endblock %}

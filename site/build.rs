@@ -1,5 +1,4 @@
-//! What the site shows is built into it: the figures, the code that the docs are cut from, and a font of the letters that
-//! the figures are lettered with.
+//! What the site shows is built into it: the figures, the code that the docs are cut from, and the font of its display.
 
 use std::fmt::Write as _;
 use std::fs::{read_dir, read_to_string, write};
@@ -21,7 +20,7 @@ use write_fonts::tables::post::Post;
 use write_fonts::types::{FWord, GlyphId, NameId, UfWord};
 use write_fonts::{FontBuilder, OffsetMarker};
 
-const LETTERS: &str = "../tests/figures/letters.txt";
+const LETTERS: &str = "letters.txt";
 
 fn main() {
     let out = PathBuf::from(std::env::var_os("OUT_DIR").unwrap());

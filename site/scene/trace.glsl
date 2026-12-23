@@ -1,9 +1,9 @@
 // Follows light through a scene, from the eye back to the lamps. A scene is a file of its own, which says how far a point
 // is from anything (`map`), what a thing is made of (`material`) and where its lamps are.
 //
-// One unit is one CSS pixel. `x` is to the right, `y` up and `z` towards the reader, and the paper hangs at `PAPER`.
-// Nothing gets smaller with distance from left to right, so a scene that repeats every `PERIOD` can be laid side by side
-// at any width. From top to bottom it does, as seen by an eye at `EYE`.
+// One unit is one CSS pixel. `x` is to the right, `y` up and `z` towards the reader. What is at `PAPER` is as large as it
+// is on the page, since there the page has something of its own over it. Nothing gets smaller with distance from left to
+// right, and from top to bottom it does, as seen by an eye at `EYE`.
 
 const float PI = 3.14159265;
 
@@ -101,8 +101,8 @@ vec3 scattered(vec3 n) {
   return around(n) * vec3(r * cos(a), r * sin(a), sqrt(1.0 - u.x));
 }
 
-/// What one lamp, chosen by chance, gives a surface at `p`; without a normal, a speck of dust there.
-vec3 lit(vec3 p, vec3 n, bool is_dust) {
+/// What one lamp, chosen by chance, gives a surface at `p`.
+vec3 lit(vec3 p, vec3 n) {
   vec4 u = dice();
   Lamp lamp = chosen(p, u.z);
   vec3 to = lamp.at - p;
@@ -110,31 +110,21 @@ vec3 lit(vec3 p, vec3 n, bool is_dust) {
   float least = sqrt(max(0.0, 1.0 - lamp.size * lamp.size / (far * far)));
   float c = mix(least, 1.0, u.x), s = sqrt(1.0 - c * c), a = 2.0 * PI * u.y;
   vec3 way = around(to / far) * vec3(s * cos(a), s * sin(a), c);
-  float faces = is_dust ? 0.25 : max(0.0, dot(n, way)) / PI;
+  float faces = max(0.0, dot(n, way)) / PI;
   if (faces <= 0.0) return vec3(0);
   if (!reaches(p + n * 0.08, way, far - lamp.size - 0.5)) return vec3(0);
   return lamp.light * faces * 2.0 * PI * (1.0 - least) * lamp.weight;
 }
 
-/// What comes to `from` along `way`, and whether anything is there. What the eye sees first may be left out of a layer,
-/// though it still gives its light and throws its shadow.
-vec3 follow(vec3 from, vec3 way, bool is_eye, out float alpha) {
+/// What comes to the eye at `from` along `way`, and whether anything is there.
+vec3 follow(vec3 from, vec3 way, out float alpha) {
   vec3 sum = vec3(0), left = vec3(1);
-  bool sees_lamps = is_eye;
+  bool sees_lamps = true;
   alpha = 0.0;
-  is_first = is_eye;
   for (int bounce = 0; bounce < 7; bounce++) {
     float t = march(from, way, 4000.0);
-    if (is_first) {
-      is_first = false;
-      float air = t < 0.0 ? 1500.0 : t;
-      // Dust in the last stretch before what is seen, where the lamps are.
-      float deep = min(air, 420.0), at_ = air - deep * dice().x;
-      if (HAZE > 0.0) sum += HAZE * deep * lit(from + way * at_, vec3(0), true);
-      if (t < 0.0) return sum;
-      alpha = 1.0;
-    }
-    if (t < 0.0) { sum += left * around_it(way); break; }
+    if (t < 0.0) { sum += bounce == 0 ? vec3(0) : left * around_it(way); break; }
+    alpha = 1.0;
     vec3 p = from + way * t, n = normal(p);
     if (dot(n, way) > 0.0) n = -n;
     Material m = material(p, n);
@@ -162,7 +152,7 @@ vec3 follow(vec3 from, vec3 way, bool is_eye, out float alpha) {
         bool is_through = dice().x < m.through;
         vec3 side = is_through ? -n : n;
         left *= m.color;
-        sum += left * lit(p + (is_through ? -n * 1.4 : vec3(0)), side, false);
+        sum += left * lit(p + (is_through ? -n * 1.4 : vec3(0)), side);
         way = scattered(side);
         if (is_through) p -= n * 1.4;
         n = side;
@@ -185,21 +175,13 @@ void main() {
   vec3 eye = vec3(seen.x, EYE.x, PAPER + EYE.y);
   float alpha;
   if (is_plan) {
-    is_first = true;
     vec3 way = normalize(seen - eye);
     float t = march(eye, way, 4000.0);
-    is_first = false;
     vec3 p = eye + way * max(t, 0.0), n = normal(p);
     Material m = material(p, n);
     color = t < 0.0 ? vec4(0) : vec4(n.xy, m.color.g * 6.0 + m.metal * 0.5 + p.z * 0.01, 1);
-  } else if (layer == FLAT) {
-    // White paper that hangs everywhere, for the light that falls on it.
-    vec3 n = vec3(0, 0, 1);
-    color = vec4(0.9 * lit(seen, n, false), 1);
-    vec3 way = scattered(n);
-    color.rgb += 0.9 * follow(seen + n * 0.1, way, false, alpha);
   } else {
-    color = vec4(follow(eye, normalize(seen - eye), true, alpha), 0);
+    color = vec4(follow(eye, normalize(seen - eye), alpha), 0);
     color.a = alpha;
   }
 }

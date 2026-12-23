@@ -7,8 +7,8 @@ use crate::assets::{self, FIGURES};
 /// Where the README and the docs have them from.
 const RAW: &str = "https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/";
 
-/// The star, and the name on ten tickets. The first page has the one in its navigation and the other as tickets.
-const HEAD: [&str; 2] = ["logo.svg", "cover.svg"];
+/// The star at the head of the README. Every page has it in its navigation.
+const LOGO: &str = "logo.svg";
 
 /// An `<img>` of the docs as it is shown here, or a `<picture>` of one that is drawn for a narrow window as well. Each has
 /// its size, so that nothing moves when it comes.
@@ -18,7 +18,7 @@ pub fn figure(html: &str) -> Result<String, String> {
     let mut is_figure = false;
     for part in parts {
         let (name, after) = part.split_once('"').ok_or("a figure has no end")?;
-        if HEAD.contains(&name) {
+        if name == LOGO {
             return Ok(String::new());
         }
         let (width, height) = size(name)?;
@@ -69,13 +69,13 @@ mod tests {
     fn one_that_is_drawn_for_a_narrow_window_has_the_size_of_each() {
         let html = figure(&format!(
             r#"<picture>
-<source media="(max-width: 40rem)" srcset="{RAW}table-nine-1-narrow.svg">
-<img alt="a rail" src="{RAW}table-nine-1.svg">
+<source media="(max-width: 40rem)" srcset="{RAW}tick-narrow.svg">
+<img alt="two windows" src="{RAW}tick.svg">
 </picture>"#
         ));
         let html = html.unwrap();
         assert!(
-            html.contains(r#" srcset="/assets/table-nine-1-narrow.svg?v="#),
+            html.contains(r#" srcset="/assets/tick-narrow.svg?v="#),
             "{html}"
         );
         for size in [

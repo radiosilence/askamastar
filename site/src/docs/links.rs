@@ -103,12 +103,12 @@ mod tests {
 
     #[test]
     fn any_other_leads_where_it_did() {
-        let kitchen = format!("{HERE}/kitchen");
+        let list = format!("{HERE}/list");
         let part = format!("{API}trait.Part.html");
         for (url, address) in [
             ("https://axum.rs/#a", "https://axum.rs/#a"),
             ("crate::Part", &part),
-            (&kitchen, "/kitchen"),
+            (&list, "/list"),
         ] {
             let link = Leads::of(url, "guide").unwrap();
             assert_eq!(link, Leads::Elsewhere(address.to_owned()));

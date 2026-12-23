@@ -1,5 +1,5 @@
-//! The figures, the pictures of the kitchen, the stylesheet, the script and the font. Each is at an address with a number
-//! made of what is in it, so that a browser asks for one once.
+//! The figures, the pictures of the room, the stylesheets, the scripts and the font. Each is at an address with a number made
+//! of what is in it, so that a browser asks for one once.
 
 use std::sync::LazyLock;
 
@@ -12,16 +12,19 @@ use axum::routing::get;
 
 include!(concat!(env!("OUT_DIR"), "/embedded.rs"));
 
-/// Sent as one file. Of two rules that weigh the same, the later has the last word.
-const STYLE: &str = concat!(
+/// The stylesheet of the site's own pages, and that of the list. Each is sent as one file, in which the later of two rules
+/// that weigh the same has the last word.
+const SITE: &str = concat!(
     include_str!("../assets/style/base.css"),
-    include_str!("../assets/style/hang.css"),
     include_str!("../assets/style/top.css"),
-    include_str!("../assets/style/cover.css"),
+    include_str!("../assets/style/room.css"),
     include_str!("../assets/style/read.css"),
-    include_str!("../assets/style/kitchen.css"),
-    include_str!("../assets/style/printer.css"),
     include_str!("../assets/style/search.css"),
+);
+const LIST: &str = concat!(
+    include_str!("../assets/style/base.css"),
+    include_str!("../assets/style/top.css"),
+    include_str!("../assets/style/list.css"),
 );
 
 static ASSETS: LazyLock<Vec<(&str, Asset)>> = LazyLock::new(|| {
@@ -29,26 +32,28 @@ static ASSETS: LazyLock<Vec<(&str, Asset)>> = LazyLock::new(|| {
     let mut all = vec![("dots.ttf", Asset::new(font, "font/ttf"))];
     let pictures = SCENE.iter();
     all.extend(pictures.map(|(name, picture)| (*name, Asset::new(picture, "image/webp"))));
-    // The stylesheet has these at the addresses that they are given here.
-    let mut style = STYLE.to_owned();
-    for (name, asset) in &all {
-        style = style.replace(
-            &format!("url({name})"),
-            &format!("url({})", asset.url(name)),
-        );
-    }
-    let script = include_bytes!("../assets/sent.js");
+    // A stylesheet has these at the addresses that they are given here.
+    let styles = [("site.css", SITE), ("list.css", LIST)].map(|(name, style)| {
+        let named = all.iter().fold(style.to_owned(), |style, (name, asset)| {
+            style.replace(
+                &format!("url({name})"),
+                &format!("url({})", asset.url(name)),
+            )
+        });
+        let style = Asset::new(named.leak().as_bytes(), "text/css; charset=utf-8");
+        (name, style)
+    });
+    all.extend(styles);
+    let scripts = [
+        ("sent.js", include_bytes!("../assets/sent.js").as_slice()),
+        ("room.js", include_bytes!("../assets/room.js").as_slice()),
+    ];
+    all.extend(
+        scripts.map(|(name, script)| (name, Asset::new(script, "text/javascript; charset=utf-8"))),
+    );
     let icon = include_bytes!("../assets/icon.svg");
     let card = include_bytes!("../assets/card.jpg");
     all.extend([
-        (
-            "style.css",
-            Asset::new(style.leak().as_bytes(), "text/css; charset=utf-8"),
-        ),
-        (
-            "sent.js",
-            Asset::new(script, "text/javascript; charset=utf-8"),
-        ),
         ("icon.svg", Asset::new(icon, "image/svg+xml")),
         ("card.jpg", Asset::new(card, "image/jpeg")),
     ]);
