@@ -11,9 +11,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use askamastar::{
-    Address as _, Back, Changes, Live, Page, Part, RouterExt, Topics, get, post, view,
-};
+use askamastar::{Back, Changes, Live, Page, Part, RouterExt, Topics, get, post, view};
 use axum::Router;
 use axum::extract::State;
 use axum::http::StatusCode;
