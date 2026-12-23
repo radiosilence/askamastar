@@ -97,7 +97,7 @@ async fn a_page_drawn_instead_is_a_page_at_the_address_that_was_asked_for() {
         }
         let bare = ask(&app, "/jobs/bare", in_place).await;
         assert_eq!(bare.status(), StatusCode::NOT_FOUND);
-        assert!(!bare.headers().contains_key("askamastar-page"));
+        assert_eq!(bare.headers()["askamastar-page"], "none");
     }
 }
 
@@ -155,10 +155,12 @@ async fn a_page_instead_of_another_that_cannot_be_drawn_is_an_error_like_any() {
     let app: Router = Router::new()
         .page::<Job>()
         .fallback(async || instead(StatusCode::NOT_FOUND, Broken));
-    for at in ["/jobs/broken", "/nowhere"] {
+    // An error of a page says that it is none. What no page answers says nothing.
+    for (at, page) in [("/jobs/broken", Some("none")), ("/nowhere", None)] {
         let response = ask(&app, at, false).await;
         assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR, "{at}");
-        assert!(!response.headers().contains_key("askamastar-page"));
+        let is = response.headers().get("askamastar-page");
+        assert_eq!(is.map(|is| is.to_str().unwrap()), page, "{at}");
         assert!(response.extensions().get::<DrawError>().is_some());
         assert_eq!(text(response).await, "This page could not be drawn.");
     }
