@@ -32,6 +32,7 @@ use saving::{Saving, choose};
 pub struct App {
     done: Arc<Mutex<Vec<String>>>,
     changed: Sender<()>,
+    answered: Sender<bool>,
     is_locked: Arc<Mutex<bool>>,
     drawn: Arc<AtomicU32>,
     /// Another site.
@@ -55,6 +56,15 @@ impl App {
     pub fn act(&self, name: &str) {
         self.done.lock().unwrap().push(name.to_owned());
         self.changed.send_replace(());
+    }
+
+    /// Has what is held answered from now on.
+    pub fn answer(&self) {
+        self.answered.send_replace(true);
+    }
+
+    async fn is_answered(&self) {
+        let _ = self.answered.subscribe().wait_for(|&is| is).await;
     }
 
     pub fn done(&self) -> Vec<String> {

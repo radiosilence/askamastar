@@ -4,15 +4,15 @@
 {%- when Field::Text(id) %}
 <input id="{{ id }}" name="{{ Do::NAME }}" aria-label="{{ id }}">
 {%- when Field::Number(id) %}
-<input type="number" id="{{ id }}" name="{{ Do::NAME }}" aria-label="{{ id }}">
+<input type="number" id="{{ id }}" aria-label="{{ id }}">
 {%- when Field::Box(id) %}
-<input type="checkbox" id="{{ id }}" name="{{ Do::NAME }}" aria-label="{{ id }}">
+<input type="checkbox" id="{{ id }}" aria-label="{{ id }}">
 {%- when Field::Radio(id, is_chosen) %}
-<input type="radio" id="{{ id }}" name="{{ Do::NAME }}" value="{{ id }}" aria-label="{{ id }}"{% if *is_chosen %} checked{% endif %}>
+<input type="radio" id="{{ id }}" name="chosen" aria-label="{{ id }}"{% if *is_chosen %} checked{% endif %}>
 {%- when Field::Select(id) %}
-<select id="{{ id }}" name="{{ Do::NAME }}" aria-label="{{ id }}"><option>a</option><option>b</option></select>
+<select id="{{ id }}" aria-label="{{ id }}"><option>a</option><option>b</option></select>
 {%- when Field::Pick(id) %}
-<x-pick id="{{ id }}" name="{{ Do::NAME }}"></x-pick>
+<x-pick id="{{ id }}"></x-pick>
 {%- endmatch %}
 {%- endfor %}
 {%- endmacro -%}
@@ -35,7 +35,7 @@
       {%- match sheet.form %}
       {%- when Form::Action(ms) %}
       <form{% if let Some(id) = sheet.id %} id="{{ id }}"{% endif %}{{ Do::at().form() }}>
-        <input type="hidden" name="{{ Do::TO }}" value="words">
+        <input type="hidden" name="{{ Do::TO }}" value="held">
         <input type="hidden" name="{{ Do::MS }}" value="{{ ms }}">
         {%- call fields(sheet.fields) %}{% endcall %}
         <button>Send</button>

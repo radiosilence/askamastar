@@ -47,6 +47,7 @@ async fn a_form_that_goes_to_another_list_is_still_the_one_that_was_sent() {
         holds("note", "mine")
     ))
     .await;
+    server.app.answer();
     page.until(&format!(
         "{form}.ariaBusy == null && {form}.dataset.failed?.includes('Two') && !('failed' in {next}.dataset) && {}",
         holds("note", "mine")
@@ -55,7 +56,7 @@ async fn a_form_that_goes_to_another_list_is_still_the_one_that_was_sent() {
     // Another form has the field now, and nothing was typed for that.
     server.app.act("later");
     page.until(&format!(
-        "{form}.querySelector('[name=ms]').value == '2403' && !('failed' in {form}.dataset) && {}",
+        "{form}.querySelector('[name=ms]').value == '3' && !('failed' in {form}.dataset) && {}",
         holds("note", "")
     ))
     .await;
@@ -82,6 +83,7 @@ async fn two_forms_that_were_sent_are_each_told_of_their_own() {
         "{note}.closest('#ready') && {draft}.closest('#waiting') && {note}.ariaBusy == 'true' && {draft}.ariaBusy == 'true' && {texts}"
     ))
     .await;
+    server.app.answer();
     page.until(&format!(
         "[{note}, {draft}].every(form => form.ariaBusy == null && form.dataset.failed?.includes('Two')) && {texts}"
     ))
@@ -125,6 +127,7 @@ async fn a_field_that_joins_another_form_takes_nothing_from_it() {
             holds(guest, "")
         ))
         .await;
+        server.app.answer();
         page.until(&format!(
             "{form}.ariaBusy == null && {form}.dataset.failed?.includes('Two') && {}",
             holds(own, "mine")
@@ -242,7 +245,7 @@ async fn what_was_typed_does_not_wait_outside_a_form() {
     page.until(&format!("{} == null", form_of("stray"))).await;
     server.app.act("later");
     page.until(&format!(
-        "{}?.querySelector('[name=ms]').value == '2415' && {}",
+        "{}?.querySelector('[name=ms]').value == '15' && {}",
         form_of("stray"),
         holds("stray", "")
     ))
@@ -273,6 +276,7 @@ async fn what_failed_is_still_said_where_a_search_took_its_place() {
     let form = form_of("late");
     page.write("#late", "mine").await;
     page.press("#lost button").await;
+    server.app.answer();
     page.until(&format!("!!{form}.dataset.failed")).await;
     server.app.act("meanwhile");
     page.until(&format!(
@@ -301,6 +305,7 @@ async fn two_forms_that_become_one_are_both_told_of() {
     server.app.act("meanwhile");
     page.until(&format!("{form}.ariaBusy == 'true' && {texts}"))
         .await;
+    server.app.answer();
     page.until(&format!(
         "{form}.ariaBusy == null && {form}.dataset.failed?.includes('Two') && {texts}"
     ))

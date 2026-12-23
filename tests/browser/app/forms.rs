@@ -28,13 +28,13 @@ struct Sheet {
 }
 
 enum Form {
-    /// One that fails at something of its own, which is told by how long that takes.
+    /// One that fails when the test has it answered, and posts a number that tells it from the others.
     Action(u64),
     Search,
     None,
 }
 
-/// A field by its `id`.
+/// A field by its `id`. Only what is written in it is posted.
 enum Field {
     Text(&'static str),
     Number(&'static str),
@@ -51,7 +51,7 @@ const KINDS: &[Field] = &[Number("number"), Box("box"), Select("select"), Pick("
 
 const fn sheet(nth: u64, fields: &'static [Field]) -> Sheet {
     Sheet {
-        form: Form::Action(2400 + nth),
+        form: Form::Action(nth),
         id: None,
         fields,
     }

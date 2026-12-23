@@ -30,7 +30,8 @@ impl Action {
     ///
     /// What they choose in it by pressing something is theirs as well, such as a folder for the link typed beside it. That
     /// goes in an ordinary field which is not shown, `<input name="folder" value="/films" hidden>`, and the link stays
-    /// as another folder is chosen.
+    /// as another folder is chosen. What may have a line break in it goes in a `<textarea hidden>`, since such an
+    /// `<input>` leaves those out.
     ///
     /// An action that redirects empties its form. One that answers with a view leaves it as it is, since the view may be
     /// there to say what is wrong with what was typed. Where the form in that view is for the next thing, as where a key
