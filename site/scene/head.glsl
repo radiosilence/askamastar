@@ -61,15 +61,15 @@ void face(vec3 p, inout Material m) {
   vec3 q = on_face(p);
   float x = abs(q.x);
   float eye = max(abs(q.y - 1.5 - (x - 8.0) * 0.45) - 2.5 * smoothstep(14.0, 6.0, x), abs(x - 7.6) - 5.2);
-  float mouth = length(vec2(x / 6.0, (q.y + 11.4) / 4.4)) - 1.0;
+  float mouth = length(vec2(x / 5.6, (q.y + 11.4) / 4.1)) - 1.0;
   m.color = JADE;
   m.rough = vec2(0.08);
   // Black from the brow up and at the back, in a point down to the nose, and black over her jaw.
   bool is_black = q.y > 9.0 + x * 0.55 - 5.0 * smoothstep(5.0, 0.0, x) || q.z < -3.0 || q.y < -7.2 + 2.4 * smoothstep(0.0, 6.0, x) - x * 0.35;
   if (is_black) m.color = vec3(0.008, 0.011, 0.010);
   if (q.z > 0.0 && mouth < 0.0) { m.color = OWN; m.rough = vec2(0.35); }
-  if (q.z > 0.0 && x < 4.2 && abs(q.y + 11.2) < 1.9 - 0.09 * x * x) m.color = vec3(0.10, 0.030, 0.028);
-  if (abs(q.y + 11.15) < 0.32 && x < 4.6 && q.z > 0.0) m.color = vec3(0.01);
+  if (q.z > 0.0 && x < 4.2 && abs(q.y + 11.2) < 1.9 - 0.09 * x * x) m.color = vec3(0.19, 0.085, 0.07);
+  if (abs(q.y + 11.15) < 0.22 && x < 4.4 && q.z > 0.0) m.color = vec3(0.04, 0.015, 0.012);
   if (eye < 1.1 && q.z > 3.0) m.color = vec3(0.004);
   if (eye < 0.0 && q.z > 3.0) m.light = vec3(1.0, 0.90, 0.70) * 1.3;
 }
