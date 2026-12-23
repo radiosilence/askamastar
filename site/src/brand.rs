@@ -24,8 +24,8 @@ pub struct Brand {
     pub card: &'static [u8],
     /// Who is on the first page: a picture, and what is in it.
     pub her: Option<(&'static str, &'static str)>,
-    /// What is told before the story in the README.
-    pub before: &'static str,
+    /// What is told before the story in the README, and what after it.
+    around: [&'static str; 2],
 }
 
 const ASKAMASTAR: Brand = Brand {
@@ -36,7 +36,7 @@ const ASKAMASTAR: Brand = Brand {
     icon: include_str!("../assets/icon.svg"),
     card: include_bytes!("../assets/card.jpg"),
     her: None,
-    before: "",
+    around: [""; 2],
 };
 
 const LITACANRANA: Brand = Brand {
@@ -50,7 +50,10 @@ const LITACANRANA: Brand = Brand {
         "her.webp",
         "A masked wrestler in a long coat, crouched on the top rope. Kitchen tickets fly up around her.",
     )),
-    before: include_str!("../assets/ring/story.html"),
+    around: [
+        include_str!("../assets/ring/before.html"),
+        include_str!("../assets/ring/after.html"),
+    ],
 };
 
 /// The one that this server shows.
@@ -88,6 +91,13 @@ impl Brand {
         )
     }
 
+    /// The README as the first page has it. Its story ends at the first line across it.
+    pub fn told(&self, readme: &str) -> String {
+        let (story, rest) = readme.split_at(readme.find("<hr").unwrap_or(readme.len()));
+        let [before, after] = self.around;
+        [before, story, after, rest].concat()
+    }
+
     /// Has a page say this name wherever it says the crate's.
     pub fn rename(&self, doc: &mut Doc) {
         if self.name == CRATE {
@@ -115,6 +125,7 @@ impl Brand {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::docs;
 
     #[test]
     fn a_name_is_changed_where_it_is_read_and_not_where_a_link_leads() {
@@ -124,6 +135,25 @@ mod tests {
             r#"litacanrana <a href="https://docs.rs/askamastar">litacanrana's</a> <code>litacanrana::Page</code>"#
         );
         assert_eq!(ASKAMASTAR.named(html), html);
+    }
+
+    #[test]
+    fn the_match_is_told_around_the_evening_in_the_kitchen() {
+        let readme = &docs::named("").unwrap().body;
+        assert_eq!(ASKAMASTAR.told(readme), *readme);
+        let page = LITACANRANA.told(readme);
+        let at = |words| {
+            page.find(words)
+                .unwrap_or_else(|| panic!("nothing says {words}"))
+        };
+        let told = [
+            "there is a ring",
+            "Pauline had worked the pass",
+            "Table nine, one apple tart",
+            "cutting a tart",
+            "Using it",
+        ];
+        assert!(told.map(at).is_sorted());
     }
 
     #[test]
