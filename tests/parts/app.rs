@@ -4,9 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use std::{fmt, mem};
 
-use askamastar::{
-    Action, Changes, Live, Page, Part, RouterExt as _, Topics, get, post, view, watch,
-};
+use askamastar::{Changes, Live, Page, Part, RouterExt as _, Topics, get, post, view, watch};
 use axum::Router;
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -214,8 +212,9 @@ struct Rows {
 }
 
 impl Rows {
-    fn filter(&self, is_first: bool) -> Option<Filter> {
-        self.first.filter(|_| is_first).or(self.through)
+    fn filter(&self, is_first: bool) -> Filter {
+        let first = self.first.filter(|_| is_first);
+        first.or(self.through).unwrap_or_default()
     }
 }
 

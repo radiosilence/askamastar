@@ -29,10 +29,15 @@ was when it began to be written and when it ended. One that began and ended with
 one that the templates made this time, so a part that an `{% if %}` leaves out is not in it, and one that has moved to
 another list is in that.
 
-What writes a block of its own around a part, as a component or a filter does, can pass it straight on, and the part is
-then where it lands. If it makes a string of the block first, it could do anything with that, so nothing says where the
-part is or if it will be there next time. Such a part, like one that is made into a string while its page is loaded, is
-loaded with what is around it, and the log names it, at `debug`.
+A filter, or a component that is written as one, has what is in its block before that is on the page. It can pass that on,
+trim it, write it twice or look something up in it, and if a part in there says something else next time, so may the
+filter. So it is not given what the part says. It has a comment in the part's place, and once all is drawn the part goes
+wherever that comment came to. What is around a part is then the same whatever the part says, and the part can be loaded
+and sent by itself.
+
+A filter that changes text changes the comment too, and one may leave it out. Then it is given what the part says after
+all, and the part is loaded with what is around it. So is one that is made into a string while its page is loaded. The log
+names each of these, at `debug`.
 
 A part is asked once what it [follows](crate::Part::changes), when it first appears on a page. The page keeps an index
 from each topic to the parts that follow it, and is the only thing that the application tells, however many parts it has.

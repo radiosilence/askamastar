@@ -6,10 +6,11 @@ use askama::filters::{Html, HtmlSafe, Safe, escape};
 use serde::{Deserialize, Serialize};
 
 /// What a filter does with its block.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Filter {
     /// Writes it where it goes, in a box.
+    #[default]
     Box,
     /// Makes a string of it, and trims that.
     Trim,
