@@ -22,30 +22,26 @@ fn due(page: &str, changed: impl IntoIterator<Item = usize>) -> Option<Vec<usize
     Shown::new(Arc::new(drawn), told.collect()).changed(None)
 }
 
-fn these(nodes: impl IntoIterator<Item = usize>) -> Option<Vec<usize>> {
-    Some(nodes.into_iter().collect())
-}
-
 #[test]
 fn a_few_are_loaded_by_themselves_and_many_by_what_reads_them() {
-    assert_eq!(due(&"{}".repeat(8), 0..8), these(0..8));
+    assert_eq!(due(&"{}".repeat(8), 0..8), Some((0..8).collect()));
     assert_eq!(due(&"{}".repeat(9), 0..9), None);
     let thousand = "{}".repeat(1000);
-    assert_eq!(due(&thousand, 500..531), these(500..531));
+    assert_eq!(due(&thousand, 500..531), Some((500..531).collect()));
     assert_eq!(due(&thousand, 500..532), None);
 }
 
 #[test]
 fn many_that_are_each_read_alone_are_loaded_so() {
-    assert_eq!(due(&"[]".repeat(1000), 0..1000), these(0..1000));
+    assert_eq!(due(&"[]".repeat(1000), 0..1000), Some((0..1000).collect()));
 }
 
 #[test]
 fn many_in_one_list_are_loaded_by_that_and_not_by_what_it_is_in() {
     let list = "{}".repeat(9);
     let page = format!("{{}}{{{list}}}{{}}");
-    assert_eq!(due(&page, 2..11), these([1]));
-    assert_eq!(due(&page, 0..12), these([0, 1, 11]));
+    assert_eq!(due(&page, 2..11), Some(vec![1]));
+    assert_eq!(due(&page, 0..12), Some(vec![0, 1, 11]));
 }
 
 #[test]
@@ -53,7 +49,7 @@ fn a_few_in_each_of_many_lists_are_loaded_by_what_reads_the_lists() {
     let first_in_each = || (0..9).map(|list| list * 3 + 1);
     assert_eq!(due(&"{{}{}}".repeat(9), first_in_each()), None);
     let alone = due(&"[{}{}]".repeat(9), first_in_each());
-    assert_eq!(alone, these(first_in_each()));
+    assert_eq!(alone, Some(first_in_each().collect()));
 }
 
 #[test]
@@ -62,5 +58,5 @@ fn many_lists_that_are_each_loaded_whole_are_loaded_by_what_reads_them() {
     let list = "{}".repeat(9);
     assert_eq!(due(&format!("{{{list}}}").repeat(9), rows(9)), None);
     let few = due(&format!("{{{list}}}").repeat(8), rows(8));
-    assert_eq!(few, these((0..8).map(|list| list * 10)));
+    assert_eq!(few, Some((0..8).map(|list| list * 10).collect()));
 }
