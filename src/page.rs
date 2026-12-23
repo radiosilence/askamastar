@@ -11,10 +11,10 @@ use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::{IntoResponse, Response};
 
-use crate::body::{PAGE, Stream};
-use crate::drawn::{Drawn, Written, draw, gather};
+use crate::body::PAGE;
+use crate::drawn::{Written, draw, gather};
 use crate::here::{Drawing, Here, during, within};
-use crate::open::follow;
+use crate::open::{Open, Who, take};
 use crate::{Address, Changes, View};
 
 /// What is at an [`Address`].
@@ -145,16 +145,18 @@ where
     let page = P::from_request_parts(parts, state)
         .await
         .map_err(|e| Box::new(e.into_response()))?;
+    let address: Arc<str> = page.to_string().into();
+    if let Some(seen) = seen
+        && let Some(follow) = take(&parts.headers, &address)
+    {
+        return Ok(follow(seen));
+    }
     let cx = P::Cx::from_request_parts(parts, state)
         .await
         .map_err(|e| Box::new(e.into_response()))?;
-    let address: Arc<str> = page.to_string().into();
-    if let Some(seen) = seen {
-        return follow(page, cx, address, seen).await;
-    }
-    let here = Here::new(Arc::clone(&address), Drawing::Loading);
-    let drawn = Drawn::once(write(&page, &cx, here, 0).await?);
-    let is_whole = page.changes(&cx).is_some();
-    let stream = (is_whole || !drawn.nodes.is_empty()).then_some(Stream { address, is_whole });
-    Ok(([(PAGE, "")], drawn.whole(stream.as_ref())).into_response())
+    let open = Open::load(page, cx, address).await?;
+    Ok(match seen {
+        Some(seen) => open.follow(seen),
+        None => ([(PAGE, "")], open.show(Who::of(&parts.headers))).into_response(),
+    })
 }

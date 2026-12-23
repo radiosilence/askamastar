@@ -7,6 +7,7 @@ use askama_datastar::{Html, script};
 use axum::http::HeaderName;
 
 use crate::here::{Drawing, here};
+use crate::open::Ticket;
 
 /// Where [`RouterExt::datastar`](crate::RouterExt::datastar) serves Datastar.
 pub const SCRIPT: &str = "/datastar.js";
@@ -45,8 +46,8 @@ const SEEN: &str = "data-seen=\"\"";
 ///   is not read at all, since that could say the same. Nor is one that leads back to the page shown, which a link that
 ///   signs somebody out may do: the page would stay as it is, with what they typed and opened, so the browser loads it.
 ///   It is not stored either, since going back could then load what one person was sent for the next.
-/// - `follow` keeps the page's stream open, saying in `Last-Event-ID` which version the page has. Datastar opens it
-///   again when it ends, with the version the last event brought. It returns nothing, since what waits for a visit
+/// - `follow` keeps the page's stream open, saying in `Last-Event-ID` which version the page has, and with its ticket that
+///   what was loaded for it is kept. Datastar opens it again when it ends, with the version the last event brought. It returns nothing, since what waits for a visit
 ///   would otherwise wait for the stream.
 /// - `told` is whether the page's own stream shows what an action did, so that an answer leading to the page the person is
 ///   on needs no visit. Not when that is told only of the page's parts, is between tries, or has been quiet for longer than
@@ -155,7 +156,7 @@ const ATTRIBUTES: &str = concat!(
     r#" visiting == el.visiting && (el.ariaBusy = null,"#,
     r#" el.shown || visiting.signal.aborted || by == 'typing' || by == 'grow' || location.assign(url), el.follow()))))(el.visiting));"#,
     r#" el.follow = () => (el.look(), el.following?.abort(), el.following = new AbortController(), el.at = el.dataset.at,"#,
-    r#" el.heard = Date.now(), el.lost = false, 'live' in el.dataset && void @get(el.at, {headers: {'last-event-id': el.dataset.seen},"#,
+    r#" el.heard = Date.now(), el.lost = false, 'live' in el.dataset && void @get(el.at, {headers: {'last-event-id': el.dataset.seen, 'askamastar-ticket': el.dataset.ticket || ''},"#,
     r#" retry: 'always', retryMaxCount: Infinity, requestCancellation: el.following}));"#,
     r#" el.say = (from, text) => text && document.dispatchEvent(new CustomEvent('datastar-fetch',"#,
     r#" {detail: {type: 'datastar-said', el: from, argsRaw: {text}}}));"#,
@@ -268,12 +269,19 @@ pub struct Stream {
     pub address: Arc<str>,
     /// Whether that is all that changes, by the page's own [`changes`](crate::Page::changes), or only what its parts show.
     pub is_whole: bool,
+    /// For what was loaded to draw the page, which is kept for the first that asks.
+    pub ticket: Option<Ticket>,
 }
 
 /// `page` with what is only known once it is drawn: its version and, if what it shows can change, its stream.
 pub fn versioned(page: &str, version: &str, stream: Option<&Stream>) -> Html {
     let mut seen = format!("data-seen=\"{version}\"");
-    if let Some(Stream { address, is_whole }) = stream {
+    if let Some(Stream {
+        address,
+        is_whole,
+        ticket,
+    }) = stream
+    {
         let live = if *is_whole { "page" } else { "parts" };
         // The second is `askama_datastar`'s mark of what opens its own stream again, so that a failure of it is not told
         // of.
@@ -283,6 +291,9 @@ pub fn versioned(page: &str, version: &str, stream: Option<&Stream>) -> Html {
             escaped(address)
         )
         .expect("a string takes it");
+        if let Some(ticket) = ticket {
+            write!(seen, " data-ticket=\"{ticket}\"").expect("a string takes it");
+        }
     }
     Html::trusted(page.replacen(SEEN, &seen, 1))
 }
