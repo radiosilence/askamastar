@@ -24,6 +24,7 @@ use axum::Router;
 use axum::http::header::{
     CONTENT_SECURITY_POLICY, HeaderName, HeaderValue, REFERRER_POLICY, X_CONTENT_TYPE_OPTIONS,
 };
+use axum::middleware::from_fn_with_state;
 use tokio::net::TcpListener;
 use tokio::sync::watch;
 use tokio::time::timeout;
@@ -31,6 +32,7 @@ use tower_http::compression::CompressionLayer;
 use tower_http::set_header::SetResponseHeaderLayer;
 
 use pass::kitchen::Kitchen;
+use pass::log::{Visitors, recognise};
 
 /// How long nothing is pressed for before the evening begins again.
 const QUIET: Duration = Duration::from_mins(10);
@@ -44,6 +46,7 @@ fn app(kitchen: Kitchen, pressed: watch::Sender<()>) -> Router {
     Router::new()
         .merge(pages::router())
         .merge(pass::router(pressed))
+        .route_layer(from_fn_with_state(Visitors::default(), recognise))
         .merge(assets::router())
         .datastar()
         .fallback(pages::missing)
@@ -61,11 +64,15 @@ fn app(kitchen: Kitchen, pressed: watch::Sender<()>) -> Router {
 }
 
 /// Begins the evening again whenever nothing has been pressed for a while, so that whoever comes finds the kitchen that
-/// the pages describe.
+/// the pages describe. It is over when there is nobody left to press anything.
 async fn begin_when_quiet(kitchen: Kitchen, mut pressed: watch::Receiver<()>) {
     loop {
         kitchen.begin();
-        while let Ok(Ok(())) = timeout(QUIET, pressed.changed()).await {}
+        while let Ok(press) = timeout(QUIET, pressed.changed()).await {
+            if press.is_err() {
+                return;
+            }
+        }
     }
 }
 

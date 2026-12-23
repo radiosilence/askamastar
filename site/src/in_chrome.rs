@@ -84,6 +84,27 @@ async fn what_is_sent_is_listed_once_after_going_from_page_to_page() {
 
 #[tokio::test]
 #[ignore = "needs Chrome"]
+async fn only_what_is_new_is_printed_on_a_page_that_was_gone_to() {
+    let (_, at) = serve().await;
+    let mut page = Chrome::open(&at).await;
+    page.press("header a[href='/kitchen']").await;
+    page.settles("location.pathname == '/kitchen'").await;
+    page.read(
+        "window.printed = [], Element.prototype.animate = (animate => function (frames, how) {
+            if (how == 2500 && this.closest('#queries')) printed.push(this.textContent);
+            return animate.call(this, frames, how);
+        })(Element.prototype.animate)",
+    )
+    .await;
+    page.press("#step-5 button").await;
+    page.settles(&latest("queries", "dish 5")).await;
+    page.settles("printed.length > 0").await;
+    assert_eq!(page.read("printed.join()").await, json!("dish 5"));
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
 async fn what_is_typed_is_found_and_leads_to_where_it_is_said() {
     let (_, at) = serve().await;
     let mut page = Chrome::open(&format!("{at}/search")).await;

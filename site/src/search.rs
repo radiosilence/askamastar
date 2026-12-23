@@ -2,6 +2,9 @@
 
 use crate::docs::{self, Doc, Section};
 
+/// How many different words are looked for, and in how much of what was typed.
+const WORDS: usize = 10;
+const TYPED: usize = 300;
 /// How many sections are shown.
 const MOST: usize = 24;
 /// How much is shown before and after the first word that was found.
@@ -16,7 +19,7 @@ pub struct Found {
 
 /// The sections that have every word of `q` in them, those that have them in their headings first.
 pub fn find(q: &str) -> Vec<Found> {
-    let words: Vec<String> = q.split_whitespace().map(str::to_ascii_lowercase).collect();
+    let words = words(q);
     if words.is_empty() {
         return Vec::new();
     }
@@ -46,6 +49,18 @@ pub fn find(q: &str) -> Vec<Found> {
             extract: extract(&section.text, &words),
         })
         .collect()
+}
+
+/// What is looked for. An address may be 64 kB long, and each word is counted through all of the docs.
+fn words(q: &str) -> Vec<String> {
+    let typed = &q[..q.floor_char_boundary(TYPED)];
+    let mut words = Vec::new();
+    for word in typed.split_whitespace().map(str::to_ascii_lowercase) {
+        if words.len() < WORDS && !words.contains(&word) {
+            words.push(word);
+        }
+    }
+    words
 }
 
 /// What is around the first of `words` in `text`, or how it begins if none is there.
@@ -121,6 +136,14 @@ mod tests {
                 .any(|found| found.doc.name == "tutorial")
         );
         assert!(find("  ").is_empty() && find("zeppelin").is_empty());
+    }
+
+    #[test]
+    fn only_so_many_different_words_are_looked_for() {
+        assert_eq!(words("Dish dish  ticket DISH"), ["dish", "ticket"]);
+        let many: Vec<_> = (0..30_000).map(|word| word.to_string()).collect();
+        assert_eq!(words(&many.join(" ")).len(), WORDS);
+        assert_eq!(words(&"é".repeat(30_000))[0].len(), TYPED);
     }
 
     #[test]

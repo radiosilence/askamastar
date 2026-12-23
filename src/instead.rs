@@ -11,6 +11,7 @@ use crate::body::PAGE;
 use crate::drawn::{Drawn, draw};
 use crate::here::{Drawing, Here, here, within};
 use crate::page::undrawn;
+use crate::under::start;
 
 /// What [`Page::load`](crate::Page::load) fails with for `view` to be drawn in place of the page, with `status`: that
 /// there is no such album, in the layout that every page has.
@@ -66,7 +67,7 @@ impl<V: View> IntoResponse for Instead<V> {
         let drawn = within(here, || draw(&view, &[], Instant::now(), 0));
         drawn.map_or_else(undrawn, |written| {
             let page = Drawn::once(written).whole(None);
-            (status, [(PAGE, "")], page).into_response()
+            (status, [(PAGE, start())], page).into_response()
         })
     }
 }

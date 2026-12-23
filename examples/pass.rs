@@ -6,6 +6,9 @@
 #[path = "kitchen/kitchen.rs"]
 #[expect(dead_code, reason = "`examples/kitchen` asks for more")]
 pub(crate) mod kitchen;
+#[path = "kitchen/log.rs"]
+#[expect(dead_code, reason = "`examples/kitchen` lists it on its pages")]
+mod log;
 
 use askamastar::{Back, Changes, Page, RouterExt, get, post, view, watch};
 use axum::Router;

@@ -68,7 +68,7 @@ h1 { font-size: 2.5rem; margin: 0 }
 header.hang { --above: 37; display: flex }
 header.hang::after { background-image: linear-gradient(#000 11px, #0000 21px, #0000 60%, #000), url(light.webp) }
 header.plain { position: absolute; z-index: 5; inset: 0 0 auto; display: flex; color: #fff }
-header.plain nav { gap: 1.6rem; height: 52px }
+header.plain nav { gap: clamp(1rem, 1.6vw, 1.6rem); height: 52px }
 header.plain nav a { height: auto; padding: 18px 0 0; color: inherit; border: 0; filter: none }
 header.plain nav a:hover { text-decoration: underline; text-underline-offset: .35em }
 header.plain .search { padding-top: 12px }
@@ -93,8 +93,8 @@ input { font: inherit; color: inherit; width: 100%; padding: .4rem .7rem; border
 /* The first page: the name on ten tickets of one evening. They are as long as they came off the roll, and no two hang
    alike. The red one was printed last, and has not come to rest. */
 
-.cover { --u: clamp(.8px, min(.1vw, .155vh), 1.7px); --above: 192; overflow: clip; background: linear-gradient(#0000 60%, #000), url(wall.webp) 50% var(--top) / var(--wide) auto repeat-x #000 }
-.cover .rail { display: flex; justify-content: center; gap: .045em; min-height: 0; margin: -10px 0 0; padding: 0; font-size: min(10.6vw, 16.5vh, 10.5rem); line-height: 1; overflow: visible }
+.cover { --u: clamp(.8px, min(.1vw, .145vh), 1.7px); --above: 192; overflow: clip; background: linear-gradient(#0000 60%, #000), url(wall.webp) 50% var(--top) / var(--wide) auto repeat-x #000 }
+.cover .rail { display: flex; justify-content: center; gap: .045em; min-height: 0; margin: -10px 0 0; padding: 0; font-size: min(10.6vw, 15.5vh, 10.5rem); line-height: 1; overflow: visible }
 .cover .rail > span { flex: none; width: .82em; padding: calc(.17em + 10px) .08em calc(.36em + var(--more, 0em)); rotate: var(--lean); border-image-width: 0 12px clamp(26px, .42em, 62px); filter: drop-shadow(0 calc(84 * var(--u)) 6px #000c) }
 .cover .rail > :nth-child(1) { --lean: -1.3deg; --more: .36em }
 .cover .rail > :nth-child(2) { --lean: 1deg; --more: .08em }
@@ -114,10 +114,12 @@ input { font: inherit; color: inherit; width: 100%; padding: .4rem .7rem; border
 
 /* What the crate is, under them, where the wall is too dark to run through the words. */
 
-.lead { position: relative; z-index: 3; padding: 2.5rem max(1.25rem, 50% - 20rem) 3rem; font-size: 1.1875rem; background: linear-gradient(#0000, #000 2.5rem) }
+.lead { position: relative; z-index: 3; padding: 1.5rem max(1.25rem, 50% - 20rem) 3rem; font-size: 1.1875rem; background: linear-gradient(#0000, #000 2.5rem) }
 .lead p { margin: 0 0 1.15rem }
 .lead p + p { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem }
 .lead p + p a { font: 1.25rem / 1 var(--dots); text-decoration: none; padding: .55rem .9rem .6rem; background: #fff; color: #000 }
+.lead span { font-size: 1rem }
+.lead span + code { font-size: .875rem }
 .lead p + p a:hover { background: var(--new); color: #fff }
 
 /* And its end, where they are all on the spike. */

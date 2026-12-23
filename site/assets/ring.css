@@ -10,7 +10,6 @@
 .hang, .cover { --city: calc(1440 * var(--u)); --sky: calc((var(--above) - 440) * var(--u)) }
 .hang { background-image: linear-gradient(#000, #0000 6rem), url(wall.webp); background-position: 0 0, 50% var(--sky); background-size: auto, var(--city) auto }
 header.hang { background-image: none }
-header.plain nav { gap: clamp(1rem, 1.6vw, 1.6rem) }
 
 /* She is on the rope, over the name, with what the crate is beside her. */
 

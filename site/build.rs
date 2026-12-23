@@ -30,6 +30,8 @@ fn main() {
         "../docs",
         "../examples",
         "../templates",
+        "../Cargo.toml",
+        "../changelog.d/unreleased",
         "assets/scene",
         "assets/ring",
         "build.rs",
@@ -68,11 +70,26 @@ fn main() {
         }
         list + "];\n"
     });
+    let ahead = format!("pub const AHEAD_OF: Option<&str> = {:?};\n", ahead_of());
     write(
         out.join("embedded.rs"),
-        embedded.concat() + &scenes.concat(),
+        embedded.concat() + &scenes.concat() + &ahead,
     )
     .unwrap();
+}
+
+/// The version that crates.io has, while there are changes in the repository that wait for the next one.
+fn ahead_of() -> Option<String> {
+    let folder = Path::new("../changelog.d/unreleased");
+    let mut waiting = Vec::new();
+    if folder.is_dir() {
+        files(folder, "md", &mut waiting);
+    }
+    let manifest = read_to_string("../Cargo.toml").unwrap();
+    let mut lines = manifest.lines();
+    let version = lines.find_map(|line| line.strip_prefix("version = \"")?.strip_suffix('"'));
+    let version = version.expect("the crates have a version");
+    (!waiting.is_empty()).then(|| version.to_owned())
 }
 
 /// Every file of a kind in a folder, in an order that is always the same.

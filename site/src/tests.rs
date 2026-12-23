@@ -10,6 +10,7 @@ use axum::Router;
 use tokio::sync::watch;
 use tokio::time::sleep;
 
+use crate::assets::{self, AHEAD_OF};
 use crate::brand::BRAND;
 use crate::pass::kitchen::Kitchen;
 use crate::{QUIET, app, begin_when_quiet, docs};
@@ -95,6 +96,36 @@ async fn what_the_crate_is_comes_right_after_its_name() {
     assert!(lead.contains("href=\"/tutorial\""));
     assert!(lead.contains(&format!("cargo add {}", BRAND.name)));
     assert!(story.contains("<p>Pauline had"));
+
+    // What waits to be released is only in the repository.
+    let name = BRAND.name;
+    let from = format!("cargo add {name} --git https://github.com/radiosilence/askamastar");
+    assert_eq!(lead.contains(&from), AHEAD_OF.is_some());
+    let last = AHEAD_OF.map(|version| format!("ahead of {version}, the last release"));
+    assert!(last.is_none_or(|last| lead.contains(&last)));
+}
+
+#[tokio::test]
+async fn a_file_is_kept_for_good_only_at_the_address_of_what_is_in_it() {
+    let (_, app) = site();
+    let kept = async |address: &str| {
+        let answer = ask(&app, address, &[]).await;
+        let kept = answer.headers()["cache-control"].to_str().unwrap();
+        kept.contains("immutable")
+    };
+    assert!(kept(&assets::url("style.css")).await);
+    assert!(!kept("/assets/style.css?v=0123456789abcdef").await);
+    assert!(!kept("/assets/style.css").await);
+}
+
+#[tokio::test]
+async fn an_address_that_is_as_long_as_one_can_be_is_searched_for() {
+    let (_, app) = site();
+    let mut address = "/search?q=".to_owned();
+    while address.len() < usize::from(u16::MAX) - 1 {
+        address.push_str(["a", "+", "b", "+"][address.len() % 4]);
+    }
+    assert_eq!(ask(&app, &address, &[]).await.status(), 200);
 }
 
 #[tokio::test]
@@ -155,6 +186,32 @@ async fn a_press_shows_on_every_page_that_has_the_kitchen() {
     }
 }
 
+#[tokio::test(start_paused = true)]
+async fn a_page_that_connects_again_lists_what_it_did_and_is_sent_nothing() {
+    let (_, app) = site();
+    let page = text(ask(&app, "/kitchen", &[]).await).await;
+    let mut open = Following::of(&app, "/kitchen", version(&page)).await;
+    send(&app, "/kitchen/dishes/2/stage", "stage=cooking", &[]).await;
+    let mut sent = String::new();
+    while let Some(more) = open.next().await {
+        sent.push_str(&more);
+    }
+    assert!(sent.contains("<li>dish 2</li>"), "{sent}");
+    let (_, seen) = sent.rsplit_once("\nid: ").unwrap();
+    let seen = seen.lines().next().unwrap();
+    for _ in 0..3 {
+        let mut again = Following::of(&app, "/kitchen", seen).await;
+        assert_eq!(again.next().await, None);
+    }
+
+    // It is there as well for the same visitor's next page, and for nobody else's.
+    let other = [("user-agent", "another")];
+    for (visitor, lists) in [(&[][..], true), (&other, false)] {
+        let page = text(ask(&app, "/kitchen/grill", visitor).await).await;
+        assert_eq!(page.contains("<li>dish 2</li>"), lists);
+    }
+}
+
 #[tokio::test]
 async fn it_works_without_scripts() {
     let (_, app) = site();
@@ -182,6 +239,16 @@ async fn the_evening_begins_again_once_nothing_is_pressed() {
     assert_eq!(kitchen.tickets().await.len(), 7);
     sleep(QUIET).await;
     assert_eq!(kitchen.tickets().await.len(), 6);
+}
+
+#[tokio::test(start_paused = true)]
+async fn there_is_no_other_evening_once_nobody_can_press_anything() {
+    let (pressed, heard) = watch::channel(());
+    let evening = tokio::spawn(begin_when_quiet(Kitchen::default(), heard));
+    sleep(QUIET * 2).await;
+    assert!(!evening.is_finished());
+    drop(pressed);
+    evening.await.unwrap();
 }
 
 #[test]

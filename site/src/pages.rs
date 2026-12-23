@@ -8,7 +8,7 @@ use axum::response::{IntoResponse, Result};
 use crate::docs::{self, Doc};
 use crate::pass::cover::{self, Slip};
 use crate::pass::kitchen::Kitchen;
-use crate::pass::{Kit, Window};
+use crate::pass::{Kit, Visited};
 use crate::search::{Found, find};
 
 /// The README.
@@ -61,10 +61,10 @@ impl Page for Story {
 }
 
 impl Page for Chapter {
-    type Cx = Window;
+    type Cx = Visited;
     type View = ChapterView;
 
-    async fn load(&self, kitchen: &Window) -> Result<ChapterView> {
+    async fn load(&self, kitchen: &Visited) -> Result<ChapterView> {
         let doc = docs::named(&self.name);
         let doc = doc.ok_or_else(|| instead(StatusCode::NOT_FOUND, Missing {}))?;
         let kit = if doc.has_kitchen {
@@ -75,7 +75,7 @@ impl Page for Chapter {
         Ok(ChapterView { doc, kit })
     }
 
-    fn changes(&self, kitchen: &Window) -> Option<Changes> {
+    fn changes(&self, kitchen: &Visited) -> Option<Changes> {
         let doc = docs::named(&self.name)?;
         doc.has_kitchen.then(|| Kit::changes(kitchen))
     }

@@ -3,10 +3,11 @@
 //!
 //! `cargo run --example kitchen`, then open <http://127.0.0.1:3000>, and again in another window.
 //!
-//! This file is what can be done. `pages.rs` is the two pages, `parts.rs` what they are made of, and `kitchen.rs` the
-//! kitchen, which knows nothing of the web.
+//! This file is what can be done. `pages.rs` is the two pages, `parts.rs` what they are made of, `kitchen.rs` the kitchen,
+//! which knows nothing of the web, and `log.rs` what its database was asked.
 
 pub(crate) mod kitchen;
+mod log;
 mod pages;
 mod parts;
 

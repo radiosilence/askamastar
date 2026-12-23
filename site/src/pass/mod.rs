@@ -4,6 +4,7 @@
 pub mod cover;
 #[path = "../../../examples/kitchen/kitchen.rs"]
 pub mod kitchen;
+pub mod log;
 #[path = "../../../examples/kitchen/parts.rs"]
 mod parts;
 
@@ -22,7 +23,8 @@ use axum::response::{Redirect, Result};
 use futures_util::future::{join, join_all, try_join_all};
 use tokio::sync::watch;
 
-use kitchen::{Kitchen, Log, RAIL, Stage, Station, Topic};
+use kitchen::{Kitchen, RAIL, Stage, Station, Topic};
+use log::Log;
 use parts::{DishRow, Queries, StationLink, TicketCard};
 
 /// The open tickets, with a page to themselves.
@@ -57,20 +59,20 @@ struct Cancel {
     id: u32,
 }
 
-/// The kitchen as one window has it, which is told what it asked of the database itself and not what everybody did.
-pub struct Window(Kitchen);
+/// The kitchen as one visitor has it, which lists what the database was asked for them and not what it was for everybody.
+pub struct Visited(Kitchen);
 
-impl FromRequestParts<Kitchen> for Window {
+impl FromRequestParts<Kitchen> for Visited {
     type Rejection = Infallible;
 
-    async fn from_request_parts(_: &mut Parts, kitchen: &Kitchen) -> Result<Self, Infallible> {
+    async fn from_request_parts(parts: &mut Parts, kitchen: &Kitchen) -> Result<Self, Infallible> {
         let mut own = kitchen.clone();
-        own.log = Log::default();
+        own.log = parts.extensions.get::<Log>().cloned().unwrap_or_default();
         Ok(Self(own))
     }
 }
 
-impl Deref for Window {
+impl Deref for Visited {
     type Target = Kitchen;
 
     fn deref(&self) -> &Kitchen {
@@ -119,8 +121,6 @@ impl Around {
     /// Beside the `rest` of the page, after which what was asked is all there to be read.
     async fn load<T>(kitchen: &Kitchen, rest: impl Future<Output = T>) -> Result<(Self, T)> {
         let stations = Station::ALL.map(|station| StationLink::live(station, kitchen));
-        // This asks in the same order each time, where tokio's `join!` takes turns. A list in another order is another page,
-        // which would be sent to a window that has just been given it.
         let (stations, rest) = join(try_join_all(stations), rest).await;
         let around = Self {
             stations: stations?,
@@ -136,16 +136,16 @@ pub struct PassView {
 }
 
 impl Page for Pass {
-    type Cx = Window;
+    type Cx = Visited;
     type View = PassView;
 
-    async fn load(&self, kitchen: &Window) -> Result<PassView> {
+    async fn load(&self, kitchen: &Visited) -> Result<PassView> {
         Ok(PassView {
             kit: Kit::load(kitchen).await?,
         })
     }
 
-    fn changes(&self, kitchen: &Window) -> Option<Changes> {
+    fn changes(&self, kitchen: &Visited) -> Option<Changes> {
         Some(Kit::changes(kitchen))
     }
 }
@@ -159,10 +159,10 @@ struct LineView {
 }
 
 impl Page for Line {
-    type Cx = Window;
+    type Cx = Visited;
     type View = LineView;
 
-    async fn load(&self, kitchen: &Window) -> Result<LineView> {
+    async fn load(&self, kitchen: &Visited) -> Result<LineView> {
         let dishes = kitchen.dishes_at(self.station);
         let (around, dishes) = Around::load(kitchen, dishes).await?;
         let dishes = dishes.into_iter();
@@ -175,7 +175,7 @@ impl Page for Line {
         })
     }
 
-    fn changes(&self, kitchen: &Window) -> Option<Changes> {
+    fn changes(&self, kitchen: &Visited) -> Option<Changes> {
         Some(kitchen.topics.follow([Topic::Station(self.station)]))
     }
 }
