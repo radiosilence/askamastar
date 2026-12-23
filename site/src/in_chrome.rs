@@ -26,7 +26,7 @@ async fn on_a_phone(page: &mut Chrome) {
 }
 
 /// What is in the frame that `name` finds, for a script.
-fn within(name: &str, what: &str) -> String {
+pub fn within(name: &str, what: &str) -> String {
     format!("document.querySelector('{name}').contentDocument?.querySelector('{what}')")
 }
 

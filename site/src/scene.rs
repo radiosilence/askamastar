@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio::time::sleep;
 
-use crate::in_chrome::{chrome::Chrome, serve};
+use crate::in_chrome::{chrome::Chrome, serve, within};
 
 async fn source(Name(name): Name<String>) -> Response {
     let kind = match name.rsplit('.').next() {
@@ -73,7 +73,7 @@ async fn the_pictures_are_drawn() {
     page.close().await;
 }
 
-/// The first page once its two windows show the list, without its navigation.
+/// The first page as something has just been ticked, without its navigation.
 #[tokio::test]
 #[ignore = "has the pictures in it, once they are built in: `mise run scene`"]
 async fn the_card_is_drawn() {
@@ -88,9 +88,18 @@ async fn the_card_is_drawn() {
     page.ask("Emulation.setEmulatedMedia", still).await;
     page.read("document.querySelector('.top').style.visibility = 'hidden'")
         .await;
+    for name in ["#nell", "#idris"] {
+        let price = within(name, "#quote");
+        page.until(&format!("{price}?.textContent.includes('£420')"))
+            .await;
+    }
+    sleep(Duration::from_secs(1)).await;
+    page.read(&format!("{}.click()", within("#nell", "#step-2 button")))
+        .await;
     page.until("document.querySelector('#told').textContent.includes('Sent')")
         .await;
-    sleep(Duration::from_secs(3)).await;
+    // It is red for longer than this, and the light has run along its cord.
+    sleep(Duration::from_millis(900)).await;
     let clip = json!({"x": 0, "y": 40, "width": 1200, "height": 630, "scale": 1});
     let card = json!({"format": "jpeg", "quality": 82, "clip": clip});
     let card: Value = page.ask("Page.captureScreenshot", card).await;
