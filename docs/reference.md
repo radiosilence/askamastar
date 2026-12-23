@@ -238,7 +238,16 @@ nowhere:
 
 `into_live` is for what has been read already, as by one query for a whole list. A part that reads for itself is made with
 `Card::live(id, app).await?`, and when what is around it is loaded, it is neither loaded nor drawn unless it has changed.
-That suits what is slow to read, and what every page has, such as a count in the layout.
+For a list of n, the queries are:
+
+| | `live` | `into_live` |
+|---|--:|--:|
+| The page opens, or connects again | n + 1 | 1 |
+| One of them changes | 1 | 1 |
+| One is added | 2 | 1, for all n |
+| One is taken away | 1 | 1, for all n |
+
+`live` suits what is slow to read, and what every page has, such as a count in the layout.
 
 A part follows the time with `every(Duration::from_secs(20))`, a `tokio::sync::watch` channel with `watch`, and any stream
 with `into`.
@@ -294,13 +303,61 @@ async fn remove(State(app): State<App>, back: Back, Remove { id }: Remove) -> Re
 }
 ```
 
+There are two ways to refuse a form. One is a status with a line of plain text, which is all that `AppError` is:
+
+```rust,ignore
+impl IntoResponse for AppError {
+    fn into_response(self) -> Response {
+        match self {
+            Self::Missing => (StatusCode::NOT_FOUND, "There is no such album."),
+            Self::Untitled => (StatusCode::BAD_REQUEST, "An album has a title."),
+            Self::Nobody => (StatusCode::BAD_REQUEST, "Say who."),
+        }
+        .into_response()
+    }
+}
+```
+
+The page and what was typed stay as they are, and the form has the line, of up to 4 kB, as its `data-failed`. That is empty
+where nothing was said, or no answer came:
+
+```css
+form[data-failed]::after { content: "That did not work. Try again." }
+form[data-failed]:not([data-failed=""])::after { content: attr(data-failed) }
+```
+
+Without scripts the line is all that the browser shows, on a page with nothing else on it.
+
+The other is a redirect to the page that the form is on, with what was typed in its address:
+
+```rust,ignore
+async fn add(State(jobs): State<Jobs>, Add { link }: Add) -> Redirect {
+    match jobs.add(&link).await {
+        Ok(_) => Downloads::at().redirect(),
+        Err(_) => Downloads::at().refused(link).redirect(),
+    }
+}
+```
+
+`load` works out from `refused` what is wrong with it, and the template says so and writes it into the form again:
+
+```html
+{% match problem %}
+{% when Some(Problem::NotALink) %}<p id="problem">That is not a link. One starts with https:// or http://.</p>
+{% when Some(Problem::Listed(id)) %}<p id="problem">That is <a{{ Download::at(id).link() }}>in the list already</a>.</p>
+{% when None %}
+{% endmatch %}
+```
+
+That is the same page with scripts and without. The first is enough for what few people will see, such as an empty field
+that is `required`. The second is for what only the server can tell, and for a form with several mistakes to explain, but
+not for a password, which has no place in an address.
+
 A form is `aria-busy` while it is being answered, and so is the `<body>` while a page is on its way, so a stylesheet can
 show it:
 
 ```css
 [aria-busy="true"] { opacity: 0.6 }
-form[data-failed]::after { content: "That did not work. Try again." }
-form[data-failed]:not([data-failed=""])::after { content: attr(data-failed) }
 ```
 
 An action that did something no page shows says so with its answer:
@@ -317,10 +374,11 @@ async fn ban(
 ```
 
 The words come in a `datastar-fetch` event of the type `datastar-said`, once the page the answer leads to is shown. Those
-of an action that failed come in one of the type `error`, so what shows the one can show the other:
+of an action that failed come in one of the type `error`, so what shows the one can show the other. It is kept, or it would
+be emptied when what is around it is next sent:
 
 ```html
-<output data-on:datastar-fetch="evt.detail.type == 'datastar-said' && (el.textContent = evt.detail.argsRaw.text)"></output>
+<output{{ askamastar::keep("said") }} data-on:datastar-fetch="evt.detail.type == 'datastar-said' && (el.textContent = evt.detail.argsRaw.text)"></output>
 ```
 
 They are kept nowhere, so they are lost where the browser loads the page itself, as it does after a redirect that sets a
@@ -428,6 +486,51 @@ that leads to the live page it is on takes one, and the page's stream shows what
 Links are links and forms are forms, so an application works before Datastar has loaded, and without it. A live form
 needs a button to be sent by, which can go in a `<noscript>`.
 
+# Testing
+
+A page and an action are tested as axum's handlers are, with `oneshot` and no browser. What an open page is sent is the
+answer to a GET of its own address with these headers:
+
+| Header | Its value |
+|---|---|
+| `datastar-request` | `true` |
+| `last-event-id` | `data-seen` of the `<body>`, the version that is shown |
+| `askamastar-ticket` | `data-ticket` of the `<body>`, by which a page that has just been loaded is not loaded again |
+
+```rust,ignore
+#[tokio::test(start_paused = true)]
+async fn a_star_is_sent_to_a_page_that_is_open() {
+    let app = albums::app(shelf());
+    let page = text(ask(&app, "/artists/Burial", &[]).await).await;
+    let seen = attribute(&page, "data-seen").unwrap();
+    let ticket = attribute(&page, "data-ticket").unwrap();
+    let open = [
+        ("datastar-request", "true"),
+        ("last-event-id", seen),
+        ("askamastar-ticket", ticket),
+    ];
+    let mut stream = ask(&app, "/artists/Burial", &open)
+        .await
+        .into_body()
+        .into_data_stream();
+
+    send(&app, "/albums/5/star", "", &[]).await;
+
+    let sent = stream.next().await.unwrap().unwrap();
+    let sent = str::from_utf8(&sent).unwrap();
+    assert!(sent.contains(r#"<li id="album-5""#) && !sent.contains("album-6"));
+}
+```
+
+`ask` and `send` are a GET and a POST with those headers, through `oneshot`. `attribute` reads what an attribute says.
+
+The answer is a `text/event-stream` of `datastar-patch-elements` events. For a change these are, in order: one with
+`mode remove` and a `selector` for all the elements that have gone, one with all those that differ, the rows of a table
+apart from the rest, and one for each that is new, which says where it goes. The last has the new version as its `id`.
+Where the whole page is sent, it is one event. The first change is sent at once, and those in the quarter of a second
+after it come together in the next. After 15 seconds without one comes an `event: datastar-heartbeat`, for a test to
+skip. `start_paused` passes over the waiting where nothing that is loaded needs a clock of its own.
+
 # Limits
 
 - An application at a path of a site is served with `under("/music")`, and not with axum's `nest`, so that its addresses
@@ -437,9 +540,6 @@ needs a button to be sent by, which can go in a `<noscript>`.
 - What is typed in a form stays there while the page changes around it, unless the form comes to post something else: when
   its action, a hidden field or a button's value differs, it is taken for another row's and is as the server wrote it. A hidden field
   that differs at every drawing, such as the time, would empty it each time.
-- An action that answers with an error leaves the page as it is, and marks its form with `data-failed`, which holds what
-  the handler said if that was plain text of up to 4 kB. A form with several mistakes to explain redirects to a page
-  that explains them, with what was typed in its address.
 - A link or a redirect to something that is not a page, such as a file, or that leads back to the page shown, is asked
   for twice: by the page, which reads its headers and no more, and then by the browser. A link that should be asked for
   once, such as one that signs somebody in, has `rel="external"`.
@@ -453,13 +553,17 @@ needs a button to be sent by, which can go in a `<noscript>`.
   address has to be one the application chose, never one it was given.
 - What somebody has opened on the page, such as a `<details>`, is not in its address, so an update closes it unless the
   element has `data-preserve-attr="open"`.
-- A path parameter is one whole segment, and there is no `{*rest}`.
+- A path parameter is one whole segment, and there is no `{*rest}`. The 404 for one that does not parse is a line of text
+  that the application cannot replace. Where it should be a page, the parameter is a `String`, and
+  `load` parses it and answers with `instead` if that fails.
 - Templates are read from `templates/`, and `askama.toml` is not.
 - Datastar evaluates its attributes, so a Content Security Policy needs `'unsafe-eval'`. `askama_datastar::Csp` writes
   one.
 - `None` and an empty list are written as nothing, so an `Option` or a `Vec` in a search cannot have another default.
+  An `Option<String>` reads `?q=` as `Some("")`.
 - A form sends nothing for a box that is not ticked. A `Vec` of several is empty then, and one by itself is a `bool` with
-  `#[default(false)]`. Anything else that a form leaves out is refused with a 422, unless it has a default.
+  `#[default(false)]`, whose box has `value="true"`. Anything else that a form leaves out is refused with a 422, unless
+  it has a default.
 - A search has no field called `link`, `stay`, `more`, `form`, `live_form` or `redirect`, which are methods of every address.
 - What is inside an `<svg>`, a `<math>`, a `<pre>` or a `<template>` is not sent alone, and neither is an element whose
   end tag is left out or whose `id` is anything but ASCII letters, digits and `-_.:`. What is around it is.

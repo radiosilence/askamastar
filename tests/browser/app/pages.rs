@@ -107,6 +107,19 @@ pub struct Count {
     done: usize,
 }
 
+/// A page whose forms are in another element each time something is done.
+#[get("/moved")]
+pub struct Moved {
+    is_live: bool,
+    q: String,
+}
+
+#[view("browser/moved.html")]
+pub struct MovedView {
+    q: String,
+    done: Vec<String>,
+}
+
 /// A form that posts [`Do`].
 struct Button {
     id: &'static str,
@@ -266,6 +279,26 @@ impl Page for Still {
             done: app.done(),
             count: Count::live((), app).await?,
         })
+    }
+}
+
+impl Page for Moved {
+    type Cx = State<App>;
+    type View = MovedView;
+
+    async fn load(&self, app: &State<App>) -> Result<MovedView> {
+        Ok(MovedView {
+            q: self.q.clone(),
+            done: app.done(),
+        })
+    }
+
+    fn changes(&self, app: &State<App>) -> Changes {
+        if self.is_live {
+            watch(app.changed.subscribe())
+        } else {
+            Changes::default()
+        }
     }
 }
 

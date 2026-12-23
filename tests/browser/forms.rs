@@ -1,0 +1,326 @@
+//! What was typed in a form and what it was sent for, as the page around it changes.
+
+use serde_json::json;
+
+use crate::at;
+
+/// The form that `field` is in, in the page's script.
+fn form_of(field: &str) -> String {
+    format!("document.querySelector('#{field}').form")
+}
+
+fn holds(field: &str, text: &str) -> String {
+    format!("document.querySelector('#{field}').value == '{text}'")
+}
+
+/// Defines a field of the page's own, which has a value and no other word of the form that it is in.
+const PICK: &str = "customElements.define('x-pick', class extends HTMLElement {
+    static formAssociated = true;
+    options = [{}];
+    internals = this.attachInternals();
+    formResetCallback() { this.value = ''; }
+    choose(value) { this.value = value; this.dispatchEvent(new Event('change', {bubbles: true})); }
+})";
+
+/// Has the second of its options chosen.
+fn choose(field: &str) -> String {
+    format!(
+        "(select => (select.selectedIndex = 1, select.dispatchEvent(new Event('change', {{bubbles: true}}))))(document.querySelector('#{field}'))"
+    )
+}
+
+fn shown(done: usize) -> String {
+    format!("document.querySelector('#all > p').textContent == '{done} done'")
+}
+
+/// The next form has its element by then.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_form_that_goes_to_another_list_is_still_the_one_that_was_sent() {
+    let (server, mut page) = at("/mixed").await;
+    let (form, next) = (form_of("note"), "document.querySelector('#waiting form')");
+    page.write("#note", "mine").await;
+    page.press("#waiting button").await;
+    server.app.act("meanwhile");
+    page.until(&format!(
+        "{form}.closest('#ready') && {form}.ariaBusy == 'true' && {next}.ariaBusy == null && {}",
+        holds("note", "mine")
+    ))
+    .await;
+    server.app.answer();
+    page.until(&format!(
+        "{form}.ariaBusy == null && {form}.dataset.failed?.includes('Two') && !('failed' in {next}.dataset) && {}",
+        holds("note", "mine")
+    ))
+    .await;
+    // Another form has the field now, and nothing was typed for that.
+    server.app.act("later");
+    page.until(&format!(
+        "{form}.querySelector('[name=ms]').value == '3' && !('failed' in {form}.dataset) && {}",
+        holds("note", "")
+    ))
+    .await;
+    page.close().await;
+}
+
+/// The one has the element of the other by then, and an answer comes to each.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn two_forms_that_were_sent_are_each_told_of_their_own() {
+    let (server, mut page) = at("/mixed").await;
+    let (note, draft) = (form_of("note"), form_of("draft"));
+    let texts = format!(
+        "{} && {}",
+        holds("note", "mine"),
+        holds("draft", "mine too")
+    );
+    page.write("#note", "mine").await;
+    page.write("#draft", "mine too").await;
+    page.press("#waiting button").await;
+    page.press("#later button").await;
+    server.app.act("meanwhile");
+    page.until(&format!(
+        "{note}.closest('#ready') && {draft}.closest('#waiting') && {note}.ariaBusy == 'true' && {draft}.ariaBusy == 'true' && {texts}"
+    ))
+    .await;
+    server.app.answer();
+    page.until(&format!(
+        "[{note}, {draft}].every(form => form.ariaBusy == null && form.dataset.failed?.includes('Two')) && {texts}"
+    ))
+    .await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_was_typed_stays_only_in_the_form_it_was_typed_for() {
+    let (server, mut page) = at("/mixed").await;
+    page.write("#first", "mine").await;
+    page.write("#second", "mine too").await;
+    server.app.act("meanwhile");
+    page.until(&format!(
+        "{} != {} && {} && {}",
+        form_of("first"),
+        form_of("second"),
+        holds("first", "mine"),
+        holds("second", "")
+    ))
+    .await;
+    page.close().await;
+}
+
+/// It is in the element of the form that has gone, or in its own, which has an `id`.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_field_that_joins_another_form_takes_nothing_from_it() {
+    for (own, guest) in [("own", "guest"), ("resident", "visitor")] {
+        let (server, mut page) = at("/mixed").await;
+        let form = form_of(own);
+        page.write(&format!("#{own}"), "mine").await;
+        page.press(&format!("#{own} + button")).await;
+        page.write(&format!("#{guest}"), "theirs").await;
+        server.app.act("meanwhile");
+        page.until(&format!(
+            "{form} == {} && {form}.ariaBusy == 'true' && {} && {}",
+            form_of(guest),
+            holds(own, "mine"),
+            holds(guest, "")
+        ))
+        .await;
+        server.app.answer();
+        page.until(&format!(
+            "{form}.ariaBusy == null && {form}.dataset.failed?.includes('Two') && {}",
+            holds(own, "mine")
+        ))
+        .await;
+        page.close().await;
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_the_server_says_of_a_form_is_not_taken_along() {
+    let (server, mut page) = at("/mixed").await;
+    page.write("#find", "typed").await;
+    server.app.act("meanwhile");
+    page.until(&format!(
+        "{}.closest('#search-1') && {}.ariaBusy == null && {}",
+        form_of("find"),
+        form_of("find"),
+        holds("find", "typed")
+    ))
+    .await;
+    page.close().await;
+}
+
+/// The element that the form of the draft takes is still waiting for the answer to the other.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn somebody_goes_on_typing_where_they_were() {
+    let (server, mut page) = at("/mixed").await;
+    page.write("#note", "mine").await;
+    page.press("#waiting button").await;
+    page.read(&choose("choice")).await;
+    page.write("#draft", "mine too").await;
+    page.read("document.querySelector('#draft').setSelectionRange(4, 4)")
+        .await;
+    server.app.act("meanwhile");
+    page.until(&format!("!!{}.closest('#waiting')", form_of("draft")))
+        .await;
+    page.ask("Input.insertText", json!({"text": ","})).await;
+    page.until(&format!(
+        "{} && {}",
+        holds("draft", "mine, too"),
+        holds("choice", "b")
+    ))
+    .await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_field_of_any_kind_joins_another_form_empty() {
+    let (server, mut page) = at("/mixed").await;
+    page.read(PICK).await;
+    page.write("#kept", "mine").await;
+    page.write("#number", "1e").await;
+    page.until("document.querySelector('#number').validity.badInput")
+        .await;
+    page.press("#box").await;
+    page.read(&choose("select")).await;
+    page.read("document.querySelector('#pick').choose('mine')")
+        .await;
+    server.app.act("meanwhile");
+    page.until(&format!(
+        "[...document.querySelectorAll('#number, #box, #select, #pick')].every(field => field.closest('form') == {})",
+        form_of("kept")
+    ))
+    .await;
+    page.until(&format!(
+        "{} && {} && !document.querySelector('#number').validity.badInput && !document.querySelector('#box').checked && {} && {}",
+        holds("kept", "mine"),
+        holds("number", ""),
+        holds("select", "a"),
+        holds("pick", "")
+    ))
+    .await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_form_that_becomes_another_ones_is_reset() {
+    let (server, mut page) = at("/mixed").await;
+    page.read(PICK).await;
+    page.read("document.querySelector('#other').choose('mine')")
+        .await;
+    page.read(&format!(
+        "{}.addEventListener('reset', () => window.told = true)",
+        form_of("beside")
+    ))
+    .await;
+    server.app.act("meanwhile");
+    page.until(&format!(
+        "{} && {} && !window.told",
+        shown(1),
+        holds("other", "mine")
+    ))
+    .await;
+    server.app.act("later");
+    page.until(&format!(
+        "{} && {} && window.told",
+        shown(2),
+        holds("other", "")
+    ))
+    .await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_was_typed_does_not_wait_outside_a_form() {
+    let (server, mut page) = at("/mixed").await;
+    page.write("#stray", "mine").await;
+    server.app.act("meanwhile");
+    page.until(&format!("{} == null", form_of("stray"))).await;
+    server.app.act("later");
+    page.until(&format!(
+        "{}?.querySelector('[name=ms]').value == '15' && {}",
+        form_of("stray"),
+        holds("stray", "")
+    ))
+    .await;
+    page.close().await;
+}
+
+/// The browser takes the choice from what the form had as the other joins it.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_choice_that_joins_a_form_leaves_what_was_chosen_there() {
+    let (server, mut page) = at("/mixed").await;
+    page.press("#one").await;
+    server.app.act("meanwhile");
+    page.until(&format!(
+        "{} == {} && !document.querySelector('#one').checked && document.querySelector('#two').checked",
+        form_of("one"),
+        form_of("two")
+    ))
+    .await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_failed_is_still_said_where_a_search_took_its_place() {
+    let (server, mut page) = at("/mixed").await;
+    let form = form_of("late");
+    page.write("#late", "mine").await;
+    page.press("#lost button").await;
+    server.app.answer();
+    page.until(&format!("!!{form}.dataset.failed")).await;
+    server.app.act("meanwhile");
+    page.until(&format!(
+        "{form}.closest('#found') && {form}.dataset.failed?.includes('Two') && {}",
+        holds("late", "mine")
+    ))
+    .await;
+    page.close().await;
+}
+
+/// The one that they become has the element of the one that was typed in, and the other was sent.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn two_forms_that_become_one_are_both_told_of() {
+    let (server, mut page) = at("/mixed").await;
+    let form = form_of("sent");
+    let texts = format!(
+        "{form} == {} && {} && {}",
+        form_of("typed"),
+        holds("sent", "mine"),
+        holds("typed", "mine too")
+    );
+    page.write("#sent", "mine").await;
+    page.press("#sent + button").await;
+    page.write("#typed", "mine too").await;
+    server.app.act("meanwhile");
+    page.until(&format!("{form}.ariaBusy == 'true' && {texts}"))
+        .await;
+    server.app.answer();
+    page.until(&format!(
+        "{form}.ariaBusy == null && {form}.dataset.failed?.includes('Two') && {texts}"
+    ))
+    .await;
+    page.close().await;
+}
+
+/// Another form has its element by the time that the search would be made, and leads to another page.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_search_that_has_gone_is_not_made() {
+    let (server, mut page) = at("/mixed").await;
+    page.write("#seek", "typed").await;
+    server.app.act("meanwhile");
+    page.settles(&format!("{} && location.pathname == '/mixed'", shown(1)))
+        .await;
+    page.close().await;
+}

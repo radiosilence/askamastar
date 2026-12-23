@@ -68,8 +68,14 @@ fn main() {
         let path = picture.canonicalize().unwrap().display().to_string();
         writeln!(scene, "    ({name:?}, include_bytes!({path:?})),").unwrap();
     }
-    let ahead = format!("];\npub const AHEAD_OF: Option<&str> = {:?};\n", ahead_of());
-    write(out.join("embedded.rs"), embedded.concat() + &scene + &ahead).unwrap();
+    // GitHub names the commit that it builds. Anywhere else what is built may be in none.
+    println!("cargo::rerun-if-env-changed=GITHUB_SHA");
+    let built = format!(
+        "];\npub const AHEAD_OF: Option<&str> = {:?};\npub const COMMIT: Option<&str> = {:?};\n",
+        ahead_of(),
+        std::env::var("GITHUB_SHA").ok()
+    );
+    write(out.join("embedded.rs"), embedded.concat() + &scene + &built).unwrap();
 }
 
 /// The version that crates.io has, while there are changes in the repository that wait for the next one.
