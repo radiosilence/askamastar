@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use super::{fill, place};
+use super::{fill, gather, place};
 use crate::drawn::Loaded;
 use crate::drawn::pages::unloaded;
 
@@ -90,4 +90,16 @@ fn a_mark_that_something_came_in_the_middle_of_stands_for_nothing() {
     });
     assert_eq!(html, "one, two");
     assert_eq!(parts, ["", ""]);
+}
+
+#[tokio::test]
+async fn what_is_written_before_and_after_a_wait_is_in_what_was_loaded() {
+    let load = async {
+        let one = given("one");
+        tokio::task::yield_now().await;
+        one + &given("two")
+    };
+    let (html, found) = gather(load).await;
+    assert_eq!(html, "onetwo");
+    assert_eq!(found.len(), 2);
 }
