@@ -133,7 +133,8 @@ async fn many_that_change_at_once_are_loaded_once_if_they_were_read_so() {
 async fn what_was_told_of_before_one_was_loaded_is_in_it() {
     for (address, first) in [("/?how=plain", None), ("/grouped", Some(Topic::Group))] {
         let mut page = open_at(3, address).await;
-        page.app.change_meanwhile(2);
+        let loading = if first.is_some() { "all" } else { "1" };
+        page.app.change_as_it_loads(loading, 2);
         let bump = |rows: &mut BTreeMap<u32, u32>| rows.values_mut().for_each(|value| *value += 1);
         page.app.change(Topic::Row(1), bump);
         page.app.change(Topic::Row(2), |_| {});
@@ -159,10 +160,29 @@ async fn what_was_told_of_before_its_group_was_loaded_is_in_it() {
     let router = app.router();
     let shown = text(ask(&router, "/grouped", &[]).await).await;
     app.did();
-    app.change_meanwhile(2);
+    app.change_as_it_loads("all", 2);
     let mut page = Following::of(&router, "/grouped", version(&shown)).await;
     while page.next().await.is_some() {}
     assert_eq!(loaded(&app.did()), ["load all", "load group"]);
+}
+
+/// The first row changes as the second is read, when it has been read and is not followed yet.
+#[tokio::test(start_paused = true)]
+async fn what_changes_before_it_is_followed_is_loaded_again() {
+    let app = App::of(2);
+    let router = app.router();
+    let address = "/?how=plain";
+    let shown = text(ask(&router, address, &[]).await).await;
+    app.did();
+    app.change_as_it_loads("2", 1);
+    let mut page = Following::of(&router, address, version(&shown)).await;
+    let mut sent = Vec::new();
+    while let Some(said) = page.next().await {
+        sent.extend(sent::sent(&said));
+    }
+    let expected = ["load all", "load 1", "load 2", "load 1"];
+    assert_eq!(loaded(&app.did()), expected);
+    assert_eq!(sent, ["row-1"]);
 }
 
 /// The one that is now around the other is told first, and finds that on the page as it was, with itself inside.

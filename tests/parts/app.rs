@@ -30,8 +30,8 @@ pub struct App {
     topics: Topics<Topic>,
     any: Sender<()>,
     did: Arc<Mutex<Vec<String>>>,
-    /// The row to change as the next thing is loaded.
-    meanwhile: Arc<Mutex<Option<u32>>>,
+    /// The row to change as something is next loaded.
+    meanwhile: Arc<Mutex<Option<(&'static str, u32)>>>,
 }
 
 #[derive(Hash)]
@@ -55,15 +55,17 @@ impl App {
 
     /// It is loading `what`.
     fn loads(&self, what: impl fmt::Display) {
+        let what = what.to_string();
         self.does(format!("load {what}"));
-        if let Some(id) = self.meanwhile.lock().unwrap().take() {
+        let mut meanwhile = self.meanwhile.lock().unwrap();
+        if let Some((_, id)) = meanwhile.take_if(|(loading, _)| *loading == what) {
             self.change(Topic::Row(id), |rows| *rows.get_mut(&id).unwrap() += 1);
         }
     }
 
-    /// Changes this row as the next thing is loaded.
-    pub fn change_meanwhile(&self, id: u32) {
-        *self.meanwhile.lock().unwrap() = Some(id);
+    /// Changes a row as this is next loaded.
+    pub fn change_as_it_loads(&self, loading: &'static str, id: u32) {
+        *self.meanwhile.lock().unwrap() = Some((loading, id));
     }
 
     /// How many follow the stream that says when anything has changed.
