@@ -1,5 +1,6 @@
 {% extends "layout.html" %}
 {% block title %}{% if !at.q.is_empty() %}{{ at.q }} · {% endif %}Search · askamastar{% endblock %}
+{% block nav %}{{ crate::nav::Nav::at("/search") }}{% endblock %}
 {% block main %}
 <div class="found max-w-[46rem]">
   <h1 class="text-display font-thin">Search</h1>

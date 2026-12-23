@@ -142,14 +142,13 @@ fn words(code: &str, kinds: &mut [Kind]) {
         let place = from..from + word.len();
         // Whatever is between two words is one character.
         from = place.end + code[place.end..].chars().next().map_or(0, char::len_utf8);
-        let is_plain = kinds[place.clone()].iter().all(|kind| *kind == Kind::Plain);
-        let is_code = is_plain
-            || kinds[place.clone()]
-                .iter()
-                .all(|kind| *kind == Kind::Keyword);
-        if is_plain && word.starts_with(char::is_uppercase) || is_code && TYPES.contains(&word) {
+        let is = |kind| kinds[place.clone()].iter().all(|each| *each == kind);
+        let is_type = is(Kind::Plain) && word.starts_with(char::is_uppercase)
+            || is(Kind::Keyword) && TYPES.contains(&word);
+        let is_operator = is(Kind::Plain) && ["as", "in"].contains(&word);
+        if is_type {
             kinds[place].fill(Kind::Type);
-        } else if is_plain && ["as", "in"].contains(&word) {
+        } else if is_operator {
             kinds[place].fill(Kind::Keyword);
         }
     }
@@ -261,9 +260,11 @@ mod tests {
         has(&words, "li", "tag");
         has(&words, "id", "name");
         has(&words, "b", "name");
-        has(&words, "{% if let", "keyword");
+        has(&words, "{%", "keyword");
+        has(&words, "if", "keyword");
+        has(&words, "let", "keyword");
         has(&words, "Some", "type");
-        has(&words, "{% endif %}", "keyword");
+        has(&words, "endif", "keyword");
         has(&words, "{# c #}", "comment");
         // What is around a tag in a string is still that string.
         assert!(
