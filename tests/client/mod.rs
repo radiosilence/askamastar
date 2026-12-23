@@ -40,6 +40,17 @@ impl Following {
         Self::with(app, address, &[IN_PLACE, ("last-event-id", version)]).await
     }
 
+    /// The version that the page is at as the stream ends, which each does after a minute, if it was sent one.
+    #[allow(dead_code, reason = "most of the pages here are followed for less")]
+    pub async fn ends(mut self) -> Option<String> {
+        let mut said = String::new();
+        while let Some(bytes) = self.0.next().await {
+            said.push_str(std::str::from_utf8(&bytes.unwrap()).unwrap());
+        }
+        let (_, last) = said.rsplit_once("\nid: ")?;
+        Some(last.lines().next().unwrap().to_owned())
+    }
+
     async fn with(app: &Router, address: &str, headers: &[(&str, &str)]) -> Self {
         let response = ask(app, address, headers).await;
         assert_eq!(response.status(), StatusCode::OK);

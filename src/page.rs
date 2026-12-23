@@ -14,7 +14,7 @@ use axum::response::{IntoResponse, Response};
 use crate::body::PAGE;
 use crate::drawn::{Written, draw, gather};
 use crate::here::{Drawing, Here, during, within};
-use crate::open::{Asked, Open, take};
+use crate::open::{Asked, Open, Was, take};
 use crate::under::start;
 use crate::{Address, Changes, View};
 
@@ -161,15 +161,16 @@ where
     let cx = P::Cx::from_request_parts(parts, state)
         .await
         .map_err(|e| Box::new(e.into_response()))?;
+    let Some(seen) = seen else {
+        let open = Open::load(page, cx, asked).await?;
+        return Ok(([(PAGE, start())], open.show()).into_response());
+    };
     let until = parts.extensions.get().cloned();
-    if let Some(seen) = seen
-        && let Some(follow) = take(&parts.headers, &asked).await
-    {
-        return Ok(follow(seen, until));
-    }
+    let left = match take(&asked).await {
+        Some(Was::Loaded(follow)) => return Ok(follow(seen, until)),
+        Some(Was::Shown(left)) => Some(left),
+        None => None,
+    };
     let open = Open::load(page, cx, asked).await?;
-    Ok(match seen {
-        Some(seen) => open.follow(seen, until),
-        None => ([(PAGE, start())], open.show()).into_response(),
-    })
+    Ok(open.follow(seen, left, until))
 }

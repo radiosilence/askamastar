@@ -1,13 +1,12 @@
 //! What the browser is given: attributes, and Datastar to read them. There is no other script.
 
 use std::fmt::Write as _;
-use std::sync::Arc;
 
 use askama_datastar::{Html, script};
 use axum::http::HeaderName;
 
 use crate::here::{Drawing, here};
-use crate::open::Ticket;
+use crate::open::Asked;
 use crate::under::start;
 
 /// Where [`RouterExt::datastar`](crate::RouterExt::datastar) serves Datastar.
@@ -51,7 +50,7 @@ const SEEN: &str = "data-seen=\"\"";
 ///   signs somebody out may do: the page would stay as it is, with what they typed and opened, so the browser loads it.
 ///   It is not stored either, since going back could then load what one person was sent for the next.
 /// - `follow` keeps the page's stream open, saying in `Last-Event-ID` which version the page has, and with the page's
-///   ticket which of those that were just loaded it is. Datastar opens it again when it ends, with the version the last
+///   ticket which of those that are kept it is. Datastar opens it again when it ends, with the version the last
 ///   event brought. It returns nothing, since what waits for a visit would otherwise wait for the stream.
 /// - `told` is whether the page's own stream shows what an action did, so that an answer leading to the page the person is
 ///   on needs no visit. Not when that is told only of the page's parts, is between tries, or has been quiet for longer than
@@ -275,32 +274,25 @@ fn escaped(address: &str) -> String {
 /// Where an open page asks for what changes on it.
 #[derive(Clone)]
 pub struct Stream {
-    pub address: Arc<str>,
+    pub asked: Asked,
     /// Whether that is all that changes, by the page's own [`changes`](crate::Page::changes), or only what its parts show.
     pub is_whole: bool,
-    /// What it asks with the first time, so that the page is not loaded again.
-    pub ticket: Option<Ticket>,
 }
 
 /// `page` with what is only known once it is drawn: its version and, if what it shows can change, its stream.
 pub fn versioned(page: &str, version: &str, stream: Option<&Stream>) -> Html {
     let mut seen = format!("data-seen=\"{version}\"");
-    if let Some(Stream {
-        address,
-        is_whole,
-        ticket,
-    }) = stream
-    {
+    if let Some(Stream { asked, is_whole }) = stream {
         let live = if *is_whole { "page" } else { "parts" };
         // The second is `askama_datastar`'s mark of what opens its own stream again, so that a failure of it is not told
         // of.
         write!(
             seen,
             " data-live=\"{live}\" data-reopen-url=\"{}\"",
-            escaped(address)
+            escaped(&asked.address)
         )
         .expect("a string takes it");
-        if let Some(ticket) = ticket {
+        if let Some(ticket) = asked.ticket {
             write!(seen, " data-ticket=\"{ticket}\"").expect("a string takes it");
         }
     }
