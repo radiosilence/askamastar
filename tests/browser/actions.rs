@@ -157,6 +157,11 @@ async fn an_action_that_fails_says_so_wherever_its_form_is_by_then() {
         "{form}.ariaBusy == null && {form}.dataset.failed?.includes('Two') && document.querySelector('#failing-name').value == 'mine'"
     ))
     .await;
+    server.app.act("later");
+    page.until(&format!(
+        "!document.querySelector('#after-1') && {form}.dataset.failed?.includes('Two')"
+    ))
+    .await;
     page.close().await;
 }
 

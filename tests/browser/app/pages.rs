@@ -100,10 +100,12 @@ pub struct Count {
 #[get("/moved")]
 pub struct Moved {
     is_live: bool,
+    q: String,
 }
 
 #[view("browser/moved.html")]
 pub struct MovedView {
+    q: String,
     done: Vec<String>,
 }
 
@@ -274,7 +276,10 @@ impl Page for Moved {
     type View = MovedView;
 
     async fn load(&self, app: &State<App>) -> Result<MovedView> {
-        Ok(MovedView { done: app.done() })
+        Ok(MovedView {
+            q: self.q.clone(),
+            done: app.done(),
+        })
     }
 
     fn changes(&self, app: &State<App>) -> Changes {

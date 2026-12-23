@@ -20,6 +20,10 @@
         <button id="{{ id }}-send">Send</button>
       </form>
       {%- endfor %}
+      <form{{ Moved::at().live_form() }}>
+        <input type="hidden" name="{{ Moved::IS_LIVE }}" value="true">
+        <input id="q" name="{{ Moved::Q }}" value="{{ q }}" aria-label="Find">
+      </form>
       <form{{ Note::at(done.len()).form() }}>
         <input id="note" name="{{ Note::TEXT }}" aria-label="Note">
       </form>

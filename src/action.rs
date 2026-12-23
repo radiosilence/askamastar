@@ -27,6 +27,10 @@ impl Action {
     /// goes in an ordinary field which is not shown, `<input name="folder" value="/films" hidden>`, and the link stays
     /// as another folder is chosen.
     ///
+    /// An action that redirects empties its form. One that answers with a view leaves it as it is, since the view may be
+    /// there to say what is wrong with what was typed. Where the form in that view is for the next thing, as where a key
+    /// was made and is shown this once, it says so in a hidden field, such as how many there are now.
+    ///
     /// It may be in a part of a page that is drawn as the page is loaded, or by the handler that answers with it. Drawn
     /// where the page is not known, it is an ordinary form, which leaves the page to post: in `spawn_blocking`, in a task
     /// of its own, or in a stream, which goes on being drawn after its handler has returned.
