@@ -39,8 +39,8 @@ impl Page {
 
     /// Has it open for as long as its stream is.
     async fn ends(&mut self) {
-        if let Some(version) = self.stream.ends().await {
-            self.version = version;
+        if let Some(version) = brought(&self.stream.rest().await) {
+            version.clone_into(&mut self.version);
         }
         self.app.did();
     }

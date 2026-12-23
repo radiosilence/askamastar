@@ -51,7 +51,8 @@ const SEEN: &str = "data-seen=\"\"";
 ///   It is not stored either, since going back could then load what one person was sent for the next.
 /// - `follow` keeps the page's stream open, saying in `Last-Event-ID` which version the page has, and with the page's
 ///   ticket which of those that are kept it is. Datastar opens it again when it ends, with the version the last
-///   event brought. It returns nothing, since what waits for a visit would otherwise wait for the stream.
+///   event brought, unless that said that it is `over`: nothing on the page changes any more. It returns nothing, since
+///   what waits for a visit would otherwise wait for the stream.
 /// - `told` is whether the page's own stream shows what an action did, so that an answer leading to the page the person is
 ///   on needs no visit. Not when that is told only of the page's parts, is between tries, or has been quiet for longer than
 ///   its heartbeat.
@@ -208,7 +209,7 @@ const ATTRIBUTES: &str = concat!(
     r#" : type == 'datastar-patch-elements' && el.guard(argsRaw.elements, page))"#,
     r#"(evt.detail, el.sent.get(evt.detail.el), evt.detail.type == 'datastar-patch-elements'"#,
     r#" && evt.detail.argsRaw.elements?.includes('</body>'))""#,
-    r#" data-on:datastar-fetch="(({type, el: from, argsRaw}) => (from == el && (type.startsWith('datastar-')"#,
+    r#" data-on:datastar-fetch="(({type, el: from, argsRaw}) => (from == el && (type == 'datastar-over' ? (delete el.dataset.live, el.following.abort()) : type.startsWith('datastar-')"#,
     r#" ? (el.heard = Date.now(), el.lost = false) : type == 'retrying' && (el.lost = true)), type == 'datastar-patch-elements' && (el.hold(), el.free(), el.look(),"#,
     r#" el.forms?.forEach(([form, posts]) => posts == el.posts(form) || el.renew(form)), !argsRaw.elements?.includes('</body>')"#,
     r#" ? el.dataset.seen = '' : ('live' in el.dataset || el.following?.abort(), el.shown === false && !['typing', 'grow', 'answer'].includes(el.by)"#,

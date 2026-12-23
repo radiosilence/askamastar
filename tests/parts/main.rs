@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 
 use app::{App, Topic};
 use axum::http::StatusCode;
-use client::{Following, ask, text, version};
+use client::{Following, OVER, ask, text, version};
 
 /// An open page of rows.
 struct Open {
@@ -294,7 +294,7 @@ async fn a_page_says_if_it_follows_more_than_its_parts() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_page_whose_last_part_has_gone_is_sent_without_it_before_it_is_over() {
+async fn a_page_whose_last_part_has_gone_is_sent_without_it_and_told_that_it_is_over() {
     let app = App::of(1);
     let router = app.router();
     let address = "/?how=plain&follows=nothing";
@@ -302,13 +302,12 @@ async fn a_page_whose_last_part_has_gone_is_sent_without_it_before_it_is_over() 
     app.change(Topic::Rows, BTreeMap::clear);
     let follow = async |version: &str| {
         let headers = [client::IN_PLACE, ("last-event-id", version)];
-        ask(&router, address, &headers).await
+        text(ask(&router, address, &headers).await).await
     };
-    let sent = text(follow(version(&shown)).await).await;
+    let sent = follow(version(&shown)).await;
     assert!(sent.contains("<!doctype") && !sent.contains("row-1"));
-    assert!(!sent.contains("data-live"), "{sent}");
-    let answer = follow(version(&sent)).await;
-    assert_eq!(answer.status(), StatusCode::NO_CONTENT);
+    assert!(sent.ends_with(OVER), "{sent}");
+    assert_eq!(follow(version(&sent)).await, OVER);
 }
 
 #[tokio::test(start_paused = true)]

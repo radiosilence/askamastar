@@ -104,7 +104,11 @@ changed in between is found as at any other time. A browser that comes later tha
 asked for again, and may refuse it.
 
 A stream ends after a minute and the browser opens another, for which the page is loaded whole. If an application forgets
-to tell of a change, or somebody may no longer see what they have open, that is how long it takes to come right.
+to tell of a change, or somebody may no longer see what they have open, that is how long it takes to come right. What the
+page showed is kept for ten seconds as well, and it is sent what differs from that.
+
+A page that nothing can change any more, as once a stream has said all that it had to, is told so and asks for nothing
+from then on.
 
 # What is sent
 
@@ -139,8 +143,8 @@ That is without a database. With one, the queries that are not made are most of 
 
 An open page is kept in memory as text, with an entry for each part. A hundred rows as parts are about 70 kB for each
 window that is open, and ten thousand are 8 MB. One that is sent to somebody who never connects, such as a crawler, is
-kept for the ten seconds. No more than 1024 of those are, and no more than take 32 MB: the oldest makes room, and is loaded
-again if anybody comes for it.
+kept for the ten seconds, and so is one whose window was closed as its stream ended. No more than 1024 of those are, and no
+more than take 32 MB: the oldest makes room, and is loaded or sent whole if anybody comes for it.
 
 # What it asks of an application
 

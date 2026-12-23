@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>First</title>
+    {{ askamastar::head() }}
+  </head>
+  <body{{ askamastar::body() }}>
+    <h1 id="heading">First</h1>
+    <p id="first">{% if let Some(first) = first %}{{ first }}{% endif %}</p>
+  </body>
+</html>

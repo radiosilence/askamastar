@@ -8,7 +8,9 @@ use axum::extract::{FromRequestParts, State};
 use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::{Redirect, Result};
+use futures_util::StreamExt as _;
 use tokio::time::sleep;
+use tokio_stream::wrappers::WatchStream;
 
 use super::App;
 use super::actions::{Do, Gate, Note, NoteOn, SignOut, SignOutLayered, Step, Tell};
@@ -88,6 +90,15 @@ pub struct Ends {}
 pub struct EndsView {
     count: Option<Live<Count>>,
     drawn: u32,
+}
+
+/// A page that waits for the first thing that is done, and for nothing after it.
+#[get("/first")]
+pub struct First {}
+
+#[view("browser/first.html")]
+pub struct FirstView {
+    first: Option<String>,
 }
 
 /// How much has been done, until that is `over`.
@@ -267,6 +278,22 @@ impl Page for Ends {
             count: Count::live((), app).await.ok(),
             drawn: app.drawn.fetch_add(1, Ordering::Relaxed),
         })
+    }
+}
+
+impl Page for First {
+    type Cx = State<App>;
+    type View = FirstView;
+
+    async fn load(&self, app: &State<App>) -> Result<FirstView> {
+        app.drawn.fetch_add(1, Ordering::Relaxed);
+        let first = app.done().into_iter().next();
+        Ok(FirstView { first })
+    }
+
+    fn changes(&self, app: &State<App>) -> Changes {
+        let changed = WatchStream::from_changes(app.changed.subscribe());
+        changed.take(1).into()
     }
 }
 

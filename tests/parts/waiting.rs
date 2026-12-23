@@ -16,7 +16,7 @@ use tokio::sync::{mpsc, watch};
 use tokio::time::{sleep, timeout};
 use tokio_stream::wrappers::{ReceiverStream, WatchStream};
 
-use crate::client::{Following, IN_PLACE, ask, seen, text, ticket};
+use crate::client::{Following, IN_PLACE, OVER, ask, seen, text, ticket};
 
 /// A page that says how often it has been loaded.
 #[get("/counted")]
@@ -128,6 +128,16 @@ async fn the_last_that_a_stream_said_meanwhile_is_shown() {
     let (visitor, router, page) = given(answers).await;
     sleep(Duration::from_millis(5)).await;
     assert_eq!(loaded(&visitor, &router, &page).await, 2);
+}
+
+/// It would be loaded again a second later otherwise, as the browser asks for more.
+#[tokio::test(start_paused = true)]
+async fn a_page_is_told_once_its_stream_has_said_all_it_had_to() {
+    let answers = |_: &_| once(sleep(Duration::from_secs(5))).into();
+    let (_, router, page) = given(answers).await;
+    let said = Following::of(&router, "/counted", &page).await.rest().await;
+    assert!(said.contains(r#"<p id="count">2</p>"#), "{said}");
+    assert!(said.ends_with(OVER), "{said}");
 }
 
 #[tokio::test(start_paused = true)]

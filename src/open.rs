@@ -3,11 +3,11 @@
 use std::future::pending;
 use std::mem;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
-use askama_datastar::{Html, Pace, PatchElements, events, paced};
-use axum::http::StatusCode;
+use askama_datastar::{Html, Pace, PatchElements, paced};
+use axum::response::Response;
 use axum::response::sse::Event;
-use axum::response::{IntoResponse as _, Response};
 use futures_util::StreamExt as _;
 use futures_util::stream::{self, unfold};
 
@@ -75,42 +75,38 @@ impl<P: Page> Open<P> {
         html
     }
 
-    /// Keeps what it shows for the stream that is opened next.
-    fn leave(self) {
+    /// What is said last on its stream. Unless nothing can change it any more, what it shows is kept for the next one.
+    fn end(self) -> Vec<Event> {
+        if lock(&self.follows).is_over() {
+            // The page asks for nothing from then on. One from before it knew of this is told to wait.
+            let day = Duration::from_secs(24 * 60 * 60);
+            return vec![Event::default().event("datastar-over").retry(day)];
+        }
         let Self { stream, drawn, .. } = self;
         let Stream { asked, is_whole } = stream;
         let size = drawn.size();
         keep(asked, size, pending(), Was::Shown(Left { drawn, is_whole }));
+        Vec::new()
     }
 
     /// Answers with what changes on it from the version that is `seen`, for as long as anybody is there to be sent it and
     /// the application goes on. That is how it was `left`, if that is known.
     pub fn follow(mut self, seen: &str, left: Option<Left>, until: Option<Until>) -> Response {
-        if lock(&self.follows).is_over() {
-            let version = self.drawn.version();
-            // Nothing is asked for after either: the first has no address to ask, and Datastar takes the second for the
-            // end.
-            return if version == seen {
-                StatusCode::NO_CONTENT.into_response()
-            } else {
-                events([self.drawn.whole(None).patch().id(version).into()])
-            };
-        }
         let first = self.since(seen, left);
         let told = {
             let follows = Arc::clone(&self.follows);
             stream::poll_fn(move |cx| lock(&follows).poll_told(cx))
         };
         let told = Box::pin(paced(told, Pace::default()));
-        let rest = unfold((self, told), |(mut open, mut told)| async {
+        let rest = unfold(Some((self, told)), |open| async {
+            let (mut open, mut told) = open?;
             loop {
                 if told.next().await.is_none() {
-                    open.leave();
-                    return None;
+                    return Some((stream::iter(open.end()), None));
                 }
                 let events = open.again().await?;
                 if !events.is_empty() {
-                    return Some((stream::iter(events), (open, told)));
+                    return Some((stream::iter(events), Some((open, told))));
                 }
             }
         });
