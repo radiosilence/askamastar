@@ -235,3 +235,20 @@ async fn what_a_link_was_pressed_in_does_not_stay_open_over_its_page() {
         page.close().await;
     }
 }
+
+/// On a slow connection nothing else says that the press was taken.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_was_pressed_is_busy_until_its_page_comes() {
+    let (_server, mut page) = at("/plain").await;
+    let busy = "[...document.querySelectorAll('[aria-busy=true]')].map(on => on.id || on.localName).join()";
+    page.read("document.querySelector('#to-third').href = '/slow?is_held=true'")
+        .await;
+    page.press("#to-third").await;
+    page.settles(&format!("{busy} == 'body,to-third'")).await;
+    page.press("#to-slow").await;
+    page.until(&format!("{busy} == 'body,to-slow'")).await;
+    page.settles(&format!("{} && {IDLE}", shows("Slow", "/slow")))
+        .await;
+    page.close().await;
+}

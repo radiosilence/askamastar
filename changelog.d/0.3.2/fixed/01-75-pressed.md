@@ -1,0 +1,1 @@
+- **A press shows at once.** The link or the search form that was pressed is `aria-busy` until its page comes, for a stylesheet to show. Only the `<body>` was, so on a slow connection a press looked as if it had not been taken.
