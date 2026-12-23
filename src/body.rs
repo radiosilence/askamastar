@@ -43,10 +43,12 @@ const SEEN: &str = "data-seen=\"\"";
 ///   nothing answered and something on it says so.
 /// - `store` keeps the last few pages that were left, as they were, and `recall` puts one on the page while a visit `back`
 ///   asks for it, so that going back is not a wait with the wrong page in sight. The server's answer then changes what
-///   is different. A picture that had loaded is drawn with the rest, not a moment later as a lazy one is. What is kept
-///   is as the server drew it, which `note` has, a dialog is closed and a form is not on its way. They are in the
-///   memory of this document, so what loads another forgets them, as signing out does. So does a visit that is
-///   redirected, which one that signs somebody out by a link may be.
+///   is different. A picture that had loaded is drawn with the rest, not a moment later as a lazy one is. A dialog is
+///   closed, and nothing is on its way. What is kept is as the server drew it, which `note` has. Datastar does not compare
+///   that, nor what the application has it ignore, so what came with the stored page is `old`: it goes as the answer is
+///   put on the page, which brings its own. What both pages have, such as a player, has been there all along. The pages
+///   are in the memory of this document, so what loads another forgets them, as signing out does. So does a visit that
+///   is redirected, which one that signs somebody out by a link may be.
 /// - `press` has what was pressed for a visit say that it is `aria-busy` until the visit ends.
 /// - `read` asks for the page and hands it to Datastar as an answer to a `@get` of its own would be. Datastar is not
 ///   asked to read it, because it acts on whatever comes: it runs a script, takes JSON for signals and anything else for
@@ -225,7 +227,7 @@ const ATTRIBUTES: &str = concat!(
     r#" el.look = () => (el.eye.disconnect(), el.querySelectorAll('a[data-visit=more]').forEach(a => el.eye.observe(a)));"#,
     r#" el.guard = (elements, page) => !page || el.path(el.dataset.at)"#,
     r#" == el.path(elements.split(' data-at=&quot;')[1].split('&quot;')[0].replaceAll('&amp;' + '#38;', '&amp;'))"#,
-    r#" ? elements?.includes(' data-keep=') && el.hold(elements) : document.querySelectorAll('[data-keep]').forEach(kept => kept.remove());"#,
+    r#" ? (page && el.old.splice(0).forEach(one => one.remove()), elements?.includes(' data-keep=') && el.hold(elements)) : document.querySelectorAll('[data-keep]').forEach(kept => kept.remove());"#,
     r#" el.ours = to => to.origin == location.origin && !to.href.includes('#');"#,
     r#" el.query = (form, by) => (to => (to.search = new URLSearchParams(new FormData(form, by)), to))"#,
     r#"(new URL(form.getAttribute('action') || location, document.baseURI));"#,
@@ -244,7 +246,7 @@ const ATTRIBUTES: &str = concat!(
     r#" && (!has_gone || (navigation.entries().some(({key}) => key == el.entry)"#,
     r#" ? Object.values(navigation.traverseTo(el.entry)).forEach(done => done.catch(() => {}))"#,
     r#" : history.pushState({y: scrollY}, '', el.dataset.at)), true))(el.here() != el.dataset.at);"#,
-    r#" el.pages = new Map(); el.drawn = new WeakMap();"#,
+    r#" el.pages = new Map(); el.drawn = new WeakMap(); el.old = [];"#,
     r#" el.note = () => document.querySelectorAll('[data-keep]').forEach(kept => el.drawn.has(kept) || el.drawn.set(kept, kept.outerHTML));"#,
     r#" el.note();"#,
     r#" el.store = () => {"#,
@@ -252,16 +254,19 @@ const ATTRIBUTES: &str = concat!(
     r#" const each = (what, change) => { const shown = page.querySelectorAll(what);"#,
     r#" copy.querySelectorAll(what).forEach((one, nth) => change(one, shown[nth])); };"#,
     r#" each('img', (img, shown) => shown.complete && shown.naturalWidth && (img.removeAttribute('loading'), img.setAttribute('decoding', 'sync')));"#,
-    r#" each('form', form => (form.removeAttribute('aria-busy'), form.removeAttribute('data-failed')));"#,
+    r#" each('a, form', one => (one.removeAttribute('aria-busy'), one.removeAttribute('data-failed')));"#,
     r#" each('dialog[open]', dialog => dialog.removeAttribute('open'));"#,
     r#" each('[data-keep]', (kept, shown) => kept.outerHTML = el.drawn.get(shown) ?? '');"#,
     r#" el.pages.delete(el.dataset.at); el.pages.set(el.dataset.at, copy.outerHTML);"#,
     r#" if (el.pages.size > 8) el.pages.delete(el.pages.keys().next().value); };"#,
     r#" el.put = elements => document.dispatchEvent(new CustomEvent('datastar-fetch',"#,
     r#" {detail: {type: 'datastar-patch-elements', el, argsRaw: {elements}}}));"#,
-    r#" el.recall = at => el.pages.has(at) && (el.put(el.pages.get(at)), el.at = el.dataset.at);"#,
+    r#" el.apart = () => Array.from(document.querySelectorAll('[data-keep], [data-ignore-morph]'));"#,
+    r#" el.recall = at => { if (!el.pages.has(at)) return;"#,
+    r#" const before = new Set(el.apart());"#,
+    r#" el.put(el.pages.get(at)); el.at = el.dataset.at; el.old = el.apart().filter(one => !before.has(one)); el.mark(); };"#,
     r#" el.press = on => { if (el.pressed) el.pressed.ariaBusy = null; el.pressed = on; if (on) on.ariaBusy = true; };"#,
-    r#" el.visit = (url, by, from = el) => el.gone ? location.assign(url) : (el.ariaBusy || ['typing', 'more', 'grow'].includes(by) || url == new URL(el.dataset.at, location) || el.store(),"#,
+    r#" el.visit = (url, by, from = el) => el.gone ? location.assign(url) : (['typing', 'more', 'grow'].includes(by) || url == new URL(el.dataset.at, location) || el.store(),"#,
     r#" el.visiting?.abort(), el.following?.abort(), el.visiting = new AbortController(),"#,
     r#" by == 'grow' ? el.spent.add(url) : el.spent.clear(), by == 'grow' || by == 'answer' || (el.typing = null),"#,
     r#" ['grow', 'answer', 'typing'].includes(by) || el.moves++, el.by = by, by == 'back' && el.recall(url), el.shown = false, el.ariaBusy = true, el.press(), by == 'back' || el.keep(),"#,

@@ -573,8 +573,10 @@ skip. `start_paused` passes over the waiting where nothing that is loaded needs 
 - A page is told from a file by its `askamastar-page` header. Without it, as behind a proxy or a layer that takes it out,
   every link loads its page whole, and a live form searches only when it is submitted.
 - Going back to one of the last eight pages shows it as it was left, before the server is asked. What has changed since is
-  then changed on it, so for that moment it can show something that is no longer so. They are forgotten where the browser
-  loads a page whole, as after signing out with `afresh`, and by a visit that is redirected.
+  then changed on it, so for that moment it can show something that is no longer so. Attributes named by
+  `data-preserve-attr` stay as they were left. The pages are forgotten where the browser loads a page whole, as after
+  signing out with `afresh`, and by a visit that is redirected. `Cache-Control: no-store` does not forget them, so signing
+  out is an action, or a link with `rel="external"`.
 - The pages before this one in a tab's history are the browser's, which may show one as it was left, even after somebody
   has signed out. A page with something private on it sends `Cache-Control: no-store`, and a field for something private
   has `autocomplete="off"`.

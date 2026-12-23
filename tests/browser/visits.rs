@@ -68,6 +68,49 @@ async fn going_back_shows_the_page_as_it_was_left_before_the_server_answers() {
     page.close().await;
 }
 
+/// Neither what is kept nor what Datastar is told to ignore is compared, so the answer could not change it.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_is_not_compared_is_as_the_server_draws_it_once_it_answers() {
+    let slow = "/slow?is_held=true";
+    let server = Server::start();
+    server.app.answer();
+    let mut page = Chrome::open(&server.address(slow)).await;
+    page.until(&shows("Slow", slow)).await;
+    let drawn = "[...document.querySelectorAll('#kept-as-drawn, #ignored')].map(at => at.textContent).join()";
+    let before = page.read(drawn).await;
+    page.press("#to-feed").await;
+    page.until("document.querySelector('#heading').textContent == 'Feed'")
+        .await;
+    server.app.hold();
+    page.go(-1).await;
+    page.settles(&format!("{} && {drawn} == {before}", shows("Slow", slow)))
+        .await;
+    server.app.answer();
+    page.settles(&format!(
+        "{} && {IDLE} && {drawn}.split(',').length == 2 && {drawn}.split(',').every(at => !{before}.split(',').includes(at))",
+        shows("Slow", slow)
+    ))
+    .await;
+    page.close().await;
+}
+
+/// A list is left as often while more of it is on its way as at any other time.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_page_that_is_left_while_it_grows_is_shown_at_once_too() {
+    let feed = "/feed?ms=60000";
+    let (_server, mut page) = at(feed).await;
+    page.until("document.body.ariaBusy == 'true'").await;
+    page.press("#to-plain").await;
+    page.settles(&format!(
+        "{} && document.body.pages.has('{feed}') && !document.body.pages.get('{feed}').includes(' aria-busy=\"true\"')",
+        shows("Plain", "/plain")
+    ))
+    .await;
+    page.close().await;
+}
+
 /// A link that signs somebody out leads elsewhere, and what they had open is not to be seen by going back.
 #[tokio::test]
 #[ignore = "needs Chrome"]

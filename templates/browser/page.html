@@ -66,7 +66,7 @@
         <input id="note" aria-label="Note">
         <i class="icon"/></i>
         <output id="heard" data-on:datastar-fetch="evt.detail.type == 'datastar-said' && (el.textContent += evt.detail.argsRaw.text)"></output>
-        <dialog><p id="said">as drawn</p><button id="leave" form="sign-out">Leave</button><a id="in-dialog" href="/third">Third</a></dialog>
+        <i id="kept-as-drawn">{{ drawn }}</i><dialog><p id="said">as drawn</p><button id="leave" form="sign-out">Leave</button><a id="in-dialog" href="/third">Third</a></dialog>
       </div>
       <div id="menu" popover><a id="in-menu" href="/third">Third</a></div>
       <div id="links" hidden>
@@ -97,6 +97,7 @@
         <form action="/third" data-on:submit="0"><button id="search-handled">Go</button></form>
       </div>
       <i data-signals:ran__ifmissing="false" data-effect="$ran && @get('/ran')"></i>
+      <i id="ignored" data-ignore-morph>{{ drawn }}</i>
       <ul id="done">{% for name in done %}<li>{{ name }}</li>{% endfor %}</ul>
     </aside>
     <ul id="items">
