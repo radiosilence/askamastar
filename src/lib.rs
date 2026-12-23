@@ -103,9 +103,10 @@ pub use askamastar_macros::get;
 /// ```
 ///
 /// The path's parameters are read from it and the other fields from the form. A form that leaves one out, unless the
-/// field has a `#[default(…)]`, or sends one that does not parse, is answered with 422. An `Option` that it leaves out is
-/// `None`, and a `Vec`, a `VecDeque`, a `BTreeSet` or a `HashSet` is empty, since a form sends nothing for boxes that are
-/// not ticked. They are known by those names, so an alias of one is not. A handler takes the struct, and
+/// field has a `#[default(…)]`, or sends one that does not parse, is answered with 422. An `Option` without one is
+/// `None` if it is left out, or sent empty where an empty text is no value of its type, as for `<option value="">`. A
+/// `Vec`, a `VecDeque`, a `BTreeSet` or a `HashSet` that is left out is empty, since a form sends nothing for boxes
+/// that are not ticked. They are known by those names, so an alias of one is not. A handler takes the struct, and
 /// [`RouterExt::handle`] puts it at the path. A struct with fields for a form is its handler's last argument, as axum
 /// has it for anything that reads a body.
 ///
