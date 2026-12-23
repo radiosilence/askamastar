@@ -55,7 +55,7 @@ fn takes_part(sheet: &mut Sheet, x: f32, name: &str) {
     sheet.line(&[(x, 60.0), (x, 580.0)], 2.0, Ink::White);
     let w = width(name, DOT) + 28.0;
     sheet.card((x - w / 2.0, 18.0), (w, 48.0), |sheet| {
-        sheet.text(14.0, 16.0, DOT, Ink::Black, name)
+        sheet.text(14.0, 16.0, DOT, Ink::Black, name);
     });
 }
 

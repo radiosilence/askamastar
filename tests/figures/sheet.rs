@@ -186,7 +186,7 @@ impl Sheet {
         let (w, h) = (n(self.width), n(self.height));
         let (style, body, says) = (&self.style, &self.body, escaped(says));
         format!(
-            r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img">
+            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img">
 <title>{says}</title>
 <style>
 text{{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;font-weight:500;white-space:pre}}
@@ -197,7 +197,7 @@ text{{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",
 {style}</style>
 <rect width="{w}" height="{h}" rx="12" class="fg"/>
 {body}</svg>
-"##
+"#
         )
     }
 }
