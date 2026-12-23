@@ -99,7 +99,7 @@ async function slip(what, lines) {
     paper.append(line);
     print(line);
   }
-  while (paper.children.length > 4) paper.firstChild.remove();
+  while (paper.children.length > 6) paper.firstChild.remove();
 
   clearTimeout(waiting);
   waiting = setTimeout(putAway, LASTS);
