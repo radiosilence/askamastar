@@ -345,7 +345,7 @@ const ATTRIBUTES: &str = concat!(
 ///
 /// While a page is on its way, the `<body>` is `aria-busy`, and so is the link or the search form that was pressed for it.
 /// A stylesheet can show that one where a page may be slow to come, since nothing else says that the press was taken. One
-/// that shows it at once has every quick page drawn twice, so it is better after a moment, as with an `animation-delay`.
+/// that shows it at once has every quick page drawn twice, so it is better after a moment, as with a `transition-delay`.
 ///
 /// Going back shows the page as it was left at once, if it is one of the last few, and then what has changed on it.
 ///

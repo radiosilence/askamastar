@@ -362,8 +362,7 @@ it is, and the `<body>`. A stylesheet can show that where a page may be slow to 
 was taken. It is best shown after a moment. A page that comes at once would otherwise be drawn twice, and look slower:
 
 ```css
-@keyframes waits { to { opacity: 0.6 } }
-:is(a, form)[aria-busy="true"] { animation: waits 1ms 200ms forwards }
+:is(a, form)[aria-busy="true"] { opacity: 0.6; transition: opacity 0.15s 0.2s }
 ```
 
 An action that did something no page shows says so with its answer:

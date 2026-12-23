@@ -38,13 +38,13 @@ async fn going_back_shows_the_page_as_it_was_left_before_the_server_answers() {
         "document.querySelector('#items').insertAdjacentHTML('beforebegin', '<img id=picture loading=lazy \
          decoding=async src=\"data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7\">'); \
          document.querySelector('dialog').show(); document.querySelector('#here').ariaBusy = true; \
-         document.querySelector('#here').dataset.failed = 'before'; scrollTo(0, 2000)",
+         document.querySelector('#here').dataset.failed = 'before'",
     )
     .await;
-    page.until("history.state?.y == 2000").await;
     page.until("(at => at.complete && at.naturalWidth == 1)(document.querySelector('#picture'))")
         .await;
     page.read("scrollTo(0, 2000)").await;
+    page.until("history.state?.y == 2000").await;
     page.press("#to-third").await;
     page.settles(&shows("Third", "/third")).await;
     server.app.hold();
