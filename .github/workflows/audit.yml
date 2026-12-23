@@ -30,4 +30,4 @@ jobs:
           install_args: rust cargo-deny
       - run: mise run audit
       # The site has a lockfile of its own.
-      - run: mise exec -- cargo deny --manifest-path site/Cargo.toml check --config deny.toml advisories
+      - run: mise exec -- cargo deny --manifest-path site/Cargo.toml --config deny.toml check advisories
