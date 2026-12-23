@@ -1,6 +1,12 @@
 //! Going from page to page, and back.
 
-use crate::{IDLE, at, shows};
+use std::time::Duration;
+
+use tokio::time::sleep;
+
+use crate::app::Server;
+use crate::chrome::Chrome;
+use crate::{IDLE, at, did, shows};
 
 #[tokio::test]
 #[ignore = "needs Chrome"]
@@ -17,6 +23,144 @@ async fn a_link_is_followed_in_place_and_back_leads_to_where_the_page_was_left()
     page.go(1).await;
     page.until(&shows("Plain", "/plain")).await;
     page.until("window.loaded == 'once'").await;
+    page.close().await;
+}
+
+/// The page that is left would stay in sight until the other came, and a picture that had loaded would be drawn after it.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn going_back_shows_the_page_as_it_was_left_before_the_server_answers() {
+    let slow = "/slow?is_held=true";
+    let server = Server::start();
+    server.app.answer();
+    let mut page = Chrome::open(&server.address(slow)).await;
+    page.until(&shows("Slow", slow)).await;
+    page.press("#read").await;
+    let said = |text: &str| format!("document.querySelector('#said').textContent == '{text}'");
+    page.until(&said("read since")).await;
+    page.read(
+        "document.querySelector('#items').insertAdjacentHTML('beforebegin', '<img id=picture style=position:absolute loading=lazy \
+         decoding=async src=\"data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7\">'); \
+         document.querySelector('dialog').show(); document.querySelector('#here').ariaBusy = true; \
+         document.querySelector('#here').dataset.failed = 'before'",
+    )
+    .await;
+    page.until("(at => at.complete && at.naturalWidth == 1)(document.querySelector('#picture'))")
+        .await;
+    page.read("scrollTo(0, 2000)").await;
+    page.until("history.state?.y == 2000").await;
+    page.press("#to-third").await;
+    page.settles(&shows("Third", "/third")).await;
+    server.app.hold();
+    page.go(-1).await;
+    // The first thing that can be seen of it, and nothing has been answered.
+    let left = format!(
+        "{} && {} && scrollY == 2000 && document.body.ariaBusy == 'true' \
+         && (at => at.decoding == 'sync' && !at.hasAttribute('loading'))(document.querySelector('#picture')) \
+         && !document.querySelector('dialog').open && !document.querySelector('#here').ariaBusy \
+         && !('failed' in document.querySelector('#here').dataset)",
+        shows("Slow", slow),
+        said("as drawn")
+    );
+    page.settles(&left).await;
+    server.app.answer();
+    page.settles(&format!(
+        "{} && {IDLE} && scrollY == 2000 && !document.querySelector('#picture')",
+        shows("Slow", slow)
+    ))
+    .await;
+    page.close().await;
+}
+
+/// Neither what is kept nor what Datastar is told to ignore is compared, so the answer could not change it.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_is_not_compared_is_as_the_server_draws_it_once_it_answers() {
+    let slow = "/slow?is_held=true";
+    let server = Server::start();
+    server.app.answer();
+    let mut page = Chrome::open(&server.address(slow)).await;
+    page.until(&shows("Slow", slow)).await;
+    let drawn = "[...document.querySelectorAll('#kept-as-drawn, #ignored')].map(at => at.textContent).join()";
+    let before = page.read(drawn).await;
+    page.press("#to-feed").await;
+    page.until("document.querySelector('#heading').textContent == 'Feed'")
+        .await;
+    server.app.hold();
+    page.go(-1).await;
+    page.settles(&format!("{} && {drawn} == {before}", shows("Slow", slow)))
+        .await;
+    server.app.answer();
+    page.settles(&format!(
+        "{} && {IDLE} && {drawn}.split(',').length == 2 && {drawn}.split(',').every(at => !{before}.split(',').includes(at))",
+        shows("Slow", slow)
+    ))
+    .await;
+    page.close().await;
+}
+
+/// The page that it came with was left before the server answered, and this one has it too.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_came_with_a_stored_page_stays_on_the_next_that_has_it() {
+    let slow = "/slow?is_held=true";
+    let mut server = Server::start();
+    server.app.answer();
+    let mut page = Chrome::open(&server.address(slow)).await;
+    page.until(&shows("Slow", slow)).await;
+    page.press("#to-feed").await;
+    page.until("document.querySelector('#heading').textContent == 'Feed'")
+        .await;
+    server.app.hold();
+    page.go(-1).await;
+    page.until(&shows("Slow", slow)).await;
+    page.press("#to-home").await;
+    page.settles(&format!("{} && {IDLE}", shows("Home", "/")))
+        .await;
+    page.read("document.querySelector('#ignored').textContent = 'playing'")
+        .await;
+    // The whole page is sent to one that has missed something.
+    server.stop();
+    server.app.act("meanwhile");
+    sleep(Duration::from_millis(300)).await;
+    server.start_again();
+    page.until(&did("meanwhile")).await;
+    page.settles("document.querySelector('#ignored').textContent == 'playing'")
+        .await;
+    page.close().await;
+}
+
+/// A list is left as often while more of it is on its way as at any other time.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_page_that_is_left_while_it_grows_is_shown_at_once_too() {
+    let feed = "/feed?ms=60000";
+    let (_server, mut page) = at(feed).await;
+    page.until("document.body.ariaBusy == 'true'").await;
+    page.press("#to-plain").await;
+    page.settles(&format!(
+        "{} && document.body.pages.has('{feed}') && !document.body.pages.get('{feed}').includes(' aria-busy=\"true\"')",
+        shows("Plain", "/plain")
+    ))
+    .await;
+    page.close().await;
+}
+
+/// A link that signs somebody out leads elsewhere, and what they had open is not to be seen by going back.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_visit_that_is_redirected_forgets_the_pages_before_it() {
+    let (_server, mut page) = at("/plain").await;
+    page.press("#to-third").await;
+    page.settles(&format!(
+        "{} && document.body.pages.has('/plain')",
+        shows("Third", "/third")
+    ))
+    .await;
+    page.read("document.querySelector('#to-feed').href = '/feed?leaves_at=5'")
+        .await;
+    page.press("#to-feed").await;
+    page.settles("document.body.pages.size == 0").await;
     page.close().await;
 }
 

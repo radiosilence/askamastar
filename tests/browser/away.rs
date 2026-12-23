@@ -69,7 +69,29 @@ async fn a_page_that_says_so_stays_where_nothing_answers_a_visit() {
     }
 }
 
-/// The address and the place in the history are the other page's by the time that it is asked for.
+/// The page that they went back to is on the screen by then, so that is the one that stays.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_page_that_is_gone_back_to_stays_where_nothing_answers() {
+    let (mut server, mut page) = at("/plain").await;
+    page.press("#to-third").await;
+    page.until(&shows("Third", "/third")).await;
+    page.read(STAYS).await;
+    take_away(&mut server, false).await;
+    page.go(-1).await;
+    page.until("window.told.length > 0").await;
+    page.settles(&format!("{} && {IDLE}", shows("Plain", "/plain")))
+        .await;
+    assert_eq!(page.read("window.told").await, json!([["body", "/plain"]]));
+    bring_back(&mut server).await;
+    page.go(1).await;
+    page.settles(&format!("{} && {IDLE}", shows("Third", "/third")))
+        .await;
+    page.close().await;
+}
+
+/// One that is no longer in the page's memory is not. The address and the place in the history are its own by the time
+/// that it is asked for.
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn a_page_that_stays_as_somebody_goes_back_has_its_place_in_the_history() {
@@ -85,7 +107,8 @@ async fn a_page_that_stays_as_somebody_goes_back_has_its_place_in_the_history() 
     let before = page.ask("Page.getNavigationHistory", json!({})).await;
     let index = usize::try_from(before["currentIndex"].as_u64().unwrap()).unwrap();
     for to in [index - 1, index + 1] {
-        page.read("window.told = []").await;
+        page.read("window.told = []; document.body.pages.clear()")
+            .await;
         let entry = json!({"entryId": before["entries"][to]["id"]});
         page.ask("Page.navigateToHistoryEntry", entry).await;
         page.until("window.told.length > 0").await;
@@ -116,6 +139,7 @@ async fn a_page_that_stays_as_a_link_is_pressed_on_the_way_back_has_its_address(
     page.until(&shows("Third", "/third")).await;
     page.read(STAYS).await;
     server.app.hold();
+    page.read("document.body.pages.clear()").await;
     page.go(-1).await;
     page.press("#to-restarting").await;
     page.until("window.told.length > 0").await;
@@ -137,6 +161,7 @@ async fn a_page_that_stays_without_its_place_in_the_history_has_another() {
     page.until(&shows("Third", "/third")).await;
     page.read(STAYS).await;
     server.app.hold();
+    page.read("document.body.pages.clear()").await;
     page.go(-1).await;
     page.read("location.hash = 'heading'").await;
     take_away(&mut server, false).await;

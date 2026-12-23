@@ -358,10 +358,11 @@ that is `required`. The second is for what only the server can tell, and for a f
 not for a password, which has no place in an address.
 
 A form is `aria-busy` while it is being answered. While a page is on its way, the link or the search that was pressed for
-it is, and the `<body>`. A stylesheet should show it, since on a slow connection nothing else says that a press was taken:
+it is, and the `<body>`. A stylesheet can show that where a page may be slow to come, since nothing else says that a press
+was taken. It is best shown after a moment. A page that comes at once would otherwise be drawn twice, and look slower:
 
 ```css
-:is(a, form)[aria-busy="true"] { opacity: 0.6 }
+:is(a, form)[aria-busy="true"] { opacity: 0.6; transition: opacity 0.15s 0.2s }
 ```
 
 An action that did something no page shows says so with its answer:
@@ -571,6 +572,11 @@ skip. `start_paused` passes over the waiting where nothing that is loaded needs 
   once, such as one that signs somebody in, has `rel="external"`.
 - A page is told from a file by its `askamastar-page` header. Without it, as behind a proxy or a layer that takes it out,
   every link loads its page whole, and a live form searches only when it is submitted.
+- Going back to one of the last eight pages shows it as it was left, before the server is asked. What has changed since is
+  then changed on it, so for that moment it can show something that is no longer so. Attributes named by
+  `data-preserve-attr` stay as they were left. The pages are forgotten where the browser loads a page whole, as after
+  signing out with `afresh`, and by a visit that is redirected. `Cache-Control: no-store` does not forget them, so signing
+  out is an action, or a link with `rel="external"`.
 - The pages before this one in a tab's history are the browser's, which may show one as it was left, even after somebody
   has signed out. A page with something private on it sends `Cache-Control: no-store`, and a field for something private
   has `autocomplete="off"`.
