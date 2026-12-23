@@ -1,0 +1,128 @@
+//! A list that grows as its end comes near.
+
+use std::time::Duration;
+
+use tokio::time::sleep;
+
+use crate::{IDLE, at, shows};
+
+/// How many rows there are, beside what the address says.
+const ROWS: &str = "document.querySelectorAll('#rows li').length";
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_list_grows_as_its_end_comes_near_and_is_one_entry_in_the_history() {
+    let (server, mut page) = at("/plain").await;
+    page.press("#to-feed").await;
+    // Five rows do not fill the window, so it goes on by itself until they do, and then waits.
+    page.until(&format!("{ROWS} >= 15")).await;
+    sleep(Duration::from_secs(1)).await;
+    let filled = page.read(ROWS).await.as_u64().unwrap();
+    assert!(filled <= 25, "{filled} rows, with nobody going down");
+    page.settles(&format!(
+        "{ROWS} == {filled} && scrollY == 0 && location.search == '?shown={filled}'"
+    ))
+    .await;
+    let loads = u64::from(server.app.loads());
+    assert_eq!(
+        loads,
+        filled / 5 + 1,
+        "each length once, and the page before"
+    );
+
+    page.read("scrollTo(0, document.body.scrollHeight)").await;
+    page.until(&format!("{ROWS} > {filled}")).await;
+    page.go(-1).await;
+    page.settles(&shows("Plain", "/plain")).await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_list_that_fails_to_grow_waits_to_be_pressed() {
+    let (server, mut page) = at("/feed?fails_at=10").await;
+    page.until("!document.body.ariaBusy").await;
+    sleep(Duration::from_secs(1)).await;
+    assert_eq!(server.app.loads(), 2, "the page, and one try");
+    page.settles(&format!("{ROWS} == 5 && location.search == '?fails_at=10'"))
+        .await;
+    page.press("#more").await;
+    page.until(
+        "location.search == '?shown=10&fails_at=10' && document.body.innerText == 'no more'",
+    )
+    .await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_list_that_grows_does_not_become_the_page_that_says_it_is_gone() {
+    let (server, mut page) = at("/feed?gone_at=10").await;
+    page.read("window.loaded = 'once'").await;
+    page.until("!document.body.ariaBusy").await;
+    sleep(Duration::from_secs(1)).await;
+    assert_eq!(server.app.loads(), 2, "the page, and one try");
+    page.settles(&format!(
+        "{} && {ROWS} == 5",
+        shows("Feed", "/feed?gone_at=10")
+    ))
+    .await;
+    // Whoever asks for more is told.
+    page.press("#more").await;
+    page.settles(&format!(
+        "{} && window.loaded == 'once'",
+        shows("Gone", "/feed?shown=10&gone_at=10")
+    ))
+    .await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn two_lists_that_fail_to_grow_are_each_tried_once() {
+    let (server, mut page) = at("/feed?fails_at=10&is_double=true").await;
+    page.until("!document.body.ariaBusy").await;
+    sleep(Duration::from_secs(1)).await;
+    assert_eq!(server.app.loads(), 3, "the page, and one try of each");
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_list_goes_on_growing_after_an_action_stopped_it() {
+    let (server, mut page) = at("/feed?ms=500&is_live=true").await;
+    page.until("document.body.ariaBusy == 'true'").await;
+    page.press("#star button").await;
+    page.until(&format!("{ROWS} >= 15 && !document.body.ariaBusy"))
+        .await;
+    assert_eq!(server.app.done(), ["star"]);
+    page.until(IDLE).await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn an_action_answered_after_the_list_grew_leaves_it_as_long() {
+    let (server, mut page) = at("/feed?shown=60&is_live=true").await;
+    page.press("#star button").await;
+    page.read("scrollTo(0, document.body.scrollHeight)").await;
+    page.until(&format!("{ROWS} > 60 && {IDLE}")).await;
+    page.settles(&format!("{ROWS} > 60 && scrollY > 3000"))
+        .await;
+    assert_eq!(server.app.done(), ["star"]);
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_list_that_leads_elsewhere_waits_to_be_pressed() {
+    let (_server, mut page) = at("/feed?leaves_at=10").await;
+    page.settles(&format!(
+        "{} && {ROWS} == 5",
+        shows("Feed", "/feed?leaves_at=10")
+    ))
+    .await;
+    page.press("#more").await;
+    page.settles(&shows("Third", "/third")).await;
+    page.close().await;
+}

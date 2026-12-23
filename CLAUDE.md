@@ -12,7 +12,7 @@ A typed router for axum, Askama and Datastar, published to crates.io as `askamas
 
 - **The address is the page's state.** What a page draws depends on its address and what it loads. Nothing is kept in signals, cookies or the stream's own memory that a reload would lose.
 - **A page is drawn one way.** A load, a visit in place and a live update all go through `Page::load` and `View::draw`; tested in `tests/notes.rs`.
-- **An address round-trips.** What `Display` writes, the extractor reads back as the same value, whatever the text; tested in `tests/routes.rs`.
+- **An address round-trips.** What `Display` writes, the extractor reads back as the same value, whatever the text; tested in `tests/routes/`.
 - **What is sent makes the page as it is.** Elements are sent only if doing what is said to the old page makes the new one, space left by what was removed aside; tested in `src/drawn/tests.rs` and `src/open/tests.rs` against thousands of generated pages.
 - **An open page is what loading it again would give**, for an application that tells of what it changes. At a change, each part told of since it *began* to be loaded is loaded again, or what is around it is. One is taken as the page has it only if all that it follows can be asked whether it changed, as `Topics` and `every` can and a stream cannot. A stream that connects loads the whole page and takes nothing from an earlier one, which is what puts right a change nobody told of. Tested in `src/open/tests.rs` against generated trees of parts, and in `tests/parts/` and `tests/kitchen.rs`.
 - **What is inside what is found, not declared.** A part is where it was written in this drawing of the page, and no API asks for its parent, its children or its place. One whose text went through a string on the way could be anywhere, and is loaded with what is around it; tested in `tests/parts/`.
@@ -22,15 +22,15 @@ A typed router for axum, Askama and Datastar, published to crates.io as `askamas
 - **What is kept is the browser's.** An element under `keep()` is not compared, and is not touched while its page is open; tested in `src/drawn/markup.rs` and `tests/browser/`.
 - **A visit reads only a page.** What comes back from an address is given to Datastar only if `serve` or `instead` marked it as a page of this site, since Datastar acts on whatever it is given; tested in `tests/browser/`.
 - **What an action's error says is text.** It reaches the page as `data-failed` and in the `error` event's `argsRaw.text`, and is never markup or an expression; tested in `tests/browser/`.
-- **What an action says it did is text, and is kept nowhere.** It goes from the answer to one `datastar-said` event, after the page it leads to is shown, and never into a header, a cookie, markup or an expression; tested in `tests/routes.rs` and `tests/browser/`.
+- **What an action says it did is text, and is kept nowhere.** It goes from the answer to one `datastar-said` event, after the page it leads to is shown, and never into a header, a cookie, markup or an expression; tested in `tests/routes/` and `tests/browser/`.
 - **It works without scripts.** Every link has an `href` and every form an `action`; tested in `tests/notes.rs`.
-- **The page goes where an action's answer says as it goes anywhere else.** An action sent in place is told its redirect in an event, not redirected, since `fetch` would hide where it ended and could not leave the site; tested in `tests/routes.rs`.
+- **The page goes where an action's answer says as it goes anywhere else.** An action sent in place is told its redirect in an event, not redirected, since `fetch` would hide where it ended and could not leave the site; tested in `tests/routes/`.
 - **The browser is sent no script but Datastar.** Behaviour is attributes on `<body>` and on forms.
 
 ## Changing the attributes
 
 `mise run browser` checks what a browser does with them, in Chrome with a real mouse and keyboard, and CI runs it on every
-change. Each test in `tests/browser/main.rs` is something that has been wrong or could be. A change to `src/body.rs`,
+change. Each test in `tests/browser/` is something that has been wrong or could be. A change to `src/body.rs`,
 `src/keep.rs` or `Action::form` that no test there would notice breaking adds one.
 
 Use its `press`, `write` and `go`, not a script's `.click()` or `history.back()`: Chrome skips history entries made
