@@ -101,7 +101,7 @@ struct List {
 ```
 
 ```html
-<a{{ at.left(true).stay() }}>What is left</a>
+<a{{ at.left(true).stay() }}>To do</a>
 ```
 
 The link is written from the struct, so one to a page that is not there does not compile. The address can be sent to

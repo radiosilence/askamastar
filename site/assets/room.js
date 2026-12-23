@@ -4,6 +4,7 @@
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 const once = (names) => [...new Set(names)].join(", ");
 let pressed;
+let hasBegun = false;
 
 addEventListener("message", ({ origin, source, data }) => {
   const from = [...document.querySelectorAll(".things iframe")].find((frame) => frame.contentWindow === source);
@@ -11,9 +12,11 @@ addEventListener("message", ({ origin, source, data }) => {
 
   if (data.pressed) {
     pressed = from.id;
+    hasBegun = true;
     run(pressed, "0%", "100%");
   }
-  if (!data.sent.length) return;
+  // The price comes by itself, and the display says what to do until somebody does something.
+  if (data.sent.every((name) => name === "quote" && !hasBegun)) return;
   show(data);
   if (from.id === pressed) return;
   // It has come to the other, whoever pressed.

@@ -286,26 +286,31 @@ form[data-failed]:not([data-failed=""])::after { content: attr(data-failed) }
   top: 0;
   z-index: 1;
   flex-wrap: nowrap;
+  gap: .6rem;
   padding: .95rem 0 .65rem;
   background: var(--ground);
 }
 
 .window .list > header a {
+  flex: none;
   font-size: 1.0625rem;
-  white-space: nowrap;
 }
 
 .window #progress {
+  min-width: 0;
   gap: .5rem;
   font-size: .8125rem;
 }
 
-.window progress { width: 3rem }
+.window progress {
+  width: 3rem;
+  min-width: 1rem;
+}
 
 .window main > nav {
-  gap: .8rem;
-  margin: .6rem .9rem 0 0;
-  font-size: .8125rem;
+  gap: .6rem;
+  margin: .6rem .7rem 0 0;
+  font-size: .75rem;
 }
 
 .window .list h1 { font-size: 1.25rem }

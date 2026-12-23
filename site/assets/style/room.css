@@ -41,14 +41,14 @@
   line-height: 1.42;
 }
 
-.lead p:has(> a + a) {
+.lead .begin {
   display: flex;
   align-items: center;
   gap: 1.5em;
   margin-top: 1.4em;
 }
 
-.lead p > a:first-child:has(+ a) {
+.begin a:first-child {
   padding: .55em 1.1em;
   border-radius: 6px;
   background: #fff;
@@ -57,7 +57,7 @@
   text-decoration: none;
 }
 
-.lead p > a:first-child:has(+ a):hover { background: #d7e6f0 }
+.begin a:first-child:hover { background: #d7e6f0 }
 .lead code { font-size: .8em }
 
 .things {
@@ -148,9 +148,9 @@ i.idris { offset-path: path("M1172 708L1105 702L1036 698L965 695L892 693L818 691
 
   .lead {
     left: calc(40 * var(--u));
-    top: calc(222 * var(--u));
-    width: calc(650 * var(--u));
-    font-size: clamp(.9375rem, 2.15cqw, 1.3125rem);
+    top: calc(216 * var(--u));
+    width: calc(690 * var(--u));
+    font-size: clamp(.875rem, 2cqw, 1.3125rem);
   }
 
   .things iframe {
@@ -197,7 +197,7 @@ i.idris { offset-path: path("M1172 708L1105 702L1036 698L965 695L892 693L818 691
   .lead p { margin-bottom: .65em }
   .lead p:first-child { font-size: 1.06em }
   .lead p:first-child span { display: none }
-  .lead p:has(> a + a) { margin-top: .9em }
+  .lead .begin { margin-top: .9em }
 
   .lead code {
     display: block;
@@ -206,11 +206,11 @@ i.idris { offset-path: path("M1172 708L1105 702L1036 698L965 695L892 693L818 691
   }
 
   .things iframe {
-    left: 25px;
     width: 340px;
     height: 282px;
   }
 
+  #nell, #idris { left: 25px }
   #nell { top: 479px }
   #idris { top: 905px }
   .things > b { left: 130px }
