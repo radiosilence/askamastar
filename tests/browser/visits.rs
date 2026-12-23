@@ -56,7 +56,7 @@ async fn going_back_shows_the_page_as_it_was_left_before_the_server_answers() {
     // The first thing that can be seen of it, and nothing has been answered.
     let left = format!(
         "{} && {} && scrollY == 2000 && document.body.ariaBusy == 'true' \
-         && (at => at.decoding == 'sync' && at.loading == 'eager')(document.querySelector('#picture')) \
+         && (at => at.decoding == 'sync' && !at.hasAttribute('loading'))(document.querySelector('#picture')) \
          && !document.querySelector('dialog').open && !document.querySelector('#here').ariaBusy \
          && !('failed' in document.querySelector('#here').dataset)",
         shows("Slow", slow),

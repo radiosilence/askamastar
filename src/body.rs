@@ -254,7 +254,7 @@ const ATTRIBUTES: &str = concat!(
     r#" const each = (what, change) => { const shown = page.querySelectorAll(what);"#,
     r#" copy.querySelectorAll(what).forEach((one, nth) => change(one, shown[nth])); };"#,
     r#" each('img', (img, shown) => shown.complete && shown.naturalWidth && (img.removeAttribute('loading'), img.setAttribute('decoding', 'sync')));"#,
-    r#" each('a, form', one => (one.removeAttribute('aria-busy'), one.removeAttribute('data-failed')));"#,
+    r#" each('body, a, form', one => (one.removeAttribute('aria-busy'), one.removeAttribute('data-failed')));"#,
     r#" each('dialog[open]', dialog => dialog.removeAttribute('open'));"#,
     r#" each('[data-keep]', (kept, shown) => kept.outerHTML = el.drawn.get(shown) ?? '');"#,
     r#" el.pages.delete(el.dataset.at); el.pages.set(el.dataset.at, copy.outerHTML);"#,
