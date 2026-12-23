@@ -256,3 +256,35 @@ async fn another_sites_form_is_refused() {
         assert_eq!(post(other).await.0, StatusCode::FORBIDDEN, "{other:?}");
     }
 }
+
+/// A form sends nothing for a box that is not ticked, so nothing at all is what it says when none of them is.
+#[tokio::test]
+async fn a_form_with_nothing_ticked_has_an_empty_list() {
+    #[post("/download")]
+    struct Download {
+        from: String,
+        files: Vec<u32>,
+    }
+    async fn download(Download { from, files }: Download) -> String {
+        format!("{from} {files:?}")
+    }
+    let app: Router = Router::new().handle(download);
+    for (form, status, said) in [
+        ("from=a&files=1&files=2", StatusCode::OK, "a [1, 2]"),
+        ("from=a", StatusCode::OK, "a []"),
+        (
+            "files=1",
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "Failed to deserialize form body: missing field `from`",
+        ),
+    ] {
+        let request = Request::post("/download")
+            .header("content-type", "application/x-www-form-urlencoded")
+            .body(Body::from(form))
+            .unwrap();
+        let response = app.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), status, "{form}");
+        let body = to_bytes(response.into_body(), 1 << 20).await.unwrap();
+        assert_eq!(body, said, "{form}");
+    }
+}
