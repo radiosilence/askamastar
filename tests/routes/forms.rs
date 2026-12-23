@@ -1,10 +1,12 @@
 //! What an action reads from its form.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use askamastar::{RouterExt, post};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use tower::ServiceExt as _;
 
 async fn send(app: &Router, action: &str, form: &str) -> (StatusCode, String) {
@@ -106,6 +108,32 @@ async fn a_field_that_is_left_empty_is_none() {
         let (status, said) = send(&app, "/assign", form).await;
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{said}");
     }
+}
+
+/// Whoever sends a form chooses how often it says a field, and that is not how often it is read.
+#[tokio::test]
+async fn a_form_that_repeats_itself_is_read_no_more_often() {
+    static READ: AtomicUsize = AtomicUsize::new(0);
+    fn counted<'de, D: Deserializer<'de>>(from: D) -> Result<String, D::Error> {
+        READ.fetch_add(1, Ordering::Relaxed);
+        String::deserialize(from)
+    }
+    #[post("/count")]
+    struct Count {
+        #[serde(deserialize_with = "counted")]
+        name: String,
+        who: Option<Person>,
+        hours: Option<u32>,
+    }
+    async fn count(Count { name, who, hours }: Count) -> String {
+        format!("{name} {who:?} {hours:?}")
+    }
+    let app: Router = Router::new().handle(count);
+    let form = format!("name=a&{}hours=many", "who=&".repeat(100_000));
+    let (status, said) = send(&app, "/count", &form).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{said}");
+    // As it is, for each of the two that may be left empty, and without what is no value.
+    assert_eq!(READ.load(Ordering::Relaxed), 4);
 }
 
 /// What a form says is no matter to who reads the same struct from something else.

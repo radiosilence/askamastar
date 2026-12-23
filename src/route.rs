@@ -318,22 +318,27 @@ where
 {
     let (mut parts, body) = request.into_parts();
     let params = params::<T>(&mut parts).await?;
-    let params: Vec<_> = params.iter().collect();
-    read::<P>(&params).map_err(|_| Refused::nowhere())?;
+    read::<P>(&params.iter().collect::<Vec<_>>()).map_err(|_| Refused::nowhere())?;
     let form = RawForm::from_request(Request::from_parts(parts, body), &()).await;
     let RawForm(form) = form.map_err(|e| Refused(e.status(), e.body_text().into()))?;
     let mut form = pairs(&form);
     form.retain(|(key, _)| T::KEYS.contains(&key.as_str()));
 
-    let with = |form: &[&(String, String)]| read(&[&params, form].concat());
-    if let Ok(route) = with(&form.iter().collect::<Vec<_>>()) {
+    let without_empty = |names: &[&str]| {
+        let is_kept =
+            |(key, value): &&(String, String)| !value.is_empty() || !names.contains(&key.as_str());
+        let kept = params.iter().chain(form.iter().filter(is_kept));
+        read(&kept.collect::<Vec<_>>())
+    };
+    if let Ok(route) = without_empty(&[]) {
         return Ok(route);
     }
-    let is_empty =
-        |(key, value): &(String, String)| value.is_empty() && optional.contains(&key.as_str());
-    let rest: Vec<_> = form.iter().filter(|said| !is_empty(said)).collect();
-    let is_value =
-        |said: &&(String, String)| !is_empty(said) || with(&[&rest[..], &[said]].concat()).is_ok();
-    with(&form.iter().filter(is_value).collect::<Vec<_>>())
+    // Once for each field, and not for each time that the form says it, which is for whoever sent it to choose.
+    let is_no_value = |name: &&str| {
+        let others = optional.iter().copied().filter(|other| other != name);
+        without_empty(&others.collect::<Vec<_>>()).is_err()
+    };
+    let none: Vec<_> = optional.iter().copied().filter(is_no_value).collect();
+    without_empty(&none)
         .map_err(|e| Refused(StatusCode::UNPROCESSABLE_ENTITY, e.to_string().into()))
 }
