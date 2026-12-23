@@ -179,6 +179,15 @@ impl Chrome {
         }
     }
 
+    /// Presses Enter, wherever the focus is.
+    pub async fn enter(&mut self) {
+        for kind in ["keyDown", "keyUp"] {
+            let event =
+                json!({"type": kind, "key": "Enter", "text": "\r", "windowsVirtualKeyCode": 13});
+            self.ask("Input.dispatchKeyEvent", event).await;
+        }
+    }
+
     /// Goes `by` entries through the history, without waiting for the page to be shown.
     pub async fn go(&mut self, by: i64) {
         let history = self.ask("Page.getNavigationHistory", json!({})).await;

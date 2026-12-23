@@ -1,0 +1,261 @@
+//! The pages, each with something on it that a browser could get wrong.
+
+use std::sync::atomic::Ordering;
+use std::time::Duration;
+
+use askamastar::{Address as _, Changes, Live, Page, Part, get, instead, view, watch};
+use axum::extract::{FromRequestParts, State};
+use axum::http::StatusCode;
+use axum::http::request::Parts;
+use axum::response::{Redirect, Result};
+use tokio::time::sleep;
+
+use super::App;
+use super::actions::{Do, Gate, Note, NoteOn, SignOut, SignOutLayered, Step, Tell};
+
+#[get("/")]
+pub struct Home {
+    q: String,
+}
+
+#[get("/plain")]
+pub struct Plain {}
+
+#[get("/third")]
+pub struct Third {}
+
+/// A page that takes half a second to load.
+#[get("/slow")]
+pub struct Slow {}
+
+/// Tabs, a search, and a list that says there is more of it, which fails once it is asked for `fails_at` rows, leads to
+/// another page at `leaves_at`, and at `gone_at`, or once `gone` is done, is a page that says it is not there.
+#[get("/feed")]
+pub struct Feed {
+    tab: String,
+    q: String,
+    #[default(5)]
+    shown: u32,
+    #[default(1000)]
+    fails_at: u32,
+    #[default(1000)]
+    leaves_at: u32,
+    #[default(1000)]
+    gone_at: u32,
+    /// How long all but the first five rows take.
+    ms: u64,
+    /// It has a second list that does the same.
+    is_double: bool,
+    is_live: bool,
+}
+
+#[view("browser/feed.html")]
+pub struct FeedView {
+    at: Feed,
+    /// The first of the rows that can be written on, which have no `id`.
+    first: usize,
+}
+
+/// A page there are many of, with fields that are in no form.
+#[get("/albums/{id}")]
+pub struct Album {
+    id: String,
+    #[default(false)]
+    is_open: bool,
+}
+
+#[view("browser/album.html")]
+pub struct AlbumView {
+    at: Album,
+}
+
+/// A page that follows nothing itself, and has something on it that does.
+#[get("/still")]
+pub struct Still {}
+
+#[view("browser/still.html")]
+pub struct StillView {
+    done: Vec<String>,
+    count: Live<Count>,
+}
+
+/// How much has been done.
+#[view("browser/count.html")]
+pub struct Count {
+    done: usize,
+}
+
+/// A form that posts [`Do`].
+struct Button {
+    id: &'static str,
+    ms: u64,
+    to: String,
+}
+
+#[view("browser/page.html")]
+pub struct Screen {
+    heading: &'static str,
+    home: Home,
+    buttons: Vec<Button>,
+    done: Vec<String>,
+    items: Vec<u32>,
+    /// Different each time it is drawn.
+    drawn: u32,
+}
+
+impl Screen {
+    fn of(app: &App, heading: &'static str, home: Home) -> Self {
+        let button = |id, ms, to: &str| Button {
+            id,
+            ms,
+            to: to.to_owned(),
+        };
+        let items = (0..60).filter(|i| format!("item {i}.").contains(&home.q));
+        Self {
+            heading,
+            buttons: vec![
+                button("here", 400, "/"),
+                button("here-too", 400, "/"),
+                button("plain", 600, "/plain"),
+                button("third", 200, "/third"),
+                button("fails", 0, "fail"),
+                button("says", 0, "words"),
+                button("says-too", 0, "other words"),
+                button("away", 0, &app.away),
+                button("afresh", 0, "/nothing"),
+                button("txt", 0, "/post.txt"),
+                button("js", 0, "/post.js"),
+                button("json", 0, "/post.json"),
+                button("html", 0, "/post.html"),
+                button("out", 0, "/out"),
+            ],
+            items: items.collect(),
+            home,
+            done: app.done(),
+            drawn: app.drawn.fetch_add(1, Ordering::Relaxed),
+        }
+    }
+}
+
+/// The application, to somebody the login has not stopped.
+pub struct Entered(App);
+
+impl FromRequestParts<App> for Entered {
+    type Rejection = Redirect;
+
+    async fn from_request_parts(_: &mut Parts, app: &App) -> Result<Self, Redirect> {
+        if *app.is_locked.lock().unwrap() {
+            return Err(Redirect::to("/login"));
+        }
+        Ok(Self(app.clone()))
+    }
+}
+
+impl Page for Home {
+    type Cx = Entered;
+    type View = Screen;
+
+    async fn load(&self, Entered(app): &Entered) -> Result<Screen> {
+        Ok(Screen::of(app, "Home", self.clone()))
+    }
+
+    fn changes(&self, Entered(app): &Entered) -> Option<Changes> {
+        Some(watch(app.changed.subscribe()))
+    }
+}
+
+impl Page for Plain {
+    type Cx = Entered;
+    type View = Screen;
+
+    async fn load(&self, Entered(app): &Entered) -> Result<Screen> {
+        Ok(Screen::of(app, "Plain", Home::at()))
+    }
+}
+
+impl Page for Third {
+    type Cx = Entered;
+    type View = Screen;
+
+    async fn load(&self, Entered(app): &Entered) -> Result<Screen> {
+        Ok(Screen::of(app, "Third", Home::at()))
+    }
+}
+
+impl Page for Slow {
+    type Cx = Entered;
+    type View = Screen;
+
+    async fn load(&self, Entered(app): &Entered) -> Result<Screen> {
+        sleep(Duration::from_millis(500)).await;
+        Ok(Screen::of(app, "Slow", Home::at()))
+    }
+}
+
+impl Page for Feed {
+    type Cx = Entered;
+    type View = FeedView;
+
+    async fn load(&self, Entered(app): &Entered) -> Result<FeedView> {
+        if self.shown >= self.gone_at || app.done().iter().any(|name| name == "gone") {
+            let gone = Screen::of(app, "Gone", Home::at());
+            return Err(instead(StatusCode::NOT_FOUND, gone).into());
+        }
+        app.drawn.fetch_add(1, Ordering::Relaxed);
+        if self.shown > 5 {
+            sleep(Duration::from_millis(self.ms)).await;
+        }
+        if self.shown >= self.fails_at {
+            return Err((StatusCode::INTERNAL_SERVER_ERROR, "no more").into());
+        }
+        if self.shown >= self.leaves_at {
+            return Err(Third::at().redirect().into());
+        }
+        Ok(FeedView {
+            at: self.clone(),
+            first: app.done().len() + 10 * self.tab.len(),
+        })
+    }
+
+    fn changes(&self, Entered(app): &Entered) -> Option<Changes> {
+        self.is_live.then(|| watch(app.changed.subscribe()))
+    }
+}
+
+impl Page for Album {
+    type Cx = ();
+    type View = AlbumView;
+
+    async fn load(&self, (): &()) -> Result<AlbumView> {
+        Ok(AlbumView { at: self.clone() })
+    }
+}
+
+impl Page for Still {
+    type Cx = State<App>;
+    type View = StillView;
+
+    async fn load(&self, app: &State<App>) -> Result<StillView> {
+        Ok(StillView {
+            done: app.done(),
+            count: Count::live((), app).await?,
+        })
+    }
+}
+
+impl Part for Count {
+    type Key = ();
+    type Cx = App;
+
+    fn key(&self) {}
+
+    async fn load((): (), app: &App) -> Result<Self> {
+        Ok(Self {
+            done: app.done().len(),
+        })
+    }
+
+    fn changes((): (), app: &App) -> Changes {
+        watch(app.changed.subscribe())
+    }
+}

@@ -1,0 +1,147 @@
+//! That a page which is open ends as it would be if it were opened then, whatever changes on it and whenever.
+
+use std::time::Duration;
+
+use axum::Router;
+use axum::body::{Body, BodyDataStream, to_bytes};
+use axum::http::{Request, StatusCode};
+use axum::response::Response;
+use futures_util::StreamExt as _;
+use tokio::time::{sleep, timeout};
+use tower::ServiceExt as _;
+
+use crate::RouterExt as _;
+use crate::drawn::Markup;
+use crate::drawn::browser::{apply, spaced};
+
+mod blocks;
+
+use blocks::{App, BLOCKS, Blocks};
+
+async fn ask(router: &Router, headers: &[(&str, &str)]) -> Response {
+    let mut request = Request::get("/");
+    for (name, value) in headers {
+        request = request.header(*name, *value);
+    }
+    let request = request.body(Body::empty()).unwrap();
+    router.clone().oneshot(request).await.unwrap()
+}
+
+/// The page as it is loaded. It cannot be if something on it is gone by the time that is read.
+async fn page(router: &Router) -> String {
+    let mut response = ask(router, &[]).await;
+    while response.status() != StatusCode::OK {
+        response = ask(router, &[]).await;
+    }
+    let body = to_bytes(response.into_body(), 1 << 20).await.unwrap();
+    String::from_utf8(body.to_vec()).unwrap()
+}
+
+async fn follow(router: &Router, version: &str) -> BodyDataStream {
+    let headers = [("datastar-request", "true"), ("last-event-id", version)];
+    let response = ask(router, &headers).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    response.into_body().into_data_stream()
+}
+
+/// What is on a page, without what is the browser's, and its version.
+fn compared(html: &str) -> (String, String) {
+    let (_, rest) = html.split_once("data-seen=\"").unwrap();
+    let (version, rest) = rest.split_once('"').unwrap();
+    let (_, inside) = rest.rsplit_once("el.follow()\">").unwrap();
+    let (markup, _) = Markup::of(inside.to_owned(), Vec::new());
+    (spaced(&markup.html), version.to_owned())
+}
+
+/// A page that somebody has open.
+struct Browser {
+    router: Router,
+    html: String,
+    version: String,
+    stream: BodyDataStream,
+}
+
+impl Browser {
+    async fn open(router: &Router) -> Self {
+        let html = page(router).await;
+        let version = compared(&html).1;
+        Self {
+            stream: follow(router, &version).await,
+            router: router.clone(),
+            html,
+            version,
+        }
+    }
+
+    /// Does what it is told until that has been nothing for a while, and says what it was.
+    async fn settle(&mut self) -> String {
+        let mut said = String::new();
+        while let Ok(sent) = timeout(Duration::from_secs(3), self.stream.next()).await {
+            let Some(sent) = sent else {
+                // It has been open for a minute, and is to be opened again.
+                self.stream = follow(&self.router, &self.version).await;
+                continue;
+            };
+            let sent = String::from_utf8(sent.unwrap().to_vec()).unwrap();
+            if sent.contains("location.assign") {
+                *self = Self::open(&self.router).await;
+                continue;
+            }
+            for event in sent.split("\n\n") {
+                if event.contains("data: ") {
+                    self.html = apply(&self.html, event);
+                    let short = event.split("</body>").next().unwrap();
+                    let short = short.rsplit("el.follow()\">").next().unwrap();
+                    said += &(short.replace("foot ", "") + "\n");
+                }
+                if let Some((_, id)) = event.split_once("id: ") {
+                    id.lines().next().unwrap().clone_into(&mut self.version);
+                }
+            }
+        }
+        said
+    }
+}
+
+/// Tries what a `seed` makes of it.
+async fn ends_as_it_is(seed: u64, is_slow: bool, names: usize) {
+    let app = App::new(seed, is_slow, names);
+    let router = Router::new().page::<Blocks>().with_state(app.clone());
+    let mut browser = Browser::open(&router).await;
+    for step in 0..60 {
+        let was = compared(&browser.html).0.replace("foot ", "");
+        let changing = app.clone();
+        let changing = tokio::spawn(async move {
+            for _ in 0..=changing.below(6) {
+                changing.change();
+                sleep(Duration::from_millis(changing.below(70) as u64)).await;
+            }
+        });
+        let said = browser.settle().await;
+        changing.await.unwrap();
+        let is = compared(&page(&router).await);
+        let shown = (compared(&browser.html).0, browser.version.clone());
+        assert_eq!(shown, is, "after {step} of {seed}: {was}\n{said}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_page_ends_as_it_is_whatever_changes_in_it() {
+    for seed in 0..60 {
+        ends_as_it_is(seed, false, BLOCKS).await;
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_page_ends_as_it_is_whatever_changes_while_it_loads() {
+    for seed in 100..160 {
+        ends_as_it_is(seed, true, BLOCKS).await;
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_page_ends_as_it_is_where_an_id_is_on_it_more_than_once() {
+    for seed in 200..260 {
+        ends_as_it_is(seed, false, 5).await;
+    }
+}

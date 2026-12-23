@@ -1,13 +1,15 @@
-//! A browser with a page open, as far as the elements with an `id` go, for the tests.
+//! A browser with a page open, for the tests. It finds an element as a browser does, which need not be as the code that is
+//! tested would.
 
-use std::iter;
+use std::ops::Range;
 
-use crate::elements::Elements;
-use crate::view::read_inside;
+use super::elements::Elements;
+use super::html::{Inner, inside, read_inside, tag, tag_around};
+use super::markup::Markup;
 
 /// The elements of a page with nothing taken out of it.
 pub fn read(html: &str) -> Elements {
-    Elements::of(html, iter::empty())
+    Elements::of(&Markup::plain(html.to_owned()))
 }
 
 /// `html` with one space wherever there is any, since what was removed leaves the space on both sides of it.
@@ -15,7 +17,26 @@ pub fn spaced(html: &str) -> String {
     html.split_ascii_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// A browser: `html` after each event, by what Datastar does with it.
+/// Where the element that starts at `start` is, and what is inside it.
+fn element(html: &str, start: usize) -> (Range<usize>, Range<usize>) {
+    match inside(html, start) {
+        Some(Inner::Nothing(end)) => (start..end, end..end),
+        Some(Inner::Between(inner)) => {
+            let end = inner.end + html[inner.end..].find('>').unwrap() + 1;
+            (start..end, inner)
+        }
+        None => panic!("it does not say where this ends: {}", &html[start..]),
+    }
+}
+
+/// The same for the first that has this `id`.
+fn find(html: &str, id: &str) -> (Range<usize>, Range<usize>) {
+    let named = html.find(&format!(" id=\"{id}\""));
+    let named = named.unwrap_or_else(|| panic!("no {id} in {html}"));
+    element(html, tag_around(html, named).unwrap())
+}
+
+/// `html` after an event, by what Datastar does with that.
 pub fn apply(html: &str, event: &str) -> String {
     let line = |name: &str| {
         let of = event.lines().filter_map(|line| line.strip_prefix("data: "));
@@ -26,11 +47,6 @@ pub fn apply(html: &str, event: &str) -> String {
     if elements.contains("</body>") {
         return elements;
     }
-    let find = |html: &str, id: &str| {
-        let mut all = read(html).all.into_iter();
-        let element = all.find(|element| &html[element.id.clone()] == id);
-        element.unwrap_or_else(|| panic!("no {id} in {html}"))
-    };
     let mut html = html.to_owned();
     let ids = line("selector ").unwrap_or_default();
     let mut ids = ids
@@ -39,34 +55,34 @@ pub fn apply(html: &str, event: &str) -> String {
     match mode.as_deref() {
         Some("remove") => {
             for id in ids {
-                html.replace_range(find(&html, id).place.at, "");
+                html.replace_range(find(&html, id).0, "");
             }
         }
         Some(mode) => {
-            let element = find(&html, ids.next().unwrap());
+            let (at, inner) = find(&html, ids.next().unwrap());
             let at = match mode {
-                "before" => element.place.at.start,
-                "after" => element.place.at.end,
-                "prepend" => element.inner.start,
-                "append" => element.inner.end,
+                "before" => at.start,
+                "after" => at.end,
+                "prepend" => inner.start,
+                "append" => inner.end,
                 other => panic!("{other}"),
             };
             html.insert_str(at, &elements);
         }
         None => {
-            let mut next = 0;
-            let all = read(&elements).all;
             let first = read_inside(&elements);
-            while let Some(element) = all.get(next) {
-                let new = &elements[element.place.at.clone()];
+            let mut from = 0;
+            while let Some(start) = elements[from..].find('<') {
+                let at = element(&elements, from + start).0;
+                let new = &elements[at.clone()];
                 assert_eq!(
                     read_inside(new),
                     first,
                     "a browser drops it from {elements}"
                 );
-                let was = find(&html, &elements[element.id.clone()]).place.at;
-                html.replace_range(was, new);
-                next = element.place.next;
+                let id = tag(new, 0).unwrap().id.expect("what is sent has an id");
+                html.replace_range(find(&html, &new[id]).0, new);
+                from = at.end;
             }
         }
     }
@@ -75,6 +91,7 @@ pub fn apply(html: &str, event: &str) -> String {
 
 /// Numbers in no order, the same each time.
 pub struct Numbers(pub u64);
+
 impl Numbers {
     pub fn below(&mut self, n: usize) -> usize {
         self.0 = self

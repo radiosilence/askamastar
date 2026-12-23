@@ -51,7 +51,7 @@ async fn a_note_that_is_not_there_has_a_page_that_says_so() {
 async fn an_open_page_is_sent_only_what_changed() {
     let (notes, app) = board(&["moss"]).await;
     let page = text(ask(&app, "/", &[]).await).await;
-    assert!(page.contains(" data-live "), "{page}");
+    assert!(page.contains(" data-live=\"page\" "), "{page}");
     let mut following = Following::of(&app, "/", version(&page)).await;
     assert_eq!(following.next().await, None, "it has the page already");
 

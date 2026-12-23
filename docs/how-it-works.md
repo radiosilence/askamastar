@@ -29,6 +29,11 @@ was when it began to be written and when it ended. One that began and ended with
 one that the templates made this time, so a part that an `{% if %}` leaves out is not in it, and one that has moved to
 another list is in that.
 
+What writes a block of its own around a part, as a component or a filter does, can pass it straight on, and the part is
+then where it lands. If it makes a string of the block first, it could do anything with that, so nothing says where the
+part is or if it will be there next time. Such a part, like one that is made into a string while its page is loaded, is
+loaded with what is around it, and the log names it, at `debug`.
+
 A part is asked once what it [follows](crate::Part::changes), when it first appears on a page. The page keeps an index
 from each topic to the parts that follow it, and is the only thing that the application tells, however many parts it has.
 
@@ -79,7 +84,8 @@ been read, so it counts. One that came before was read, and does not.
 The same comparison is how [`live`](crate::Part::live) knows that a part is as it was. It can be made for
 [topics](crate::Topics) and for [time](crate::every()), which remember. A stream, such as that of
 [`watch`](crate::watch()), says that something changed only as it changes, so a part that follows one is loaded whenever
-what is around it is.
+what is around it is. If that had read it already, by [`into_live`](crate::Part::into_live), it is loaded once more when
+the part is first followed, for what may have changed in between.
 
 A page is loaded whole when it is opened and whenever its stream connects, which each does again about once a minute. If
 an application forgets to tell of a change, that is how long it can be wrong for.
