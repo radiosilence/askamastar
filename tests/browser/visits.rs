@@ -1,10 +1,6 @@
 //! Going from page to page, and back.
 
-use std::time::Duration;
-
-use tokio::time::sleep;
-
-use crate::{IDLE, at, did, shows};
+use crate::{IDLE, at, shows};
 
 #[tokio::test]
 #[ignore = "needs Chrome"]

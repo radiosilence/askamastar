@@ -1,9 +1,6 @@
 //! An action that is sent in place.
 
-use std::time::Duration;
-
 use serde_json::json;
-use tokio::time::sleep;
 
 use crate::{IDLE, app, at, did, shows};
 
