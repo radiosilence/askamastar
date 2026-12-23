@@ -41,6 +41,10 @@ const SEEN: &str = "data-seen=\"\"";
 ///   led to the page shown is not, if that is live: the server may have stopped since, and the browser would have nothing
 ///   to show, where the stream says what the action did once it is answered again. For the same reason a page `stays` if
 ///   nothing answered and something on it says so.
+/// - `press` has what was pressed for a visit say that it is `aria-busy` until the visit ends.
+/// - `drop` stops an image that is still loading as a visit leaves the page. The browser does so where it loads another
+///   page itself. Otherwise the page asked for would share a slow connection with the images of one nobody looks at any
+///   more. An image that is on the page once the visit has ended, and was given no other, is loaded after all.
 /// - `read` asks for the page and hands it to Datastar as an answer to a `@get` of its own would be. Datastar is not
 ///   asked to read it, because it acts on whatever comes: it runs a script, takes JSON for signals and anything else for
 ///   events, and an address may lead to what somebody has posted. Only what says in [`PAGE`] that it is a page of this
@@ -236,11 +240,18 @@ const ATTRIBUTES: &str = concat!(
     r#" && (!has_gone || (navigation.entries().some(({key}) => key == el.entry)"#,
     r#" ? Object.values(navigation.traverseTo(el.entry)).forEach(done => done.catch(() => {}))"#,
     r#" : history.pushState({y: scrollY}, '', el.dataset.at)), true))(el.here() != el.dataset.at);"#,
+    r#" el.dropped = [];"#,
+    r#" el.drop = image => { const were = ['src', 'srcset'].filter(name => image.hasAttribute(name)).map(name => [name, image.getAttribute(name)]);"#,
+    r#" were.forEach(([name]) => image.removeAttribute(name));"#,
+    r#" el.dropped.push(() => !el.contains(image) || image.hasAttribute('src') || image.hasAttribute('srcset')"#,
+    r#" || were.forEach(([name, was]) => image.setAttribute(name, was))); };"#,
+    r#" el.press = on => { if (el.pressed) el.pressed.ariaBusy = null; el.pressed = on; if (on) on.ariaBusy = true; };"#,
     r#" el.visit = (url, by, from = el) => el.gone ? location.assign(url) : (el.visiting?.abort(), el.following?.abort(), el.visiting = new AbortController(),"#,
     r#" by == 'grow' ? el.spent.add(url) : el.spent.clear(), by == 'grow' || by == 'answer' || (el.typing = null),"#,
-    r#" ['grow', 'answer', 'typing'].includes(by) || el.moves++, el.by = by, el.shown = false, el.ariaBusy = true, by == 'back' || el.keep(),"#,
+    r#" ['grow', 'answer', 'typing'].includes(by) || el.moves++, el.by = by, el.shown = false, el.ariaBusy = true, el.press(), by == 'back' || el.keep(),"#,
+    r#" el.near() || by == 'answer' || Array.from(document.images).filter(image => !image.complete).forEach(el.drop),"#,
     r#" (visiting => el.read(url, visiting.signal).then(is_absent => (visiting.signal.aborted && el.spent.delete(url),"#,
-    r#" visiting == el.visiting && (el.ariaBusy = null,"#,
+    r#" visiting == el.visiting && (el.ariaBusy = null, el.press(), el.dropped.splice(0).forEach(restore => restore()),"#,
     r#" el.shown || visiting.signal.aborted || by == 'answer' && 'live' in el.dataset && url == new URL(el.dataset.at, location)"#,
     r#" || is_absent && el.stays(url, from) || by == 'typing' || by == 'grow' || location.assign(url), el.shown = true, el.follow()))))(el.visiting));"#,
     r#" el.follow = () => (el.mark(), el.look(), el.following?.abort(), el.following = new AbortController(), el.at = el.dataset.at,"#,
@@ -271,11 +282,11 @@ const ATTRIBUTES: &str = concat!(
     r#" data-on:click="(a => a?.href && el.ours(a) && !evt.defaultPrevented"#,
     r#" && !(evt.button || evt.metaKey || evt.ctrlKey || evt.shiftKey || evt.altKey)"#,
     r#" && a.matches('a[href]:not([target], [download], [rel~=external])') && !a.isContentEditable"#,
-    r#" && (evt.preventDefault(), el.visit(a.href, a.dataset.visit == 'more' ? 'more' : a.closest('[data-visit=stay]') && 'stay')))(evt.target.closest('a[href], button, input, select, textarea, label, summary'))""#,
+    r#" && (evt.preventDefault(), el.visit(a.href, a.dataset.visit == 'more' ? 'more' : a.closest('[data-visit=stay]') && 'stay'), el.press(a)))(evt.target.closest('a[href], button, input, select, textarea, label, summary'))""#,
     r#" data-on:submit="((form, by) => !evt.defaultPrevented && (form.getAttribute('method') || 'get').toLowerCase() == 'get'"#,
     r#" && Element.prototype.matches.call(form, ':not([target], [rel~=external])')"#,
     r#" && !by?.matches('[formaction], [formmethod], [formtarget]') && (to => el.ours(to)"#,
-    r#" && (evt.preventDefault(), el.visit(to.href)))(el.query(form, by)))(evt.target, evt.submitter)""#,
+    r#" && (evt.preventDefault(), el.visit(to.href), el.press(form)))(el.query(form, by)))(evt.target, evt.submitter)""#,
     r#" data-on:change="el.touch(evt.target)""#,
     r#" data-on:input="el.touch(evt.target), el.typed.add(evt.target), (form => form && (el.visiting?.abort(), el.moves++, el.typing = form))"#,
     r#"(evt.target.closest('form[data-visit=live]'))""#,
@@ -316,7 +327,8 @@ const ATTRIBUTES: &str = concat!(
 /// the address bar and the history on the page shown, and follow the page's changes. A layout that has [`head`] needs
 /// them, since the forms of its actions are sent by the `<body>`.
 ///
-/// While a page is on its way, the `<body>` is `aria-busy`.
+/// While a page is on its way, the `<body>` is `aria-busy`, and so is the link or the search form that was pressed for it.
+/// A stylesheet should show that one, since on a slow connection nothing else says that the press was taken.
 ///
 /// The `<body>` of a live page has the `data-reopen-url` that [`askama_datastar`] marks a stream with which opens again by
 /// itself. A listener that tells people of requests that failed should leave out an element that has it, or it does so

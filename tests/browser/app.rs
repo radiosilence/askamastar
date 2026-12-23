@@ -121,6 +121,14 @@ fn router(app: App) -> Router {
         .route("/nothing", get(async || StatusCode::NO_CONTENT))
         .route("/file", get(async || "a file"))
         .route(
+            "/image",
+            get(async |State(app): State<App>| {
+                app.is_answered().await;
+                let image = r#"<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>"#;
+                ([("content-type", "image/svg+xml")], image)
+            }),
+        )
+        .route(
             "/suggest",
             get(async || {
                 axum::response::Html(r#"<input id="title" name="name" value="suggested">"#)

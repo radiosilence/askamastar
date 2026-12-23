@@ -357,11 +357,11 @@ That is the same page with scripts and without. The first is enough for what few
 that is `required`. The second is for what only the server can tell, and for a form with several mistakes to explain, but
 not for a password, which has no place in an address.
 
-A form is `aria-busy` while it is being answered, and so is the `<body>` while a page is on its way, so a stylesheet can
-show it:
+A form is `aria-busy` while it is being answered. While a page is on its way, the link or the search that was pressed for
+it is, and the `<body>`. A stylesheet should show it, since on a slow connection nothing else says that a press was taken:
 
 ```css
-[aria-busy="true"] { opacity: 0.6 }
+:is(a, form)[aria-busy="true"] { opacity: 0.6 }
 ```
 
 An action that did something no page shows says so with its answer:

@@ -7,12 +7,7 @@ use tokio::time::sleep;
 
 use crate::app::Server;
 use crate::chrome::Chrome;
-use crate::{IDLE, at, did, shows};
-
-/// Has the page stay, and notes what it was told of: what asked, and for what.
-const STAYS: &str = "window.told = []; document.addEventListener('datastar-fetch', evt => \
-     evt.detail.type == 'datastar-unreached' && (evt.preventDefault(), \
-     window.told.push([evt.detail.el.id || evt.detail.el.localName, new URL(evt.detail.argsRaw.to).pathname])))";
+use crate::{IDLE, STAYS, at, did, shows};
 
 /// Its list grows by itself, which its address says.
 const FEED: &str =
