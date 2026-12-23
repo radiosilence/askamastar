@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en-GB">
+<head><title>Home</title>{{ askamastar::head() }}</head>
+<body{{ askamastar::body() }}>
+<a{{ at.link() }}>Here</a> <a{{ Home::at().link() }}>All</a> <a href="{{ Home::at().q("b") }}">Only b</a>
+<form{{ at.form() }}></form><form{{ at.live_form() }}></form>
+{{ stars }}
+</body>
+</html>

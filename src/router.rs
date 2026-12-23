@@ -13,13 +13,11 @@ use axum::routing::{get, on};
 use crate::answer::in_place;
 use crate::body::SCRIPT;
 use crate::here::{Drawing, Here, during};
+use crate::under::under;
 use crate::{Back, Page, Route, page};
 
 /// What askamastar adds to axum's [`Router`]. The routes are axum's own, so they merge, take layers and share state
 /// with any others.
-///
-/// An address is written from the root of the site, so a router with these is merged into another, not nested under a
-/// prefix.
 pub trait RouterExt<S> {
     /// Puts page `P` at its address.
     #[must_use]
@@ -56,6 +54,49 @@ pub trait RouterExt<S> {
     /// Serves Datastar where [`head`](crate::head) loads it from.
     #[must_use]
     fn datastar(self) -> Self;
+
+    /// Serves all of this at a path of the site, such as `/music`, instead of at its root:
+    ///
+    /// ```
+    /// use askamastar::{RouterExt, get};
+    /// use axum::Router;
+    ///
+    /// #[get("/albums/{id}")]
+    /// struct Album {
+    ///     id: u32,
+    /// }
+    ///
+    /// // Leads to `/music/albums/3`.
+    /// async fn random(_: Random) -> String {
+    ///     Album::at(3).to_string()
+    /// }
+    ///
+    /// #[get("/random")]
+    /// struct Random;
+    ///
+    /// let app: Router = Router::new().handle(random).datastar().under("/music");
+    /// ```
+    ///
+    /// Every address that is written while it answers begins with that: in a page and its parts, in a stream, by a handler,
+    /// and by a layer that this has already. The routes are declared as they were, and take what is under the path. `/` is
+    /// where it is without this, and a `/` at the end makes no difference, so it can be the path of an address in a
+    /// configuration.
+    ///
+    /// Use it in place of axum's [`nest`](Router::nest), which what writes an address is not told of. A proxy in front has to
+    /// leave the path on what it passes on.
+    ///
+    /// As in a `nest`, the `Uri` that a layer or a handler of this reads is without the path. The one to compare with an
+    /// address, or to come back to after a login, is axum's [`OriginalUri`](axum::extract::OriginalUri), which has it.
+    ///
+    /// An address that is only text in a template, such as `/style.css`, still leads to the root of the site. One that a
+    /// route writes does not, and what is no page can have a route too. What is written outside a request, by a job or in
+    /// another thread as with `spawn_blocking`, has no path before it.
+    ///
+    /// # Panics
+    ///
+    /// If `path` does not begin with one `/`, or has something in it other than letters, digits, `-`, `.`, `_` and `~`.
+    #[must_use]
+    fn under(self, path: &str) -> Self;
 }
 
 impl<S: Clone + Send + Sync + 'static> RouterExt<S> for Router<S> {
@@ -80,6 +121,10 @@ impl<S: Clone + Send + Sync + 'static> RouterExt<S> for Router<S> {
 
     fn datastar(self) -> Self {
         self.route(SCRIPT, get(script::serve))
+    }
+
+    fn under(self, path: &str) -> Self {
+        under(self, path)
     }
 }
 
