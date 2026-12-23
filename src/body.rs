@@ -106,19 +106,19 @@ const SEEN: &str = "data-seen=\"\"";
 ///   there, no popover is open, and every form, and every field that is in none, is as the server wrote it, not as the
 ///   page before left the same element, unless the visit `stays`: it was typed, or is `near`, to the same path with
 ///   something else searched for. One still waiting for its answer gives its place, and what is in it, to a copy, so that
-///   the answer is not taken for the copy's. A field bound to a signal is left to say what that holds. One in something the application
-///   has Datastar ignore, such as a player that goes on from page to page, is not the page's. A live search is as the
-///   server wrote it after any visit to where a link leads, the address being all that is searched for. Part of a page
-///   leaves it at no version `data-seen` can name. Datastar knows the version for the stream it has open; one opened
-///   afresh asks for the whole page. A page that is no longer live ends the stream that brought it, which Datastar would open
-///   again.
+///   the answer is not taken for the copy's. A field bound to a signal is left to say what that holds. One in something
+///   the application has Datastar ignore, such as a player that goes on from page to page, is not the page's. A live
+///   search is as the server wrote it after any visit to where a link leads, the address being all that is searched for.
+///   Part of a page leaves it at no version `data-seen` can name. Datastar knows the version for the stream it has open;
+///   one opened afresh asks for the whole page. A page that is no longer live ends the stream that brought it, which
+///   Datastar would open again.
 /// - Whatever is put on the page, what was typed in a form stays only in one that `posts` the same: by its action, its
 ///   hidden fields and its buttons that have a name, wherever those are. Datastar matches what has no `id` by where it
 ///   is, so the form of one row can become the form of another. It also takes a field that has an `id` to wherever that
 ///   is now, out of its form if need be. What was typed for the one would then be sent for the other. So the forms are
-///   `settle`d. A field stays as it is where the form it is in now posts what the one before did, and is as the server
-///   wrote it anywhere else: with the rest of its form, by the browser's own `reset`, unless that is one of the others.
-///   The first form that posts the same is the form from then on. Whether that is being typed in, is on its way or has
+///   `settle`d. A field stays as it is where the form around it now posts what the one before did. Anywhere else it is as
+///   the server wrote it: by the browser's own `reset` of the whole form, or by itself where the rest of that form is to
+///   stay. The first form that posts the same is the form from then on. That it is being typed in, is on its way or has
 ///   failed is told of it, unless it has that of its own, and the element it had is `free` of it. Only what was `touched`
 ///   is compared: typed in, sent, or failed. A page may have a form in each of thousands of rows.
 /// - A stream that has said nothing for 40 seconds, against a heartbeat every 15, is taken for lost.
@@ -141,7 +141,7 @@ const ATTRIBUTES: &str = concat!(
     r#" else if (field.options) Array.from(field.options).forEach(option => option.selected = option.defaultSelected);"#,
     r#" else if (['checkbox', 'radio'].includes(field.type)) field.checked = field.defaultChecked;"#,
     r#" else if (field.type == 'file') field.value = '';"#,
-    r#" else if ('defaultValue' in field && (field.value != field.defaultValue || field.validity.badInput)) field.value = field.defaultValue; };"#,
+    r#" else if ('defaultValue' in field && (field.value != field.defaultValue || field.validity?.badInput)) field.value = field.defaultValue; };"#,
     r#" el.blank = field => field.form || field.closest('[data-ignore-morph]')"#,
     r#" || Array.from(field.attributes).some(({name}) => name.startsWith('data-bind')) || el.clear(field);"#,
     r#" el.fields = form => Array.from(Reflect.get(HTMLFormElement.prototype, 'elements', form));"#,
@@ -152,20 +152,21 @@ const ATTRIBUTES: &str = concat!(
     r#" el.known = form => [form, el.posts(form), el.fields(form), el.typing == form, el.sent.get(form),"#,
     r#" form.hasAttribute('data-preserve-attr') ? form.getAttribute('data-failed') : null];"#,
     r#" el.settle = forms => {"#,
-    r#" const same = forms.map(([form, posts, fields]) => [...new Set([form, ...fields.map(el.of)])]"#,
-    r#".filter(now => now && el.contains(now) && el.posts(now) == posts));"#,
-    r#" const ours = new Set(same.flat()), others = new Set();"#,
-    r#" forms.forEach(([, , fields], nth) => fields.filter(field => el.contains(field) && !same[nth].includes(el.of(field)))"#,
-    r#".forEach(field => el.of(field) && !ours.has(el.of(field)) ? others.add(el.of(field)) : el.clear(field)));"#,
+    r#" const now = forms.map(([form, , fields]) => [...new Set([form, ...fields.map(el.of)])].filter(form => form && el.contains(form)));"#,
+    r#" const same = now.map((all, nth) => all.filter(form => el.posts(form) == forms[nth][1]));"#,
+    r#" const ours = new Set(same.flat()), others = new Set(now.flat().filter(form => !ours.has(form)));"#,
     r#" others.forEach(el.reset);"#,
-    r#" const places = new Map(forms.filter(([form], nth) => same[nth][0] != form && el.contains(form)).map(([form]) => [form, el.free(form)]));"#,
-    r#" const place = form => places.get(form) ?? form;"#,
+    r#" forms.forEach(([, , fields], nth) => fields.filter(field => el.contains(field) && !others.has(el.of(field))"#,
+    r#" && !same[nth].includes(el.of(field))).forEach(el.clear));"#,
+    r#" const freed = new Map(forms.filter(([form], nth) => same[nth][0] != form && el.contains(form)).map(([form]) => [form, el.free(form)]));"#,
+    r#" const place = form => freed.get(form) ?? form;"#,
     r#" forms.forEach(([form, , , typing, sent, failed], nth) => {"#,
-    r#" const now = place(same[nth][0]);"#,
-    r#" if (!now || now == form) return;"#,
-    r#" if (typing) el.typing = now;"#,
-    r#" if (sent && !el.sent.has(now)) sent.form = now, el.sent.set(now, sent), now.ariaBusy = true;"#,
-    r#" if (failed != null && !now.hasAttribute('data-failed')) now.setAttribute('data-failed', failed); });"#,
+    r#" const heir = place(same[nth][0]);"#,
+    r#" if (heir == form) return;"#,
+    r#" if (typing) el.typing = heir;"#,
+    r#" if (!heir) return;"#,
+    r#" if (sent && !el.sent.has(heir)) sent.form = heir, el.sent.set(heir, sent), heir.ariaBusy = true;"#,
+    r#" if (failed != null && !heir.hasAttribute('data-failed')) heir.setAttribute('data-failed', failed); });"#,
     r#" ours.forEach(form => el.touched.add(place(form))); };"#,
     r#" el.hold = elements => document.querySelectorAll('[data-keep]').forEach(kept => kept.toggleAttribute('data-ignore-morph',"#,
     r#" !!elements?.includes(' id=&quot;' + kept.getAttribute('id').replaceAll('&amp;', '&amp;' + '#38;')"#,
