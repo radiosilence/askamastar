@@ -7,6 +7,12 @@ use super::elements::Elements;
 use super::html::{Inner, inside, read_inside, tag, tag_around};
 use super::markup::Markup;
 
+/// How many pages to make, where `enough` are for every run of the tests. `PAGES` says how many times as many.
+pub fn pages(enough: u64) -> Range<u64> {
+    let times = std::env::var("PAGES").map_or(1, |times| times.parse().unwrap());
+    0..enough * times
+}
+
 /// The elements of a page with nothing taken out of it.
 pub fn read(html: &str) -> Elements {
     Elements::of(&Markup::plain(html.to_owned()))

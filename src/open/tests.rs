@@ -12,7 +12,7 @@ use tower::ServiceExt as _;
 
 use crate::RouterExt as _;
 use crate::drawn::Markup;
-use crate::drawn::browser::{apply, spaced};
+use crate::drawn::browser::{apply, pages, spaced};
 
 mod blocks;
 mod style;
@@ -138,22 +138,22 @@ async fn ends_as_it_is(seed: u64, is_slow: bool, names: usize) {
 
 #[tokio::test(start_paused = true)]
 async fn a_page_ends_as_it_is_whatever_changes_in_it() {
-    for seed in 0..60 {
-        ends_as_it_is(seed, false, BLOCKS).await;
+    for page in pages(60) {
+        ends_as_it_is(3 * page, false, BLOCKS).await;
     }
 }
 
 #[tokio::test(start_paused = true)]
 async fn a_page_ends_as_it_is_whatever_changes_while_it_loads() {
-    for seed in 100..160 {
-        ends_as_it_is(seed, true, BLOCKS).await;
+    for page in pages(60) {
+        ends_as_it_is(3 * page + 1, true, BLOCKS).await;
     }
 }
 
 #[tokio::test(start_paused = true)]
 async fn a_page_ends_as_it_is_where_an_id_is_on_it_more_than_once() {
-    for seed in 200..260 {
-        ends_as_it_is(seed, false, 5).await;
+    for page in pages(60) {
+        ends_as_it_is(3 * page + 2, false, 5).await;
     }
 }
 

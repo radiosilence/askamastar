@@ -58,6 +58,7 @@ askama-analyzer reads `#[view("…")]` by its name and has its generated code re
 ```sh
 mise run check   # format, clippy, tests, docs, changelog, actionlint, shellcheck
 mise run browser # what a browser does with a page, in Chrome
+mise run pages   # thousands of generated pages, after a change to how one is compared or followed
 mise run fast    # Cargo.lock and format, in seconds; the pre-push hook
 ```
 
