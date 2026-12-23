@@ -122,16 +122,18 @@ const SEEN: &str = "data-seen=\"\"";
 ///   failed is told of it, unless it has that of its own, and the element it had is `free` of it. Only what was `touched`
 ///   is compared: typed in, sent, or failed. A page may have a form in each of thousands of rows.
 /// - Before that, what somebody has `written` in a field that was `typed` in, or chosen there, is put back. Datastar goes
-///   by what the server says in the field, so where somebody else changes the very same thing it writes that over what was
-///   typed. A field that has become another one of its form is as the server wrote it. Once a form is on its way, what was
-///   typed is the server's to say, until something more is or the form fails.
+///   by what the server has `drawn` in the field, so where somebody else changes the very same thing it writes that over
+///   what was typed. A box that is ticked has no third way to be, and needs nothing. A field that has become another one of
+///   its form is as the server wrote it, which is told by its `id` or else by its name. Once a form is on its way, what was
+///   typed is the server's to say, until more is or the form fails, which brings it back. What a form `searches` for is
+///   the address's to say.
 /// - A stream that has said nothing for 40 seconds, against a heartbeat every 15, is taken for lost.
 ///
 /// A form's fields hide its own properties of the same names, and a field may be called `dataset` or `reset`. So nothing
 /// is read from a form by a name that a field in Rust could have.
 const ATTRIBUTES: &str = concat!(
     r#" data-init="el.moves = el.waiting = 0; el.sent = new WeakMap(); el.spent = new Set(); el.touched = new Set(); el.typed = new Set(); el.here = () => location.pathname + location.search;"#,
-    r#" el.forget = form => el.fields(form).forEach(field => el.typed.delete(field));"#,
+    r#" el.forget = form => el.fields(form).filter(field => el.typed.delete(field)).map(field => [field, el.written(field)]);"#,
     r#" el.reset = form => (el.forget(form), HTMLFormElement.prototype.reset.call(form));"#,
     r#" el.free = form => {"#,
     r#" el.touched.delete(form); form.ariaBusy = null; form.removeAttribute('data-failed');"#,
@@ -153,18 +155,19 @@ const ATTRIBUTES: &str = concat!(
     r#" el.posts = form => [form.getAttribute('action'), ...el.fields(form)"#,
     r#".filter(field => field.name && ['hidden', 'submit'].includes(field.type)).map(field => [field.name, field.value])].join('\n');"#,
     r#" el.of = field => field.form ?? field.closest('form');"#,
-    r#" el.touch = field => (form => form && (el.touched.add(form), el.typed.add(field)))(el.of(field));"#,
-    r#" el.written = field => field.formResetCallback ? null"#,
-    r#" : field.options ? Array.from(field.options).some(option => option.selected && !option.defaultSelected) && Array.from(field.selectedOptions, option => option.value)"#,
-    r#" : field.type == 'radio' ? field.checked && !field.defaultChecked"#,
-    r#" : field.type != 'checkbox' && 'defaultValue' in field && field.value != field.defaultValue && [field.value, field.selectionStart, field.selectionEnd];"#,
+    r#" el.searches = form => (form.getAttribute('method') || 'get').toLowerCase() == 'get';"#,
+    r#" el.touch = field => (form => form && (el.touched.add(form), el.searches(form) || el.typed.add(field)))(el.of(field));"#,
+    r#" el.drawn = field => field.options ? (options => (options.findLast(option => option.defaultSelected)"#,
+    r#" ?? options.find(option => !option.disabled))?.value)(Array.from(field.options)) : field.defaultValue;"#,
+    r#" el.written = field => (field.type == 'radio' ? field.checked && !field.defaultChecked"#,
+    r#" : ('defaultValue' in field || field.options) && !['checkbox', 'select-multiple'].includes(field.type) && field.value != el.drawn(field))"#,
+    r#" && {type: field.type, value: field.value, from: field.selectionStart, to: field.selectionEnd};"#,
     r#" el.write = (field, written) => {"#,
-    r#" if (!written || String(el.written(field)) == String(written)) return;"#,
-    r#" if (field.options) { const options = Array.from(field.options), has = option => written.includes(option.value);"#,
-    r#" if (!options.some(has)) return; options.forEach(option => option.selected = has(option)); }"#,
-    r#" else if (field.type == 'radio') field.checked = true;"#,
-    r#" else if (field.value == written[0]) return;"#,
-    r#" else { field.value = written[0]; written[1] != null && document.activeElement == field && field.setSelectionRange(written[1], written[2]); }"#,
+    r#" if (!written || field.type != written.type || (field.type == 'radio' ? field.checked : field.value == written.value)) return;"#,
+    r#" if (field.type == 'radio') field.checked = true;"#,
+    r#" else if (field.options && !Array.from(field.options).some(option => option.value == written.value)) return;"#,
+    r#" else { field.value = written.value;"#,
+    r#" written.from != null && document.activeElement == field && field.setSelectionRange(written.from, written.to); }"#,
     r#" field.dispatchEvent(new Event('datastar-prop-change', {bubbles: true})); };"#,
     r#" el.known = form => [form, el.posts(form), el.fields(form), el.typing == form, el.sent.get(form),"#,
     r#" form.hasAttribute('data-preserve-attr') ? form.getAttribute('data-failed') : null];"#,
@@ -226,22 +229,23 @@ const ATTRIBUTES: &str = concat!(
     r#" el.told = to => to.href == new URL(el.dataset.at, location) && el.here() == el.dataset.at"#,
     r#" && el.dataset.live == 'page' && !el.ariaBusy && !el.lost && Date.now() - el.heard < 20000;"#,
     r#" el.send = (form, post) => form.ariaBusy == 'true' || ((sent, checks) => (el.visiting?.abort(), el.waiting++,"#,
-    r#" el.sent.set(form, sent), el.touched.add(form), el.forget(form), form.ariaBusy = true, form.removeAttribute('data-failed'),"#,
+    r#" el.sent.set(form, sent), el.touched.add(form), form.ariaBusy = true, form.removeAttribute('data-failed'),"#,
     r#" form.noValidate = true, post({contentType: 'form', retry: 'never', requestCancellation: 'disabled'})"#,
     r#".catch(() => sent.failed ??= '')"#,
     r#".then(() => sent.to && (sent.moves == el.moves ? el.leave(new URL(sent.to, sent.from), sent.afresh, form, sent.text)"#,
     r#" : sent.afresh ? el.leave(new URL(location), true) : el.say(form, sent.text)))"#,
     r#".then(() => (el.sent.get(sent.form) == sent && (form => (el.sent.delete(form), form.ariaBusy = null,"#,
-    r#" sent.failed != null ? (form.setAttribute('data-failed', sent.failed), el.fields(form).forEach(field => el.typed.add(field)))"#,
+    r#" sent.failed != null ? (form.setAttribute('data-failed', sent.failed),"#,
+    r#" sent.typed.forEach(([field, written]) => el.typed.has(field) || (el.typed.add(field), el.write(field, written))))"#,
     r#" : sent.to && (el.reset(form), el.touched.delete(form))))(sent.form),"#,
     r#" --el.waiting || el.look())), form.noValidate = checks))"#,
-    r#"({form, moves: el.moves, from: new URL(form.getAttribute('action'), location)}, form.noValidate);"#,
+    r#"({form, typed: el.forget(form), moves: el.moves, from: new URL(form.getAttribute('action'), location)}, form.noValidate);"#,
     r#" history.replaceState(history.state, '', el.dataset.at + location.hash); el.follow()""#,
     r#" data-on:click="(a => a?.href && el.ours(a) && !evt.defaultPrevented"#,
     r#" && !(evt.button || evt.metaKey || evt.ctrlKey || evt.shiftKey || evt.altKey)"#,
     r#" && a.matches('a[href]:not([target], [download], [rel~=external])') && !a.isContentEditable"#,
     r#" && (evt.preventDefault(), el.visit(a.href, a.dataset.visit == 'more' ? 'more' : a.closest('[data-visit=stay]') && 'stay')))(evt.target.closest('a[href], button, input, select, textarea, label, summary'))""#,
-    r#" data-on:submit="((form, by) => !evt.defaultPrevented && (form.getAttribute('method') || 'get').toLowerCase() == 'get'"#,
+    r#" data-on:submit="((form, by) => !evt.defaultPrevented && el.searches(form)"#,
     r#" && Element.prototype.matches.call(form, ':not([target], [rel~=external])')"#,
     r#" && !by?.matches('[formaction], [formmethod], [formtarget]') && (to => el.ours(to)"#,
     r#" && (evt.preventDefault(), el.visit(to.href)))(el.query(form, by)))(evt.target, evt.submitter)""#,
@@ -255,7 +259,7 @@ const ATTRIBUTES: &str = concat!(
     r#" data-on:scroll__window__debounce.200ms="el.keep()""#,
     r#" data-on:datastar-fetch__capture="evt.detail.type == 'datastar-failed' && (evt.detail.type = 'error'), (({type, argsRaw}, sent, page) => (type == 'datastar-patch-elements'"#,
     r#" && ([el.touched, el.typed].forEach(all => all.forEach(it => el.contains(it) || all.delete(it))), el.forms = Array.from(el.touched, el.known),"#,
-    r#" el.was = Array.from(el.typed, field => [field, field.name, el.written(field)])), sent)"#,
+    r#" el.was = Array.from(el.typed, field => [field, field.id || field.name, el.written(field)])), sent)"#,
     r#" ? type == 'error' ? sent.failed = argsRaw.text ?? '' : type == 'datastar-go' ? (sent.to = argsRaw.to, sent.afresh = argsRaw.afresh, sent.text = argsRaw.text)"#,
     r#" : page ? (sent.to = el.dataset.at, sent.afresh = true, evt.stopImmediatePropagation()) : el.guard(argsRaw.elements)"#,
     r#" : type == 'datastar-go' ? el.leave(new URL(argsRaw.to, location), argsRaw.afresh, evt.detail.el, argsRaw.text)"#,
@@ -265,7 +269,7 @@ const ATTRIBUTES: &str = concat!(
     r#" && evt.detail.argsRaw.elements?.includes('</body>'))""#,
     r#" data-on:datastar-fetch="(({type, el: from, argsRaw}) => (from == el && (type.startsWith('datastar-')"#,
     r#" ? (el.heard = Date.now(), el.lost = false) : type == 'retrying' && (el.lost = true)), type == 'datastar-patch-elements' && (el.hold(), el.shut(), el.look(),"#,
-    r#" el.was?.forEach(([field, name, written]) => field.name == name ? el.write(field, written) : el.clear(field)), el.forms && el.settle(el.forms),"#,
+    r#" el.was?.forEach(([field, name, written]) => (field.id || field.name) == name ? el.write(field, written) : el.clear(field)), el.forms && el.settle(el.forms),"#,
     r#" !argsRaw.elements?.includes('</body>')"#,
     r#" ? el.dataset.seen = '' : ('live' in el.dataset || el.following?.abort(), el.shown === false && !['typing', 'grow', 'answer'].includes(el.by)"#,
     r#" && el.querySelectorAll('form[data-visit=live]').forEach(el.renew), el.shown = true, el.dataset.at == el.at ||"#,

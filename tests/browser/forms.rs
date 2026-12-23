@@ -22,10 +22,10 @@ const PICK: &str = "customElements.define('x-pick', class extends HTMLElement {
     choose(value) { this.value = value; this.dispatchEvent(new Event('change', {bubbles: true})); }
 })";
 
-/// Has the second of its options chosen.
-fn choose(field: &str) -> String {
+/// Has one of its options chosen, counted from 0.
+fn choose(field: &str, nth: usize) -> String {
     format!(
-        "(select => (select.selectedIndex = 1, select.dispatchEvent(new Event('change', {{bubbles: true}}))))(document.querySelector('#{field}'))"
+        "(select => (select.selectedIndex = {nth}, select.dispatchEvent(new Event('change', {{bubbles: true}}))))(document.querySelector('#{field}'))"
     )
 }
 
@@ -160,7 +160,7 @@ async fn somebody_goes_on_typing_where_they_were() {
     let (server, mut page) = at("/mixed").await;
     page.write("#note", "mine").await;
     page.press("#waiting button").await;
-    page.read(&choose("choice")).await;
+    page.read(&choose("choice", 1)).await;
     page.write("#draft", "mine too").await;
     page.read("document.querySelector('#draft').setSelectionRange(4, 4)")
         .await;
@@ -187,7 +187,7 @@ async fn a_field_of_any_kind_joins_another_form_empty() {
     page.until("document.querySelector('#number').validity.badInput")
         .await;
     page.press("#box").await;
-    page.read(&choose("select")).await;
+    page.read(&choose("select", 1)).await;
     page.read("document.querySelector('#pick').choose('mine')")
         .await;
     server.app.act("meanwhile");
@@ -330,21 +330,21 @@ async fn a_search_that_has_gone_is_not_made() {
 #[ignore = "needs Chrome"]
 async fn what_is_typed_stays_where_the_server_says_something_else() {
     let (server, mut page) = at("/shared").await;
-    let is_theirs = "document.querySelector('#title').defaultValue == 'title 1'";
     page.write("#about", ", mine").await;
     page.press("#blue").await;
-    page.read(
-        "(select => (select.selectedIndex = 2, select.dispatchEvent(new Event('change', {bubbles: true}))))(document.querySelector('#size'))",
-    )
-    .await;
+    page.read(&choose("size", 2)).await;
     page.write("#title", ", mine").await;
     page.read("document.querySelector('#title').setSelectionRange(5, 5)")
         .await;
     server.app.act("meanwhile");
-    page.until(&format!("{} && {is_theirs}", shown(1))).await;
+    page.until(&format!(
+        "{} && document.querySelector('#title').defaultValue == 'title 1'",
+        shown(1)
+    ))
+    .await;
     page.ask("Input.insertText", json!({"text": "!"})).await;
     page.until(&format!(
-        "{} && {} && {} && document.querySelector('#blue').checked && !document.querySelector('#green').checked",
+        "{} && {} && {} && document.querySelector('#blue').checked",
         holds("title", "title! 0, mine"),
         holds("about", "about 0, mine"),
         holds("size", "large"),
@@ -353,17 +353,20 @@ async fn what_is_typed_stays_where_the_server_says_something_else() {
     page.close().await;
 }
 
+/// The form is one that was typed in.
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn what_nobody_has_typed_in_says_what_the_server_does() {
     let (server, mut page) = at("/shared").await;
-    // The form is one that was typed in, and the title is as it was before that.
     page.write("#about", ", mine").await;
+    // One that says what it did before, and one that was chosen and then not.
     page.write("#title", "?").await;
     page.read(
         "(title => (title.value = 'title 0', title.dispatchEvent(new Event('input', {bubbles: true}))))(document.querySelector('#title'))",
     )
     .await;
+    page.read(&choose("size", 2)).await;
+    page.read(&choose("size", 0)).await;
     server.app.act("meanwhile");
     page.until(&format!(
         "{} && {} && {} && document.querySelector('#green').checked",
@@ -377,7 +380,7 @@ async fn what_nobody_has_typed_in_says_what_the_server_does() {
 
 #[tokio::test]
 #[ignore = "needs Chrome"]
-async fn what_the_server_took_is_its_to_say_and_what_failed_is_not() {
+async fn what_the_server_took_is_its_to_say() {
     let (_server, mut page) = at("/shared").await;
     page.write("#taken", ", mine").await;
     page.press("#take button").await;
@@ -388,33 +391,58 @@ async fn what_the_server_took_is_its_to_say_and_what_failed_is_not() {
     ))
     .await;
     page.close().await;
+}
 
+/// Somebody else saves theirs before it does, and once more after.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_failed_is_there_to_be_sent_again() {
     let (server, mut page) = at("/shared").await;
     page.write("#title", ", mine").await;
     page.press("#edit button").await;
-    server.app.answer();
-    page.until("!!document.querySelector('#edit').dataset.failed")
-        .await;
     server.app.act("meanwhile");
+    page.until(&holds("title", "title 1")).await;
+    server.app.answer();
+    page.until(&format!(
+        "!!document.querySelector('#edit').dataset.failed && {}",
+        holds("title", "title 0, mine")
+    ))
+    .await;
+    server.app.act("again");
     page.until(&format!(
         "{} && {}",
-        shown(1),
+        shown(2),
         holds("title", "title 0, mine")
     ))
     .await;
     page.close().await;
 }
 
-/// It is in the same form, and has the place of the one that was typed in.
+/// It is in the same form, and has the place of the one that was typed in. One with an `id` is the same whatever its name.
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn a_field_that_becomes_another_one_is_empty() {
     let (server, mut page) = at("/shared").await;
     page.write("#names [name=a]", "mine").await;
+    page.write("#row", ", mine").await;
     server.app.act("meanwhile");
     page.until(&format!(
-        "{} && [...document.querySelectorAll('#names input')].map(field => field.name + field.value).join() == 'b,c'",
+        "{} && [...document.querySelectorAll('#names input')].map(field => field.name + field.value).join() == 'b,c,b-rowrow 0, mine'",
         shown(1)
+    ))
+    .await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_is_searched_for_is_the_addresss_to_say() {
+    let (_server, mut page) = at("/shared?q=old").await;
+    page.write("#q", " and more").await;
+    page.press("#to-none").await;
+    page.until(&format!(
+        "location.search == '' && {IDLE} && {}",
+        holds("q", "")
     ))
     .await;
     page.close().await;

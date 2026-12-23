@@ -10,14 +10,17 @@
     <main id="all">
     {#- It has no `id`, so what is around all of it is sent. -#}
     <p>{{ done }} done</p>
+    <form id="find" action="{{ Shared::at() }}"><input id="q" name="{{ Shared::Q }}" value="{{ q }}" aria-label="Find"></form>
+    <a id="to-none"{{ Shared::at().stay() }}>All</a>
     {#- One that fails when the test has it answered. -#}
     <form id="edit"{{ Do::at().form() }}>
       <input type="hidden" name="{{ Do::TO }}" value="held">
       <input id="title" name="{{ Do::NAME }}" value="title {{ done }}" aria-label="Title">
       <textarea id="about" aria-label="About">about {{ done }}</textarea>
+      {#- Which is the first until the server says another. -#}
       <select id="size" aria-label="Size">
         {%- for size in ["small", "medium", "large"] %}
-        <option{% if loop.index0 == done %} selected{% endif %}>{{ size }}</option>
+        <option{% if loop.index0 == done && done > 0 %} selected{% endif %}>{{ size }}</option>
         {%- endfor %}
       </select>
       {%- for colour in ["red", "green", "blue"] %}
@@ -34,6 +37,7 @@
       {%- for name in names %}
       <input name="{{ name }}" aria-label="{{ name }}">
       {%- endfor %}
+      <input id="row" name="{{ names[0] }}-row" value="row {{ done }}" aria-label="Row">
     </form>
     </main>
   </body>
