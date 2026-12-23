@@ -77,6 +77,15 @@ impl Open {
     }
 }
 
+/// To show it, and not again to follow it.
+#[tokio::test(start_paused = true)]
+async fn a_page_is_asked_for_once_as_it_opens() {
+    for (address, expected) in [("/", 5), ("/stations/grill", 5)] {
+        let asked = open(address, Duration::ZERO).await.kitchen.queries();
+        assert_eq!(asked.len(), expected, "{address}: {asked:?}");
+    }
+}
+
 #[tokio::test(start_paused = true)]
 async fn whatever_is_done_asks_for_what_it_changed_and_sends_that() {
     let mut pass = open("/", Duration::ZERO).await;

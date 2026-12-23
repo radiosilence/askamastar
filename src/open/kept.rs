@@ -64,7 +64,7 @@ pub fn keep(ticket: Ticket, asked: Asked, size: usize, follow: Follow) {
     let (ask, comes) = oneshot::channel::<Sender<Follow>>();
     runtime.spawn(async move {
         match timeout(WAIT, comes).await {
-            Ok(Ok(asker)) => drop(asker.send(follow)),
+            Ok(Ok(to)) => drop(to.send(follow)),
             // It made room for another.
             Ok(Err(_)) => {}
             Err(_) => drop(lock(&KEPT).remove(ticket)),
@@ -85,9 +85,9 @@ pub async fn take(headers: &HeaderMap, address: &Arc<str>) -> Option<Follow> {
     if page.asked != Asked::of(headers, address) {
         return None;
     }
-    let (asker, answer) = oneshot::channel();
-    page.ask.send(asker).ok()?;
-    answer.await.ok()
+    let (to, follow) = oneshot::channel();
+    page.ask.send(to).ok()?;
+    follow.await.ok()
 }
 
 impl Ticket {

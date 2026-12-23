@@ -95,8 +95,15 @@ The same comparison is how [`live`](crate::Part::live) knows that a part is as i
 what is around it is. If that had read it already, by [`into_live`](crate::Part::into_live), it is loaded once more when
 the part is first followed, for what may have changed in between.
 
-A page is loaded whole when it is opened and whenever its stream connects, which each does again about once a minute. If
-an application forgets to tell of a change, that is how long it can be wrong for.
+# As a page opens
+
+A page is loaded once to be shown, and its stream goes on from there. What was loaded is kept for ten seconds for the
+browser that was sent it, which connects as soon as it shows it and names it by a number that no other page has. What has
+changed in between is found as at any other time. A browser that comes later than that, or with other cookies or another
+`Authorization` than it asked for the page with, has the page loaded again.
+
+A stream ends after a minute and the browser opens another, for which the page is loaded whole. If an application forgets
+to tell of a change, or somebody may no longer see what they have open, that is how long it takes to come right.
 
 # What is sent
 
@@ -130,7 +137,9 @@ list that changed.
 That is without a database. With one, the queries that are not made are most of what is saved.
 
 An open page is kept in memory as text, with an entry for each part. A hundred rows as parts are about 70 kB for each
-window that is open, and ten thousand are 8 MB.
+window that is open, and ten thousand are 8 MB. One that is sent to somebody who never connects, such as a crawler, is
+kept for the ten seconds. No more than 1024 of those are, and no more than take 32 MB: the oldest makes room, and is loaded
+again if anybody comes for it.
 
 # What it asks of an application
 

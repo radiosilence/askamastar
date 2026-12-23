@@ -100,7 +100,7 @@ use crate::{Changes, View};
 /// part, and one may be taken for the other.
 ///
 /// The page is not loaded with it, so if only some people may see it, `load` checks that this is one of them, from what is
-/// true by then. [`Cx`](Self::Cx) is as old as the page's connection, which is up to about a minute.
+/// true by then. [`Cx`](Self::Cx) is from when the page was opened or last connected, up to about a minute before.
 ///
 /// It is told only of what it follows, so that has to include all that it shows. The same goes for what is around it: a
 /// heading that says how many jobs have failed changes when a job does, so it is a part too, or in a page that follows
