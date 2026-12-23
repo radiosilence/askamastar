@@ -1,0 +1,74 @@
+/* The counter under it, with the printer that says what was asked and what was sent, a line at a time from its slot. */
+.bench {
+  container-type: inline-size;
+  position: relative;
+  padding: 0 16px 45px;
+  background: url(counter.webp) 50% 100% / 720px auto repeat-x;
+}
+
+.printout {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template: auto 1fr / 12fr 14fr;
+  gap: 0 14px;
+  width: min(100% - 3.5rem, 33rem);
+  margin: 0 auto -19px;
+  padding: 14px 14px 12px 34px;
+  color: #000;
+  font-size: clamp(12px, 3.9cqi, 16px);
+  white-space: nowrap;
+  background:
+    linear-gradient(#0000 calc(100% - 14px), #000a),
+    radial-gradient(circle at 14px 10px, #000 4px, #0000 4.5px) 0 0 / 28px 20px repeat-y,
+    linear-gradient(#ece4d6, #c9bfae);
+}
+
+.printout section {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+}
+
+.printout h2 {
+  align-self: end;
+  white-space: normal;
+  padding-bottom: 8px;
+  border-bottom: 2.5px dotted;
+}
+
+.printout li:nth-child(n + 9) { display: none }
+
+.printout ol {
+  display: flex;
+  flex-direction: column-reverse;
+  height: calc(8 * 1.2em);
+  margin-top: 8px;
+  line-height: 1.2;
+}
+
+.printer {
+  display: flex;
+  flex-wrap: wrap;
+  place-content: center;
+  gap: 8px;
+  width: min(100%, 40rem);
+  height: 170px;
+  margin: 0 auto;
+  padding: 34px 30px 0;
+  border: 0 solid;
+  border-image: url(printer.webp) 68 98 22 fill / 45px 65px 15px stretch;
+}
+
+@container (width < 21rem) {
+  .printout {
+    column-gap: 8px;
+    padding-inline: 28px 8px;
+  }
+}
+
+.printer button:hover {
+  background: #fff;
+  color: #000;
+  border-color: #fff;
+}

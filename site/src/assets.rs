@@ -12,13 +12,25 @@ use axum::routing::get;
 
 include!(concat!(env!("OUT_DIR"), "/embedded.rs"));
 
+/// Sent as one file. Of two rules that weigh the same, the later has the last word.
+const STYLE: &str = concat!(
+    include_str!("../assets/style/base.css"),
+    include_str!("../assets/style/hang.css"),
+    include_str!("../assets/style/top.css"),
+    include_str!("../assets/style/cover.css"),
+    include_str!("../assets/style/read.css"),
+    include_str!("../assets/style/kitchen.css"),
+    include_str!("../assets/style/printer.css"),
+    include_str!("../assets/style/search.css"),
+);
+
 static ASSETS: LazyLock<Vec<(&str, Asset)>> = LazyLock::new(|| {
     let font = include_bytes!(concat!(env!("OUT_DIR"), "/dots.ttf"));
     let mut all = vec![("dots.ttf", Asset::new(font, "font/ttf"))];
     let pictures = SCENE.iter();
     all.extend(pictures.map(|(name, picture)| (*name, Asset::new(picture, "image/webp"))));
     // The stylesheet has these at the addresses that they are given here.
-    let mut style = include_str!("../assets/style.css").to_owned();
+    let mut style = STYLE.to_owned();
     for (name, asset) in &all {
         style = style.replace(
             &format!("url({name})"),
