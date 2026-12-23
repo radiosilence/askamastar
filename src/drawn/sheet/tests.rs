@@ -1,6 +1,6 @@
 //! Where a part is that something else had before it was on the page.
 
-use std::fmt::{self, Write as _};
+use std::fmt;
 
 use super::{fill, place};
 use crate::drawn::Loaded;
