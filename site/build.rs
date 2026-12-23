@@ -72,10 +72,16 @@ fn main() {
         }
         list + "];\n"
     });
-    let ahead = format!("pub const AHEAD_OF: Option<&str> = {:?};\n", ahead_of());
+    // GitHub names the commit that it builds. Anywhere else what is built may be in none.
+    println!("cargo::rerun-if-env-changed=GITHUB_SHA");
+    let built = format!(
+        "pub const AHEAD_OF: Option<&str> = {:?};\npub const COMMIT: Option<&str> = {:?};\n",
+        ahead_of(),
+        std::env::var("GITHUB_SHA").ok()
+    );
     write(
         out.join("embedded.rs"),
-        embedded.concat() + &scenes.concat() + &ahead,
+        embedded.concat() + &scenes.concat() + &built,
     )
     .unwrap();
 }

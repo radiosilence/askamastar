@@ -286,8 +286,8 @@ async fn add(State(app): State<App>, Add { title, lossless }: Add) -> Result<Red
 }
 ```
 
-`Refusal` is the application's own, with a status and a line of plain text for each reason. The text is the form's
-`data-failed`, and the page is otherwise left as it is:
+`Refusal` is the application's own, with a status and a line of plain text for each reason, which a stylesheet shows beside
+the form:
 
 ```rust,ignore
 Self::Empty => (StatusCode::BAD_REQUEST, "Say what to look for.").into_response(),
@@ -297,7 +297,8 @@ Self::Empty => (StatusCode::BAD_REQUEST, "Say what to look for.").into_response(
 form[data-failed]::after { content: attr(data-failed) }
 ```
 
-Both answers are also right for a browser with scripts turned off, which the list of patches was not.
+With scripts turned off the redirect is as good, and a refusal is that line on a page by itself. [The
+reference](crate::reference#actions) has a second way to refuse, which is the same page in both.
 
 # Forms in a template
 
