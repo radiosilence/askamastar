@@ -138,8 +138,8 @@ list that changed.
 
 That is without a database. With one, the queries that are not made are most of what is saved.
 
-An open page is kept in memory as text, with an entry for each part. A hundred rows as parts are about 70 kB for each
-window that is open, and ten thousand are 8 MB. One that is sent to somebody who never connects, such as a crawler, is
+An open page is kept in memory as text, with an entry for each part. A hundred rows as parts are about 90 kB for each
+window that is open, and ten thousand are 7 MB. One that is sent to somebody who never connects, such as a crawler, is
 kept for the ten seconds, and so is one whose window was closed as its stream ended. No more than 1024 of those are, and no
 more than take 32 MB: the oldest makes room, and is loaded or sent whole if anybody comes for it.
 

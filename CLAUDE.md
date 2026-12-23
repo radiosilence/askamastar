@@ -158,5 +158,6 @@ mise run fast    # Cargo.lock and format, in seconds; the pre-push hook
 | `site/` | The site: `docs/` draws the docs, `lists.rs` serves the to-do list, `search.rs` finds words in the docs, `scene/` draws the room, and `assets/style/` has a file for each thing that is styled, which `assets.rs` joins into a stylesheet for the site and one for the list |
 | `benches/plain.rs` | The downloads example's list beside the same page wired by hand, for the README's figures |
 | `benches/rows.rs` | One change among ten thousand rows, the same way, as one view and with each row a part |
+| `benches/clicks.rs` | The same rows in Chrome, from a click to the page laid out again, for the reference's times; run by its name only |
 | `tests/client/` | A browser with a page open, as far as a server can tell, for both |
 | `tests/browser/` | Chrome, and an application with something on it for each thing a browser could get wrong |

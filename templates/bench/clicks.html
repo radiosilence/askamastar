@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en-GB">
+<head><meta charset="utf-8"><title>Rows</title>{{ askamastar::head() }}</head>
+<body{{ askamastar::body() }}>
+<form{{ Change::at(1).form() }}><button id="one">Change one</button></form>
+<form{{ Change::at(1000).form() }}><button id="thousand">Change a thousand</button></form>
+<form{{ Add::at().form() }}><button id="add">Add one</button></form>
+<ul id="rows">
+  {% for row in rows %}
+  {{ row }}
+  {% endfor %}
+</ul>
+</body>
+</html>
