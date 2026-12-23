@@ -3,7 +3,7 @@
 use super::{DOT, count};
 use crate::example::list::{Count, Section, Task};
 use crate::scene::Moment;
-use crate::sheet::{Ink, STEP, Sheet, n, width};
+use crate::sheet::{Ink, STEP, Sheet, width};
 
 /// Which changes are in what was read.
 pub fn moments() -> Sheet {
@@ -48,7 +48,7 @@ fn flag(sheet: &mut Sheet, (x, y): (f32, f32)) {
 
 /// What a page is sent for the difference between two drawings of it.
 pub fn compare(moment: &Moment) -> Sheet {
-    let mut sheet = Sheet::new(840.0, 440.0);
+    let mut sheet = Sheet::new(840.0, 450.0);
     let mut listing = Listing::new(&mut sheet);
     let Moment { before, now, .. } = moment;
     let count = |count: Count| format!("{} of {}", count.done, count.of);
@@ -100,12 +100,12 @@ struct Listing<'a> {
 impl<'a> Listing<'a> {
     fn new(sheet: &'a mut Sheet) -> Self {
         for (x, title) in DRAWINGS.into_iter().zip(["on the page", "drawn now"]) {
-            sheet.card((x, TOP), (254.0, 388.0), |sheet| {
+            sheet.card((x, TOP), (254.0, 402.0), |sheet| {
                 sheet.text(14.0, 30.0, DOT, Ink::Black, title);
                 sheet.rule(14.0, 58.0, 226.0, Ink::Black);
             });
         }
-        super::slip(sheet, (560.0, TOP), (266.0, 388.0));
+        super::slip(sheet, (560.0, TOP), (266.0, 402.0));
         sheet.text(580.0, TOP + 30.0, DOT, Ink::Black, "sent");
         sheet.rule(580.0, TOP + 58.0, 226.0, Ink::Black);
         Self {

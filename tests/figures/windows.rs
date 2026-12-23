@@ -22,7 +22,7 @@ pub const WIDE: Layout = Layout {
 
 /// For a phone, where one window is over the other.
 pub const NARROW: Layout = Layout {
-    size: (340.0, 980.0),
+    size: (340.0, 950.0),
     windows: [(21.0, 20.0), (21.0, 440.0)],
     said: (30.0, 876.0),
     apart: (150.0, 0.0),
@@ -52,13 +52,19 @@ pub fn picture(picture: &Picture, layout: &Layout) -> Sheet {
     {
         window(&mut sheet, at, picture, typed);
         let under = (at.0 + WINDOW.0 / 2.0, at.1 + WINDOW.1 + 26.0);
-        let middle = " text-anchor=\"middle\" font-weight=\"600\"";
+        let middle = " text-anchor=\"middle\" style=\"font-weight:600\"";
         sheet.words(under, 16.0, Ink::White, middle, name);
     }
     let (mut x, mut y) = layout.said;
     let Moment { asked, sent, .. } = picture.moment;
     for (title, lines) in [("Asked, for each", asked), ("Sent to each", sent)] {
-        sheet.words((x, y), 15.0, Ink::White, " font-weight=\"600\"", title);
+        sheet.words(
+            (x, y),
+            15.0,
+            Ink::White,
+            " style=\"font-weight:600\"",
+            title,
+        );
         for (nth, line) in (1_u8..).zip(lines) {
             let y = y + f32::from(nth) * 24.0 - 11.0;
             let ink = if title.starts_with("Sent") {
@@ -88,7 +94,7 @@ fn window(sheet: &mut Sheet, at: (f32, f32), picture: &Picture, typed: &str) {
     let (x, end) = (at.0 + EDGE, at.0 + w - EDGE);
     top(sheet, (x, end), at.1 + 40.0, before, now);
 
-    let bold = " font-weight=\"600\"";
+    let bold = " style=\"font-weight:600\"";
     let title = picture.section.to_string();
     sheet.words((x, at.1 + 82.0), 15.0, Ink::Black, bold, &title);
     let mut y = at.1 + 94.0;
@@ -113,7 +119,7 @@ fn window(sheet: &mut Sheet, at: (f32, f32), picture: &Picture, typed: &str) {
 
 /// The name of the page and how much of it is done.
 fn top(sheet: &mut Sheet, (x, end): (f32, f32), y: f32, before: &Scene, now: &Scene) {
-    let bold = " font-weight=\"600\"";
+    let bold = " style=\"font-weight:600\"";
     sheet.words((x, y), 16.0, Ink::Black, bold, "Moving house");
     let says = |scene: &Scene| {
         let count = scene.count();

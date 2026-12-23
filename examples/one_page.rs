@@ -9,7 +9,7 @@ pub(crate) mod db;
 #[path = "todo/list.rs"]
 #[expect(dead_code, reason = "`examples/todo` shows more of it")]
 mod list;
-#[path = "kitchen/log.rs"]
+#[path = "todo/log.rs"]
 #[expect(dead_code, reason = "`examples/todo` lists it on its pages")]
 mod log;
 #[path = "todo/start.rs"]

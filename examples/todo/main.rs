@@ -10,8 +10,7 @@
 pub(crate) mod db;
 pub(crate) mod firm;
 pub(crate) mod list;
-#[path = "../kitchen/log.rs"]
-mod log;
+pub(crate) mod log;
 mod pages;
 mod parts;
 pub(crate) mod start;

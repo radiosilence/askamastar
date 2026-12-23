@@ -6,7 +6,7 @@ use serde_json::json;
 use tokio::time::sleep;
 
 use crate::chrome::Chrome;
-use crate::{IDLE, app, at, did, example, shows};
+use crate::{IDLE, app, at, did, example, list, shows};
 
 #[tokio::test]
 #[ignore = "needs Chrome"]
@@ -51,32 +51,31 @@ async fn a_page_with_nothing_left_to_follow_asks_for_nothing_more() {
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn a_press_asks_for_what_it_changed_and_leaves_the_rest_of_every_page_alone() {
-    let kitchen = example::Kitchen::default();
-    kitchen.order();
+    let db = list();
     let any = ([127, 0, 0, 1], 0).into();
-    let (at, running) = app::serve(any, |_| example::app(kitchen.clone()));
-    let mut pass = Chrome::open(&format!("http://{at}/")).await;
-    let mut grill = Chrome::open(&format!("http://{at}/stations/grill")).await;
-    let opening = 6 + 5;
-    for page in [&mut pass, &mut grill] {
+    let (at, running) = app::serve(any, |_| example::app(db.clone()));
+    let mut list = Chrome::open(&format!("http://{at}/")).await;
+    let mut task = Chrome::open(&format!("http://{at}/tasks/6")).await;
+    let opening = 3 + 2;
+    for page in [&mut list, &mut task] {
         // What the two asked for as they opened is on both of them.
         page.settles(&format!(
             "document.querySelector('#queries ol').start == {opening}"
         ))
         .await;
-        page.read("window.others = [...document.querySelectorAll('main *')].filter(el => !el.closest('#dish-2'))")
+        page.read("window.others = [...document.querySelectorAll('main *')].filter(el => !el.closest('#step-5'))")
             .await;
     }
-    pass.press("#step-2 button").await;
-    let is_cooking = "document.querySelector('#dish-2').className == 'cooking'";
-    grill.until(is_cooking).await;
-    pass.settles(&format!(
-        "{is_cooking} && document.activeElement == document.querySelector('#step-2 button')"
+    list.press("#step-5 button").await;
+    let is_ticked = "document.querySelector('#step-5 button').ariaChecked == 'true'";
+    task.until(is_ticked).await;
+    list.settles(&format!(
+        "{is_ticked} && document.activeElement == document.querySelector('#step-5 button')"
     ))
     .await;
-    assert_eq!(kitchen.log.count(), opening + 2);
-    assert_eq!(kitchen.log.last(2), ["dish 2", "dish 2"]);
-    for mut page in [pass, grill] {
+    assert_eq!(db.log.count(), opening + 2);
+    assert_eq!(db.log.last(2), ["step 5", "step 5"]);
+    for mut page in [list, task] {
         let are_left = "window.others.every(el => el.isConnected)";
         assert_eq!(page.read(are_left).await, json!(true));
         page.close().await;

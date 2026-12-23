@@ -490,7 +490,7 @@ the list while its page is open is loaded again and is not there, so that window
 
 # What each press costs
 
-<img alt="" src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/presses.svg">
+<img alt="Five things done to the list, each with the parts of the page that it loads, in red, and what it asks of the database. Tick step 2: step 2. Tick task 7: how many are done and task 7. Rename task 7: task 7. Add a task: how many are done and the list. Ask for a price: the price. Every other part is as it was." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/presses.svg">
 
 A step asks for the step, whether there are eleven tasks or a thousand, and shows 20 ms after the press. A task asks for two
 things at once and takes as long. What was asked is listed beside the page, in a part as well, so each of these can be

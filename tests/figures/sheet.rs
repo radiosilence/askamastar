@@ -15,6 +15,8 @@ pub enum Ink {
     Bright,
     /// What is less to the point.
     Quiet,
+    /// What the cards are on.
+    Ground,
 }
 
 impl Ink {
@@ -25,6 +27,7 @@ impl Ink {
             Self::Red => "r",
             Self::Bright => "b",
             Self::Quiet => "q",
+            Self::Ground => "g",
         }
     }
 }
@@ -70,11 +73,6 @@ impl Sheet {
             style: String::new(),
             body: String::new(),
         }
-    }
-
-    pub fn raw(&mut self, svg: &str) {
-        self.body.push_str(svg);
-        self.body.push('\n');
     }
 
     /// Rules for this figure alone.
@@ -193,11 +191,11 @@ impl Sheet {
 <style>
 text{{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;font-weight:500;white-space:pre}}
 .a{{font-family:system-ui,"Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:400}}
-.fk{{fill:#101d27}}.fw{{fill:#fff}}.fr{{fill:#d8001a}}.fb{{fill:#ff5c6b}}.fq{{fill:#5d6b76}}
+.fk{{fill:#101d27}}.fw{{fill:#fff}}.fr{{fill:#d8001a}}.fb{{fill:#ff5c6b}}.fq{{fill:#5d6b76}}.fg{{fill:#0b2436}}
 .nk{{stroke:#101d27}}.nw{{stroke:#fff}}.nr{{stroke:#d8001a}}.nb{{stroke:#ff5c6b}}.nq{{stroke:#c9d2d9}}
 .nk,.nw,.nr,.nb,.nq{{fill:none}}
 {style}</style>
-<rect width="{w}" height="{h}" rx="12" fill="#0b2436"/>
+<rect width="{w}" height="{h}" rx="12" class="fg"/>
 {body}</svg>
 "##
         )

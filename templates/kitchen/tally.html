@@ -1,4 +1,0 @@
-<footer id="tally-{{ ticket }}">
-  <p>{% if tally.of == 0 %}Nothing left{% else %}{{ tally.ready }} of {{ tally.of }} ready{% endif %}</p>
-  {% if tally.ready == tally.of %}<form{{ Serve::at(ticket).form() }}><button>Serve</button></form>{% endif %}
-</footer>

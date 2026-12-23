@@ -64,6 +64,8 @@ fn asks(sheet: &mut Sheet, (from, to): (f32, f32), y: f32, what: &str) {
     sheet.line(&[(from, y), (to - 8.0, y)], 3.0, Ink::White);
     sheet.arrow((to - 2.0, y), Side::Right, Ink::White);
     let middle = f32::midpoint(from, to);
+    let w = width(what, DOT) + 12.0;
+    sheet.rect(middle - w / 2.0, y - 32.0, w, 26.0, Ink::Ground);
     sheet.text_mid(middle, y - 28.0, DOT, Ink::White, what);
 }
 
@@ -103,7 +105,7 @@ pub fn presses(presses: &[(&str, &str, &Moment)]) -> Sheet {
         sheet.text(14.0, y, DOT, Ink::White, press);
         sheet.text(14.0, y + 25.0, DOT, Ink::White, on);
         for (nth, asked) in moment.asked.iter().enumerate() {
-            sheet.text(636.0, y + count(nth) * 25.0, DOT, Ink::White, asked);
+            sheet.text(636.0, y + 2.0 + count(nth) * 25.0, 1.8, Ink::White, asked);
         }
         page(&mut sheet, (166.0, y), moment);
         y += 82.0_f32.max(count(moment.asked.len()) * 25.0 + 14.0);

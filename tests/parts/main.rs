@@ -4,6 +4,7 @@ mod app;
 #[path = "../client/mod.rs"]
 #[expect(dead_code, reason = "nothing is posted here")]
 mod client;
+mod costs;
 mod filters;
 mod opening;
 #[path = "../client/sent.rs"]

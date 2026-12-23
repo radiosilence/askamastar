@@ -11,7 +11,7 @@ cargo run --example todo
 
 # One drawing
 
-<img alt="" src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/one-drawing.svg">
+<img alt="A browser asking for an address, a link that is pressed and a change to what the page shows all lead to load, which reads what is shown, and then to the view, which draws it. The first is answered with the page, the second with the page in place of the one shown, and the third with what differs." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/one-drawing.svg">
 
 A page is loaded and drawn one way, whatever asked for it. [`load`](crate::Page::load) reads what the address shows, and
 the view is drawn from that and nothing else. A browser that asks for the address is sent the result. A page that a link
@@ -22,7 +22,7 @@ So there is one template to keep right, and a page that has been open for an hou
 
 # What is in what
 
-<img alt="" src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/tree.svg">
+<img alt="The list as cards inside one another. The page is the widest. In it are how many are done, eleven tasks and the price, and in task 3 are three steps, each with what it follows. Below is the page's markup as one line of text, where step 2 is a stretch of it, and new markup for that step takes the stretch's place." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/tree.svg">
 
 A [`Part`](crate::Part) is a view that can load itself. The template around it writes it as it would any value,
 `{{ step }}`, and nothing else says where it belongs. A page is drawn into one string, and each part notes how long that
@@ -45,7 +45,7 @@ from each topic to the parts that follow it, and is the only thing that the appl
 
 # From a tick to the screen
 
-<img alt="" src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/round.svg">
+<img alt="A window with the list posts that step 2 is ticked. The server writes that to the database, says that Step(2) changed and finds who follows it: two windows, one with the list and one with the page of task 3. For each it reads step 2, draws it, compares it with what is on the page and sends the one element." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/round.svg">
 
 An action writes what it has to, and says which [topics](crate::Topics::changed) that changed. Each open page that follows
 one of them wakes and finds in its index which of its parts it is for. Those are loaded, all at once, and drawn. The new
@@ -63,7 +63,7 @@ it, since the page's stream is about to show what was done.
 
 # What is loaded
 
-<img alt="" src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/presses.svg">
+<img alt="Five things done to the list, each with the parts of the page that it loads, in red, and what it asks of the database. Tick step 2: step 2. Tick task 7: how many are done and task 7. Rename task 7: task 7. Add a task: how many are done and the list. Ask for a price: the price. Every other part is as it was." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/presses.svg">
 
 A part that changed is loaded, and nothing around it is. If several have, and one is inside another, the outer one is
 enough. A part that cannot be loaded, such as a task that was taken off the list a moment ago, leaves it to what it was
@@ -84,7 +84,7 @@ place. Marking a thousand messages as read is one query for each open page.
 
 # How nothing is missed
 
-<img alt="" src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/moments.svg">
+<img alt="Three timelines of a part being read and drawn. A change told before the reading began is in what was read, so there is nothing to do. One told meanwhile may have come too late, so the part is read again. One told since is not in it, so the part is read again." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/moments.svg">
 
 A part keeps the moment that it began to be loaded, and a change the moment that it was told. The part is loaded again if
 anything it follows was told at that moment or after it. A change that comes in the middle of a load may or may not have
@@ -109,7 +109,7 @@ to tell of a change, or somebody may no longer see what they have open, that is 
 
 # What is sent
 
-<img alt="" src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/compare.svg">
+<img alt="Two listings of the first section, as it is on the page and as it is drawn now. Task 1 is gone and is removed. Task 2 is the same text and is passed over. In step 2, on task 3, whether it is ticked differs, which has no id, so step 2 is sent. Task 12 is new and is sent. So is how many are done." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/compare.svg">
 
 The two texts are compared by the elements in them that have an `id`. Those that are the same text are passed over. One
 that differs is looked into, and the smallest that holds the difference is sent. A new one is put next to its neighbour,

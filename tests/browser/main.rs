@@ -4,7 +4,7 @@
 mod actions;
 mod app;
 mod chrome;
-#[path = "../../examples/kitchen/main.rs"]
+#[path = "../../examples/todo/main.rs"]
 #[expect(dead_code, reason = "the example's own `main`")]
 mod example;
 mod kept;
@@ -37,6 +37,13 @@ fn did(names: &str) -> String {
     format!(
         "[...document.querySelectorAll('#done li')].map(li => li.textContent).join() == '{names}'"
     )
+}
+
+/// The list that the example begins with.
+fn list() -> example::db::Db {
+    let db = example::db::Db::default();
+    example::start::fill(&db);
+    db
 }
 
 const IDLE: &str = "!document.querySelector('[aria-busy], [data-failed]')";

@@ -1,8 +1,0 @@
-{% extends "kitchen/layout.html" %}
-{% block title %}The {{ station }}{% endblock %}
-{% block main %}
-<h1>The {{ station }}</h1>
-<ul id="dishes">
-  {% for (table, dish) in dishes %}<li><b>Table {{ table }}</b> {{ dish }}</li>{% else %}<li>Nothing to cook.</li>{% endfor %}
-</ul>
-{% endblock %}

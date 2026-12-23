@@ -234,7 +234,7 @@ self.tell([Topic::Album(id), Topic::Albums]);
 A part can have parts in it. What is inside what is found as the page is drawn, from where each is written, and is declared
 nowhere:
 
-<img alt="" src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/tree.svg">
+<img alt="The list as cards inside one another. The page is the widest. In it are how many are done, eleven tasks and the price, and in task 3 are three steps, each with what it follows. Below is the page's markup as one line of text, where step 2 is a stretch of it, and new markup for that step takes the stretch's place." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/tree.svg">
 
 `into_live` is for what has been read already, as by one query for a whole list. A part that reads for itself is made with
 `Card::live(id, app).await?`, and when what is around it is loaded, it is neither loaded nor drawn unless it has changed.
@@ -421,20 +421,20 @@ let compression = CompressionLayer::new()
     .compress_when(compressible);
 ```
 
-Each stream keeps an encoder for as long as it is open, so this one is gzip, whose window is 32 kB. With 200 kitchens
-open, the crate's site takes 0.4 MB for each, and 0.1 MB if nothing is compressed. It takes 0.7 MB with brotli and 1 MB
+Each stream keeps an encoder for as long as it is open, so this one is gzip, whose window is 32 kB. With 200 windows
+open on a live page, the crate's site takes 0.4 MB for each, and 0.1 MB if nothing is compressed. It takes 0.7 MB with brotli and 1 MB
 with zstd, which is what a browser that accepts all three is given where neither is turned off.
 
 # How it works
 
 A page is loaded and drawn one way, whatever asked for it:
 
-<img alt="" src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/one-drawing.svg">
+<img alt="A browser asking for an address, a link that is pressed and a change to what the page shows all lead to load, which reads what is shown, and then to the view, which draws it. The first is answered with the page, the second with the page in place of the one shown, and the third with what differs." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/one-drawing.svg">
 
 A change finds the parts that follow it in the windows that are open, and those are all that is loaded, drawn, compared and
 sent:
 
-<img alt="" src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/round.svg">
+<img alt="A window with the list posts that step 2 is ticked. The server writes that to the database, says that Step(2) changed and finds who follows it: two windows, one with the list and one with the page of task 3. For each it reads step 2, draws it, compares it with what is on the page and sends the one element." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/round.svg">
 
 [How it works](crate::how_it_works) has the rest, with a figure for
 each: how it is known what is inside what, what each kind of change loads, how none is missed, and how what to send is
@@ -542,9 +542,9 @@ needs a button to be sent by, which can go in a `<noscript>`.
 - [`downloads`](https://github.com/radiosilence/askamastar/tree/main/examples/downloads) is a queue that moves by itself:
   progress on every page, questions answered from a list, a form that explains what is wrong with it, and a prompt before
   something is removed.
-- [`kitchen`](https://github.com/radiosilence/askamastar/tree/main/examples/kitchen) is made of parts, over a database that
-  is slow on purpose. It lists what each press asked of it beside the page.
-  [`pass`](https://github.com/radiosilence/askamastar/blob/main/examples/pass.rs) is its first page without them.
+- [`todo`](https://github.com/radiosilence/askamastar/tree/main/examples/todo) is a list that a household shares, made of
+  parts, over a database that is slow on purpose. It lists what each tick asked of it beside the page.
+  [`one_page`](https://github.com/radiosilence/askamastar/blob/main/examples/one_page.rs) is the same list without them.
 
 # Related crates
 

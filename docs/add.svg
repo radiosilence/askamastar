@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 446" width="840" height="446" role="img">
+<title>The same two windows. In both of them Label the boxes is new under The kitchen, in red, and so is that 3 of 12 are done. In Idris's, Measure the so has been typed in the field below it. Beside them, asked for each: how many are done and the list. Sent to each: progress and task-12.</title>
+<style>
+text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;font-weight:500;white-space:pre}
+.a{font-family:system-ui,"Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:400}
+.fk{fill:#101d27}.fw{fill:#fff}.fr{fill:#d8001a}.fb{fill:#ff5c6b}.fq{fill:#5d6b76}
+.nk{stroke:#101d27}.nw{stroke:#fff}.nr{stroke:#d8001a}.nb{stroke:#ff5c6b}.nq{stroke:#c9d2d9}
+.nk,.nw,.nr,.nb,.nq{fill:none}
+</style>
+<rect width="840" height="446" rx="12" fill="#0b2436"/>
+<rect class="fk" x="20" y="20" width="298" height="372" rx="26"/>
+<rect class="fw" x="26" y="26" width="286" height="360" rx="20"/>
+<text class="a fk" x="42" y="60" font-size="16" font-weight="600">Moving house</text>
+<text class="a fr" x="296" y="60" font-size="13.5" text-anchor="end">3 of 12 done</text>
+<path class="nq" stroke-width="1" d="M42 74L296 74"/>
+<text class="a fk" x="42" y="102" font-size="15" font-weight="600">The kitchen</text>
+<path class="nq" stroke-width="1" d="M42 114L296 114"/>
+<rect class="fk" x="42" y="122" width="16" height="16" rx="4"/>
+<path class="nw" stroke-width="1.8" d="M46 130.4L49 133.4L54.2 127"/>
+<text class="a fk" x="68" y="135" font-size="14.5" text-decoration="line-through">Eat what is in the freezer</text>
+<path class="nq" stroke-width="1" d="M42 146L296 146"/>
+<rect class="fk" x="42" y="154" width="16" height="16" rx="4"/>
+<rect class="fw" x="43.4" y="155.4" width="13.2" height="13.2" rx="2.8"/>
+<text class="a fk" x="68" y="167" font-size="14.5">Take the shelves down</text>
+<text class="a fq" x="296" y="167" font-size="13" text-anchor="end">Idris</text>
+<rect class="fk" x="68" y="179" width="16" height="16" rx="4"/>
+<path class="nw" stroke-width="1.8" d="M72 187.4L75 190.4L80.2 184"/>
+<text class="a fk" x="94" y="192" font-size="14.5">Unscrew them</text>
+<rect class="fk" x="68" y="206" width="16" height="16" rx="4"/>
+<rect class="fw" x="69.4" y="207.4" width="13.2" height="13.2" rx="2.8"/>
+<text class="a fk" x="94" y="219" font-size="14.5">Fill the holes</text>
+<path class="nq" stroke-width="1" d="M42 232L296 232"/>
+<rect class="fk" x="42" y="240" width="16" height="16" rx="4"/>
+<rect class="fw" x="43.4" y="241.4" width="13.2" height="13.2" rx="2.8"/>
+<text class="a fk" x="68" y="253" font-size="14.5">Wrap the glasses</text>
+<text class="a fq" x="296" y="253" font-size="13" text-anchor="end">Nell</text>
+<path class="nq" stroke-width="1" d="M42 264L296 264"/>
+<rect class="fk" x="42" y="272" width="16" height="16" rx="4"/>
+<rect class="fw" x="43.4" y="273.4" width="13.2" height="13.2" rx="2.8"/>
+<text class="a fk" x="68" y="285" font-size="14.5">Defrost the freezer</text>
+<text class="a fq" x="296" y="285" font-size="13" text-anchor="end">Idris</text>
+<path class="nq" stroke-width="1" d="M42 296L296 296"/>
+<rect class="fr" x="42" y="304" width="16" height="16" rx="4"/>
+<rect class="fw" x="43.4" y="305.4" width="13.2" height="13.2" rx="2.8"/>
+<text class="a fr" x="68" y="317" font-size="14.5">Label the boxes</text>
+<path class="nq" stroke-width="1" d="M42 328L296 328"/>
+<rect class="fq" x="42" y="338" width="196" height="30" rx="6"/>
+<rect class="fw" x="43" y="339" width="194" height="28" rx="5"/>
+<rect class="fq" x="246" y="338" width="50" height="30" rx="6"/>
+<rect class="fw" x="247" y="339" width="48" height="28" rx="5"/>
+<text class="a fk" x="271" y="358" font-size="14" text-anchor="middle">Add</text>
+<text class="a fq" x="52" y="358" font-size="14">What else?</text>
+<text class="a fw" x="169" y="418" font-size="16" text-anchor="middle" font-weight="600">Nell</text>
+<rect class="fk" x="334" y="20" width="298" height="372" rx="26"/>
+<rect class="fw" x="340" y="26" width="286" height="360" rx="20"/>
+<text class="a fk" x="356" y="60" font-size="16" font-weight="600">Moving house</text>
+<text class="a fr" x="610" y="60" font-size="13.5" text-anchor="end">3 of 12 done</text>
+<path class="nq" stroke-width="1" d="M356 74L610 74"/>
+<text class="a fk" x="356" y="102" font-size="15" font-weight="600">The kitchen</text>
+<path class="nq" stroke-width="1" d="M356 114L610 114"/>
+<rect class="fk" x="356" y="122" width="16" height="16" rx="4"/>
+<path class="nw" stroke-width="1.8" d="M360 130.4L363 133.4L368.2 127"/>
+<text class="a fk" x="382" y="135" font-size="14.5" text-decoration="line-through">Eat what is in the freezer</text>
+<path class="nq" stroke-width="1" d="M356 146L610 146"/>
+<rect class="fk" x="356" y="154" width="16" height="16" rx="4"/>
+<rect class="fw" x="357.4" y="155.4" width="13.2" height="13.2" rx="2.8"/>
+<text class="a fk" x="382" y="167" font-size="14.5">Take the shelves down</text>
+<text class="a fq" x="610" y="167" font-size="13" text-anchor="end">Idris</text>
+<rect class="fk" x="382" y="179" width="16" height="16" rx="4"/>
+<path class="nw" stroke-width="1.8" d="M386 187.4L389 190.4L394.2 184"/>
+<text class="a fk" x="408" y="192" font-size="14.5">Unscrew them</text>
+<rect class="fk" x="382" y="206" width="16" height="16" rx="4"/>
+<rect class="fw" x="383.4" y="207.4" width="13.2" height="13.2" rx="2.8"/>
+<text class="a fk" x="408" y="219" font-size="14.5">Fill the holes</text>
+<path class="nq" stroke-width="1" d="M356 232L610 232"/>
+<rect class="fk" x="356" y="240" width="16" height="16" rx="4"/>
+<rect class="fw" x="357.4" y="241.4" width="13.2" height="13.2" rx="2.8"/>
+<text class="a fk" x="382" y="253" font-size="14.5">Wrap the glasses</text>
+<text class="a fq" x="610" y="253" font-size="13" text-anchor="end">Nell</text>
+<path class="nq" stroke-width="1" d="M356 264L610 264"/>
+<rect class="fk" x="356" y="272" width="16" height="16" rx="4"/>
+<rect class="fw" x="357.4" y="273.4" width="13.2" height="13.2" rx="2.8"/>
+<text class="a fk" x="382" y="285" font-size="14.5">Defrost the freezer</text>
+<text class="a fq" x="610" y="285" font-size="13" text-anchor="end">Idris</text>
+<path class="nq" stroke-width="1" d="M356 296L610 296"/>
+<rect class="fr" x="356" y="304" width="16" height="16" rx="4"/>
+<rect class="fw" x="357.4" y="305.4" width="13.2" height="13.2" rx="2.8"/>
+<text class="a fr" x="382" y="317" font-size="14.5">Label the boxes</text>
+<path class="nq" stroke-width="1" d="M356 328L610 328"/>
+<rect class="fq" x="356" y="338" width="196" height="30" rx="6"/>
+<rect class="fw" x="357" y="339" width="194" height="28" rx="5"/>
+<rect class="fq" x="560" y="338" width="50" height="30" rx="6"/>
+<rect class="fw" x="561" y="339" width="48" height="28" rx="5"/>
+<text class="a fk" x="585" y="358" font-size="14" text-anchor="middle">Add</text>
+<text class="a fk" x="366" y="358" font-size="14">Measure the so|</text>
+<text class="a fw" x="483" y="418" font-size="16" text-anchor="middle" font-weight="600">Idris</text>
+<text class="a fw" x="658" y="58" font-size="15" font-weight="600">Asked, for each</text>
+<text class="fw" x="658" y="81.5" font-size="15" textLength="151.5">how many are done</text>
+<text class="fw" x="658" y="105.5" font-size="15" textLength="70.5">the list</text>
+<text class="a fw" x="658" y="174" font-size="15" font-weight="600">Sent to each</text>
+<text class="fb" x="658" y="197.5" font-size="15" textLength="70.5">progress</text>
+<text class="fb" x="658" y="221.5" font-size="15" textLength="61.5">task-12</text>
+</svg>

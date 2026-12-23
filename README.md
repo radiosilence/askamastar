@@ -17,7 +17,10 @@ cargo run --example todo
 Nell is at the old flat, giving out the new address. Idris is at the new house, waiting for somebody to come about the
 boiler. They have the same list open. Nell gets through to the doctor at the third try, and ticks it.
 
-<img alt="" src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/tick.svg">
+<picture>
+<source media="(max-width: 40rem)" srcset="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/tick-narrow.svg">
+<img alt="The list, Moving house, open in two windows, Nell's and Idris's. In both of them the doctor has just been ticked, in red, under Give out the new address. All the rest is as it was. Beside them, asked for each: step 2. Sent to each: step-2." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/tick.svg">
+</picture>
 
 The box is a form, and what it posts to is a struct:
 
@@ -62,7 +65,10 @@ window, however long the list is.
 
 Idris has thought of something, and is half way through writing *Measure the sofa* when Nell adds *Label the boxes*.
 
-<img alt="" src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/add.svg">
+<picture>
+<source media="(max-width: 40rem)" srcset="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/add-narrow.svg">
+<img alt="The same two windows. In both of them Label the boxes is new under The kitchen, in red, and so is that 3 of 12 are done. In Idris's, Measure the so has been typed in the field below it. Beside them, asked for each: how many are done and the list. Sent to each: progress and task-12." src="https://raw.githubusercontent.com/radiosilence/askamastar/main/docs/add.svg">
+</picture>
 
 A page is an address with what it loads and the Askama template that draws it. This is a section of the list, and the
 form under it:
