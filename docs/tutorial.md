@@ -5,7 +5,7 @@ here](https://askamastar.radiosilence.dev/list/), to be opened in two windows.
 It starts as a single page,
 [`examples/one_page.rs`](https://github.com/radiosilence/askamastar/blob/main/examples/one_page.rs), and ends as
 [`examples/todo`](https://github.com/radiosilence/askamastar/tree/main/examples/todo). The code below is cut from the two,
-and both run:
+and both run in a clone of the repository:
 
 ```sh
 cargo run --example one_page
@@ -121,7 +121,8 @@ Router::new()
 ```
 
 The answer to an action says where to go next, which is [`Back`](crate::Back) to the page that the button was on. That
-works as it stands with scripts turned off. With them the form is sent in place, and the page stays where it is.
+works as it stands with scripts turned off. With them the form is sent in place, and the page stays where it is. An action
+that will not do what it is asked has two ways to say so, which [the reference](crate::reference#actions) sets side by side.
 
 # Every window
 
@@ -137,7 +138,14 @@ pub(crate) struct App {
 ```
 
 With the page open in two windows, a tick in one is a tick in both. The page is loaded again for each of them and compared
-with what that window has. One step differs, so one step is sent.
+with what that window has. One step differs, so one step is sent, which is found by its `id`:
+
+```html
+<li id="step-{{ step.id }}">
+```
+
+Whatever changes by itself needs one that nothing else on the page has. Without it, what is sent is the nearest element
+around it that has one, or the page.
 
 # What that costs
 
@@ -161,7 +169,7 @@ The page cannot tell that only one step changed, but whatever ticked it can. The
 pub enum Topic {
     /// Which tasks there are.
     List,
-    /// Which of them are done.
+    /// Which of them are done, and out of how many.
     Done,
     /// Who does which.
     Whose,
@@ -172,7 +180,18 @@ pub enum Topic {
 }
 ```
 
-[`Topics`](crate::Topics) of those go beside the data. Whatever is done says what it changed, once that is there to be read:
+[`Topics`](crate::Topics) of those go beside the data:
+
+```rust,ignore
+#[derive(Clone, Default)]
+pub struct Db {
+    data: Arc<Mutex<Data>>,
+    pub topics: Topics<Topic>,
+    pub log: Log,
+}
+```
+
+Whatever is done says what it changed, once that is there to be read:
 
 ```rust,ignore
 /// Ticks a task, or takes the tick away. Two people may press the same box, so it is said which.
@@ -228,11 +247,7 @@ impl Part for StepRow {
 ```
 
 Its key says which step it is, `load` reads that one, and `changes` is when to do so again. The template is what the page
-had for a step. It is one element, with an `id` that no other has, which is how it is found in a window:
-
-```html
-<li id="step-{{ step.id }}">
-```
+had for a step, the one element with its `id`.
 
 # A task and its steps
 
@@ -244,6 +259,27 @@ A task is a part with others in it:
 pub struct TaskRow {
     task: Task,
     steps: Vec<Live<StepRow>>,
+}
+```
+
+The query for a task reads its steps with it, so they are made from that, with [`into_live`](crate::Part::into_live):
+
+```rust,ignore
+impl StepRow {
+    /// A task is read with its steps, so they are made from that.
+    pub fn all_of(task: &Task, db: &Db) -> Vec<Live<Self>> {
+        let steps = task.steps.iter().cloned();
+        steps.map(|step| Self { step }.into_live(db)).collect()
+    }
+}
+```
+
+```rust,ignore
+impl TaskRow {
+    pub fn of(task: Task, db: &Db) -> Self {
+        let steps = StepRow::all_of(&task, db);
+        Self { task, steps }
+    }
 }
 ```
 
@@ -264,16 +300,6 @@ impl Part for TaskRow {
     fn changes(id: u32, db: &Db) -> Changes {
         db.topics.follow([Topic::Task(id)])
     }
-}
-```
-
-The query for a task reads its steps with it, so they are made from that, with [`into_live`](crate::Part::into_live):
-
-```rust,ignore
-/// A task is read with its steps, so they are made from that.
-pub fn all_of(task: &Task, db: &Db) -> Vec<Live<Self>> {
-    let steps = task.steps.iter().cloned();
-    steps.map(|step| Self { step }.into_live(db)).collect()
 }
 ```
 
@@ -310,7 +336,6 @@ What is on the list depends on its address:
 #[get("/")]
 struct List {
     /// Only what is not done.
-    #[default(false)]
     left: bool,
     /// Only what this one does.
     whose: Option<Person>,
@@ -381,9 +406,22 @@ impl Part for Progress {
 }
 ```
 
-There is one of it, so its key is `()`. The layout makes it with [`live`](crate::Part::live), by its key:
+It says out of how many as well, so adding a task changes it and not the list alone. `add` tells of both:
 
 ```rust,ignore
+self.topics.changed([Topic::List, Topic::Done]);
+```
+
+What is not told of there stays as it was in every window, until the page is next loaded whole.
+
+There is one `Progress`, so its key is `()`. The layout makes it with [`live`](crate::Part::live), by its key:
+
+```rust,ignore
+pub struct Layout {
+    progress: Live<Progress>,
+    queries: Live<Queries>,
+}
+
 impl Layout {
     async fn of(db: &Db) -> Result<Self> {
         let (progress, queries) = tokio::join!(Progress::live((), db), Queries::live((), db));
@@ -394,6 +432,9 @@ impl Layout {
     }
 }
 ```
+
+Each page has one in its view, as `ListView` has above, and its template begins with `{% extends "todo/layout.html" %}`,
+which writes `{{ layout.progress }}` at the head of the page.
 
 `live` loads a part unless the window that it is for has it as it now is. When only the page around it is loaded again it
 is found where it was, so a layout made of parts costs a page nothing.
@@ -494,7 +535,8 @@ the list while its page is open is loaded again and is not there, so that window
 
 A step asks for the step, whether there are eleven tasks or a thousand, and shows 20 ms after the press. A task asks for two
 things at once and takes as long. What was asked is listed beside the page, in a part as well, so each of these can be
-watched there. `tests/todo.rs` checks them all.
+watched there. `tests/todo.rs` checks them all, and [the reference](crate::reference#testing) says how a page that is open is
+tested.
 
 [How it works](crate::how_it_works) goes on from here with how a change finds its parts, how none is missed, and what is
 sent. The [guide](crate::guide) is for moving an application that is wired to Datastar by hand.

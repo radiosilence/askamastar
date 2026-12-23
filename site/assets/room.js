@@ -33,7 +33,7 @@ addEventListener("message", ({ origin, source, data }) => {
 /** Both windows ask and are sent the same, which is said once. */
 function show() {
   if (!said.sent.size) return;
-  const lines = [["Asked", said.asked], ["Sent", said.sent]].map(([what, names]) => {
+  const lines = [["Queries", said.asked], ["Sent", said.sent]].map(([what, names]) => {
     const line = document.createElement("span");
     const says = document.createElement("b");
     says.textContent = [...names].join(", ") || "nothing";

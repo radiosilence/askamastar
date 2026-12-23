@@ -6,7 +6,8 @@ A typed router for server-rendered applications on [axum](https://docs.rs/axum),
 [Datastar](https://data-star.dev). A page that somebody has open is sent what changes on it, when it changes.
 
 The example is a to-do list that two people share while they move house. [It is running
-here](https://askamastar.radiosilence.dev/list/): open it in two windows and tick something in one. Or run your own:
+here](https://askamastar.radiosilence.dev/list/): open it in two windows and tick something in one. Or run your
+own, in a clone of the repository:
 
 ```sh
 cargo run --example todo
@@ -76,14 +77,15 @@ form under it:
 ```html
 <ul id="section-{{ loop.index }}">{% for task in tasks %}{{ task }}{% endfor %}</ul>
 <form{{ Add::at(section).form() }}>
-  <input name="{{ Add::TITLE }}" aria-label="What else: {{ section }}" placeholder="What else?" maxlength="80" required>
+  <input name="{{ Add::TITLE }}" aria-label="What else: {{ section }}" placeholder="What else?"
+    maxlength="80" required>
   <button>Add</button>
 </form>
 ```
 
-Which tasks there are is what the page itself follows. It is read again, in one query, drawn, and compared with what each
-window has. The other eleven tasks are as they were, so what is sent is the new one and the count. What Idris has typed
-stays in the field.
+Which tasks there are is what the page itself follows, and how many are done is a part of it, so there are two queries. The
+list is drawn again and compared with what each window has. The other eleven tasks are as they were, so what is sent is the
+new one and the count. What Idris has typed stays in the field.
 
 ## What is shown is in the address
 
@@ -93,7 +95,6 @@ By the afternoon Idris only wants to see what is left:
 #[get("/")]
 struct List {
     /// Only what is not done.
-    #[default(false)]
     left: bool,
     /// Only what this one does.
     whose: Option<Person>,
@@ -104,8 +105,8 @@ struct List {
 <a{{ at.left(true).stay() }}>To do</a>
 ```
 
-The link is written from the struct, so one to a page that is not there does not compile. The address can be sent to
-somebody, and loading it again shows the same.
+The link is written from the struct, so one that asks for what the page does not have does not compile. The address can be
+sent to somebody, and loading it again shows the same.
 
 ## The price comes when it comes
 

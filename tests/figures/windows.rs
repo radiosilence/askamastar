@@ -57,7 +57,7 @@ pub fn picture(picture: &Picture, layout: &Layout) -> Sheet {
     }
     let (mut x, mut y) = layout.said;
     let Moment { asked, sent, .. } = picture.moment;
-    for (title, lines) in [("Asked, for each", asked), ("Sent to each", sent)] {
+    for (title, lines) in [("Queries for each", asked), ("Sent to each", sent)] {
         sheet.words(
             (x, y),
             15.0,

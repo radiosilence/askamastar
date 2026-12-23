@@ -88,7 +88,7 @@ function tell({ isPress = false, asked = [], sent = [] }) {
   if (parent !== window) parent.postMessage({ isPress, isFirst, asked, sent }, location.origin);
   const line = document.getElementById("told");
   if (line && said.sent.size) {
-    line.textContent = `Asked ${list(said.asked)}. Sent ${list(said.sent)}.`;
+    line.textContent = `Queries: ${list(said.asked)}. Sent: ${list(said.sent)}.`;
     redden(line);
   }
 }

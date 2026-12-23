@@ -96,7 +96,7 @@ fn and(all: &[String]) -> String {
 fn picture(name: &'static str, picture: &Picture, says: &str) -> Figure {
     let Moment { asked, sent, .. } = picture.moment;
     let says = format!(
-        "{says} Beside them, asked for each: {}. Sent to each: {}.",
+        "{says} Beside them, the queries for each: {}. Sent to each: {}.",
         and(asked),
         and(sent)
     );

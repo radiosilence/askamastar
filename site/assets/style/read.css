@@ -142,7 +142,9 @@ th:first-child, td:first-child {
   font-size: 1rem;
 }
 
-.story article > .figure { max-width: 52.5rem }
+/* A line of code is up to a hundred letters long. */
+.story article > :is(.figure, .code) { max-width: 52.5rem }
+.story pre { font-size: .8125rem }
 
 .story h2 {
   font-size: 2.125rem;

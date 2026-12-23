@@ -290,7 +290,7 @@ fn the_display_has_every_letter_of_what_it_says() {
     let known: BTreeSet<char> = names.flat_map(str::chars).collect();
     let queries = include_str!("../../examples/todo/db.rs");
     let queries = queries.split('"').skip(1).step_by(2);
-    for text in queries.chain(["Tick something.", "Asked", "Sent no", "0123456789-,"]) {
+    for text in queries.chain(["Tick something.", "Queries", "Sent no", "0123456789-,"]) {
         for letter in text.chars() {
             assert!(known.contains(&letter), "{letter:?} of {text:?}");
         }
