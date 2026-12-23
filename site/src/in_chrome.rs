@@ -60,10 +60,13 @@ async fn what_is_ticked_in_one_window_of_the_first_page_is_ticked_in_the_other()
             let button = within(name, &format!("#step-{step} button"));
             format!("{button}?.ariaChecked == 'true'")
         };
-        // The database may still be asked for what another window opened with. The price comes by itself, and is not said.
+        // The database may still be asked for what another window opened with, and what was ticked just before is said with
+        // this. The price comes by itself, and is not said.
         let says = |name| {
             let told = within(name, "#told");
-            format!("/^Queries: .*step {step}.* Sent: step-{step}.$/.test({told}.textContent)")
+            format!(
+                "/^Queries: (?!.*price).*step {step}.* Sent: (step-2, )?step-{step}.$/.test({told}.textContent)"
+            )
         };
         for name in ["#nell", "#idris"] {
             page.until(&format!("{} && {}", is_ticked(name), says(name)))

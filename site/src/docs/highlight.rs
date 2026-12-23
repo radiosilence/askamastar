@@ -127,8 +127,14 @@ fn kind(stack: &ScopeStack) -> Kind {
     known.unwrap_or_default()
 }
 
-/// What the syntax for Rust leaves as it is: a type of one's own, which begins with a capital, and two operators that are
-/// words.
+/// The types that Rust has by itself, which its syntax takes for keywords.
+const TYPES: [&str; 16] = [
+    "bool", "char", "f32", "f64", "i8", "i16", "i32", "i64", "isize", "str", "u8", "u16", "u32",
+    "u64", "u128", "usize",
+];
+
+/// What the syntax for Rust says otherwise or not at all: its own types, one's own, which begin with a capital, and two
+/// operators that are words.
 fn words(code: &str, kinds: &mut [Kind]) {
     let is_word = |c: char| c.is_alphanumeric() || c == '_';
     let mut from = 0;
@@ -137,7 +143,11 @@ fn words(code: &str, kinds: &mut [Kind]) {
         // Whatever is between two words is one character.
         from = place.end + code[place.end..].chars().next().map_or(0, char::len_utf8);
         let is_plain = kinds[place.clone()].iter().all(|kind| *kind == Kind::Plain);
-        if is_plain && word.starts_with(char::is_uppercase) {
+        let is_code = is_plain
+            || kinds[place.clone()]
+                .iter()
+                .all(|kind| *kind == Kind::Keyword);
+        if is_plain && word.starts_with(char::is_uppercase) || is_code && TYPES.contains(&word) {
             kinds[place].fill(Kind::Type);
         } else if is_plain && ["as", "in"].contains(&word) {
             kinds[place].fill(Kind::Keyword);

@@ -4,11 +4,18 @@
   <div class="flex items-center gap-3">
     <a class="wordmark inline-flex items-center gap-2.5" href="/"{% if self.is_here("/") %} aria-current="page"{% endif %}><span class="size-6 flex-none">{{ LOGO.as_str()|safe }}</span>askamastar</a>
     <a class="release pt-1.5" href="/changelog" aria-label="Version {{ VERSION }}">{{ VERSION }}</a>
+    {# The page of the search has a field of its own, which takes the focus once what had it is gone. #}
+    {%- if !self.is_here("/search") %}
     <a class="find icon-button ms-auto -me-3 lg:hidden" href="/search" aria-label="Search">{{ kit::icon::SEARCH.svg(18) }}</a>
+    {%- endif %}
   </div>
+  {% if self.is_here("/search") %}
+  <div class="mt-4 mb-5 h-(--control-height) max-lg:hidden"></div>
+  {% else %}
   <form role="search" action="/search" class="mt-4 mb-5 max-lg:hidden">
     {{ kit::FilterField::new(kit::Input::search("q").placeholder("search").label("Search"), "Clear").class("w-full") }}
   </form>
+  {% endif %}
   <nav aria-label="Pages" class="max-lg:-mx-4 max-lg:mt-2 max-lg:flex max-lg:gap-x-[18px] max-lg:overflow-x-auto max-lg:px-4">
     <a class="{{ entry }}" href="{{ WHOLE }}/"{% if self.is_here(WHOLE) %} aria-current="page"{% endif %}>The list</a>
     {%- for doc in docs::chapters() %}
