@@ -17,7 +17,7 @@ A typed router for axum, Askama and Datastar, published to crates.io as `askamas
 - **No address and no text reaches an expression.** The attributes in `src/body.rs` are constant, and read `data-at`, `action` and `href`; tested in `tests/notes.rs`.
 - **A view is escaped before it is markup.** One is written into another as it is, so `#[view]` refuses a template that Askama does not escape; tested in `src/lib.rs`.
 - **What is kept is the browser's.** An element under `keep()` is not compared, and is not touched while its page is open; tested in `src/keep.rs` and `tests/browser/`.
-- **A visit reads only a page.** What comes back from an address is given to Datastar only if `serve` marked it as a page of this site, since Datastar acts on whatever it is given; tested in `tests/browser/`.
+- **A visit reads only a page.** What comes back from an address is given to Datastar only if `serve` or `instead` marked it as a page of this site, since Datastar acts on whatever it is given; tested in `tests/browser/`.
 - **What an action's error says is text.** It reaches the page as `data-failed` and in the `error` event's `argsRaw.text`, and is never markup or an expression; tested in `tests/browser/`.
 - **What an action says it did is text, and is kept nowhere.** It goes from the answer to one `datastar-said` event, after the page it leads to is shown, and never into a header, a cookie, markup or an expression; tested in `tests/routes.rs` and `tests/browser/`.
 - **It works without scripts.** Every link has an `href` and every form an `action`; tested in `tests/notes.rs`.
@@ -67,6 +67,7 @@ mise run fast    # Cargo.lock and format, in seconds; the pre-push hook
 | `src/action.rs` | `Action`: a form that posts |
 | `src/back.rs` | `Back`: the page a form was sent from |
 | `src/page.rs` | `Page`: loading, serving and following a page |
+| `src/instead.rs` | `instead`: a page drawn in place of one that cannot be loaded |
 | `src/view.rs` | `View` and `Drawn`: comparing two drawings, and what an open page is sent |
 | `src/parts.rs` | Reading the elements with an `id` out of a drawing |
 | `src/body.rs` | `head` and `body`: everything the browser is given |

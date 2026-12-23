@@ -13,7 +13,8 @@ use std::time::Duration;
 
 use askama_datastar::{Html, events};
 use askamastar::{
-    Address, Back, Changes, Page, RouterExt, Said, afresh, get, keep, post, said, view, watch,
+    Address, Back, Changes, Page, RouterExt, Said, afresh, get, instead, keep, post, said, view,
+    watch,
 };
 use axum::Router;
 use axum::body::Body;
@@ -43,8 +44,8 @@ pub struct Third {}
 #[get("/slow")]
 pub struct Slow {}
 
-/// Tabs, a search, and a list that says there is more of it, which fails once it is asked for `fails_at` rows and leads
-/// to another page at `leaves_at`.
+/// Tabs, a search, and a list that says there is more of it, which fails once it is asked for `fails_at` rows, leads to
+/// another page at `leaves_at`, and at `gone_at`, or once `gone` is done, is a page that says it is not there.
 #[get("/feed")]
 pub struct Feed {
     tab: String,
@@ -55,6 +56,8 @@ pub struct Feed {
     fails_at: u32,
     #[default(1000)]
     leaves_at: u32,
+    #[default(1000)]
+    gone_at: u32,
     /// How long all but the first five rows take.
     ms: u64,
     /// It has a second list that does the same.
@@ -271,6 +274,10 @@ impl Page for Feed {
     type View = FeedView;
 
     async fn load(&self, Entered(app): &Entered) -> Result<FeedView> {
+        if self.shown >= self.gone_at || app.done().iter().any(|name| name == "gone") {
+            let gone = Screen::of(app, "Gone", Home::at());
+            return Err(instead(StatusCode::NOT_FOUND, gone).into());
+        }
         app.drawn.fetch_add(1, Ordering::Relaxed);
         if self.shown > 5 {
             sleep(Duration::from_millis(self.ms)).await;

@@ -253,6 +253,17 @@ Askama's `{% extends %}`. The layout loads Datastar in its `<head>` and turns th
 <body{{ askamastar::body() }}>{% block main %}{% endblock %}</body>
 ```
 
+`load` can fail with a status, a redirect or the application's own error. For something that is not there it can fail
+with a page to draw instead, in the same layout and at the same address:
+
+```rust,ignore
+let Some(album) = app.album(self.id).await else {
+    return Err(instead(StatusCode::NOT_FOUND, Missing { layout }).into());
+};
+```
+
+A link that leads there shows that page in place, and an open page whose album is deleted ends on it.
+
 A part of a page that has a template of its own is a view as well. Written in another, it is markup:
 
 ```rust,ignore
