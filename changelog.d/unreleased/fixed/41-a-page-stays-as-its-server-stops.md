@@ -1,0 +1,1 @@
+- **A live page stays when its server stops as an action is answered.** The page asked for itself to show what the action did, and was left as the browser's error when nothing answered. It is kept now, and its stream shows that once it is answered again.
