@@ -55,7 +55,7 @@ async fn a_form_that_goes_to_another_list_is_still_the_one_that_was_sent() {
     // Another form has the field now, and nothing was typed for that.
     server.app.act("later");
     page.until(&format!(
-        "{form}.querySelector('[name=ms]').value == '1203' && !('failed' in {form}.dataset) && {}",
+        "{form}.querySelector('[name=ms]').value == '2403' && !('failed' in {form}.dataset) && {}",
         holds("note", "")
     ))
     .await;
@@ -242,7 +242,7 @@ async fn what_was_typed_does_not_wait_outside_a_form() {
     page.until(&format!("{} == null", form_of("stray"))).await;
     server.app.act("later");
     page.until(&format!(
-        "{}?.querySelector('[name=ms]').value == '1215' && {}",
+        "{}?.querySelector('[name=ms]').value == '2415' && {}",
         form_of("stray"),
         holds("stray", "")
     ))

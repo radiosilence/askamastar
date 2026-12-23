@@ -51,7 +51,7 @@ const KINDS: &[Field] = &[Number("number"), Box("box"), Select("select"), Pick("
 
 const fn sheet(nth: u64, fields: &'static [Field]) -> Sheet {
     Sheet {
-        form: Form::Action(1200 + nth),
+        form: Form::Action(2400 + nth),
         id: None,
         fields,
     }
