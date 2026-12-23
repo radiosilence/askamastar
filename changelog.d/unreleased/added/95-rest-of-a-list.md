@@ -1,0 +1,1 @@
+- **The rest of a long list comes by itself.** A page draws the first of a list, and a link to all of it that is written with `Address::rest`. The rest is then asked for once the page is shown and put in piece by piece, so that a press is heard meanwhile. Only the pieces that the page does not have are sent, and going back finds the list as it was left.
