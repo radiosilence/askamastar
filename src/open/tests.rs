@@ -157,18 +157,44 @@ async fn a_page_ends_as_it_is_where_an_id_is_on_it_more_than_once() {
     }
 }
 
-/// Nobody followed it while it was only in there.
-#[tokio::test(start_paused = true)]
-async fn a_part_in_what_is_kept_is_followed_once_that_is_written_elsewhere() {
+/// Opens a page of these blocks, and then has some be something else, one after another.
+async fn ends_right(blocks: &[(usize, Style, &[usize])], changes: &[(usize, Style, &[usize])]) {
     let app = App::new(0, false, BLOCKS);
-    app.put(0, Style::Plain, &[1]);
-    app.put(1, Style::Plain, &[2]);
-    app.put(2, Style::Kept, &[4]);
-    app.put(4, Style::Plain, &[]);
+    for (id, style, inside) in blocks {
+        app.put(*id, *style, inside);
+    }
     let mut browser = Browser::of(&app).await;
-    for (id, style, inside) in [(1, Style::Sourced, vec![2]), (4, Style::Bare, vec![])] {
-        app.put(id, style, &inside);
+    for (id, style, inside) in changes {
+        app.put(*id, *style, inside);
         let said = browser.settle().await;
         browser.is_right(&said).await;
     }
+}
+
+/// Nobody followed it while it was only in there.
+#[tokio::test(start_paused = true)]
+async fn a_part_in_what_is_kept_is_followed_once_that_is_written_elsewhere() {
+    let blocks: [(_, _, &[_]); 4] = [
+        (0, Style::Plain, &[1]),
+        (1, Style::Plain, &[2]),
+        (2, Style::Kept, &[4]),
+        (4, Style::Plain, &[]),
+    ];
+    ends_right(&blocks, &[(1, Style::Sourced, &[2]), (4, Style::Bare, &[])]).await;
+}
+
+/// Neither says anything until the last, which the block does something to.
+#[tokio::test(start_paused = true)]
+async fn a_part_in_one_that_said_nothing_in_a_block_comes_to_what_the_block_makes_of_it() {
+    let blocks: [(_, _, &[_]); 4] = [
+        (0, Style::Plain, &[1]),
+        (1, Style::Altered, &[2]),
+        (2, Style::Nothing, &[3]),
+        (3, Style::Nothing, &[]),
+    ];
+    ends_right(
+        &blocks,
+        &[(2, Style::Nothing, &[3]), (3, Style::Plain, &[])],
+    )
+    .await;
 }

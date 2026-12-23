@@ -130,6 +130,8 @@ enum How {
     Plain,
     /// With no `id`.
     Bare,
+    /// As nothing at all, until it has changed twice.
+    Late,
     /// The first of them once more after the others.
     Twice,
     /// Read in a task of its own.

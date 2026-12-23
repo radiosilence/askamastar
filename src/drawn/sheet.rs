@@ -125,8 +125,11 @@ pub fn place(
     if sheet.borrow().pen != Some(address(pen)) {
         let (html, found) = fill(0, |pen| place(pen, part, loaded, write))?;
         let start = sheet.borrow().html.len();
-        let way = hand(&sheet, pen, &html)?;
-        sheet.borrow_mut().note(start, way, found);
+        let way = hand(&sheet, pen, &html);
+        // What stops short of its end may go on as if it had not, so it is on the page.
+        let known = way.unwrap_or(Way::Gathered);
+        sheet.borrow_mut().note(start, known, found);
+        way?;
         return Ok(());
     }
     let node = sheet.borrow_mut().start(part, loaded);

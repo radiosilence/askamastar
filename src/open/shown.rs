@@ -137,8 +137,8 @@ impl Shown {
         some
     }
 
-    /// The parts to load for all that has changed inside that one, or on the page. For one that did not come straight there,
-    /// that is what is around it. `None` if it takes loading what they are all in.
+    /// The parts to load for all that has changed inside that one, or on the page. For one that something else had first, that
+    /// is what is around it. `None` if it takes loading what they are all in.
     fn changed(&self, around: Option<usize>) -> Option<Vec<usize>> {
         let page = self.told.get(&PAGE);
         if around.is_none() && page.is_some_and(|at| *at >= self.drawn.began) {
@@ -150,11 +150,11 @@ impl Shown {
             if !self.has_changed(&nodes[node]) {
                 continue;
             }
-            while nodes[node].way != Way::Straight {
+            while nodes[node].way == Way::Gathered {
                 debug!(
                     part = nodes[node].part.name(),
                     "loaded with what is around it: something had it first, such as a string or a filter that does more \
-                     than write its block where it goes, or it is in a block and said nothing"
+                     than write its block where it goes"
                 );
                 node = self.outer(node, around)?;
             }
@@ -190,17 +190,27 @@ impl Shown {
             let loads = due.iter().map(|node| self.load(*node, here));
             let mut failed = Vec::new();
             for (node, loaded) in due.iter().zip(join_all(loads).await) {
+                let Node { part, way, .. } = &self.drawn.nodes[*node];
                 match loaded {
-                    Ok(written) => fresh.push((*node, written)),
-                    Err(error) => {
-                        debug!(
-                            part = self.drawn.nodes[*node].part.name(),
-                            status = %Err::<(), _>(error).into_response().status(),
-                            "loaded with what is around it: it cannot be by itself"
-                        );
-                        failed.push(self.outer(*node, around)?);
+                    Ok(mut written) if *way == Way::Straight || written.html.is_empty() => {
+                        for part in &mut written.found {
+                            part.way = part.way.max(*way);
+                        }
+                        fresh.push((*node, written));
+                        continue;
                     }
+                    Ok(_) => debug!(
+                        part = part.name(),
+                        "loaded with what is around it: it is in a block and had said nothing, so where this goes is not \
+                         known"
+                    ),
+                    Err(error) => debug!(
+                        part = part.name(),
+                        status = %Err::<(), _>(error).into_response().status(),
+                        "loaded with what is around it: it cannot be by itself"
+                    ),
                 }
+                failed.push(self.outer(*node, around)?);
             }
             due = self.outermost(failed);
             fresh.retain(|(node, _)| {

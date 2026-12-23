@@ -15,6 +15,7 @@ pub enum Style {
     Bare,
     /// As two elements.
     Two,
+    /// With nothing of its own.
     Nothing,
     /// With text beside its element.
     Beside,
@@ -134,7 +135,11 @@ impl Block {
         let id = &self.name;
         let inside = || self.inside.iter().map(|part| format!("\n {part}"));
         match self.item.style {
-            Style::Nothing => {}
+            Style::Nothing => {
+                for part in &self.inside {
+                    part.write_into(page, values)?;
+                }
+            }
             Style::Passed => {
                 for part in &self.inside {
                     write!(page, "\n {part}")?;

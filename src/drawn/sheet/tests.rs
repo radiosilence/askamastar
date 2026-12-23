@@ -65,6 +65,37 @@ impl<T: Display> Display for Loud<T> {
     }
 }
 
+/// Passes on each call as it was made until there have been two bytes, and says nothing of that.
+struct Cut<T>(T);
+
+struct Enough<'a, 'b>(&'a mut Formatter<'b>, usize);
+
+impl Enough<'_, '_> {
+    fn take(&mut self, len: usize) -> fmt::Result {
+        self.1 = self.1.checked_sub(len).ok_or(fmt::Error)?;
+        Ok(())
+    }
+}
+
+impl fmt::Write for Enough<'_, '_> {
+    fn write_str(&mut self, text: &str) -> fmt::Result {
+        self.take(text.len())?;
+        self.0.write_str(text)
+    }
+
+    fn write_char(&mut self, c: char) -> fmt::Result {
+        self.take(c.len_utf8())?;
+        self.0.write_char(c)
+    }
+}
+
+impl<T: Display> Display for Cut<T> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        let _ = write!(Enough(f, 2), "{}", self.0);
+        Ok(())
+    }
+}
+
 /// What is written of a template that has `this` in it, and what each part in it says there and how that came to be.
 fn written(this: impl Display) -> (String, Vec<(String, Way)>) {
     let (html, found) = fill(0, |page| Ok(write!(page, "<p>{this}</p>")?)).unwrap();
@@ -100,6 +131,7 @@ fn it_is_gathered_by_what_does_more_than_pass_it_on() {
         check(indent(Part(says), 2, false, false).unwrap(), says);
     }
     check(Loud(Part("one")), "oNE");
+    check(Cut(Part("one")), "o");
     check(escape(Part("one"), Html).unwrap(), "one");
     check(escape(Part("<b>"), Html).unwrap(), "&#60;b&#62;");
 }

@@ -36,6 +36,19 @@ async fn one_that_the_filter_has_first_is_loaded_with_what_it_is_in() {
     }
 }
 
+/// There is no telling where it would go until it says something.
+#[tokio::test(start_paused = true)]
+async fn one_that_says_nothing_is_loaded_by_itself_until_it_does() {
+    let mut page = open_at(2, "/?how=late&through=box").await;
+    let (did, sent) = page.changes(2).await;
+    assert_eq!((loaded(&did), sent), (vec!["load 2"], vec![]));
+    let (did, sent) = page.changes(2).await;
+    assert_eq!(loaded(&did), ["load 2", "load all", "load 2"]);
+    assert_eq!(sent, ["rows"]);
+    let (did, sent) = page.changes(2).await;
+    assert_eq!((loaded(&did), sent), (vec!["load 2"], vec!["row-2".into()]));
+}
+
 #[tokio::test(start_paused = true)]
 async fn the_others_are_still_loaded_by_themselves() {
     let mut page = open_at(3, "/?how=plain&through=box&first=lines").await;
