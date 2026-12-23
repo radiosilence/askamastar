@@ -1,0 +1,1 @@
+- **The site can be shown under another name.** `BRAND=litacanrana` serves it as Litacanrana, set in a ring in a wet city, with its own logo, pictures and colours. Without it nothing is changed.
