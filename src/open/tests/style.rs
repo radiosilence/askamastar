@@ -152,7 +152,7 @@ impl Block {
             Style::Hoisted => {
                 write!(page, "<p{}>", keep(format!("{id}-kept")))?;
                 let mut inside: String = inside().collect();
-                if self.item.text % 2 == 0 {
+                if self.item.text.is_multiple_of(2) {
                     inside = inside.replace('\n', "\n!");
                 }
                 write!(page, "</p>{inside}")?;

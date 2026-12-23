@@ -38,13 +38,10 @@ async fn what_an_action_did_is_shown_on_a_page_that_only_follows_a_part_of_it() 
 #[ignore = "needs Chrome"]
 async fn a_page_with_nothing_left_to_follow_asks_for_nothing_more() {
     let (server, mut page) = at("/ends").await;
-    page.until("document.querySelector('#count')").await;
+    page.until("!!document.querySelector('#count')").await;
     server.app.act("over");
-    page.until("!('live' in document.body.dataset)").await;
-    assert_eq!(
-        page.read("document.querySelector('#count')").await,
-        json!(null)
-    );
+    page.until("!document.querySelector('#count') && !('live' in document.body.dataset)")
+        .await;
     let loads = server.app.loads();
     sleep(Duration::from_millis(2500)).await;
     assert_eq!(server.app.loads(), loads);
