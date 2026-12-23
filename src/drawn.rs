@@ -160,7 +160,7 @@ impl Drawn {
     /// How many bytes it takes, about, before anything on it has changed: all that was drawn, and for each part what that is
     /// and follows.
     pub fn size(&self) -> usize {
-        self.markup.drawn_at(self.markup.html.len()) + self.nodes.len() * 256
+        self.markup.size() + self.nodes.len() * 256
     }
 
     /// The page whole, for a browser, with where that asks for what changes on it, if anything can.
@@ -177,6 +177,11 @@ impl Drawn {
         let was = std::mem::replace(self, now);
         let read = was.elements.unwrap_or_else(|| Elements::of(&was.markup));
         self.after(&was.markup, read, stream)
+    }
+
+    /// The same, for a page that shows `was`.
+    pub fn since(&mut self, was: &Markup, stream: &Stream) -> Vec<PatchElements> {
+        self.after(was, Elements::of(was), stream)
     }
 
     /// The same, where all that is new is the parts at these places among [`nodes`](Self::nodes), which are in order, and in

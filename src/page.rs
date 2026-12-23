@@ -14,7 +14,7 @@ use axum::response::{IntoResponse, Response};
 use crate::body::PAGE;
 use crate::drawn::{Written, draw, gather};
 use crate::here::{Drawing, Here, during, within};
-use crate::open::{Open, take};
+use crate::open::{Asked, Open, take};
 use crate::under::start;
 use crate::{Address, Changes, View};
 
@@ -156,20 +156,20 @@ where
     let page = P::from_request_parts(parts, state)
         .await
         .map_err(|e| Box::new(e.into_response()))?;
-    let address: Arc<str> = page.to_string().into();
+    let asked = Asked::of(&parts.headers, page.to_string());
     // A page that was kept has one, and goes on with that. This may still refuse whoever has been signed out meanwhile.
     let cx = P::Cx::from_request_parts(parts, state)
         .await
         .map_err(|e| Box::new(e.into_response()))?;
     let until = parts.extensions.get().cloned();
     if let Some(seen) = seen
-        && let Some(follow) = take(&parts.headers, &address).await
+        && let Some(follow) = take(&parts.headers, &asked).await
     {
         return Ok(follow(seen, until));
     }
-    let open = Open::load(page, cx, address).await?;
+    let open = Open::load(page, cx, asked).await?;
     Ok(match seen {
         Some(seen) => open.follow(seen, until),
-        None => ([(PAGE, start())], open.show(&parts.headers)).into_response(),
+        None => ([(PAGE, start())], open.show()).into_response(),
     })
 }

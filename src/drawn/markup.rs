@@ -179,6 +179,11 @@ impl Markup {
             .any(|kept| kept.has_parts)
     }
 
+    /// How many bytes it takes, about: all that was drawn.
+    pub fn size(&self) -> usize {
+        self.drawn_at(self.html.len())
+    }
+
     /// Where a place in it was as it was drawn.
     pub fn drawn_at(&self, at: usize) -> usize {
         let before = self.kept_in(&(0..at)).end.checked_sub(1);

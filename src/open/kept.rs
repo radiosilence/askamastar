@@ -1,213 +1,145 @@
-//! Pages that were just loaded, each kept for the stream that a browser opens as soon as it shows it. All that is on a page
-//! would otherwise be loaded twice: to show it, and to find what has changed since.
+//! What is kept of a page between one time that a browser asks for it and the next, a moment later.
 
 use std::collections::VecDeque;
-use std::convert::Infallible;
-use std::fmt::{self, Display, Formatter};
-use std::pin::pin;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
 use axum::http::header::{AUTHORIZATION, COOKIE};
-use axum::http::{HeaderMap, HeaderName, HeaderValue};
-use axum::response::Response;
-use futures_util::future::{Either, select};
-use tokio::runtime::Handle;
-use tokio::sync::oneshot::{self, Sender};
-use tokio::time::timeout;
-use tracing::debug;
+use axum::http::{HeaderMap, HeaderValue};
+use tokio::time::Instant;
 
-use super::lock;
-use crate::until::Until;
+mod again;
+mod opening;
 
-/// What a browser asks with for what was kept for it.
-const TICKET: HeaderName = HeaderName::from_static("askamastar-ticket");
+pub use again::{Left, leave, left};
+pub use opening::{Ticket, keep, take};
 
-/// How long a page is kept. One that is asked for later is loaded again.
+/// How long it is kept. For whoever asks later, there is nothing.
 const WAIT: Duration = Duration::from_secs(10);
-/// How many are kept, and how many bytes they may take. The oldest makes room for the next, and is loaded again.
+/// How many are kept of a kind, and how many bytes they may take. The oldest makes room for the next.
 const MOST: usize = 1024;
 const ROOM: usize = 32 << 20;
 
-static KEPT: Mutex<Kept> = Mutex::new(Kept::new());
-
-/// Says which page is asked for. Nobody can guess one, and it is good once.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub struct Ticket(u128);
-
 /// What is asked for, and what is said of who asks. What was loaded for them is for nobody else.
-#[derive(PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Asked {
-    address: Arc<str>,
+    pub address: Arc<str>,
     who: [Vec<HeaderValue>; 2],
 }
 
-/// Answers with what changes on a page from the version that it is given until the application stops.
-pub type Follow = Box<dyn FnOnce(&str, Option<Until>) -> Response + Send>;
-
-/// The oldest first.
-struct Kept {
-    pages: VecDeque<Page>,
+/// What is kept of a kind, the oldest first.
+struct Kept<T> {
+    all: VecDeque<One<T>>,
     size: usize,
 }
 
-/// A page that is kept, by a task that is asked for it: what it was loaded from then goes when its application does, which
-/// it would outlast in a static.
-struct Page {
-    ticket: Ticket,
+struct One<T> {
+    it: T,
     asked: Asked,
     size: usize,
-    ask: Sender<Sender<Follow>>,
-}
-
-/// Keeps a page that takes about `size` bytes for whoever comes with its `ticket` and asks as they did for it. Until then it
-/// goes on to `hear` of what changes.
-pub fn keep(
-    ticket: Ticket,
-    asked: Asked,
-    size: usize,
-    hear: impl Future<Output = Infallible> + Send + 'static,
-    follow: Follow,
-) {
-    let Ok(runtime) = Handle::try_current() else {
-        return;
-    };
-    let (ask, comes) = oneshot::channel::<Sender<Follow>>();
-    runtime.spawn(async move {
-        let Either::Left((comes, _)) = select(pin!(timeout(WAIT, comes)), pin!(hear)).await;
-        match comes {
-            Ok(Ok(to)) => drop(to.send(follow)),
-            // It made room for another.
-            Ok(Err(_)) => {}
-            Err(_) => drop(lock(&KEPT).remove(ticket)),
-        }
-    });
-    lock(&KEPT).add(Page {
-        ticket,
-        asked,
-        size,
-        ask,
-    });
-}
-
-/// What answers for the page at `address`, if it was kept for whoever asks for it with these `headers`.
-pub async fn take(headers: &HeaderMap, address: &Arc<str>) -> Option<Follow> {
-    let ticket = Ticket::read(headers.get(TICKET)?)?;
-    let page = lock(&KEPT).remove(ticket)?;
-    if page.asked != Asked::of(headers, address) {
-        debug!(
-            %address,
-            "loaded again as it opens: what was kept is for another address, other cookies or another `Authorization`"
-        );
-        return None;
-    }
-    let (to, follow) = oneshot::channel();
-    page.ask.send(to).ok()?;
-    follow.await.ok()
-}
-
-impl Ticket {
-    pub fn new() -> Option<Self> {
-        let mut random = [0; 16];
-        getrandom::fill(&mut random).ok()?;
-        Some(Self(u128::from_ne_bytes(random)))
-    }
-
-    fn read(value: &HeaderValue) -> Option<Self> {
-        let ticket = u128::from_str_radix(value.to_str().ok()?, 16);
-        ticket.ok().map(Self)
-    }
-}
-
-impl Display for Ticket {
-    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        write!(f, "{:032x}", self.0)
-    }
+    since: Instant,
 }
 
 impl Asked {
-    pub fn of(headers: &HeaderMap, address: &Arc<str>) -> Self {
+    pub fn of(headers: &HeaderMap, address: String) -> Self {
         let said = |name| headers.get_all(name).iter().cloned().collect();
         Self {
-            address: Arc::clone(address),
+            address: address.into(),
             who: [COOKIE, AUTHORIZATION].map(said),
         }
     }
 }
 
-impl Kept {
+impl<T> Kept<T> {
     const fn new() -> Self {
         Self {
-            pages: VecDeque::new(),
+            all: VecDeque::new(),
             size: 0,
         }
     }
 
-    fn add(&mut self, page: Page) {
-        self.size += page.size;
-        self.pages.push_back(page);
-        while self.pages.len() > MOST || self.size > ROOM {
-            let oldest = self.pages.pop_front();
-            self.size -= oldest.map_or(self.size, |page| page.size);
+    /// Keeps something that takes about `size` bytes.
+    fn add(&mut self, it: T, asked: Asked, size: usize) {
+        self.size += size;
+        self.all.push_back(One {
+            it,
+            asked,
+            size,
+            since: Instant::now(),
+        });
+        while self.all.len() > MOST || self.size > ROOM {
+            self.drop_oldest();
         }
     }
 
-    fn remove(&mut self, ticket: Ticket) -> Option<Page> {
-        let at = self.pages.iter().position(|page| page.ticket == ticket)?;
-        let page = self.pages.remove(at)?;
-        self.size -= page.size;
-        Some(page)
+    fn take(&mut self, is_it: impl Fn(&One<T>) -> bool) -> Option<One<T>> {
+        let one = self.all.iter().position(is_it)?;
+        let one = self.all.remove(one)?;
+        self.size -= one.size;
+        Some(one)
+    }
+
+    /// Drops what has been kept for as long as anything is.
+    fn forget(&mut self) {
+        let is_old = |one: &One<T>| one.since.elapsed() >= WAIT;
+        while self.all.front().is_some_and(is_old) {
+            self.drop_oldest();
+        }
+    }
+
+    fn drop_oldest(&mut self) {
+        if let Some(one) = self.all.pop_front() {
+            self.size -= one.size;
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use axum::http::HeaderMap;
-    use tokio::sync::oneshot;
+    use tokio::time::advance;
 
-    use super::{Asked, Kept, MOST, Page, ROOM, Ticket};
+    use super::{Asked, Kept, MOST, ROOM, WAIT};
 
-    /// The tickets that are good once pages of these sizes have come one after another, and how many bytes those take.
-    fn good(kept: &mut Kept, sizes: &[usize]) -> (Vec<u128>, usize) {
-        for (ticket, &size) in sizes.iter().enumerate() {
-            kept.add(Page {
-                ticket: Ticket(ticket as u128),
-                asked: Asked::of(&HeaderMap::new(), &"/".into()),
-                size,
-                ask: oneshot::channel().0,
-            });
+    /// Which are left once some of these sizes were kept one after another, and how many bytes those take.
+    fn left(kept: &mut Kept<usize>, sizes: &[usize]) -> (Vec<usize>, usize) {
+        for (nth, &size) in sizes.iter().enumerate() {
+            kept.add(nth, Asked::of(&HeaderMap::new(), "/".to_owned()), size);
         }
-        let tickets = kept.pages.iter().map(|page| page.ticket.0);
-        (tickets.collect(), kept.size)
+        (kept.all.iter().map(|one| one.it).collect(), kept.size)
     }
 
     #[test]
     fn the_oldest_make_room() {
-        let mut many = Kept::new();
-        let (tickets, size) = good(&mut many, &vec![2; MOST + 2]);
-        assert_eq!((tickets[0], tickets.len(), size), (2, MOST, MOST * 2));
+        let (many, size) = left(&mut Kept::new(), &vec![2; MOST + 2]);
+        assert_eq!((many[0], many.len(), size), (2, MOST, MOST * 2));
         let half = ROOM / 2;
-        let large = good(&mut Kept::new(), &[half, half, 1, half]);
+        let large = left(&mut Kept::new(), &[half, half, 1, half]);
         assert_eq!(large, (vec![2, 3], half + 1));
-        let larger_than_all = good(&mut Kept::new(), &[1, ROOM + 1]);
+        let larger_than_all = left(&mut Kept::new(), &[1, ROOM + 1]);
         assert_eq!(larger_than_all, (vec![], 0));
     }
 
     #[test]
-    fn a_ticket_is_good_once() {
+    fn what_is_kept_is_taken_once() {
         let mut kept = Kept::new();
-        good(&mut kept, &[1, 10, 100]);
-        assert!(kept.remove(Ticket(1)).is_some_and(|page| page.size == 10));
-        assert!(kept.remove(Ticket(1)).is_none());
-        assert_eq!((kept.pages.len(), kept.size), (2, 101));
+        left(&mut kept, &[1, 10, 100]);
+        assert!(
+            kept.take(|one| one.it == 1)
+                .is_some_and(|one| one.size == 10)
+        );
+        assert!(kept.take(|one| one.it == 1).is_none());
+        assert_eq!((kept.all.len(), kept.size), (2, 101));
     }
 
-    #[test]
-    fn a_ticket_is_read_as_it_is_written() {
-        let ticket = Ticket::new().unwrap();
-        let written = ticket.to_string().parse().unwrap();
-        assert!(Ticket::read(&written) == Some(ticket));
-        assert!(Ticket::read(&"".parse().unwrap()).is_none());
-        assert!(Ticket::new() != Some(ticket));
+    #[tokio::test(start_paused = true)]
+    async fn what_is_old_is_forgotten() {
+        let mut kept = Kept::new();
+        left(&mut kept, &[1, 10]);
+        advance(WAIT / 2).await;
+        left(&mut kept, &[100]);
+        advance(WAIT / 2).await;
+        kept.forget();
+        assert_eq!((kept.all.len(), kept.size), (1, 100));
     }
 }
