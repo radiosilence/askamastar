@@ -90,7 +90,7 @@
   width: 130px;
   text-align: center;
   font: 700 15px / 27px "Helvetica Neue", Helvetica, Arial, sans-serif;
-  color: light-dark(#13202b, #dbe8f2);
+  color: #000;
 }
 
 b.nell { left: 805px }
@@ -231,6 +231,7 @@ i.idris { offset-path: path("M1172 708L1105 702L1036 698L965 695L892 693L818 691
 
   @media (width < 68rem) {
     .room { background-image: url(middle-evening.webp) }
+    .things > b { color: #fff }
   }
 
   @media (width < 44rem) {
