@@ -1,5 +1,6 @@
 //! The albums, and who has something to say about them. It knows nothing of the web but what to answer when it refuses.
 
+use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use askamastar::Topics;
@@ -30,8 +31,6 @@ pub enum Topic {
 struct Data {
     albums: Vec<Record>,
     banned: Vec<String>,
-    /// How many times something was done to an album.
-    version: u64,
 }
 
 #[derive(Clone)]
@@ -108,14 +107,17 @@ impl App {
         (albums, more)
     }
 
-    /// The first `shown` titles, how many there are, and a number that is another one whenever they may be others.
+    /// The first `shown` titles, how many there are, and a number that is another whenever they are.
     #[expect(clippy::unused_async, reason = "it stands for a query")]
     pub async fn titles(&self, shown: usize) -> (Vec<String>, usize, u64) {
         let data = self.data();
         let mut titles: Vec<_> = data.albums.iter().map(|a| a.title.clone()).collect();
         titles.sort();
+        let mut version = DefaultHasher::new();
+        titles.hash(&mut version);
+        let total = titles.len();
         titles.truncate(shown);
-        (titles, data.albums.len(), data.version)
+        (titles, total, version.finish())
     }
 
     #[expect(clippy::unused_async, reason = "it stands for a query")]
@@ -164,7 +166,6 @@ impl App {
     }
 
     fn tell(&self, topics: impl IntoIterator<Item = Topic>) {
-        self.data().version += 1;
         self.topics.changed(topics);
         self.changed.send_replace(());
     }
