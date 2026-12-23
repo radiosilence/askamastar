@@ -36,10 +36,13 @@ article img {
   margin: 0 0 1.75rem;
 }
 
+/* Where one does not fit it can be moved along, and stays large enough to read. */
 .figure img {
   min-width: 34rem;
   margin: 0;
 }
+
+.figure picture img { min-width: 0 }
 
 .anchor {
   text-decoration: none;
