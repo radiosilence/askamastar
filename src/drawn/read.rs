@@ -276,6 +276,11 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_drawing_goes_on_after_what_ends_in_it() {
+        assert!(read("<svg><g><path/></g><path/></svg>").is_whole);
+    }
+
     /// Datastar would not find these, or would put back something else.
     #[test]
     fn what_cannot_be_sent_alone_is_not() {
