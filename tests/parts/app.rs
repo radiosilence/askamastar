@@ -16,7 +16,6 @@ use tokio::sync::watch::Sender;
 #[expect(
     clippy::inline_always,
     clippy::unnecessary_wraps,
-    clippy::unused_self,
     reason = "what Askama makes of a filter"
 )]
 mod filters;
