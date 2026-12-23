@@ -247,7 +247,7 @@ For a list of n, the queries are:
 | One is added | 2 | 1, for all n |
 | One is taken away | 1 | 1, for all n |
 
-So `live` suits what is slow to read, and what every page has, such as a count in the layout.
+`live` suits what is slow to read, and what every page has, such as a count in the layout.
 
 A part follows the time with `every(Duration::from_secs(20))`, a `tokio::sync::watch` channel with `watch`, and any stream
 with `into`.
