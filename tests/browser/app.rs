@@ -24,8 +24,8 @@ pub use server::{Server, serve};
 
 use actions::{LOGIN, SignOut, act, gate, note, note_on, sign_out, sign_out_layered, step, tell};
 use forms::Mixed;
-use others::{POSTED, large};
-use pages::{Album, Ends, Feed, First, Home, Moved, Plain, Slow, Still, Third};
+use others::{POSTED, large, leads_away};
+use pages::{Album, Closed, Ends, Feed, First, Home, Moved, Plain, Slow, Still, Third};
 use saving::{Saving, choose};
 
 #[derive(Clone)]
@@ -63,6 +63,11 @@ impl App {
         self.answered.send_replace(true);
     }
 
+    /// Has it held again.
+    pub fn hold(&self) {
+        self.answered.send_replace(false);
+    }
+
     async fn is_answered(&self) {
         let _ = self.answered.subscribe().wait_for(|&is| is).await;
     }
@@ -73,8 +78,7 @@ impl App {
 }
 
 fn router(app: App) -> Router {
-    let away = app.away.to_string();
-    let out = format!("{away}pretend");
+    let out = format!("{}pretend", app.away);
     let posted = POSTED
         .into_iter()
         .fold(Router::new(), |router, (at, kind, text)| {
@@ -87,6 +91,7 @@ fn router(app: App) -> Router {
         .page::<Plain>()
         .page::<Third>()
         .page::<Slow>()
+        .page::<Closed>()
         .page::<Feed>()
         .page::<Still>()
         .page::<Ends>()
@@ -109,7 +114,7 @@ fn router(app: App) -> Router {
         .route("/nothing", get(async || StatusCode::NO_CONTENT))
         .route("/file", get(async || "a file"))
         .route("/sign-out", get(async || sign_out(SignOut {}).await))
-        .route("/away", get(async move || Redirect::to(&away)))
+        .route("/away", get(leads_away))
         .route(
             "/restarting",
             get(async || (StatusCode::BAD_GATEWAY, "a proxy says this")),

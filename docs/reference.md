@@ -394,12 +394,13 @@ page with something on it that should go on, such as a player, can stay instead,
 tells of it, whose default is to leave:
 
 ```html
-<output{{ askamastar::keep("away") }} data-on:datastar-fetch="evt.detail.type == 'datastar-unreached' && (evt.preventDefault(), el.textContent = 'Nothing answers. Try again in a moment.')"></output>
+<output{{ askamastar::keep("away") }} data-on:datastar-fetch="evt.detail.type == 'datastar-unreached' && (evt.preventDefault(), el.textContent = 'That page cannot be reached just now.')"></output>
 ```
 
 It is sent where nothing answers a visit, and where a proxy says so with a 502, a 503 or a 504. `detail.argsRaw.to` is
-the address that was asked for. `detail.el` is the `<body>`, or a form whose action was done and led there, which is not
-to be told of as an action that failed.
+the address that was asked for. `detail.el` is the `<body>`, or a form whose action was done and led there: words that say
+"try again" would have it done twice. An error of the application's own from `load` is none of these, whatever its status,
+and is shown by the browser.
 
 # The router
 

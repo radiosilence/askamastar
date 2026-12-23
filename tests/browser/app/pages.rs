@@ -26,9 +26,15 @@ pub struct Plain {}
 #[get("/third")]
 pub struct Third {}
 
-/// A page that takes half a second to load.
+/// A page that takes half a second to load, or until what is held is answered.
 #[get("/slow")]
-pub struct Slow {}
+pub struct Slow {
+    is_held: bool,
+}
+
+/// A page that is closed, which the application says itself, with the status of a server that is away.
+#[get("/closed")]
+pub struct Closed {}
 
 /// Tabs, a search, and a list that says there is more of it, which fails once it is asked for `fails_at` rows, leads to
 /// another page at `leaves_at`, and at `gone_at`, or once `gone` is done, is a page that says it is not there.
@@ -223,8 +229,21 @@ impl Page for Slow {
     type View = Screen;
 
     async fn load(&self, Entered(app): &Entered) -> Result<Screen> {
-        sleep(Duration::from_millis(500)).await;
+        if self.is_held {
+            app.is_answered().await;
+        } else {
+            sleep(Duration::from_millis(500)).await;
+        }
         Ok(Screen::of(app, "Slow", Home::at()))
+    }
+}
+
+impl Page for Closed {
+    type Cx = ();
+    type View = Screen;
+
+    async fn load(&self, (): &()) -> Result<Screen> {
+        Err((StatusCode::SERVICE_UNAVAILABLE, "Closed on Sundays.").into())
     }
 }
 

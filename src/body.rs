@@ -51,10 +51,11 @@ const SEEN: &str = "data-seen=\"\"";
 ///   signs somebody out may do: the page would stay as it is, with what they typed and opened, so the browser loads it.
 ///   It is not stored either, since going back could then load what one person was sent for the next. It brings whether
 ///   the server is `absent`, which a proxy in front of it may say. A request that fails says nothing of the kind, since
-///   it does so too where the address leads to another site, so it is asked once more without following it.
+///   it does so too where the address leads to another site, so it is asked once more without following it, for twice as
+///   long as the first took to fail.
 /// - `stays` tells of a visit that nothing answered, and is whether something that heard it has the page stay. Going back
-///   has by then changed the address, so the browser is taken to the entry that the page had: `mark` keeps which that is.
-///   Where a browser cannot say, there is no staying.
+///   has by then changed the address, also for a link that was pressed before the page came, so the browser is taken to the
+///   entry that the page had: `mark` keeps which that is. Where a browser cannot say, there is no staying.
 /// - `follow` keeps the page's stream open, saying in `Last-Event-ID` which version the page has, and with the page's
 ///   ticket which of those that are kept it is. Datastar opens it again when it ends, with the version the last
 ///   event brought, unless that said that it is `over`: nothing on the page changes any more. It returns nothing, since
@@ -192,24 +193,25 @@ const ATTRIBUTES: &str = concat!(
     r#"(new URL(form.getAttribute('action') || location, document.baseURI));"#,
     r#" el.keep = () => el.here() == el.dataset.at && history.replaceState({...history.state, y: scrollY}, '');"#,
     r#" el.absent = answer => [502, 503, 504].includes(answer.status) && !answer.headers.has('askamastar-page');"#,
-    r#" el.read = (url, signal) => fetch(url, {mode: 'same-origin', cache: 'no-store', headers: {'datastar-request': 'true'}, signal})"#,
+    r#" el.read = (url, signal, began = Date.now()) => fetch(url, {mode: 'same-origin', cache: 'no-store', headers: {'datastar-request': 'true'}, signal})"#,
     r#".then(answer => answer.headers.get('askamastar-page') == el.dataset.under && (el.by != 'grow' || answer.ok && new URL(answer.url).pathname == location.pathname)"#,
     r#" && !(answer.redirected && answer.url == new URL(el.dataset.at, location))"#,
     r#" ? answer.text().then(elements => void (signal.aborted || document.dispatchEvent(new CustomEvent('datastar-fetch',"#,
     r#" {detail: {type: 'datastar-patch-elements', el, argsRaw: {elements}}})))) : (answer.body?.cancel(), el.absent(answer)))"#,
-    r#".catch(() => signal.aborted || fetch(url, {method: 'HEAD', redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(5000)})"#,
+    r#".catch(() => signal.aborted || fetch(url, {method: 'HEAD', redirect: 'manual', cache: 'no-store',"#,
+    r#" signal: AbortSignal.any([signal, AbortSignal.timeout(Math.max(5000, 2 * (Date.now() - began)))])})"#,
     r#".then(el.absent, () => true));"#,
     r#" el.mark = () => el.here() == el.dataset.at && (el.entry = window.navigation?.currentEntry?.key);"#,
-    r#" el.stays = (to, by, from) => !document.dispatchEvent(new CustomEvent('datastar-fetch',"#,
-    r#" {cancelable: by != 'back' || !!el.entry, detail: {type: 'datastar-unreached', el: from, argsRaw: {to: new URL(to, location).href}}}))"#,
-    r#" && (by == 'back' && navigation.traverseTo(el.entry).finished.catch(() => {}), true);"#,
+    r#" el.stays = (to, from) => (has_gone => !document.dispatchEvent(new CustomEvent('datastar-fetch',"#,
+    r#" {cancelable: !has_gone || !!el.entry, detail: {type: 'datastar-unreached', el: from, argsRaw: {to: new URL(to, location).href}}}))"#,
+    r#" && (has_gone && navigation.traverseTo(el.entry).finished.catch(() => {}), true))(el.here() != el.dataset.at);"#,
     r#" el.visit = (url, by, from = el) => el.gone ? location.assign(url) : (el.visiting?.abort(), el.following?.abort(), el.visiting = new AbortController(),"#,
     r#" by == 'grow' ? el.spent.add(url) : el.spent.clear(), by == 'grow' || by == 'answer' || (el.typing = null),"#,
     r#" ['grow', 'answer', 'typing'].includes(by) || el.moves++, el.by = by, el.shown = false, el.ariaBusy = true, by == 'back' || el.keep(),"#,
     r#" (visiting => el.read(url, visiting.signal).then(is_absent => (visiting.signal.aborted && el.spent.delete(url),"#,
     r#" visiting == el.visiting && (el.ariaBusy = null,"#,
     r#" el.shown || visiting.signal.aborted || by == 'answer' && 'live' in el.dataset && url == new URL(el.dataset.at, location)"#,
-    r#" || is_absent && el.stays(url, by, from) || by == 'typing' || by == 'grow' || location.assign(url), el.follow()))))(el.visiting));"#,
+    r#" || is_absent && el.stays(url, from) || by == 'typing' || by == 'grow' || location.assign(url), el.shown = true, el.follow()))))(el.visiting));"#,
     r#" el.follow = () => (el.mark(), el.look(), el.following?.abort(), el.following = new AbortController(), el.at = el.dataset.at,"#,
     r#" el.heard = Date.now(), el.lost = false, 'live' in el.dataset && void @get(el.at, {headers: {'last-event-id': el.dataset.seen, 'askamastar-ticket': el.dataset.ticket || ''},"#,
     r#" retry: 'always', retryMaxCount: Infinity, requestCancellation: el.following}));"#,
@@ -313,11 +315,13 @@ const ATTRIBUTES: &str = concat!(
 /// tells people so. It hears a `datastar-fetch` event on `document` and calls its `preventDefault`:
 ///
 /// ```html
-/// <output{{ askamastar::keep("away") }} data-on:datastar-fetch="evt.detail.type == 'datastar-unreached' && (evt.preventDefault(), el.textContent = 'Nothing answers. Try again in a moment.')"></output>
+/// <output{{ askamastar::keep("away") }} data-on:datastar-fetch="evt.detail.type == 'datastar-unreached' && (evt.preventDefault(), el.textContent = 'That page cannot be reached just now.')"></output>
 /// ```
 ///
 /// `detail.type` is `datastar-unreached` and `detail.argsRaw.to` the address. `detail.el` is the `<body>`, or the form,
-/// or whatever else posted it, of an action that was done and whose answer led there. After a search that was typed, and
+/// or whatever else posted it, of an action that was done and whose answer led there. So the words are not to ask anybody
+/// to try again. What an application says itself with one of those statuses, as an error from
+/// [`load`](crate::Page::load), is shown by the browser as before. After a search that was typed, and
 /// where a list with [`more`](crate::Address::more) grows by itself, the page stays whatever is called. Going back is
 /// undone, so that the page has its address and its place in the history. The event cannot be cancelled where a browser
 /// lacks the Navigation API that this needs.

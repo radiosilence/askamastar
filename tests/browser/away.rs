@@ -6,12 +6,17 @@ use serde_json::json;
 use tokio::time::sleep;
 
 use crate::app::Server;
-use crate::{IDLE, at, shows};
+use crate::chrome::Chrome;
+use crate::{IDLE, at, did, shows};
 
 /// Has the page stay, and notes what it was told of: what asked, and for what.
 const STAYS: &str = "window.told = []; document.addEventListener('datastar-fetch', evt => \
      evt.detail.type == 'datastar-unreached' && (evt.preventDefault(), \
      window.told.push([evt.detail.el.id || evt.detail.el.localName, new URL(evt.detail.argsRaw.to).pathname])))";
+
+/// Its list grows by itself, which its address says.
+const FEED: &str =
+    "document.querySelector('#heading')?.textContent == 'Feed' && location.pathname == '/feed'";
 
 /// Stops it, or has a proxy say that it is away.
 async fn take_away(server: &mut Server, is_behind_a_proxy: bool) {
@@ -72,7 +77,7 @@ async fn a_page_that_stays_as_somebody_goes_back_has_its_place_in_the_history() 
     page.press("#to-third").await;
     page.until(&shows("Third", "/third")).await;
     page.press("#to-feed").await;
-    page.until(&shows("Feed", "/feed")).await;
+    page.until(FEED).await;
     page.go(-1).await;
     page.until(&shows("Third", "/third")).await;
     page.read(STAYS).await;
@@ -94,7 +99,47 @@ async fn a_page_that_stays_as_somebody_goes_back_has_its_place_in_the_history() 
     page.go(-1).await;
     page.until(&shows("Plain", "/plain")).await;
     page.go(2).await;
-    page.until(&shows("Feed", "/feed")).await;
+    page.until(FEED).await;
+    page.close().await;
+}
+
+/// The address is still that of the page they were going back to, which has not come.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_page_that_stays_as_a_link_is_pressed_on_the_way_back_has_its_address() {
+    let slow = "/slow?is_held=true";
+    let server = Server::start();
+    server.app.answer();
+    let mut page = Chrome::open(&server.address(slow)).await;
+    page.until(&shows("Slow", slow)).await;
+    page.press("#to-third").await;
+    page.until(&shows("Third", "/third")).await;
+    page.read(STAYS).await;
+    server.app.hold();
+    page.go(-1).await;
+    page.press("#to-restarting").await;
+    page.until("window.told.length > 0").await;
+    page.settles(&format!("{} && {IDLE}", shows("Third", "/third")))
+        .await;
+    page.close().await;
+}
+
+/// The page is sent whole then, and it is not one that a link led to.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_was_typed_stays_as_the_server_is_back() {
+    let (mut server, mut page) = at("/").await;
+    page.read(STAYS).await;
+    take_away(&mut server, false).await;
+    page.write("#search input", "item 1").await;
+    page.until("window.told.length > 0").await;
+    page.press("#to-third").await;
+    page.until("window.told.at(-1)[1] == '/third'").await;
+    server.app.act("while away");
+    bring_back(&mut server).await;
+    page.until(&did("while away")).await;
+    page.settles("document.querySelector('#search input').value == 'item 1'")
+        .await;
     page.close().await;
 }
 
@@ -131,6 +176,47 @@ async fn a_search_that_nothing_answers_is_told_of() {
     ))
     .await;
     assert_eq!(page.read("window.told[0]").await, json!(["body", "/"]));
+    page.close().await;
+}
+
+/// It has the status of a proxy's answer, and words that are the application's own.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn an_error_of_the_applications_own_is_shown() {
+    let (_server, mut page) = at("/plain").await;
+    page.read(STAYS).await;
+    page.press("#to-closed").await;
+    page.until("document.body.innerText == 'Closed on Sundays.'")
+        .await;
+    page.close().await;
+}
+
+/// What asks whether anything answers there has no limit here, so that only giving up the visit ends it.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_visit_that_is_given_up_has_the_page_followed_again() {
+    let (server, mut page) = at("/").await;
+    page.read("AbortSignal.timeout = () => new AbortController().signal")
+        .await;
+    page.press("#to-held-away").await;
+    while server.app.done().is_empty() {
+        sleep(Duration::from_millis(20)).await;
+    }
+    page.press("#fails button").await;
+    page.until(&did("asked again")).await;
+    page.until("!document.body.ariaBusy").await;
+    page.close().await;
+}
+
+/// Its answer takes a while again, and is not to be taken for none.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn an_address_that_failed_late_is_given_longer() {
+    let (_server, mut page) = at("/plain").await;
+    page.read("AbortSignal.timeout = ms => (window.limit = ms, new AbortController().signal)")
+        .await;
+    page.press("#to-late-away").await;
+    page.until("window.limit > 5000").await;
     page.close().await;
 }
 
