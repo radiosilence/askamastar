@@ -142,8 +142,9 @@ fn shape(method: Method, path: &LitStr, params: &[String], item: &mut ItemStruct
                 .push(quote!(#[doc(hidden)] fn #default() -> #ty { #expr }));
             shape.rest.push((ident, ty, quote!(Self::#default())));
         } else {
-            // An address may leave out any of its search. A form says everything it was asked for, or is refused.
-            if method == Method::Get {
+            // An address may leave out any of its search. A form says everything it was asked for, or is refused, but it
+            // has nothing to say an empty list with.
+            if method == Method::Get || is_one_of(&ty, &LISTS) {
                 field.attrs.push(parse_quote!(#[serde(default)]));
             }
             let default = quote!(::core::default::Default::default());
@@ -173,6 +174,9 @@ fn is_one_of(ty: &Type, names: &[&str]) -> bool {
 
 /// The types that can hold a value written as nothing at all, which reads back as the default.
 const ABSENT: [&str; 4] = ["Option", "Vec", "VecDeque", "BTreeSet"];
+
+/// Those that are written once for each value they hold.
+const LISTS: [&str; 4] = ["Vec", "VecDeque", "BTreeSet", "HashSet"];
 
 /// The path and the search are read by the fields' names, so a name serde alone knew of would never be read or written.
 fn refuse_renames(attrs: &[Attribute]) -> Result<()> {

@@ -1,0 +1,1 @@
+- **The last that a stream said before its page connected is shown.** A page goes on from what was loaded to show it, and one whose only stream spoke and ended in that moment was answered as if nothing had changed.

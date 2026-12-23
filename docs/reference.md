@@ -458,6 +458,8 @@ needs a button to be sent by, which can go in a `<noscript>`.
 - Datastar evaluates its attributes, so a Content Security Policy needs `'unsafe-eval'`. `askama_datastar::Csp` writes
   one.
 - `None` and an empty list are written as nothing, so an `Option` or a `Vec` in a search cannot have another default.
+- A form sends nothing for a box that is not ticked. A `Vec` of several is empty then, and one by itself is a `bool` with
+  `#[default(false)]`. Anything else that a form leaves out is refused with a 422, unless it has a default.
 - A search has no field called `link`, `stay`, `more`, `form`, `live_form` or `redirect`, which are methods of every address.
 - What is inside an `<svg>`, a `<math>`, a `<pre>` or a `<template>` is not sent alone, and neither is an element whose
   end tag is left out or whose `id` is anything but ASCII letters, digits and `-_.:`. What is around it is.
