@@ -13,6 +13,7 @@ use axum::routing::get;
 use tokio::sync::watch::Sender;
 
 mod actions;
+mod forms;
 mod others;
 mod pages;
 mod saving;
@@ -22,14 +23,16 @@ pub use actions::WORDS;
 pub use server::{Server, serve};
 
 use actions::{LOGIN, SignOut, act, gate, note, note_on, sign_out, sign_out_layered, step, tell};
+use forms::Mixed;
 use others::{POSTED, large};
-use pages::{Album, Ends, Feed, Home, Plain, Slow, Still, Third};
+use pages::{Album, Ends, Feed, Home, Moved, Plain, Slow, Still, Third};
 use saving::{Saving, choose};
 
 #[derive(Clone)]
 pub struct App {
     done: Arc<Mutex<Vec<String>>>,
     changed: Sender<()>,
+    answered: Sender<bool>,
     is_locked: Arc<Mutex<bool>>,
     drawn: Arc<AtomicU32>,
     /// Another site.
@@ -55,6 +58,15 @@ impl App {
         self.changed.send_replace(());
     }
 
+    /// Has what is held answered from now on.
+    pub fn answer(&self) {
+        self.answered.send_replace(true);
+    }
+
+    async fn is_answered(&self) {
+        let _ = self.answered.subscribe().wait_for(|&is| is).await;
+    }
+
     pub fn done(&self) -> Vec<String> {
         self.done.lock().unwrap().clone()
     }
@@ -78,6 +90,8 @@ fn router(app: App) -> Router {
         .page::<Feed>()
         .page::<Still>()
         .page::<Ends>()
+        .page::<Moved>()
+        .page::<Mixed>()
         .page::<Album>()
         .page::<Saving>()
         .handle(choose)

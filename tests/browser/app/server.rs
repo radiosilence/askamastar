@@ -61,6 +61,7 @@ impl Server {
         let app = App {
             done: Arc::default(),
             changed: Sender::new(()),
+            answered: Sender::new(false),
             is_locked: Arc::default(),
             drawn: Arc::default(),
             read: Arc::default(),
