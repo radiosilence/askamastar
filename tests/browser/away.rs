@@ -124,7 +124,7 @@ async fn a_page_that_stays_as_a_link_is_pressed_on_the_way_back_has_its_address(
     page.close().await;
 }
 
-/// Its own entry goes with those after it, as a link to a part of it is pressed on the way back.
+/// Its own entry goes with those after it, as somebody goes to a part of it on the way back.
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn a_page_that_stays_without_its_place_in_the_history_has_another() {
@@ -138,12 +138,14 @@ async fn a_page_that_stays_without_its_place_in_the_history_has_another() {
     page.read(STAYS).await;
     server.app.hold();
     page.go(-1).await;
-    page.press("#within").await;
-    page.until("location.hash == '#heading'").await;
+    page.read("location.hash = 'heading'").await;
     take_away(&mut server, false).await;
     page.until("window.told.length > 0").await;
-    page.settles(&format!("{} && {IDLE}", shows("Third", "/third")))
-        .await;
+    page.settles(&format!(
+        "{} && {IDLE} && history.state?.y === scrollY",
+        shows("Third", "/third")
+    ))
+    .await;
     page.close().await;
 }
 

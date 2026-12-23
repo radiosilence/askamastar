@@ -52,7 +52,8 @@ const SEEN: &str = "data-seen=\"\"";
 ///   It is not stored either, since going back could then load what one person was sent for the next. It brings whether
 ///   the server is `absent`, which a proxy in front of it may say. A request that fails says nothing of the kind, since
 ///   it does so too where the address leads to another site, so the server is asked for the script that the page has
-///   already. It is given five seconds.
+///   already. It is given five seconds, or as long as it takes in a browser that cannot join
+///   that limit to the visit's own.
 /// - `stays` tells of a visit that nothing answered, and is whether something that heard it has the page stay. Going back
 ///   has by then changed the address, also for a link that was pressed before the page came, so the browser is taken to the
 ///   entry that the page had, which `mark` keeps, or given another if that has gone since. Where a browser cannot say
@@ -207,7 +208,7 @@ const ATTRIBUTES: &str = concat!(
     r#" {cancelable: !has_gone || !!el.entry, detail: {type: 'datastar-unreached', el: from, argsRaw: {to: new URL(to, location).href}}}))"#,
     r#" && (!has_gone || (navigation.entries().some(({key}) => key == el.entry)"#,
     r#" ? Object.values(navigation.traverseTo(el.entry)).forEach(done => done.catch(() => {}))"#,
-    r#" : history.pushState(null, '', el.dataset.at)), true))(el.here() != el.dataset.at);"#,
+    r#" : history.pushState({y: scrollY}, '', el.dataset.at)), true))(el.here() != el.dataset.at);"#,
     r#" el.visit = (url, by, from = el) => el.gone ? location.assign(url) : (el.visiting?.abort(), el.following?.abort(), el.visiting = new AbortController(),"#,
     r#" by == 'grow' ? el.spent.add(url) : el.spent.clear(), by == 'grow' || by == 'answer' || (el.typing = null),"#,
     r#" ['grow', 'answer', 'typing'].includes(by) || el.moves++, el.by = by, el.shown = false, el.ariaBusy = true, by == 'back' || el.keep(),"#,
