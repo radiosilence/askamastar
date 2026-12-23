@@ -275,7 +275,7 @@ async fn a_form_with_nothing_ticked_has_an_empty_list() {
         (
             "files=1",
             StatusCode::UNPROCESSABLE_ENTITY,
-            "Failed to deserialize form body: missing field `from`",
+            "missing field `from`",
         ),
     ] {
         let request = Request::post("/download")
