@@ -2,20 +2,32 @@
 {% block title %}{% if !at.q.is_empty() %}{{ at.q }} · {% endif %}Search · askamastar{% endblock %}
 {% block nav %}{{ crate::nav::Nav::at("/search") }}{% endblock %}
 {% block main %}
-<div class="found max-w-[46rem]">
-  <h1 class="text-display font-thin">Search</h1>
-  <form role="search"{{ at.live_form() }}>
-    <input id="q" class="w-full" type="search" name="{{ Search::Q }}" value="{{ at.q }}" aria-label="Search" autofocus>
-  </form>
-  <ol id="found" class="m-0 mt-6 grid list-none gap-5 p-0">
-    {% for each in found %}
-    <li>
-      <a href="{{ each.doc.address() }}{% if let Some(id) = &each.section.id %}#{{ id }}{% endif %}">{{ each.section.title }}</a>
-      {% if each.section.id.is_some() %}<span class="ms-2 text-meta text-muted lowercase">{{ each.doc.title }}</span>{% endif %}
-      <p class="my-1 text-control wrap-anywhere text-muted">{% for (text, is_match) in each.extract %}{% if *is_match %}<mark class="bg-transparent text-strong">{{ text }}</mark>{% else %}{{ text }}{% endif %}{% endfor %}</p>
-    </li>
-    {% endfor %}
-  </ol>
-  {% if found.is_empty() && !at.q.trim().is_empty() %}<p>No page has all of those words.</p>{% endif %}
-</div>
+  <div class="found max-w-[46rem]">
+    <h1 class="text-display font-thin">Search</h1>
+    <form role="search"{{ at.live_form() }}>
+      <input
+        id="q"
+        class="w-full"
+        type="search"
+        name="{{ Search::Q }}"
+        value="{{ at.q }}"
+        aria-label="Search"
+        autofocus
+      >
+    </form>
+    <ol id="found" class="m-0 mt-6 grid list-none gap-5 p-0">
+      {% for each in found %}
+        <li>
+          <a
+            href="{{ each.doc.address() }}{% if let Some(id) = &each.section.id %}#{{ id }}{% endif %}"
+          >{{ each.section.title }}</a>
+          {% if each.section.id.is_some() %}<span class="ms-2 text-meta text-muted lowercase">{{ each.doc.title }}</span>{% endif %}
+          <p class="my-1 text-control wrap-anywhere text-muted">
+            {% for (text, is_match) in each.extract %}{% if *is_match %}<mark class="bg-transparent text-strong">{{ text }}</mark>{% else %}{{ text }}{% endif %}{% endfor %}
+          </p>
+        </li>
+      {% endfor %}
+    </ol>
+    {% if found.is_empty() && !at.q.trim().is_empty() %}<p>No page has all of those words.</p>{% endif %}
+  </div>
 {% endblock %}

@@ -1,6 +1,12 @@
 <li id="task-{{ task.id }}">
   <form{{ Tick::at(task.id).form() }}>
-    <button role="checkbox" aria-checked="{{ task.done }}" aria-label="{{ task.title }}" name="{{ Tick::DONE }}" value="{{ !task.done }}"></button>
+    <button
+      role="checkbox"
+      aria-checked="{{ task.done }}"
+      aria-label="{{ task.title }}"
+      name="{{ Tick::DONE }}"
+      value="{{ !task.done }}"
+    ></button>
   </form>
   <a{{ Details::at(task.id).link() }}>{{ task.title }}</a>
   {% if let Some(who) = task.who %}<span>{{ who }}</span>{% endif %}
