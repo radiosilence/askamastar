@@ -104,7 +104,12 @@ which way it is ticked, so two people who press it at once do not undo each othe
 
 ```html
 <form{{ TickStep::at(step.id).form() }}>
-  <button role="checkbox" aria-checked="{{ step.done }}" name="{{ TickStep::DONE }}" value="{{ !step.done }}">{{ step.title }}</button>
+  <button
+    role="checkbox"
+    aria-checked="{{ step.done }}"
+    name="{{ TickStep::DONE }}"
+    value="{{ !step.done }}"
+  >{{ step.title }}</button>
 </form>
 ```
 
