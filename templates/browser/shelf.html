@@ -54,7 +54,7 @@
         {%- endfor %}
       </div>
       {%- if total > 40 && !at.whole %}
-      <a id="all"{{ at.whole(true).rest("rest", version) }}{% if is_named %} data-list="{% if !is_blank %}{{ at.open(vec![]) }}{% endif %}"{% endif %}>All {{ total }}</a>
+      <a id="all"{{ at.whole(true).rest("rest", version) }}{% if let Some(list) = list %} data-list="{{ list }}"{% endif %}>All {{ total }}</a>
       {%- endif %}
     </main>
   </body>

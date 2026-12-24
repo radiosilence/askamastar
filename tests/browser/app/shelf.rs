@@ -40,9 +40,8 @@ pub struct ShelfView {
     /// Whether each piece is kept by itself.
     has_kept: bool,
     has_padding: bool,
-    /// Whether the link says which list it is.
-    is_named: bool,
-    is_blank: bool,
+    /// What the link says that the list is.
+    list: Option<String>,
     /// The rows that are above the list.
     lifted: Vec<Row>,
     first: Vec<Vec<Row>>,
@@ -144,8 +143,13 @@ impl Page for Shelf {
             version: done.iter().filter(|name| name.contains(' ')).count(),
             has_kept: done.iter().any(|name| name == "keep"),
             has_padding: done.iter().any(|name| name == "pad"),
-            is_named: !done.iter().any(|name| name == "unnamed"),
-            is_blank: done.iter().any(|name| name == "blank"),
+            list: match done
+                .iter()
+                .find(|name| ["unnamed", "blank"].contains(&name.as_str()))
+            {
+                Some(name) => (name == "blank").then(String::new),
+                None => Some(self.open(vec![]).to_string()),
+            },
             lifted: lifted.collect(),
             first,
             others,
