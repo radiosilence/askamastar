@@ -128,6 +128,9 @@ time, a link does: it is the same whatever is open.
 
 A row in the rest opens once that has come, which is after the page. What was pressed is `aria-busy` until then.
 
+Without scripts, only a row that is among the first can be opened or closed. The page with a row open has the first of the
+list, as every page but the one with all of it.
+
 Any other link or search form on the page is followed in place as well, so a component that writes its own `<a href>`
 needs nothing added. One with a `target`, a `download`, a fragment or `rel="external"` is the browser's.
 

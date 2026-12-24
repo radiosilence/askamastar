@@ -258,7 +258,7 @@ const ATTRIBUTES: &str = concat!(
     r#" {cancelable: !has_gone || !!el.entry, detail: {type: 'datastar-unreached', el: from, argsRaw: {to: new URL(to, location).href}}}))"#,
     r#" && (!has_gone || (navigation.entries().some(({key}) => key == el.entry)"#,
     r#" ? Object.values(navigation.traverseTo(el.entry)).forEach(done => done.catch(() => {}))"#,
-    r#" : history.pushState({y: scrollY}, '', el.dataset.at)), true))(el.here() != el.dataset.at);"#,
+    r#" : history.pushState({y: scrollY, ...el.rest?.high()}, '', el.dataset.at)), true))(el.here() != el.dataset.at);"#,
     r#" el.pages = new Map(); el.drawn = new WeakMap(); el.old = [];"#,
     r#" el.note = () => document.querySelectorAll('[data-keep]').forEach(kept => el.drawn.has(kept) || el.drawn.set(kept, kept.outerHTML));"#,
     r#" el.note();"#,
