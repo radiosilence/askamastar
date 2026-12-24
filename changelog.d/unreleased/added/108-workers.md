@@ -1,0 +1,1 @@
+- **An application runs on Cloudflare Workers.** On `wasm32-unknown-unknown` the clock, the timers and what is random are JavaScript's, with nothing to turn on. [Where it runs](https://docs.rs/askamastar/latest/askamastar/reference/index.html#where-it-runs) has what differs there.
