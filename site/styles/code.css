@@ -1,18 +1,22 @@
 /*
- * The colours of code, one for each class that src/docs/highlight.rs gives a word. They are those of the code on koan.rocks:
- * what the language itself says is in the accent, a comment is quiet, and three more tell strings, types and names apart.
+ * The colours of code, one for each class that src/docs/highlight.rs gives a word. They are those of Monokoan, the kōan theme
+ * for editors (github.com/radiosilence/monokoan-themes), as on koan.rocks. Its green is the accent of the kit.
  */
 :root {
-  --code-string: #d99a9a;
-  --code-type: #d9a866;
-  --code-name: #7fb4d9;
+  --code-red: #f9688a;
+  --code-orange: #f79b6e;
+  --code-yellow: #fcd973;
+  --code-cyan: #81dbe6;
+  --code-purple: #ab9eed;
 }
 
 @media (prefers-color-scheme: light) {
   :root {
-    --code-string: #a33a3a;
-    --code-type: #9a5b00;
-    --code-name: #1f6a9a;
+    --code-red: #c82d61;
+    --code-orange: #c04108;
+    --code-yellow: #a65700;
+    --code-cyan: #007792;
+    --code-purple: #7058be;
   }
 }
 
@@ -22,22 +26,34 @@
   }
 
   .code-keyword {
+    color: var(--code-red);
+  }
+
+  .code-tag {
+    color: var(--code-red);
+  }
+
+  .code-function {
     color: var(--brand);
   }
 
   .code-string {
-    color: var(--code-string);
+    color: var(--code-yellow);
+  }
+
+  .code-literal {
+    color: var(--code-purple);
   }
 
   .code-type {
-    color: var(--code-type);
+    color: var(--code-cyan);
   }
 
-  .code-name {
-    color: var(--code-name);
+  .code-attribute {
+    color: var(--code-cyan);
   }
 
-  .code-tag {
-    color: var(--strong);
+  .code-parameter {
+    color: var(--code-orange);
   }
 }

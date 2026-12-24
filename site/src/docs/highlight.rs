@@ -17,10 +17,15 @@ enum Kind {
     Comment,
     Keyword,
     String,
-    /// A type, a number, or `true`.
+    /// A number, or `true`.
+    Literal,
     Type,
-    /// What is called, or set.
-    Name,
+    /// What is called.
+    Function,
+    /// What a function is given.
+    Parameter,
+    /// What an element or a table has.
+    Attribute,
     /// The name of an element.
     Tag,
 }
@@ -32,8 +37,11 @@ impl Kind {
             Self::Comment => Some("code-comment"),
             Self::Keyword => Some("code-keyword"),
             Self::String => Some("code-string"),
+            Self::Literal => Some("code-literal"),
             Self::Type => Some("code-type"),
-            Self::Name => Some("code-name"),
+            Self::Function => Some("code-function"),
+            Self::Parameter => Some("code-parameter"),
+            Self::Attribute => Some("code-attribute"),
             Self::Tag => Some("code-tag"),
         }
     }
@@ -44,24 +52,24 @@ impl Kind {
 static SCOPES: LazyLock<Vec<(Scope, Kind)>> = LazyLock::new(|| {
     let scopes = [
         ("comment", Kind::Comment),
-        ("constant", Kind::Type),
-        ("entity.name.function", Kind::Name),
-        ("entity.name.macro", Kind::Name),
+        ("constant", Kind::Literal),
+        ("entity.name.function", Kind::Function),
+        ("entity.name.macro", Kind::Function),
         ("entity.name.tag", Kind::Tag),
         ("entity.name", Kind::Type),
-        ("entity.other.attribute-name", Kind::Name),
-        ("keyword.operator", Kind::Plain),
+        ("entity.other.attribute-name", Kind::Attribute),
         ("keyword", Kind::Keyword),
         ("storage.type.numeric", Kind::Type),
         ("storage", Kind::Keyword),
         ("string", Kind::String),
-        ("support.function", Kind::Name),
-        ("support.macro", Kind::Name),
-        ("support.type.property-name", Kind::Name),
+        ("support.function", Kind::Function),
+        ("support.macro", Kind::Function),
+        ("support.type.property-name", Kind::Attribute),
         ("support", Kind::Type),
-        ("variable.annotation", Kind::Name),
-        ("variable.function", Kind::Name),
+        ("variable.annotation", Kind::Attribute),
+        ("variable.function", Kind::Function),
         ("variable.language", Kind::Keyword),
+        ("variable.parameter", Kind::Parameter),
     ];
     scopes
         .map(|(scope, kind)| (Scope::new(scope).expect("it is a scope"), kind))
@@ -133,8 +141,7 @@ const TYPES: [&str; 16] = [
     "u64", "u128", "usize",
 ];
 
-/// What the syntax for Rust says otherwise or not at all: its own types, one's own, which begin with a capital, and two
-/// operators that are words.
+/// What the syntax for Rust says otherwise or not at all: its own types, and one's own, which begin with a capital.
 fn words(code: &str, kinds: &mut [Kind]) {
     let is_word = |c: char| c.is_alphanumeric() || c == '_';
     let mut from = 0;
@@ -145,11 +152,8 @@ fn words(code: &str, kinds: &mut [Kind]) {
         let is = |kind| kinds[place.clone()].iter().all(|each| *each == kind);
         let is_type = is(Kind::Plain) && word.starts_with(char::is_uppercase)
             || is(Kind::Keyword) && TYPES.contains(&word);
-        let is_operator = is(Kind::Plain) && ["as", "in"].contains(&word);
         if is_type {
             kinds[place].fill(Kind::Type);
-        } else if is_operator {
-            kinds[place].fill(Kind::Keyword);
         }
     }
 }
@@ -235,22 +239,28 @@ mod tests {
     fn the_words_of_each_language_have_their_colours() {
         let rust = coloured(
             "rust",
-            "// Once.\nfn tick(id: u32) -> List { db.tick(\"a\", 1) }",
+            "// Once.\nfn tick(id: u32) -> List { db.tick(\"a\", 1 as u64) }",
         );
         has(&rust, "// Once.\n", "comment");
         has(&rust, "fn", "keyword");
-        has(&rust, "tick", "name");
+        has(&rust, "tick", "function");
+        has(&rust, "id", "parameter");
+        has(&rust, "as", "keyword");
         has(&rust, "u32", "type");
         has(&rust, "List", "type");
         has(&rust, "&#34;a&#34;", "string");
-        has(&rust, "1", "type");
-        has(&coloured("sh", "cargo add tokio # now"), "cargo", "name");
+        has(&rust, "1", "literal");
+        has(
+            &coloured("sh", "cargo add tokio # now"),
+            "cargo",
+            "function",
+        );
         has(
             &coloured("toml", "askama = \"0.16\""),
             "&#34;0.16&#34;",
             "string",
         );
-        has(&coloured("css", ".a { color: red }"), "color", "name");
+        has(&coloured("css", ".a { color: red }"), "color", "attribute");
     }
 
     #[test]
@@ -258,8 +268,8 @@ mod tests {
         let html = "<li id=\"a-{{ a.b() }}\"{{ link }}>{% if let Some(who) = who %}b{% endif %}</li>{# c #}";
         let words = coloured("html", html);
         has(&words, "li", "tag");
-        has(&words, "id", "name");
-        has(&words, "b", "name");
+        has(&words, "id", "attribute");
+        has(&words, "b", "function");
         has(&words, "{%", "keyword");
         has(&words, "if", "keyword");
         has(&words, "let", "keyword");
