@@ -23,7 +23,7 @@ include = ["src/", "docs/", "README.md", "CHANGELOG.md", "LICENSE-MIT", "LICENSE
 
 [dependencies]
 askama = { version = "0.16.1", default-features = false, features = ["derive", "std"] }
-askama_datastar = "0.3.3"
+askama_datastar = "0.3.4"
 askamastar-macros = { path = "macros", version = "=0.5.0" }
 axum = { version = "0.8.9", default-features = false, features = ["original-uri"] }
 foldhash = { version = "0.2", default-features = false, features = ["std"] }
@@ -91,7 +91,3 @@ unsafe_code = "forbid"
 pedantic = { level = "warn", priority = -1 }
 # A page or a part that has nothing to wait for still loads.
 unused_async_trait_impl = "allow"
-
-# radiosilence/askama-datastar#43, until it is in a release.
-[patch.crates-io]
-askama_datastar = { git = "https://github.com/radiosilence/askama-datastar", rev = "175962c" }
