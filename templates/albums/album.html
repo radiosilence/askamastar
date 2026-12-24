@@ -1,9 +1,9 @@
 {% extends "albums/layout.html" %}
 {% block title %}{{ album.title }}{% endblock %}
 {% block main %}
-<h1>{{ album.title }}</h1>
-<p><a{{ Albums::at(&album.artist).link() }}>{{ album.artist }}</a>, {{ album.year }}</p>
-<form{{ Rename::at(album.id).form() }}><input name="{{ Rename::TITLE }}" value="{{ album.title }}"></form>
-<form{{ Star::at(album.id).form() }}><button>★ {{ album.stars }}</button></form>
-<form{{ Remove::at(album.id).form() }}><button>Remove</button></form>
+  <h1>{{ album.title }}</h1>
+  <p><a{{ Albums::at(&album.artist).link() }}>{{ album.artist }}</a>, {{ album.year }}</p>
+  <form{{ Rename::at(album.id).form() }}><input name="{{ Rename::TITLE }}" value="{{ album.title }}"></form>
+  <form{{ Star::at(album.id).form() }}><button>★ {{ album.stars }}</button></form>
+  <form{{ Remove::at(album.id).form() }}><button>Remove</button></form>
 {% endblock %}

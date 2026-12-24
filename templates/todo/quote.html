@@ -1,9 +1,11 @@
 <section id="quote">
   <h2>The removal firm</h2>
   {% match price %}
-  {% when Price::Unknown %}<p>Nobody has asked them for a price.</p>
-  {% when Price::Asked %}<p>They have been asked for a price.</p>
-  {% when Price::Pounds(pounds, _) %}<p>£{{ pounds }} for the day{% if let Some(ago) = ago %}, {{ ago }}{% endif %}</p>
+    {% when Price::Unknown %}<p>Nobody has asked them for a price.</p>
+    {% when Price::Asked %}<p>They have been asked for a price.</p>
+    {% when Price::Pounds(pounds, _) %}<p>£{{ pounds }} for the day{% if let Some(ago) = ago %}, {{ ago }}{% endif %}</p>
   {% endmatch %}
-  {% if !price.is_awaited() %}<form{{ AskPrice::at().form() }}><button>{% if ago.is_some() %}Ask again{% else %}Ask for a price{% endif %}</button></form>{% endif %}
+  {% if !price.is_awaited() %}
+    <form{{ AskPrice::at().form() }}><button>{% if ago.is_some() %}Ask again{% else %}Ask for a price{% endif %}</button></form>
+  {% endif %}
 </section>

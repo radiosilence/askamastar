@@ -30,8 +30,8 @@
         {%- for n in at.open %}<input type="hidden" name="{{ Shelf::OPEN }}" value="{{ n }}">{% endfor -%}
       </form>
       <span{{ askamastar::keep("jumps") }}><form id="jump"{{ at.form() }} data-visit="stay">
-        {%- if at.is_held %}<input type="hidden" name="{{ Shelf::IS_HELD }}" value="true">{% endif -%}
-        <button name="{{ Shelf::OPEN }}" value="402">402</button><button name="{{ Shelf::OPEN }}" value="404">404</button>
+          {%- if at.is_held %}<input type="hidden" name="{{ Shelf::IS_HELD }}" value="true">{% endif -%}
+          <button name="{{ Shelf::OPEN }}" value="402">402</button><button name="{{ Shelf::OPEN }}" value="404">404</button>
       </form></span>
       <ul id="lifted" hidden>{% for row in lifted %}{{ row }}{% endfor %}</ul>
       <div data-visit="stay"><form id="within"{{ at.form() }}><input name="{{ Shelf::Q }}" aria-label="Find within"></form></div>
@@ -46,15 +46,21 @@
     </header>
     <main id="shelf">
       {%- for piece in first %}
-      <ul>{% for row in piece %}{{ row }}{% endfor %}</ul>
+        <ul>{% for row in piece %}{{ row }}{% endfor %}</ul>
       {%- endfor %}
       <div{{ askamastar::rest("rest") }}>
         {%- for piece in others %}
-        <ul{% if has_kept %}{{ askamastar::keep(loop.index) }}{% endif %}{% if has_padding %} class="padded"{% endif %} data-attr:data-lit="$lit ? 'yes' : 'no'">{% for row in piece %}{{ row }}{% endfor %}</ul>
+          <ul{% if has_kept %}{{ askamastar::keep(loop.index) }}{% endif %}{% if has_padding %} class="padded"{% endif %}
+            data-attr:data-lit="$lit ? 'yes' : 'no'"
+          >
+            {% for row in piece %}{{ row }}{% endfor %}
+          </ul>
         {%- endfor %}
       </div>
       {%- if total > 40 && !at.whole %}
-      <a id="all"{{ at.whole(true).rest("rest", version) }}{% if let Some(list) = list %} data-list="{{ list }}"{% endif %}>All {{ total }}</a>
+        <a
+          id="all"{{ at.whole(true).rest("rest", version) }}{% if let Some(list) = list %} data-list="{{ list }}"{% endif %}
+        >All {{ total }}</a>
       {%- endif %}
     </main>
   </body>

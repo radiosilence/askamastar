@@ -1,41 +1,51 @@
 <!doctype html>
 <html lang="en-GB">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width">
-  <title>Moving house</title>
-  {{ askamastar::head() }}
-  <link rel="stylesheet" href="/style.css">
-</head>
-<body{{ askamastar::body() }}>
-<header>
-  <h1><a{{ List::at().link() }}>Moving house</a></h1>
-  <p id="progress">{{ count.done }} of {{ count.of }} done</p>
-</header>
-<main>
-  {% for section in Section::ALL %}
-  <section>
-    <h2>{{ section }}</h2>
-    <ul>
-      {% for task in tasks if task.section == section %}
-      <li id="task-{{ task.id }}">
-        <form{{ Tick::at(task.id).form() }}>
-          <button role="checkbox" aria-checked="{{ task.done }}" name="{{ Tick::DONE }}" value="{{ !task.done }}">{{ task.title }}</button>
-        </form>
-        <ul>
-          {% for step in task.steps %}
-          <li id="step-{{ step.id }}">
-            <form{{ TickStep::at(step.id).form() }}>
-              <button role="checkbox" aria-checked="{{ step.done }}" name="{{ TickStep::DONE }}" value="{{ !step.done }}">{{ step.title }}</button>
-            </form>
-          </li>
-          {% endfor %}
-        </ul>
-      </li>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width">
+    <title>Moving house</title>
+    {{ askamastar::head() }}
+    <link rel="stylesheet" href="/style.css">
+  </head>
+  <body{{ askamastar::body() }}>
+    <header>
+      <h1><a{{ List::at().link() }}>Moving house</a></h1>
+      <p id="progress">{{ count.done }} of {{ count.of }} done</p>
+    </header>
+    <main>
+      {% for section in Section::ALL %}
+        <section>
+          <h2>{{ section }}</h2>
+          <ul>
+            {% for task in tasks if task.section == section %}
+              <li id="task-{{ task.id }}">
+                <form{{ Tick::at(task.id).form() }}>
+                  <button
+                    role="checkbox"
+                    aria-checked="{{ task.done }}"
+                    name="{{ Tick::DONE }}"
+                    value="{{ !task.done }}"
+                  >{{ task.title }}</button>
+                </form>
+                <ul>
+                  {% for step in task.steps %}
+                    <li id="step-{{ step.id }}">
+                      <form{{ TickStep::at(step.id).form() }}>
+                        <button
+                          role="checkbox"
+                          aria-checked="{{ step.done }}"
+                          name="{{ TickStep::DONE }}"
+                          value="{{ !step.done }}"
+                        >{{ step.title }}</button>
+                      </form>
+                    </li>
+                  {% endfor %}
+                </ul>
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
       {% endfor %}
-    </ul>
-  </section>
-  {% endfor %}
-</main>
-</body>
+    </main>
+  </body>
 </html>
