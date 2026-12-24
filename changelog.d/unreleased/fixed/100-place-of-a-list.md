@@ -1,2 +1,1 @@
 - **A page with a long list that is loaded again right after a link that stays is still where it was.** The history had how far down the page was, and not how long, until somebody scrolled.
-- **Pressing a link again asks again for the rest of a list that failed to come.** Only its own link did.

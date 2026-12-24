@@ -12,6 +12,7 @@
       li, #all { display: block; box-sizing: border-box; height: 5rem }
       li.open { height: 20rem }
       #rest > ul { content-visibility: auto; contain-intrinsic-block-size: auto 100rem }
+      #rest > .padded { padding: 4px 0 6px; border: solid; border-width: 2px 0 1px }
       [hidden] { display: none }
     </style>
   </head>
@@ -43,7 +44,7 @@
       {%- endfor %}
       <div{{ askamastar::rest("rest") }}>
         {%- for piece in others %}
-        <ul{% if has_kept %}{{ askamastar::keep(loop.index) }}{% endif %} data-attr:data-lit="$lit ? 'yes' : 'no'">{% for row in piece %}{{ row }}{% endfor %}</ul>
+        <ul{% if has_kept %}{{ askamastar::keep(loop.index) }}{% endif %}{% if has_padding %} class="padded"{% endif %} data-attr:data-lit="$lit ? 'yes' : 'no'">{% for row in piece %}{{ row }}{% endfor %}</ul>
         {%- endfor %}
       </div>
       {%- if total > 40 && !at.whole %}

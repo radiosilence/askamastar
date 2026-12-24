@@ -44,8 +44,8 @@ pub fn rest(id: impl Display) -> Html {
 ///
 /// It gives the `<body>` its `rest`, which has what follows. A page without such a link never does.
 ///
-/// - A list is `held` by the address of its page and the `id` of its element: its pieces in order, each with its height,
-///   and the version that it was all there at. `it` is the element of a piece and the hash that it was sent with, and may
+/// - A list is `held` by the address of its page and the `id` of its element: its pieces in order, each with its height
+///   and that without its padding and border, and the version that it was all there at. `it` is the element of a piece and the hash that it was sent with, and may
 ///   be in several lists. There is only `room` for as many of those as two lists have, since thousands of elements each is
 ///   a lot for a phone, and the list that was on the page longest ago goes first. Short ones count as forty.
 /// - An element stays on the page as a visit is made that `stay`s, where the link that comes names the `same` list. At
@@ -75,8 +75,8 @@ pub fn rest(id: impl Display) -> Html {
 ///   answer, so a press is a visit like any other.
 /// - `turn` is waited for before each, for as many to be put in between two frames as leave those short. What a piece
 ///   takes is mostly the browser's to do after it is there, so the frames are timed and not this.
-/// - `waits` is whether something is still to come. What was pressed to stay on the page is marked until then, since it may
-///   be only the rest that shows what the press did.
+/// - `waits` is whether something is still to come. What was pressed is marked until then where the list `stays`, since it
+///   may be only the rest that shows what the press did. Of any other list the page shows that.
 /// - A piece that something was patched in is not as it was sent, so its hash is dropped, and so is the version of a list
 ///   that is not on the page and has it, which is asked for again there. Datastar writes in it as well,
 ///   by its attributes, and that is no such change. So what is `seen` counts only if it is from `before` a patch to
@@ -91,7 +91,7 @@ const ATTRIBUTES: &str = concat!(
     r#" const back = piece => {"#,
     r#" const {at} = piece.it; at.querySelectorAll('form').forEach(body.renew); at.querySelectorAll('input, select, textarea').forEach(body.blank);"#,
     r#" at.querySelectorAll('dialog[open]').forEach(dialog => dialog.removeAttribute('open'));"#,
-    r#" at.style.containIntrinsicBlockSize = 'auto ' + piece.high + 'px'; piece.copy.replaceWith(at); piece.copy = null; };"#,
+    r#" at.style.containIntrinsicBlockSize = 'auto ' + piece.inner + 'px'; piece.copy.replaceWith(at); piece.copy = null; };"#,
     r#" const away = list => list.pieces.filter(piece => piece.copy).map(piece => (({top, bottom}) =>"#,
     r#" [Math.max(0, top - innerHeight, -bottom), piece])(piece.copy.getBoundingClientRect())).sort(([a], [b]) => a - b);"#,
     r#" const halt = list => { list?.stop?.abort(); if (list) list.stop = list.asking = null; };"#,
@@ -108,6 +108,7 @@ const ATTRIBUTES: &str = concat!(
     r#" const says = (box, {link, is_whole, asking, failed}) => { const has_failed = failed == link.dataset.version;"#,
     r#" link.hidden = !!is_whole && !has_failed; link.ariaBusy = asking ? true : null; link.toggleAttribute('data-failed', has_failed);"#,
     r#" if (is_whole || has_failed) box.style.minHeight = ''; };"#,
+    r#" const comes = () => body.ariaBusy || rest.waits(true) || body.press();"#,
     r#" const ask = async (box, list, signal, turn) => {"#,
     r#" list.retry = list.leads = false; const pieces = list.pieces = list.pieces.filter(({it}) => it.at.parentNode == box); let text = '';"#,
     r#" const known = new Set(pieces.map(({it}) => it.at)); Array.from(box.children).forEach(one => known.has(one) || one.remove());"#,
@@ -144,17 +145,18 @@ const ATTRIBUTES: &str = concat!(
     r#" for (;;) { if (signal.aborted || box.list != list || body.ariaBusy || [list.version, list.failed].includes(list.link.dataset.version)) return;"#,
     r#" if (version != null) { version = null; await new Promise(done => setTimeout(done, 2000)); continue; }"#,
     r#" version = list.link.dataset.version; list.asking = true; says(box, list); await ask(box, list, signal, turn);"#,
-    r#" list.version = list.pieces.every(({it}) => it.hash) ? version : null; list.is_whole = true; list.asking = false; says(box, list); } }"#,
+    r#" list.version = list.pieces.every(({it}) => it.hash) ? version : null; list.is_whole = true; list.asking = list.stays = false; says(box, list); comes(); } }"#,
     r#" catch { if (!signal.aborted) stop.abort(), list.retry || (list.failed = version), setTimeout(rest.look); }"#,
-    r#" finally { if (list.stop == stop) { list.stop = null; list.asking = false; box.list == list && says(box, list); body.ariaBusy || rest.waits() || body.press(); } } };"#,
-    r#" rest.waits = () => boxes().some(({list}) => list && ![list.version, list.failed].includes(list.link.dataset.version));"#,
+    r#" finally { if (list.stop == stop) { list.stop = null; list.asking = false; box.list == list && says(box, list); comes(); } } };"#,
+    r#" rest.waits = stays => boxes().some(({list}) => list && (!stays || list.stays) && ![list.version, list.failed].includes(list.link.dataset.version));"#,
     r#" rest.same = (box, page) => { const of = box.list?.link.dataset.list; return !!of && Array.from(new DOMParser().parseFromString(page, 'text/html')"#,
     r#".querySelectorAll('a[data-visit=rest]')).some(({dataset}) => dataset.rest == box.id && dataset.list == of); };"#,
     r#" rest.stop = () => boxes().forEach(({list}) => { halt(list); if (list) list.failed = null; });"#,
     r#" rest.clear = () => held.clear();"#,
     r#" rest.high = () => { const high = boxes().filter(box => box.list).map(box => [box.id, box.offsetHeight]); return high.length ? {rest: Object.fromEntries(high)} : {}; };"#,
     r#" rest.before = page => { seen.takeRecords(); page && boxes().forEach(({list}) => list?.pieces.forEach(piece =>"#,
-    r#" piece.copy || (piece.high = piece.it.at.getBoundingClientRect().height))); };"#,
+    r#" { if (piece.copy) return; const {at} = piece.it, style = getComputedStyle(at); piece.high = at.getBoundingClientRect().height;"#,
+    r#" piece.inner = ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'].reduce((high, side) => high - parseFloat(style[side]), piece.high); })); };"#,
     r#" rest.after = () => { const changed = seen.takeRecords(); if (!changed.length) return; const ours = boxes().map(({list}) => list);"#,
     r#" ours.flatMap(list => list?.pieces ?? []).filter(({it}) => changed.some(({target}) => it.at.contains(target))).forEach(({it}) => { it.hash = '';"#,
     r#" held.forEach(list => ours.includes(list) || list.pieces.some(piece => piece.it == it) && (list.version = null)); }); };"#,
@@ -165,7 +167,7 @@ const ATTRIBUTES: &str = concat!(
     r#" shown.forEach(box => { const link = links.get(box.id);"#,
     r#" if (!link) { if (box.list) halt(box.list), box.list = null, box.style.minHeight = '', 'keep' in box.dataset && box.replaceChildren(); return; }"#,
     r#" const key = at(box), was = box.list, list = !was ? held.get(key) ?? {key, pieces: []} : was.key == key ? was"#,
-    r#" : {key, is_whole: was.is_whole, pieces: was.pieces.map(piece => ({...piece}))}; list.link = link; held.delete(key); held.set(key, list);"#,
+    r#" : {key, stays: true, is_whole: was.is_whole, pieces: was.pieces.map(piece => ({...piece}))}; list.link = link; held.delete(key); held.set(key, list);"#,
     r#" if (!was) list.failed = null, put(box, list); if (was != list) halt(was), box.list = list; says(box, list); work(box, list); }); room(); };"#,
     r#" const again = () => { if (document.hidden) return; boxes().forEach(({list}) => list && (list.failed = null, list.retry = !!list.stop)); rest.look(); };"#,
     r#" addEventListener('online', again); document.addEventListener('visibilitychange', again);"#,

@@ -1,0 +1,1 @@
+- **Pressing a link again asks again for the rest of a list that failed to come.** Only its own link did.

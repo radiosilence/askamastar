@@ -1,0 +1,1 @@
+- **Going back to a long list is at the right place where its pieces have a padding or a border.** Each that was out of sight came back higher by as much, so what was in the middle of the list ended up further down.

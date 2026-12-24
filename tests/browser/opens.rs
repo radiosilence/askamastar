@@ -212,6 +212,29 @@ async fn a_press_is_marked_until_the_row_is_open() {
     }
 }
 
+/// The page shows it, as far as it has come.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_press_for_another_list_is_not_marked_until_all_of_that_is_there() {
+    let (server, mut page) = at("/shelf?is_held=true").await;
+    server.app.answer();
+    page.until(&has_open("")).await;
+    server.app.hold();
+    page.press("#fours").await;
+    page.settles(&format!(
+        "{} && document.querySelector('#all').ariaBusy == 'true' && !document.querySelector('#fours').ariaBusy",
+        has("40")
+    ))
+    .await;
+    let loads = server.app.loads();
+    page.press("#fours").await;
+    page.settles("!document.body.ariaBusy").await;
+    assert_eq!(server.app.loads(), loads, "it is on its way already");
+    server.app.answer();
+    page.settles(&format!("{} && {IDLE}", has("195"))).await;
+    page.close().await;
+}
+
 /// It is not in the rest, and is kept with the page as that is left.
 #[tokio::test]
 #[ignore = "needs Chrome"]

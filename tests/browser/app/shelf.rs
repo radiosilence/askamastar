@@ -19,7 +19,7 @@ const FIRST: usize = 2;
 /// What has been done says what is on it: `mark 7` marks a row and `clear 7` takes that off, `drop 7` takes the row away,
 /// `cut` leaves no more than the page has as it opens, and `break` has the whole of it fail until `mend`, `lead` has it
 /// lead elsewhere, `refuse` has it refused, `hold` has every answer wait for what is held, and `keep` has each piece kept
-/// by itself. `front 1` puts a row before all others, and `unnamed` has the link not say which list it is.
+/// by itself. `pad` has a border and a padding around each, `front 1` puts a row before all others, and `unnamed` has the link not say which list it is.
 #[get("/shelf")]
 pub struct Shelf {
     whole: bool,
@@ -38,6 +38,7 @@ pub struct ShelfView {
     version: usize,
     /// Whether each piece is kept by itself.
     has_kept: bool,
+    has_padding: bool,
     /// Whether the link says which list it is.
     is_named: bool,
     first: Vec<Vec<Row>>,
@@ -134,6 +135,7 @@ impl Page for Shelf {
             // What is done to a row has its number.
             version: done.iter().filter(|name| name.contains(' ')).count(),
             has_kept: done.iter().any(|name| name == "keep"),
+            has_padding: done.iter().any(|name| name == "pad"),
             is_named: !done.iter().any(|name| name == "unnamed"),
             first,
             others,

@@ -188,6 +188,28 @@ async fn going_back_has_the_same_row_in_the_same_place_before_the_answer_and_aft
     page.close().await;
 }
 
+/// The browser is told how high what is in a piece is, and adds what is around that.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_piece_with_a_padding_is_as_high_after_going_back() {
+    let (server, mut page) = at("/plain").await;
+    server.app.act("pad");
+    page.read("document.body.visit('/shelf')").await;
+    page.until(&format!("{} && {IDLE}", has("600"))).await;
+    down_to(&mut page, 400).await;
+    let was = page.read(TOP).await;
+    // Each of them, and not only those that the browser has seen.
+    let high = "[...document.querySelectorAll('#rest > ul')].map(ul => ul.offsetHeight).join()";
+    let all = page.read(high).await;
+    page.press("#to-third").await;
+    page.until(&shows("Third", "/third")).await;
+    page.go(-1).await;
+    page.settles(&format!("{} && {IDLE} && {TOP} == {was}", has("600")))
+        .await;
+    assert_eq!(page.read(high).await, all);
+    page.close().await;
+}
+
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn a_page_that_comes_without_its_list_is_where_it_was() {

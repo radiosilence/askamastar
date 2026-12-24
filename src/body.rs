@@ -93,8 +93,8 @@ const SEEN: &str = "data-seen=\"\"";
 ///   same address, which may be another row's.
 ///
 /// - `press` marks what was pressed for a visit: a link, a button that is not in its form, or the form. The mark is taken off
-///   as the page is there. After a visit that `stay`s it is once a list on it has come as well, and a press that `comes`
-///   meanwhile, on the same thing or to where the page is, would only have that start again.
+///   as the page is there. Where a visit left a list on it, it is once that has come as well. A press that `comes` while any
+///   does, on the same thing or to where the page is, would only have it start again.
 /// - `hold` has Datastar leave alone what is [kept](crate::keep()), which it does to an element that says so both on the
 ///   page and in what is sent. It would drop a patch to something inside as well, so the page says so only while
 ///   something that has that kept element in it is put on the page, which `guard` sees to. Another page brings its own,
@@ -288,7 +288,7 @@ const ATTRIBUTES: &str = concat!(
     r#" (visiting => el.read(url, visiting.signal).then(is_absent => (visiting.signal.aborted && el.spent.delete(url),"#,
     r#" visiting == el.visiting && (el.ariaBusy = null, by == 'stay' && el.shown || el.press(),"#,
     r#" el.shown || visiting.signal.aborted || by == 'answer' && 'live' in el.dataset && url == new URL(el.dataset.at, location)"#,
-    r#" || is_absent && el.stays(url, from) || by == 'typing' || by == 'grow' || location.assign(url), el.shown = true, el.follow(), el.rest?.waits() || el.press()))))(el.visiting));"#,
+    r#" || is_absent && el.stays(url, from) || by == 'typing' || by == 'grow' || location.assign(url), el.shown = true, el.follow(), el.rest?.waits(true) || el.press()))))(el.visiting));"#,
     r#" el.comes = (by, to, on) => by == 'stay' && !el.ariaBusy && el.rest?.waits() && (on?.ariaBusy == 'true' || to == new URL(el.dataset.at, location));"#,
     r#" el.follow = () => (el.mark(), el.look(), el.following?.abort(), el.following = new AbortController(), el.at = el.dataset.at,"#,
     r#" el.heard = Date.now(), el.lost = false, 'live' in el.dataset && void @get(el.at, {headers: {'last-event-id': el.dataset.seen, 'askamastar-ticket': el.dataset.ticket || ''},"#,
@@ -369,8 +369,8 @@ const ATTRIBUTES: &str = concat!(
 /// them, since the forms of its actions are sent by the `<body>`.
 ///
 /// While a page is on its way, the `<body>` is `aria-busy`, and so is the link or the search form that was pressed for it,
-/// or the button where that is not in its form. After a link or a form that [stays](crate::Address::stay) on a page with
-/// the [`rest`](crate::Address::rest) of a list, what was pressed is so until that has come too.
+/// or the button where that is not in its form. After a link or a form that [stays](crate::Address::stay) on a page and
+/// leaves the [`rest`](crate::Address::rest) of a list there, what was pressed is so until that has come too.
 /// A stylesheet can show that one where a page may be slow to come, since nothing else says that the press was taken. One
 /// that shows it at once has every quick page drawn twice, so it is better after a moment, as with a `transition-delay`.
 ///
