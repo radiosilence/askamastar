@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #MISE description="Run the site on http://127.0.0.1:3000, showing each change in the open page"
-#MISE tools={"github:radiosilence/sando"="0.5.1"}
+#MISE tools={"github:radiosilence/sando"="0.6.0"}
 set -euo pipefail
 cd site
 sdo dev "$@"
