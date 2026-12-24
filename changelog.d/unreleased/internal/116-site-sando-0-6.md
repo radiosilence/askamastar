@@ -1,0 +1,1 @@
+- **The site's development task runs sandō 0.6.0.** A build error stays in the open page when the page next updates itself.
