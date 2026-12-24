@@ -147,6 +147,11 @@ serde = { version = "1", features = ["derive"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
+[`sdo new`](https://github.com/radiosilence/sando#starting-a-site) writes an application to start from, a list that is shared
+as below, with what it takes to run it as one binary, in containers, on
+[Cloudflare Workers](https://github.com/radiosilence/sando#on-cloudflare-workers) or on
+[Kubernetes](https://github.com/radiosilence/sando#on-kubernetes).
+
 The list is [`todo`](https://github.com/radiosilence/askamastar/tree/main/examples/todo), over a database that is slow on
 purpose, and shows what each tick asks of it.
 [`one_page`](https://github.com/radiosilence/askamastar/blob/main/examples/one_page.rs) is the same list without parts,

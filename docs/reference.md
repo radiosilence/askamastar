@@ -521,7 +521,8 @@ brotli and 1 MB with zstd, which is what a browser that accepts all three is giv
 # Where it runs
 
 An application is an axum `Router`, and runs wherever one is served. Most are one process, and need nothing more than
-`axum::serve`.
+`axum::serve`. [`sdo new`](https://github.com/radiosilence/sando#starting-a-site) writes one that is set up for any of what
+follows, and the README beside it says how to deploy it.
 
 Several can serve one site, over a database that they share, and a deployment that starts the new version before it stops
 the old has two for a while. A page is then told only of what is changed in the process that has it open. Of the rest it

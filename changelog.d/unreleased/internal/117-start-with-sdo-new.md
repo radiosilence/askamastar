@@ -1,0 +1,1 @@
+- **The README and the reference point to `sdo new`.** It writes an application to start from, with what it takes to run it on Cloudflare Workers or Kubernetes.
