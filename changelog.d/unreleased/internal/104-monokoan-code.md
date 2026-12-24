@@ -1,0 +1,1 @@
+- **The site's code has the colours of Monokoan.** They are those of the [theme for editors](https://github.com/radiosilence/monokoan-themes): red keywords, mint functions, yellow strings, purple literals, cyan types and orange parameters. Literals and parameters have a colour of their own now.

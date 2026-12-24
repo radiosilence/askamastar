@@ -360,7 +360,7 @@ fn every_word_of_the_code_has_its_colour() {
         let words = doc.body.split("<span class=\"code-").skip(1);
         classes.extend(words.filter_map(|word| word.split('"').next()));
     }
-    assert_eq!(classes.len(), 6, "{classes:?}");
+    assert_eq!(classes.len(), 9, "{classes:?}");
     for class in classes {
         assert!(style.contains(&format!(".code-{class} {{")), "{class}");
     }
