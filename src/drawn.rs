@@ -2,13 +2,13 @@
 
 use std::ops::Range;
 use std::sync::Arc;
-use std::time::Instant;
 
 use askama_datastar::{Html, PatchElements};
 use tracing::debug;
 
 use crate::Changes;
 use crate::body::{Stream, versioned};
+use crate::clock::Instant;
 use crate::open::lock;
 use crate::part::AnyPart;
 

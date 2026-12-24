@@ -512,6 +512,22 @@ Each stream keeps an encoder for as long as it is open, so this one is gzip, who
 open on its to-do list, the crate's site takes 0.3 MB for each, and 0.1 MB if nothing is compressed. It takes 0.7 MB with
 brotli and 1 MB with zstd, which is what a browser that accepts all three is given where neither is turned off.
 
+# Where it runs
+
+An application is an axum `Router`, and runs wherever one is served. Most are one process, and need nothing more than
+`axum::serve`.
+
+It runs on [Cloudflare Workers](https://developers.cloudflare.com/workers/languages/rust/) too, built for
+`wasm32-unknown-unknown`, where its clock and its timers are JavaScript's. The Worker's `fetch` calls the router, so there
+is no socket to listen on and nothing to stop. Two things differ:
+
+- What a Worker has in memory is there for some of its requests and not for others, since any number of them run at once.
+  [`Topics`](crate::Topics) in one would tell only the pages that happen to be with it. With the whole router inside one
+  Durable Object, each request comes to the same memory, and they tell every page. That is lost whenever the object is
+  stopped, so what has to stay is in its storage.
+- Nothing is kept between a page and its stream. What is on a page is loaded twice as it opens, once to show it and once
+  to follow it, and if anything on it changed in between, all of it is sent.
+
 # How it works
 
 A page is loaded and drawn one way, whatever asked for it:

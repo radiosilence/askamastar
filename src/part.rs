@@ -5,7 +5,6 @@ use std::fmt;
 use std::future::Future;
 use std::hash::{BuildHasher as _, Hash};
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
 
 use askama::filters::HtmlSafe;
 use askama::{FastWritable, NO_VALUES, Values};
@@ -13,6 +12,7 @@ use axum::response::Result;
 use foldhash::fast::FixedState;
 use futures_util::future::{BoxFuture, FutureExt as _};
 
+use crate::clock::Instant;
 use crate::drawn::{Found, Loaded, Written, draw, gather, paste, place};
 use crate::open::{Had, had};
 use crate::page::undrawn;

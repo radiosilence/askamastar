@@ -13,13 +13,13 @@ use std::mem;
 use std::pin::pin;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Instant;
 
 use askama::NO_VALUES;
 
 use super::nested::{Nested as _, Place, surround};
 use super::written::{Found, Loaded, Way, Written};
 use crate::View;
+use crate::clock::Instant;
 use crate::here::holding;
 use crate::part::AnyPart;
 

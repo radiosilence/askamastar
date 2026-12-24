@@ -1,9 +1,9 @@
 //! Which parts are loaded for what has changed.
 
 use std::sync::Arc;
-use std::time::Instant;
 
 use super::Shown;
+use crate::clock::Instant;
 use crate::drawn::pages::Pages;
 use crate::drawn::{Drawn, Followed};
 

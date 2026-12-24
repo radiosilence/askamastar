@@ -1,11 +1,11 @@
 //! A view as it was drawn, with where in it each part is.
 
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
 
 use super::markup::splice;
 use super::nested::{self, Nested, Place, Swap};
 use crate::Changes;
+use crate::clock::Instant;
 use crate::part::AnyPart;
 
 /// A view as it was drawn.

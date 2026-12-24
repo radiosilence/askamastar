@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::hash::{BuildHasher as _, Hash};
 use std::marker::PhantomData;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use foldhash::fast::FixedState;
 use foldhash::quality::RandomState;
@@ -12,6 +12,7 @@ use smallvec::SmallVec;
 
 use crate::Changes;
 use crate::changes::Source;
+use crate::clock::Instant;
 use crate::open::{Told, lock};
 
 /// What an application's data is about, for telling a page of a change to what it shows and of no other.

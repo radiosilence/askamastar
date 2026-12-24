@@ -1,12 +1,12 @@
 //! Pages with parts, as they are written.
 
 use std::sync::Arc;
-use std::time::Instant;
 
 use axum::response::Result;
 use futures_util::future::BoxFuture;
 
 use crate::Changes;
+use crate::clock::Instant;
 use crate::drawn::nested::surround;
 use crate::drawn::{Found, Loaded, Place, Way, Written};
 use crate::part::AnyPart;

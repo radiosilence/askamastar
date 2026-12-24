@@ -8,16 +8,16 @@ use std::mem;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::task::{Context, Poll};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use askama_datastar::Pace;
 use foldhash::fast::FixedState;
 use futures_util::stream::{BoxStream, SelectAll, Stream, StreamExt as _};
 use futures_util::task::AtomicWaker;
-use tokio::time::{self, Sleep, sleep, sleep_until};
 
 use crate::Changes;
 use crate::changes::Source;
+use crate::clock::{self, Instant, Sleep, sleep, sleep_until};
 use crate::drawn::{Followed, New};
 use crate::topics::Subscription;
 
@@ -210,7 +210,7 @@ struct Ticks {
 
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 struct Tick {
-    at: time::Instant,
+    at: clock::Tick,
     who: usize,
     /// How long after that the next one is.
     period: Duration,
@@ -220,7 +220,7 @@ impl Ticks {
     fn add(&mut self, who: usize, period: Duration) {
         // One that comes at once would come for ever.
         let period = period.max(Duration::from_millis(1));
-        let at = time::Instant::now() + period;
+        let at = clock::Tick::now() + period;
         self.next.push(Reverse(Tick { at, who, period }));
     }
 
@@ -234,7 +234,7 @@ impl Ticks {
             if timer.as_mut().poll(cx).is_pending() {
                 return;
             }
-            let now = time::Instant::now();
+            let now = clock::Tick::now();
             while let Some(mut next) = self.next.peek_mut().filter(|next| next.0.at <= now) {
                 let Reverse(Tick { at, who, period }) = &mut *next;
                 told.tell([*who], Instant::now());
