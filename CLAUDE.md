@@ -24,9 +24,14 @@ A typed router for axum, Askama and Datastar, published to crates.io as `askamas
 - **A visit reads only a page.** What comes back from an address is given to Datastar only if `serve` or `instead` marked it as a page of the same application, since Datastar acts on whatever it is given, and another application's scripts would not run; tested in `tests/browser/`.
 - **What an action's error says is text.** It reaches the page as `data-failed` and in the `error` event's `argsRaw.text`, and is never markup or an expression; tested in `tests/browser/`.
 - **What an action says it did is text, and is kept nowhere.** It goes from the answer to one `datastar-said` event, after the page it leads to is shown, and never into a header, a cookie, markup or an expression; tested in `tests/routes/` and `tests/browser/`.
-- **It runs without tokio's timers.** Nothing outside `src/clock.rs` names a clock or a timer, so the crate runs on
-  `wasm32-unknown-unknown`, for Cloudflare Workers. A timer there belongs to the request that set it, so no two pages share
-  one, and an application that uses `Topics` runs in one Durable Object, whose requests can stop each other's. Tested in `tests/wasm.rs`, by `mise run wasm`.
+- **It runs without tokio's timers.** Nothing outside `src/clock.rs` names a clock or a timer, but for `Topics::redis`,
+  which takes a socket, so the crate runs on `wasm32-unknown-unknown`, for Cloudflare Workers. A timer there belongs to the
+  request that set it, so no two pages share one, and an application that uses `Topics` runs in one Durable Object, whose
+  requests can stop each other's. Tested in `tests/wasm.rs`, by `mise run wasm`.
+- **A process tells the others which topics changed, and no more.** What is said on the channel is a contract between
+  versions of an application that run at once: a topic's name is what it is as JSON, and a message that makes no sense is
+  taken as something missed. Nothing an action does waits for the channel or fails with it, and whenever something may have
+  been missed, every page is loaded again. Tested in `tests/shared/`, through a server by `mise run redis`.
 - **It works without scripts.** Every link has an `href` and every form an `action`; tested in `tests/notes.rs`.
 - **The page goes where an action's answer says as it goes anywhere else.** An action sent in place is told its redirect in an event, not redirected, since `fetch` would hide where it ended and could not leave the site; tested in `tests/routes/`.
 - **The browser is sent no script but Datastar.** Behaviour is attributes on `<body>`, on forms and on the link to the rest of a list.
@@ -113,6 +118,7 @@ cd site && cargo test -- --ignored   # in Chrome
 mise run check   # format, clippy, tests, docs, changelog, actionlint, shellcheck
 mise run browser # what a browser does with a page, in Chrome
 mise run wasm    # a page and its stream without tokio, in Node
+mise run redis   # topics that several processes share, through a Valkey
 mise run pages   # thousands of generated pages, after a change to how one is compared or followed
 mise run fast    # Cargo.lock and format, in seconds; the pre-push hook
 ```
@@ -132,6 +138,7 @@ mise run fast    # Cargo.lock and format, in seconds; the pre-push hook
 | `src/view.rs` | `View`: what a page draws, or part of one |
 | `src/changes.rs`, `src/topics.rs` | `Changes` and `Topics`: what says when, whom that is for, and what changed since a moment |
 | `src/clock.rs` | The clock and the timers: `std`'s and tokio's, or JavaScript's on `wasm32-unknown-unknown` |
+| `src/topics/exchange.rs`, `redis.rs` | What processes that share topics say to one another, and Redis as the channel for it |
 | `src/open.rs` | A page that somebody has open: its stream, and what one round of it does |
 | `src/open/kept.rs` | What a page was loaded with as it was shown, or what it showed as its stream ended, kept a while for the stream that comes next |
 | `src/open/follows.rs` | Which of its parts follows what, and who has been told |

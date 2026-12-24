@@ -113,6 +113,7 @@ dependencies = [
  "send_wrapper",
  "serde",
  "serde_html_form",
+ "serde_json",
  "smallvec",
  "tokio",
  "tracing",

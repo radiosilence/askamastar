@@ -165,9 +165,9 @@ jobs:
           shared-key: stable
           # A failing check would otherwise leave the cache unsaved.
           cache-on-failure: true
-      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
       - if: ${{ !cancelled() && steps.cache.outcome == 'success' }}
-        run: cargo test --locked --workspace --no-fail-fast
+        run: cargo test --locked --workspace --all-features --no-fail-fast
       # In the Chrome the runner has.
       - if: ${{ !cancelled() && steps.cache.outcome == 'success' }}
         run: ./mise-tasks/browser
@@ -178,11 +178,14 @@ jobs:
           install: false
       - if: ${{ !cancelled() && steps.cache.outcome == 'success' }}
         run: ./mise-tasks/wasm
+      # Topics that several processes share, through a server.
+      - if: ${{ !cancelled() && steps.cache.outcome == 'success' }}
+        run: ./mise-tasks/redis
       # What docs.rs will build, with broken intra-doc links as errors.
       - if: ${{ !cancelled() && steps.cache.outcome == 'success' }}
         env:
           RUSTDOCFLAGS: -D warnings
-        run: cargo doc --locked --workspace --no-deps
+        run: cargo doc --locked --workspace --all-features --no-deps
 
   # Far more generated pages than the tests make each time. What is wrong with one
   # in a thousand is found here.

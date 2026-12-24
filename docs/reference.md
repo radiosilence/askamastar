@@ -517,6 +517,15 @@ brotli and 1 MB with zstd, which is what a browser that accepts all three is giv
 An application is an axum `Router`, and runs wherever one is served. Most are one process, and need nothing more than
 `axum::serve`.
 
+Several can serve one site, over a database that they share, and a deployment that starts the new version before it stops
+the old has two for a while. A page is then told only of what is changed in the process that has it open. Of the rest it
+hears as its stream ends and the next one loads it, within a minute. What tells it at once is
+[`Topics::redis`](https://docs.rs/askamastar/latest/askamastar/struct.Topics.html#method.redis) in place of
+`Topics::default`, where the application makes its state. It passes the names of topics through a Redis or a Valkey, and
+has the crate's feature `redis`. [`Topics::shared`](crate::Topics::shared) does the same over any other channel. Each
+process loads what it shows from the database, so what changed has to be there for all of them before
+[`changed`](crate::Topics::changed) is called.
+
 It runs on [Cloudflare Workers](https://developers.cloudflare.com/workers/languages/rust/) too, built for
 `wasm32-unknown-unknown`, where its clock and its timers are JavaScript's. The Worker's `fetch` calls the router, so there
 is no socket to listen on and nothing to stop. Two things differ:

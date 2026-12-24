@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+#MISE description="Topics that several processes share, through a Valkey: tests/shared/redis.rs"
+#
+# One test cuts every connection to the server, so they run one after another, and the server is one of their own.
+set -euo pipefail
+socket=$(mktemp -d)/valkey.sock
+mise exec conda:valkey-server@9.2.2 -- \
+  valkey-server --port 0 --unixsocket "$socket" --save "" --logfile /dev/null &
+server=$!
+trap 'kill "$server"' EXIT
+until [ -S "$socket" ]; do
+  kill -0 "$server"
+  sleep 0.1
+done
+REDIS_URL="redis+unix://$socket" \
+  cargo test --locked --all-features --test shared redis:: -- --include-ignored --test-threads 1

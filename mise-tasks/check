@@ -5,9 +5,11 @@
 # docs, the changelog, the workflows and the scripts.
 set -euo pipefail
 cargo fmt --all -- --check
-cargo clippy --locked --workspace --all-targets -- -D warnings
-cargo test --locked --workspace
-RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps
+cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+cargo test --locked --workspace --all-features
+RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --all-features --no-deps
+mise-tasks/wasm
+mise-tasks/redis
 mise run changelog --lint
 actionlint
 find mise-tasks -type f -exec shellcheck {} +

@@ -8,12 +8,21 @@ use std::time::Duration;
 
 use foldhash::fast::FixedState;
 use foldhash::quality::RandomState;
+use serde::Serialize;
 use smallvec::SmallVec;
 
 use crate::Changes;
 use crate::changes::Source;
 use crate::clock::Instant;
 use crate::open::{Told, lock};
+
+mod exchange;
+#[cfg(feature = "redis")]
+mod redis;
+
+pub use exchange::Exchange;
+
+use exchange::Teller;
 
 /// What an application's data is about, for telling a page of a change to what it shows and of no other.
 ///
@@ -45,15 +54,31 @@ use crate::open::{Told, lock};
 ///
 /// Nothing is missed between reading something and following it, since a page is told of what has changed since it began
 /// to be loaded.
+///
+/// These tell the pages that are open in this process. An application that runs as several has [`redis`](Self::redis) in
+/// place of `default`, or anything else that can carry a message between them, with [`shared`](Self::shared). Only the place
+/// where they are made differs.
 pub struct Topics<T> {
     bus: Arc<Bus>,
+    shared: Option<Shared<T>>,
     of: PhantomData<fn(T)>,
+}
+
+/// What it takes for other processes to be told.
+struct Shared<T> {
+    /// What a topic is called in all of them.
+    name: fn(&T) -> String,
+    teller: Arc<Teller>,
 }
 
 impl<T> Clone for Topics<T> {
     fn clone(&self) -> Self {
         Self {
             bus: Arc::clone(&self.bus),
+            shared: self.shared.as_ref().map(|shared| Shared {
+                name: shared.name,
+                teller: Arc::clone(&shared.teller),
+            }),
             of: PhantomData,
         }
     }
@@ -63,6 +88,7 @@ impl<T> Default for Topics<T> {
     fn default() -> Self {
         Self {
             bus: Arc::default(),
+            shared: None,
             of: PhantomData,
         }
     }
@@ -72,7 +98,12 @@ impl<T: Hash> Topics<T> {
     /// Says that these have changed. What changed has to be there to be read by then, so this comes after a transaction is
     /// committed.
     pub fn changed(&self, topics: impl IntoIterator<Item = T>) {
-        self.bus.changed(&self.numbers(topics));
+        let Some(Shared { name, teller }) = &self.shared else {
+            return self.bus.changed(&self.numbers(topics));
+        };
+        let names: Vec<String> = topics.into_iter().map(|topic| name(&topic)).collect();
+        self.bus.changed(&self.bus.named(&names));
+        teller.tell(names);
     }
 
     /// The changes to any of these, which is nothing if there are none.
@@ -86,7 +117,76 @@ impl<T: Hash> Topics<T> {
 
     fn numbers(&self, topics: impl IntoIterator<Item = T>) -> SmallVec<[u64; 1]> {
         let topics = topics.into_iter();
-        topics.map(|topic| self.bus.by.hash_one(topic)).collect()
+        match &self.shared {
+            None => topics.map(|topic| self.bus.by.hash_one(topic)).collect(),
+            Some(Shared { name, .. }) => {
+                let names = topics.map(|topic| name(&topic));
+                names.map(|name| self.bus.by.hash_one(name)).collect()
+            }
+        }
+    }
+}
+
+impl<T: Hash + Serialize> Topics<T> {
+    /// Topics that several processes share, and what carries the changes between them:
+    ///
+    /// ```
+    /// use askamastar::{Exchange, Topics};
+    /// use serde::Serialize;
+    /// # struct Channel;
+    /// # impl Channel {
+    /// #     async fn send(&self, _: String) {}
+    /// #     async fn next(&mut self) -> Option<String> { std::future::pending().await }
+    /// # }
+    ///
+    /// #[derive(Hash, Serialize)]
+    /// enum Topic {
+    ///     Queue,
+    ///     Job(u32),
+    /// }
+    ///
+    /// # async fn start(channel: Channel) {
+    /// let (topics, exchange) = Topics::<Topic>::shared();
+    /// tokio::spawn(carry(channel, exchange));
+    /// # }
+    ///
+    /// /// `channel` gives each process what any of them sends.
+    /// async fn carry(mut channel: Channel, mut exchange: Exchange) {
+    ///     // It is listened to from here on, and what was sent before that is lost.
+    ///     exchange.missed();
+    ///     loop {
+    ///         tokio::select! {
+    ///             Some(message) = channel.next() => exchange.hear(&message),
+    ///             message = exchange.next() => match message {
+    ///                 Some(message) => channel.send(message).await,
+    ///                 None => return,
+    ///             },
+    ///         }
+    ///     }
+    /// }
+    /// ```
+    ///
+    /// The other processes are told which topics changed and no more, and load what their pages show from data that all of
+    /// them share. A page in this one is told at once, and `changed` waits for nothing.
+    ///
+    /// A topic is called what it is as JSON, so that is what has to stay the same while one version of the application takes
+    /// over from another. A page that is open in one that calls it something else shows the change when its stream next
+    /// opens, within a minute.
+    #[must_use]
+    pub fn shared() -> (Self, Exchange) {
+        let bus = Arc::default();
+        let (teller, exchange) = exchange::exchange(Arc::clone(&bus));
+        let shared = Shared {
+            // Any that JSON has no way to write are one topic, whose pages are told of each.
+            name: |topic| serde_json::to_string(topic).unwrap_or_default(),
+            teller: Arc::new(teller),
+        };
+        let topics = Self {
+            bus,
+            shared: Some(shared),
+            of: PhantomData,
+        };
+        (topics, exchange)
     }
 }
 
@@ -133,6 +233,28 @@ impl Default for Bus {
 }
 
 impl Bus {
+    /// The numbers of topics with these names.
+    fn named(&self, names: &[String]) -> SmallVec<[u64; 1]> {
+        names.iter().map(|name| self.by.hash_one(name)).collect()
+    }
+
+    /// Has each page told that all it follows may have changed.
+    fn missed(&self) {
+        let mut known = lock(&self.known);
+        let now = Instant::now();
+        // What began to be loaded at this very moment may have missed something too.
+        known.complete = now + Duration::from_nanos(1);
+        for page in &known.pages {
+            let who = lock(&page.who);
+            page.told.tell(who.values().flatten().copied(), now);
+        }
+        let told: Vec<_> = known.pages.iter().map(|page| &page.told).cloned().collect();
+        drop(known);
+        for page in told {
+            page.wake();
+        }
+    }
+
     fn changed(&self, topics: &[u64]) {
         let mut told: Vec<Arc<Told>> = Vec::new();
         let mut known = lock(&self.known);
