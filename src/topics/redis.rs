@@ -5,9 +5,9 @@ use std::hash::Hash;
 use std::time::Duration;
 
 use futures_util::StreamExt as _;
-use redis::{AsyncCommands as _, Client};
+use redis::{AsyncCommands as _, Client, RedisError};
 use serde::Serialize;
-use tokio::time::{Instant, interval, sleep};
+use tokio::time::{Instant, interval, sleep, timeout};
 use tracing::{debug, warn};
 
 use super::{Exchange, Topics};
@@ -18,6 +18,9 @@ type Failed = Box<dyn Error + Send + Sync>;
 /// for lost. A connection can be gone without either end being told.
 const BEAT: Duration = Duration::from_secs(15);
 const LOST: Duration = Duration::from_secs(40);
+
+/// How long connecting may take. The crate has no limit of its own for a connection that listens.
+const ANSWERS: Duration = Duration::from_secs(5);
 
 /// How long it is before the first try to connect again, and the most it comes to as those fail.
 const AGAIN: Duration = Duration::from_millis(250);
@@ -94,9 +97,13 @@ async fn connected(
     exchange: &mut Exchange,
     unsaid: &mut Option<String>,
 ) -> Result<(), Failed> {
-    let mut says = client.get_multiplexed_async_connection().await?;
-    let mut listens = client.get_async_pubsub().await?;
-    listens.subscribe(channel).await?;
+    let connecting = async {
+        let says = client.get_multiplexed_async_connection().await?;
+        let mut listens = client.get_async_pubsub().await?;
+        listens.subscribe(channel).await?;
+        Ok::<_, RedisError>((says, listens))
+    };
+    let (mut says, listens) = timeout(ANSWERS, connecting).await??;
     exchange.missed();
     debug!(channel, "connected");
     let mut heard = listens.into_on_message();
