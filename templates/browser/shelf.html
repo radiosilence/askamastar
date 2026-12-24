@@ -10,6 +10,7 @@
       header form { display: inline-block }
       ul { margin: 0; padding: 0 }
       li, #all { display: block; box-sizing: border-box; height: 5rem }
+      li.open { height: 20rem }
       #rest > ul { content-visibility: auto; contain-intrinsic-block-size: auto 100rem }
       [hidden] { display: none }
     </style>
@@ -21,6 +22,12 @@
       <a id="to-third"{{ Third::at().link() }}>Third</a>
       <a id="to-shelf"{{ at.whole(false).link() }}>Shelf</a>
       <a id="fours"{{ at.whole(false).q("4").stay() }}>Fours</a>
+      <a id="all-open"{{ at.whole(true).open(vec![300]).stay() }}>All, one open</a>
+      <form id="opens"{{ at.form() }} data-visit="stay">
+        {%- if at.is_held %}<input type="hidden" name="{{ Shelf::IS_HELD }}" value="true">{% endif %}
+        {%- for n in at.open %}<input type="hidden" name="{{ Shelf::OPEN }}" value="{{ n }}">{% endfor -%}
+      </form>
+      <div data-visit="stay"><form id="within"{{ at.form() }}><input name="{{ Shelf::Q }}" aria-label="Find within"></form></div>
       <button id="light" data-on:click="$lit = !$lit">Light</button>
       <form id="find"{{ at.live_form() }}><input name="{{ Shelf::Q }}" value="{{ at.q }}" aria-label="Find"></form>
       <form id="sign-out"{{ SignOut::at().form() }}><button>Sign out</button></form>
@@ -40,7 +47,7 @@
         {%- endfor %}
       </div>
       {%- if total > 40 && !at.whole %}
-      <a id="all"{{ at.whole(true).rest("rest", version) }}>All {{ total }}</a>
+      <a id="all"{{ at.whole(true).rest("rest", version) }}{% if is_named %} data-list="{{ at.open(vec![]) }}"{% endif %}>All {{ total }}</a>
       {%- endif %}
     </main>
   </body>

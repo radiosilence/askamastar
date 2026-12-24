@@ -11,7 +11,7 @@ use crate::chrome::Chrome;
 use crate::{IDLE, at, shows};
 
 /// Notes how many pieces come with each answer that has the rest of the list.
-const COUNTS: &str = "window.came = []; const ask = fetch; window.fetch = async (to, how) => { \
+pub const COUNTS: &str = "window.came = []; const ask = fetch; window.fetch = async (to, how) => { \
      const answer = await ask(to, how); \
      if (how?.headers?.['askamastar-rest'] && answer.ok && !answer.redirected) answer.clone().text() \
      .then(said => window.came.push(said.split('\\f').length - 2)).catch(() => {}); \
@@ -23,7 +23,7 @@ const BY_HAND: &str = "window.drawing = []; window.on = 0; window.requestAnimati
      window.draw = times => { window.on = times; window.drawing.splice(0).forEach(draw => requestAnimationFrame(draw)); }; null";
 
 /// Those that are in it, each once and in order.
-fn has(rows: &str) -> String {
+pub fn has(rows: &str) -> String {
     format!(
         "(rows => rows.length == {rows} && rows.every((n, nth) => !nth || n > rows[nth - 1]))\
          ([...document.querySelectorAll('#shelf li')].map(li => +li.id.slice(4)))"
@@ -31,17 +31,17 @@ fn has(rows: &str) -> String {
 }
 
 /// What is under the header, and where from the top of the window.
-const TOP: &str = "(li => li && li.id + ' at ' + Math.round(li.getBoundingClientRect().top))\
+pub const TOP: &str = "(li => li && li.id + ' at ' + Math.round(li.getBoundingClientRect().top))\
      (document.elementsFromPoint(300, 120).find(one => one.localName == 'li'))";
 
-async fn all_of(path: &str) -> (Server, Chrome) {
+pub async fn all_of(path: &str) -> (Server, Chrome) {
     let (server, mut page) = at(path).await;
     page.until(&format!("{} && {IDLE}", has("600"))).await;
     (server, page)
 }
 
 /// Goes down to the row, and waits for that to be in the history. What is above it may turn out higher than was thought.
-async fn down_to(page: &mut Chrome, row: u32) {
+pub async fn down_to(page: &mut Chrome, row: u32) {
     page.until(&format!(
         "(off => Math.abs(off) > 1 ? (scrollBy(0, off), false) : history.state?.y == scrollY)\
          (document.querySelector('#row-{row}').getBoundingClientRect().top - 103)"

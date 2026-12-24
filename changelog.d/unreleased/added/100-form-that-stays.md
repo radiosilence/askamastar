@@ -1,0 +1,1 @@
+- **A search form can stay on the page.** With `data-visit="stay"` beside what `Address::form` writes, it leaves the page scrolled where it is, as a link written with `stay` does. A button in each row of a list, with a `form` attribute, opens the row by it, and is the same whatever else is open.

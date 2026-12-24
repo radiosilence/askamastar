@@ -238,6 +238,26 @@ async fn the_rest_of_the_index_is_what_the_page_does_not_have() {
     let had: Vec<_> = hashes.split(' ').collect();
     assert_eq!(now.split(' ').filter(|hash| had.contains(hash)).count(), 6);
 
+    // Nor does one that opens change any but its own, and the page says that the list is the same.
+    let headers = [
+        IN_PLACE,
+        ("askamastar-rest", "rest"),
+        ("askamastar-has", now),
+    ];
+    let opened = text(ask(&app, "/index?whole=true&open=124&open=124", &headers).await).await;
+    let (_, pieces) = opened.split_once('\u{c}').unwrap();
+    assert_eq!(pieces.matches('\u{c}').count(), 1);
+    assert_eq!(
+        pieces
+            .matches(" href=\"/index\" data-visit=\"stay\"")
+            .count(),
+        1
+    );
+    for at in ["/index", "/index?open=124"] {
+        let page = text(ask(&app, at, &[]).await).await;
+        assert!(page.contains(" data-list=\"/index\""), "{at}");
+    }
+
     let nowhere = [IN_PLACE, ("askamastar-rest", "other")];
     assert_eq!(ask(&app, "/index?whole=true", &nowhere).await.status(), 404);
 }

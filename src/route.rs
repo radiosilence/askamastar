@@ -67,7 +67,7 @@ pub trait Address: Route + Serialize + DeserializeOwned + Clone + fmt::Display {
     /// it is inside.
     ///
     /// It says so with `data-visit="stay"`, which is what to give a component that writes its own `href`, or an element
-    /// around several.
+    /// around several. A [`form`](Self::form) stays as well with that beside its attributes.
     #[must_use]
     fn stay(&self) -> Html {
         let to = self.to_string();
@@ -123,6 +123,13 @@ pub trait Address: Route + Serialize + DeserializeOwned + Clone + fmt::Display {
     /// is a good size. In a grid that is a number which every count of columns divides, for no row to end early. Its end tag
     /// has to be written, since what comes after one that is implied is taken to be in it.
     ///
+    /// A link that [stays](Self::stay) on the page has another address, so the list is taken off and comes again. Where it
+    /// is the same list, as when a row in it opens, the link to the rest says so with a `data-list` beside its attributes:
+    /// `<a{{ at.whole(true).rest("rest", version) }} data-list="{{ at.open(vec![]) }}">`. What is there then stays for as
+    /// long as that says the same, and only the pieces that differ are sent. It is any text that has everything the list
+    /// is ordered and narrowed by, and nothing that may differ while the list is the same: the address without what is
+    /// open, or how much is shown of another list. The reference has an example.
+    ///
     /// It is for a list that has an end. One that may be longer than anybody wants has [`more`](Self::more).
     #[must_use]
     fn rest(&self, id: impl fmt::Display, version: impl fmt::Display) -> Html {
@@ -134,6 +141,10 @@ pub trait Address: Route + Serialize + DeserializeOwned + Clone + fmt::Display {
     ///
     /// It goes to the address its fields describe and no other, so a part of the search that should outlast it is an
     /// `<input type="hidden">`.
+    ///
+    /// With `data-visit="stay"` beside these it leaves the page as [`stay`](Self::stay) does:
+    /// `<form id="opens"{{ at.form() }} data-visit="stay">`. Its buttons can be anywhere on the page, with a
+    /// `form="opens"`.
     #[must_use]
     fn form(&self) -> Html {
         Html::trusted(format!(" action=\"{}\"", self.path()))
