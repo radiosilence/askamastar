@@ -23,8 +23,9 @@ dependencies = [
 
 [[package]]
 name = "askama_datastar"
-version = "0.3.3"
-source = "git+https://github.com/radiosilence/askama-datastar?rev=175962c#175962c941f173d1e6ff0c2e376fd50def058290"
+version = "0.3.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8ee440fbd576031c6347de1262ce6204e9c2bcc0f5af172f28b1be3dcf2f0f82"
 dependencies = [
  "askama",
  "axum",
