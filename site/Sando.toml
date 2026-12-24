@@ -7,5 +7,7 @@ package = "askamastar-site"
 # What it writes is built into the site, which is then built again.
 [[steps]]
 name = "style"
+build = "mise run style"
 dev = "mise run style"
-on = ["styles/**", "templates/**"]
+# Every file that a class can be in, and the version of the kit.
+on = ["styles/**", "templates/**", "src/**", "Cargo.lock"]
