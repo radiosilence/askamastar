@@ -47,10 +47,12 @@ pub fn rest(id: impl Display) -> Html {
 /// - A list is `held` by the address of its page and the `id` of its element: its pieces in order, each with its height
 ///   and that without its padding and border, and the version that it was all there at. `it` is the element of a piece and the hash that it was sent with, and may
 ///   be in several lists. There is only `room` for as many of those as two lists have, since thousands of elements each is
-///   a lot for a phone, and the list that was on the page longest ago goes first. Short ones count as forty.
+///   a lot for a phone, and the list that was on the page longest ago goes first. Short ones count as forty. Lists that
+///   have the same pieces are of no more addresses than there are pages to go back to, and the one shown.
 /// - An element stays on the page as a visit is made that `stay`s, where the link that comes names the `same` list. At
 ///   the new address it has a list of its own, of the same pieces and of no version. One that is to be patched is copied
-///   first for the lists of other addresses that have it, so going back finds each as it was left.
+///   first for the lists of other addresses that have it, so going back finds each as it was left. What is kept in a copy
+///   is as it was `drawn`, as in a page, since a script has only the one that stays.
 /// - `look` is called after each patch and as a visit ends, and may be at any other time. It finds the elements, and
 ///   everything else goes by those that were `shown` then, since looking through a page this long takes a while. A list
 ///   that the page has no link to any more is taken off it. An element that is new to the page has what is held put in
@@ -78,7 +80,8 @@ pub fn rest(id: impl Display) -> Html {
 /// - `waits` is whether something is still to come. What was pressed is marked until then where the list `stays`, since it
 ///   may be only the rest that shows what the press did. Of any other list the page shows that.
 /// - A piece that something was patched in is not as it was sent, so its hash is dropped, and so is the version of a list
-///   that is not on the page and has it, which is asked for again there. Datastar writes in it as well,
+///   of another address that has it, which is asked for again there. That is also the one before, as a page comes that
+///   takes an element out of it. Datastar writes in it as well,
 ///   by its attributes, and that is no such change. So what is `seen` counts only if it is from `before` a patch to
 ///   `after` it, which are in one task.
 /// - What was typed or opened in a piece is not there as it comes `back`, as with a page.
@@ -96,7 +99,8 @@ const ATTRIBUTES: &str = concat!(
     r#" [Math.max(0, top - innerHeight, -bottom), piece])(piece.copy.getBoundingClientRect())).sort(([a], [b]) => a - b);"#,
     r#" const halt = list => { list?.stop?.abort(); if (list) list.stop = list.asking = null; };"#,
     r#" const room = () => { for (const [key, list] of [...held]) { const lists = [...held.values()].map(({pieces}) => pieces);"#,
-    r#" if (new Set(lists.flat().map(({it}) => it)).size <= 2 * Math.max(40, ...lists.map(({length}) => length))) return;"#,
+    r#" if (new Set(lists.flat().map(({it}) => it)).size <= 2 * Math.max(40, ...lists.map(({length}) => length))"#,
+    r#" && new Set([...held.keys()].map(key => key.split(' ')[0])).size < 10) return;"#,
     r#" shown.some(box => box.list == list) || held.delete(key); } };"#,
     r#" const put = (box, list) => { halt(list); box.list = list;"#,
     r#" box.replaceChildren(...list.pieces.map(piece => { const {at} = piece.it, copy = piece.copy = document.createElement(at.localName);"#,
@@ -108,6 +112,8 @@ const ATTRIBUTES: &str = concat!(
     r#" const says = (box, {link, is_whole, asking, failed}) => { const has_failed = failed == link.dataset.version;"#,
     r#" link.hidden = !!is_whole && !has_failed; link.ariaBusy = asking ? true : null; link.toggleAttribute('data-failed', has_failed);"#,
     r#" if (is_whole || has_failed) box.style.minHeight = ''; };"#,
+    r#" const copy = at => { const one = at.cloneNode(true), [from, to] = [at, one].map(one => Array.from(one.querySelectorAll('[data-keep]')));"#,
+    r#" to.forEach((kept, nth) => kept.outerHTML = body.drawn.get(from[nth]) ?? ''); return one; };"#,
     r#" const comes = () => body.ariaBusy || rest.waits(true) || body.press();"#,
     r#" const ask = async (box, list, signal, turn) => {"#,
     r#" list.retry = list.leads = false; const pieces = list.pieces = list.pieces.filter(({it}) => it.at.parentNode == box); let text = '';"#,
@@ -130,13 +136,14 @@ const ATTRIBUTES: &str = concat!(
     r#" const html = await next(); await turn(); signal.throwIfAborted();"#,
     r#" const place = was ? Array.from(box.children).indexOf(was.at) : 0; if (place < 0) { list.retry = true; throw 0; } room();"#,
     r#" if (was && !wanted.has(was.sent)) { const version = body.dataset.seen; was.at.contains(body.pressed) && body.press();"#,
-    r#" if ([...held.values()].some(other => other != list && other.pieces.some(({it}) => it == was))) was.at = was.at.cloneNode(true);"#,
+    r#" if ([...held.values()].some(other => other != list && other.pieces.some(({it}) => it == was))) was.at = copy(was.at);"#,
     r#" body.deafen();"#,
     r#" document.dispatchEvent(new CustomEvent('datastar-fetch', {detail: {type: 'datastar-patch-elements', el: box,"#,
     r#" argsRaw: {elements: html, selector: '#' + CSS.escape(box.id) + ' > :nth-child(' + (place + 1) + ')'}}}));"#,
     r#" body.dataset.seen = version; now.it = {at: box.children[place], hash, sent: hash}; }"#,
     r#" else { const template = document.createElement('template'); template.innerHTML = html;"#,
-    r#" template.content.querySelectorAll('[data-keep]').forEach(kept => kept.removeAttribute('data-ignore-morph'));"#,
+    r#" template.content.querySelectorAll('[data-keep]').forEach(kept =>"#,
+    r#" { kept.removeAttribute('data-ignore-morph'); body.drawn.set(kept, kept.outerHTML); });"#,
     r#" const at = template.content.firstElementChild; was ? was.at.before(at) : box.append(at); pieces.splice(nth, 0, {it: {at, hash, sent: hash}}); } }"#,
     r#" pieces.splice(all.length).forEach(({it}) => it.at.remove()); };"#,
     r#" const work = async (box, list) => { if (list.stop) return;"#,
@@ -149,7 +156,7 @@ const ATTRIBUTES: &str = concat!(
     r#" catch { if (!signal.aborted) stop.abort(), list.retry || (list.failed = version), setTimeout(rest.look); }"#,
     r#" finally { if (list.stop == stop) { list.stop = null; list.asking = false; box.list == list && says(box, list); comes(); } } };"#,
     r#" rest.waits = stays => boxes().some(({list}) => list && (!stays || list.stays) && ![list.version, list.failed].includes(list.link.dataset.version));"#,
-    r#" rest.same = (box, page) => { const of = box.list?.link.dataset.list; return !!of && Array.from(new DOMParser().parseFromString(page, 'text/html')"#,
+    r#" rest.same = (box, page) => { const of = box.list?.link.dataset.list; return of != null && Array.from(new DOMParser().parseFromString(page, 'text/html')"#,
     r#".querySelectorAll('a[data-visit=rest]')).some(({dataset}) => dataset.rest == box.id && dataset.list == of); };"#,
     r#" rest.stop = () => boxes().forEach(({list}) => { halt(list); if (list) list.failed = null; });"#,
     r#" rest.clear = () => held.clear();"#,
@@ -157,8 +164,9 @@ const ATTRIBUTES: &str = concat!(
     r#" rest.before = page => { seen.takeRecords(); page && boxes().forEach(({list}) => list?.pieces.forEach(piece =>"#,
     r#" { if (piece.copy) return; const {at} = piece.it, style = getComputedStyle(at); piece.high = at.getBoundingClientRect().height;"#,
     r#" piece.inner = ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'].reduce((high, side) => high - parseFloat(style[side]), piece.high); })); };"#,
-    r#" rest.after = () => { const changed = seen.takeRecords(); if (!changed.length) return; const ours = boxes().map(({list}) => list);"#,
-    r#" ours.flatMap(list => list?.pieces ?? []).filter(({it}) => changed.some(({target}) => it.at.contains(target))).forEach(({it}) => { it.hash = '';"#,
+    r#" rest.after = () => { const changed = seen.takeRecords(); if (!changed.length) return;"#,
+    r#" const ours = boxes().filter(box => box.list?.key == at(box)).map(({list}) => list);"#,
+    r#" boxes().flatMap(({list}) => list?.pieces ?? []).filter(({it}) => changed.some(({target}) => it.at.contains(target))).forEach(({it}) => { it.hash = '';"#,
     r#" held.forEach(list => ours.includes(list) || list.pieces.some(piece => piece.it == it) && (list.version = null)); }); };"#,
     r#" rest.press = link => { const list = document.getElementById(link.dataset.rest)?.list; if (!list || list.leads) return false;"#,
     r#" list.failed = null; rest.look(); return true; };"#,

@@ -19,7 +19,8 @@ const FIRST: usize = 2;
 /// What has been done says what is on it: `mark 7` marks a row and `clear 7` takes that off, `drop 7` takes the row away,
 /// `cut` leaves no more than the page has as it opens, and `break` has the whole of it fail until `mend`, `lead` has it
 /// lead elsewhere, `refuse` has it refused, `hold` has every answer wait for what is held, and `keep` has each piece kept
-/// by itself. `pad` has a border and a padding around each, `front 1` puts a row before all others, and `unnamed` has the link not say which list it is.
+/// by itself. `pad` has a border and a padding around each, `front 1` puts a row before all others, and `lift` has the
+/// open rows above the list and not in it. `unnamed` has the link not say which list it is, and `blank` has it say nothing.
 #[get("/shelf")]
 pub struct Shelf {
     whole: bool,
@@ -41,6 +42,9 @@ pub struct ShelfView {
     has_padding: bool,
     /// Whether the link says which list it is.
     is_named: bool,
+    is_blank: bool,
+    /// The rows that are above the list.
+    lifted: Vec<Row>,
     first: Vec<Vec<Row>>,
     others: Vec<Vec<Row>>,
 }
@@ -122,9 +126,13 @@ impl Page for Shelf {
         let all = all.take_while(|n| !is_cut || *n < FIRST * PIECE);
         let all: Vec<_> = all.filter_map(|n| Row::of(&done, n, Some(self))).collect();
         let total = all.len();
+        let lifts = done.iter().any(|name| name == "lift");
+        let lifted = self.open.iter().filter(|_| lifts);
+        let lifted = lifted.filter_map(|n| Row::of(&done, *n, Some(self)));
         let mut all = all.into_iter();
         let mut pieces = std::iter::from_fn(|| {
-            let piece: Vec<_> = all.by_ref().take(PIECE).collect();
+            let mut piece: Vec<_> = all.by_ref().take(PIECE).collect();
+            piece.retain(|row| !lifts || !row.is_open());
             (!piece.is_empty()).then_some(piece)
         });
         let first = pieces.by_ref().take(FIRST).collect();
@@ -137,6 +145,8 @@ impl Page for Shelf {
             has_kept: done.iter().any(|name| name == "keep"),
             has_padding: done.iter().any(|name| name == "pad"),
             is_named: !done.iter().any(|name| name == "unnamed"),
+            is_blank: done.iter().any(|name| name == "blank"),
+            lifted: lifted.collect(),
             first,
             others,
         })

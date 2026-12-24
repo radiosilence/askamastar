@@ -434,3 +434,102 @@ async fn what_is_held_has_a_limit() {
     .await;
     page.close().await;
 }
+
+/// Its mark is on the form, which is kept, whichever of its buttons was pressed.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn another_search_of_a_form_is_another_visit() {
+    let (server, mut page) = at("/shelf?is_held=true").await;
+    server.app.answer();
+    page.until(&has_open("")).await;
+    server.app.hold();
+    page.press("#jump [value='402']").await;
+    page.settles("location.search.endsWith('open=402') && !document.body.ariaBusy && document.querySelector('#jump').ariaBusy == 'true'")
+        .await;
+    page.press("#jump [value='404']").await;
+    page.settles("location.search.endsWith('open=404') && !document.body.ariaBusy")
+        .await;
+    server.app.answer();
+    page.settles(&has_open("404")).await;
+    page.close().await;
+}
+
+/// The row that it is in is copied for the page before, and what is kept in that is as the server drew it.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_a_script_put_in_a_row_is_not_in_a_copy_of_it() {
+    let (_server, mut page) = all_of("/shelf").await;
+    down_to(&mut page, 400).await;
+    let said = "document.querySelector('#said-400').textContent";
+    page.read(&format!("{said} = 'by a script'")).await;
+    page.press("#row-402 .alone").await;
+    page.settles(&format!("{} && {said} == 'by a script'", has_open("402")))
+        .await;
+    page.go(-1).await;
+    page.settles(&format!("{} && {said} == ''", has_open("")))
+        .await;
+    page.go(1).await;
+    page.settles(&format!("{} && {said} == 'by a script'", has_open("402")))
+        .await;
+    page.close().await;
+}
+
+/// None of these addresses changes anything in the list, so all have the same pieces.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn the_lists_of_the_same_pieces_have_a_limit() {
+    let (_server, mut page) = all_of("/shelf").await;
+    for nth in 0..12 {
+        page.read(&format!(
+            "document.body.visit('/shelf?open=90{nth}', 'stay')"
+        ))
+        .await;
+        page.settles(&format!(
+            "location.search == '?open=90{nth}' && {}",
+            has_open("")
+        ))
+        .await;
+    }
+    assert_eq!(page.read("document.body.rest.held.size").await, json!(9));
+    page.close().await;
+}
+
+/// It is the same list as long as that is what both say.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_list_can_be_told_by_nothing() {
+    let (server, mut page) = at("/plain").await;
+    server.app.act("blank");
+    page.read("document.body.visit('/shelf')").await;
+    page.until(&has_open("")).await;
+    down_to(&mut page, 400).await;
+    let top = page.read(TOP).await;
+    page.read("window.other = document.querySelector('#row-301')")
+        .await;
+    page.press("#row-402 .alone").await;
+    page.settles(&format!(
+        "{} && {TOP} == {top} && window.other.isConnected",
+        has_open("402")
+    ))
+    .await;
+    page.close().await;
+}
+
+/// The page that comes has it with the same `id`, so it is moved there from the list that is still on the page.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_row_that_is_moved_out_of_the_list_is_in_it_after_going_back() {
+    let (server, mut page) = at("/plain").await;
+    server.app.act("lift");
+    page.read("document.body.visit('/shelf')").await;
+    page.until(&has_open("")).await;
+    down_to(&mut page, 400).await;
+    page.press("#row-402 .alone").await;
+    page.settles(&format!(
+        "document.querySelector('#lifted #row-402.open') && document.querySelectorAll('#shelf li').length == 599 && {IDLE}"
+    ))
+    .await;
+    page.go(-1).await;
+    page.settles(&has_open("")).await;
+    page.close().await;
+}
