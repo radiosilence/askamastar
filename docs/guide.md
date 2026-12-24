@@ -71,9 +71,12 @@ Router::new()
 ```
 
 ```html
-<ul id="albums" data-init="@get('/artists/{{ artist|urlencode_strict }}/stream?q={{ search.q|urlencode_strict }}&page={{ search.page }}')">
+<ul
+  id="albums"
+  data-init="@get('/artists/{{ artist|urlencode_strict }}/stream?q={{ search.q|urlencode_strict }}&page={{ search.page }}')"
+>
   {% for album in albums %}
-  <li>{{ album.title }} <button data-on:click="@post('/albums/{{ album.id }}/star')">★ {{ album.stars }}</button></li>
+    <li>{{ album.title }} <button data-on:click="@post('/albums/{{ album.id }}/star')">★ {{ album.stars }}</button></li>
   {% endfor %}
 </ul>
 ```
@@ -147,7 +150,7 @@ template. The rest of the difference is in what happens next:
 |---|---|---|
 | The action's path or a field of the search is renamed | It compiles, and the buttons and links lead nowhere | The links and forms follow, or it does not compile |
 | `?page=x` | 400 | The first page |
-| One album of twenty is starred | The list is sent, 2.5 kB | Its `<li>` is sent, 0.3 kB |
+| One album of twenty is starred | The list is sent, 2.9 kB | Its `<li>` is sent, 0.3 kB |
 | Something else on the page comes to depend on the stars | It is stale until somebody adds it to the stream | It is sent |
 | "More" is pressed | The browser loads a page | The page changes in place, and Back works |
 | The connection drops and a change is missed | The page is stale until the next change | It is sent the current page when it reconnects |

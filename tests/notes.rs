@@ -30,7 +30,11 @@ async fn a_page_is_the_same_however_it_is_asked_for() {
     let same = |page: &str| page.replace(ticket(page).1, "");
     assert_eq!(same(&whole), same(&in_place));
     assert!(whole.contains(">moss</a>") && !whole.contains(">fern</a>"));
-    assert!(whole.contains(r#"name="q" value="moss""#), "{whole}");
+    let words: Vec<_> = whole.split_whitespace().collect();
+    assert!(
+        words.join(" ").contains(r#"name="q" value="moss""#),
+        "{whole}"
+    );
     assert!(whole.contains(r#"data-at="/?q=moss""#), "{whole}");
 }
 
