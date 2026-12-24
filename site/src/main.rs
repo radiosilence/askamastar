@@ -1,7 +1,7 @@
 //! askamastar.radiosilence.dev, an application of askamastar. Its pages are the README, `docs/` and the changelog as they
 //! are in the repository, and it serves `examples/todo` to whoever is reading.
 //!
-//! `cargo run` in `site/`, then open <http://127.0.0.1:3000>.
+//! `mise run dev`, then open <http://127.0.0.1:3000>.
 
 mod assets;
 #[cfg(test)]
@@ -70,7 +70,10 @@ fn app() -> Router {
 async fn main() -> std::io::Result<()> {
     // Every page is drawn now, so one that cannot be stops the site from starting.
     let _ = docs::all();
-    let at = std::env::var("BIND_ADDR").unwrap_or_else(|_| "127.0.0.1:3000".to_owned());
+    // `sdo dev` says where in the first of these, and the image in the second.
+    let at = ["SANDO_ADDR", "BIND_ADDR"].map(std::env::var).into_iter();
+    let at = at.flatten().next();
+    let at = at.unwrap_or_else(|| "127.0.0.1:3000".to_owned());
     let listener = TcpListener::bind(&at).await?;
     println!("http://{}", listener.local_addr()?);
     let stopping = asked_to_stop().shared();

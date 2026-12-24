@@ -1,0 +1,11 @@
+# How `sdo dev` runs the site. It is deployed as its binary alone, which has its assets built in and is told where to
+# listen by `BIND_ADDR`, so nothing here is about a deployment.
+
+[app]
+package = "askamastar-site"
+
+# What it writes is built into the site, which is then built again.
+[[steps]]
+name = "style"
+dev = "mise run style"
+on = ["styles/**", "templates/**"]
