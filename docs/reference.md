@@ -530,10 +530,11 @@ It runs on [Cloudflare Workers](https://developers.cloudflare.com/workers/langua
 `wasm32-unknown-unknown`, where its clock and its timers are JavaScript's. The Worker's `fetch` calls the router, so there
 is no socket to listen on and nothing to stop. Two things differ:
 
-- What a Worker has in memory is there for some of its requests and not for others, since any number of them run at once.
-  [`Topics`](crate::Topics) in one would tell only the pages that happen to be with it. With the whole router inside one
-  Durable Object, each request comes to the same memory, and they tell every page. That is lost whenever the object is
-  stopped, so what has to stay is in its storage.
+- [`Topics`](crate::Topics) need the whole router inside one Durable Object, where each request comes to the same memory
+  and a change is told to every page. That memory is lost whenever the object is stopped, so what has to stay is in its
+  storage. In a Worker without one, any number of copies run at once, so a change reaches only the pages that happen to be
+  with the request that made it, and what it does to them is done as that request, which cannot stop the timers of theirs:
+  each goes off later as an uncaught error.
 - Nothing is kept between a page and its stream. What is on a page is loaded twice as it opens, once to show it and once
   to follow it, and if anything on it changed in between, all of it is sent.
 

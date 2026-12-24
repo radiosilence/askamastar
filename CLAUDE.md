@@ -25,8 +25,9 @@ A typed router for axum, Askama and Datastar, published to crates.io as `askamas
 - **What an action's error says is text.** It reaches the page as `data-failed` and in the `error` event's `argsRaw.text`, and is never markup or an expression; tested in `tests/browser/`.
 - **What an action says it did is text, and is kept nowhere.** It goes from the answer to one `datastar-said` event, after the page it leads to is shown, and never into a header, a cookie, markup or an expression; tested in `tests/routes/` and `tests/browser/`.
 - **It runs without tokio's timers.** Nothing outside `src/clock.rs` names a clock or a timer, but for `Topics::redis`,
-  which takes a socket, so the crate runs on `wasm32-unknown-unknown`, for Cloudflare Workers. A timer there belongs to the request that set it, so no two pages share
-  one. Tested in `tests/wasm.rs`, by `mise run wasm`.
+  which takes a socket, so the crate runs on `wasm32-unknown-unknown`, for Cloudflare Workers. A timer there belongs to the
+  request that set it, so no two pages share one, and an application that uses `Topics` runs in one Durable Object, whose
+  requests can stop each other's. Tested in `tests/wasm.rs`, by `mise run wasm`.
 - **A process tells the others which topics changed, and no more.** What is said on the channel is a contract between
   versions of an application that run at once: a topic's name is what it is as JSON, and a message that makes no sense is
   taken as something missed. Nothing an action does waits for the channel or fails with it, and whenever something may have
