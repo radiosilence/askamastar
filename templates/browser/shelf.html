@@ -23,6 +23,7 @@
       <a id="to-third"{{ Third::at().link() }}>Third</a>
       <a id="to-shelf"{{ at.whole(false).link() }}>Shelf</a>
       <a id="fours"{{ at.whole(false).q("4").stay() }}>Fours</a>
+      <span{{ askamastar::keep("tabs") }}><a id="fives"{{ at.whole(false).q("5").stay() }}>Fives</a></span>
       <a id="all-open"{{ at.whole(true).open(vec![300]).stay() }}>All, one open</a>
       <form id="opens"{{ at.form() }} data-visit="stay">
         {%- if at.is_held %}<input type="hidden" name="{{ Shelf::IS_HELD }}" value="true">{% endif %}

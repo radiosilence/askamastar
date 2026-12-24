@@ -212,7 +212,7 @@ async fn a_press_is_marked_until_the_row_is_open() {
     }
 }
 
-/// The page shows it, as far as it has come.
+/// The page shows it, as far as it has come. The link is kept, so nothing else takes the mark off.
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn a_press_for_another_list_is_not_marked_until_all_of_that_is_there() {
@@ -220,14 +220,14 @@ async fn a_press_for_another_list_is_not_marked_until_all_of_that_is_there() {
     server.app.answer();
     page.until(&has_open("")).await;
     server.app.hold();
-    page.press("#fours").await;
+    page.press("#fives").await;
     page.settles(&format!(
-        "{} && document.querySelector('#all').ariaBusy == 'true' && !document.querySelector('#fours').ariaBusy",
+        "{} && document.querySelector('#all').ariaBusy == 'true' && !document.querySelector('#fives').ariaBusy",
         has("40")
     ))
     .await;
     let loads = server.app.loads();
-    page.press("#fours").await;
+    page.press("#fives").await;
     page.settles("!document.body.ariaBusy").await;
     assert_eq!(server.app.loads(), loads, "it is on its way already");
     server.app.answer();
