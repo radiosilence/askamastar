@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.0
+
+### Added
+
+- **An application runs on Cloudflare Workers.** On `wasm32-unknown-unknown` the clock, the timers and what is random are JavaScript's, with nothing to turn on. [Where it runs](https://docs.rs/askamastar/latest/askamastar/reference/index.html#where-it-runs) has what differs there.
+- **Pages are told of changes made in another process.** [`Topics::redis`](https://docs.rs/askamastar/latest/askamastar/struct.Topics.html#method.redis), with the feature `redis`, passes the names of topics through a Redis or a Valkey, for an application that runs as several processes. [`Topics::shared`](https://docs.rs/askamastar/latest/askamastar/struct.Topics.html#method.shared) does the same over any other channel.
+
+### Internal
+
+- **The site's code has the colours of Monokoan.** They are those of the [theme for editors](https://github.com/radiosilence/monokoan-themes): red keywords, mint functions, yellow strings, purple literals, cyan types and orange parameters. Literals and parameters have a colour of their own now.
+- **The site runs under `sdo dev`.** `mise run dev` rebuilds it as the crate, the docs, the examples or its own sources change, and shows each change in the open pages.
+- **The stylesheet compiles once for each change under `sdo dev`.** Linking the web kit into `site/styles/` was itself seen as a change, so it compiled without end.
+
 ## 0.5.0
 
 ### Added
