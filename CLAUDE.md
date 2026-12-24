@@ -94,7 +94,7 @@ has no script for it. `mise run card` draws the picture that is shown with a lin
 `site.yml` publishes an image for each commit on `main`, and jaritanet deploys it.
 
 ```sh
-cd site && cargo run                 # http://127.0.0.1:3000
+mise run dev                         # http://127.0.0.1:3000, each change shown in the open page
 cd site && cargo test
 cd site && cargo test -- --ignored   # in Chrome
 ```

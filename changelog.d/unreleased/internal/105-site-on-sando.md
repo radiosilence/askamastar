@@ -1,0 +1,1 @@
+- **The site runs under `sdo dev`.** `mise run dev` rebuilds it as the crate, the docs, the examples or its own sources change, and shows each change in the open pages.
