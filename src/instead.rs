@@ -1,13 +1,12 @@
 //! A page drawn in place of the one that was asked for.
 
-use std::time::Instant;
-
 use askama_datastar::Html;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 
 use crate::View;
 use crate::body::PAGE;
+use crate::clock::Instant;
 use crate::drawn::{Drawn, draw};
 use crate::here::{Drawing, Here, here, within};
 use crate::page::undrawn;

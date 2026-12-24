@@ -9,6 +9,7 @@ mod arg;
 mod back;
 mod body;
 mod changes;
+mod clock;
 mod drawn;
 pub mod guide;
 mod here;

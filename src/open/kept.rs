@@ -15,10 +15,10 @@ use axum::response::Response;
 use futures_util::future::{Either, select};
 use tokio::runtime::Handle;
 use tokio::sync::oneshot::{self, Sender};
-use tokio::time::timeout;
 use tracing::debug;
 
 use super::lock;
+use crate::clock::sleep;
 use crate::drawn::Drawn;
 use crate::until::Until;
 
@@ -80,6 +80,9 @@ struct Page {
 
 /// Keeps what a page `was`, about `size` bytes, for whoever has its ticket and asks as they did for it. Until then it goes
 /// on to `hear` of what changes.
+///
+/// Nothing is kept outside a tokio runtime. On Cloudflare Workers, where there is none, one request may not use what another
+/// waits for, and the next may be answered by another process.
 pub fn keep(
     asked: Asked,
     size: usize,
@@ -91,12 +94,13 @@ pub fn keep(
     };
     let (ask, comes) = oneshot::channel::<Sender<Was>>();
     runtime.spawn(async move {
-        let Either::Left((comes, _)) = select(pin!(timeout(WAIT, comes)), pin!(hear)).await;
-        match comes {
-            Ok(Ok(to)) => drop(to.send(was)),
+        let over = pin!(sleep(WAIT));
+        let Either::Left((asked, _)) = select(select(comes, over), pin!(hear)).await;
+        match asked {
+            Either::Left((Ok(to), _)) => drop(to.send(was)),
             // It made room for another.
-            Ok(Err(_)) => {}
-            Err(_) => drop(lock(&KEPT).remove(ticket)),
+            Either::Left((Err(_), _)) => {}
+            Either::Right(_) => drop(lock(&KEPT).remove(ticket)),
         }
     });
     lock(&KEPT).add(Page { asked, size, ask });

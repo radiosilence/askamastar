@@ -1,7 +1,6 @@
 //! What is sent to turn one page into another, and that it does.
 
 use std::fmt::Write as _;
-use std::time::Instant;
 
 use askama_datastar::PatchElements;
 use axum::http::HeaderMap;
@@ -10,6 +9,7 @@ use super::browser::{apply, read, spaced};
 use super::pages::Pages;
 use super::{Drawn, Written};
 use crate::body::Stream;
+use crate::clock::Instant;
 use crate::keep::keep;
 use crate::open::Asked;
 

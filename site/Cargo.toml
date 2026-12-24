@@ -12,7 +12,7 @@ publish = false
 [dependencies]
 # For its `config`, by which the templates are the example's as well as the site's.
 askama = { version = "0.16.1", default-features = false, features = ["config"] }
-askama_datastar = "0.3.3"
+askama_datastar = "0.3.4"
 askamastar = { path = ".." }
 axum = "0.8.9"
 comrak = { version = "1.4.0", default-features = false }
