@@ -235,26 +235,26 @@ async fn a_press_for_another_list_is_not_marked_until_all_of_that_is_there() {
     page.close().await;
 }
 
-/// It is not in the rest, and is kept with the page as that is left.
+/// The page is left before the row has opened, and is kept as it is then. It is not in the rest.
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn a_mark_is_not_there_after_going_back() {
-    let (server, mut page) = at("/shelf?is_held=true").await;
-    server.app.answer();
-    page.until(&has_open("")).await;
+    let (server, mut page) = all_of("/shelf").await;
+    server.app.act("hold");
     server.app.hold();
     page.press("#row-5 .too").await;
-    page.settles("location.search.endsWith('open=5') && !document.body.ariaBusy")
+    page.until("document.querySelector('#row-5 .too').ariaBusy == 'true'")
         .await;
     page.press("#to-third").await;
     page.until(&shows("Third", "/third")).await;
-    server.app.act("hold");
     page.go(-1).await;
-    page.until("location.pathname == '/shelf'").await;
-    page.settles("document.body.ariaBusy == 'true' && !document.querySelector('main [aria-busy], form[aria-busy]')")
-        .await;
+    page.settles(&format!(
+        "location.pathname == '/shelf' && {} && document.body.ariaBusy == 'true' && !document.querySelector('body [aria-busy]')",
+        has("600")
+    ))
+    .await;
     server.app.answer();
-    page.settles(&has_open("5")).await;
+    page.settles(&has_open("")).await;
     page.close().await;
 }
 
