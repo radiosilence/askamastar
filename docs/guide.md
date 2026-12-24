@@ -82,7 +82,9 @@ Router::new()
 ```
 
 ```html
-<a href="/artists/{{ artist|urlencode_strict }}?q={{ search.q|urlencode_strict }}&page={{ search.page + 1 }}">More</a>
+<a
+  href="/artists/{{ artist|urlencode_strict }}?q={{ search.q|urlencode_strict }}&page={{ search.page + 1 }}"
+>More</a>
 ```
 
 With askamastar, in [`examples/albums`](https://github.com/radiosilence/askamastar/tree/main/examples/albums), which has
@@ -136,8 +138,8 @@ async fn star(State(app): State<App>, back: Back, Star { id }: Star) -> Back {
 ```html
 <ul id="albums">
   {% for album in albums %}
-  <li id="album-{{ album.id }}">{{ album.title }}
-    <form{{ Star::at(album.id).form() }}><button>★ {{ album.stars }}</button></form></li>
+    <li id="album-{{ album.id }}">{{ album.title }}
+      <form{{ Star::at(album.id).form() }}><button>★ {{ album.stars }}</button></form></li>
   {% endfor %}
 </ul>
 <a{{ at.page(at.page + 1).link() }}>More</a>
@@ -211,7 +213,7 @@ An `id` on each item of a list is what lets one be sent without the rest:
 ```html
 <ul id="wishes">
   {% for wish in wishes %}
-  <li id="wish-{{ wish.id }}">
+    <li id="wish-{{ wish.id }}">
 ```
 
 The price is that `load` runs at every change, up to four times a second for each open page. A query that is slow once is

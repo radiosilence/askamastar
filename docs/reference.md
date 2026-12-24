@@ -70,9 +70,11 @@ it, and the others come by themselves, a piece at a time:
 
 ```html
 {% for piece in first %}<ul class="piece">{% for album in piece %}<li>{% include "albums/title.html" %}</li>{% endfor %}</ul>{% endfor %}
-<div{{ askamastar::rest("rest") }}>{% for piece in others %}<ul class="piece">{% for album in piece %}<li>{% include "albums/title.html" %}</li>{% endfor %}</ul>{% endfor %}</div>
+<div{{ askamastar::rest("rest") }}>
+  {% for piece in others %}<ul class="piece">{% for album in piece %}<li>{% include "albums/title.html" %}</li>{% endfor %}</ul>{% endfor %}
+</div>
 {% if !at.whole && total > Index::FIRST %}
-<a{{ at.whole(true).rest("rest", version) }} data-list="{{ at.open(vec![]) }}">All {{ total }}</a>
+  <a{{ at.whole(true).rest("rest", version) }} data-list="{{ at.open(vec![]) }}">All {{ total }}</a>
 {% endif %}
 ```
 
@@ -206,8 +208,8 @@ what differs. The two drawings are compared as trees, on the server, by the elem
 ```html
 <ul id="albums">
   {% for album in albums %}
-  <li id="album-{{ album.id }}">{{ album.title }}
-    <form{{ Star::at(album.id).form() }}><button>★ {{ album.stars }}</button></form></li>
+    <li id="album-{{ album.id }}">{{ album.title }}
+      <form{{ Star::at(album.id).form() }}><button>★ {{ album.stars }}</button></form></li>
   {% endfor %}
 </ul>
 ```
@@ -414,9 +416,9 @@ async fn add(State(jobs): State<Jobs>, Add { link }: Add) -> Redirect {
 
 ```html
 {% match problem %}
-{% when Some(Problem::NotALink) %}<p id="problem">That is not a link. One starts with https:// or http://.</p>
-{% when Some(Problem::Listed(id)) %}<p id="problem">That is <a{{ Download::at(id).link() }}>in the list already</a>.</p>
-{% when None %}
+  {% when Some(Problem::NotALink) %}<p id="problem">That is not a link. One starts with https:// or http://.</p>
+  {% when Some(Problem::Listed(id)) %}<p id="problem">That is <a{{ Download::at(id).link() }}>in the list already</a>.</p>
+  {% when None %}
 {% endmatch %}
 ```
 
@@ -450,7 +452,9 @@ of an action that failed come in one of the type `error`, so what shows the one 
 be emptied when what is around it is next sent:
 
 ```html
-<output{{ askamastar::keep("said") }} data-on:datastar-fetch="evt.detail.type == 'datastar-said' && (el.textContent = evt.detail.argsRaw.text)"></output>
+<output{{ askamastar::keep("said") }}
+  data-on:datastar-fetch="evt.detail.type == 'datastar-said' && (el.textContent = evt.detail.argsRaw.text)"
+></output>
 ```
 
 They are kept nowhere, so they are lost where the browser loads the page itself, as it does after a redirect that sets a
@@ -462,7 +466,9 @@ page with something on it that should go on, such as a player, can stay instead,
 tells of it, whose default is to leave:
 
 ```html
-<output{{ askamastar::keep("away") }} data-on:datastar-fetch="evt.detail.type == 'datastar-unreached' && (evt.preventDefault(), el.textContent = 'That page cannot be reached just now.')"></output>
+<output{{ askamastar::keep("away") }}
+  data-on:datastar-fetch="evt.detail.type == 'datastar-unreached' && (evt.preventDefault(), el.textContent = 'That page cannot be reached just now.')"
+></output>
 ```
 
 It is sent where nothing answers a visit, and where a proxy says so with a 502, a 503 or a 504. `detail.argsRaw.to` is
