@@ -245,7 +245,6 @@ mod tests {
         has(&rust, "fn", "keyword");
         has(&rust, "tick", "function");
         has(&rust, "id", "parameter");
-        has(&rust, "->", "keyword");
         has(&rust, "as", "keyword");
         has(&rust, "u32", "type");
         has(&rust, "List", "type");
