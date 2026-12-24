@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="en-GB">
-<head><meta charset="utf-8"><title>Rows</title>{{ askamastar::head() }}</head>
-<body{{ askamastar::body() }}>
-<ul id="rows">
-  {% for row in rows %}
-  {{ row }}
-  {% endfor %}
-</ul>
-</body>
+  <head><meta charset="utf-8"><title>Rows</title>{{ askamastar::head() }}</head>
+  <body{{ askamastar::body() }}>
+    <ul id="rows">
+      {% for row in rows %}
+        {{ row }}
+      {% endfor %}
+    </ul>
+  </body>
 </html>

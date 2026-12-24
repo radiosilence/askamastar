@@ -36,12 +36,12 @@
       </nav>
       <form id="search"{{ home.live_form() }}><input name="{{ Home::Q }}" value="{{ home.q }}" aria-label="Search"></form>
       {%- for button in buttons %}
-      <form id="{{ button.id }}"{{ Do::at().form() }}>
-        <input type="hidden" name="{{ Do::NAME }}" value="{{ button.id }}">
-        <input type="hidden" name="{{ Do::MS }}" value="{{ button.ms }}">
-        <input type="hidden" name="{{ Do::TO }}" value="{{ button.to }}">
-        <button>{{ button.id }}</button>
-      </form>
+        <form id="{{ button.id }}"{{ Do::at().form() }}>
+          <input type="hidden" name="{{ Do::NAME }}" value="{{ button.id }}">
+          <input type="hidden" name="{{ Do::MS }}" value="{{ button.ms }}">
+          <input type="hidden" name="{{ Do::TO }}" value="{{ button.to }}">
+          <button>{{ button.id }}</button>
+        </form>
       {%- endfor %}
       <form id="say"{{ Do::at().form() }}>
         <input type="hidden" name="{{ Do::TO }}" value="/">
@@ -54,10 +54,10 @@
       {#- Each way to be told of an action, by a form and by an attribute of the page's own. -#}
       <div id="tells">
         {%- for way in ["plain", "late", "here", "nowhere", "afresh"] %}
-        <form id="tell-{{ way }}"{{ Tell::at(*way).form() }}><button>{{ way }}</button></form>
+          <form id="tell-{{ way }}"{{ Tell::at(*way).form() }}><button>{{ way }}</button></form>
         {%- endfor %}
         {%- for way in ["plain", "here", "nowhere"] %}
-        <button id="own-{{ way }}" type="button" data-on:click="@post('{{ Tell::at(*way) }}')">{{ way }}</button>
+          <button id="own-{{ way }}" type="button" data-on:click="@post('{{ Tell::at(*way) }}')">{{ way }}</button>
         {%- endfor %}
       </div>
       <div{{ askamastar::keep("kept") }} data-drawn="{{ drawn }}">
@@ -65,7 +65,10 @@
         <button id="nest" type="button" data-on:click="@get('/nested')">Nest</button>
         <input id="note" aria-label="Note">
         <i class="icon"/></i>
-        <output id="heard" data-on:datastar-fetch="evt.detail.type == 'datastar-said' && (el.textContent += evt.detail.argsRaw.text)"></output>
+        <output
+          id="heard"
+          data-on:datastar-fetch="evt.detail.type == 'datastar-said' && (el.textContent += evt.detail.argsRaw.text)"
+        ></output>
         <i id="kept-as-drawn">{{ drawn }}</i><dialog><p id="said">as drawn</p><button id="leave" form="sign-out">Leave</button><a id="in-dialog" href="/third">Third</a></dialog>
       </div>
       <div id="menu" popover><a id="in-menu" href="/third">Third</a></div>
@@ -102,7 +105,7 @@
     </aside>
     <ul id="items">
       {%- for item in items %}
-      <li id="item-{{ item }}">item {{ item }}.</li>
+        <li id="item-{{ item }}">item {{ item }}.</li>
       {%- endfor %}
     </ul>
   </body>
