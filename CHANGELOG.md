@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.5.0
+
+### Added
+
+- **A search form can stay on the page.** With `data-visit="stay"` beside what `Address::form` writes, it leaves the page scrolled where it is, as a link written with `stay` does. A button in each row of a list, with a `form` attribute, opens the row by it, and is the same whatever else is open.
+- **A long list stays where it is when something in it opens.** A link that stays on the page leads to another address, so the rest of a list was taken off and sent again, and the place in it was lost. The link to the rest can now say which list it is, with a `data-list` beside what `Address::rest` writes. While that is the same, the list stays, only the pieces that differ are sent, and going back over several such links has each as it was left.
+
+### Changed
+
+- **A button that is not in its form is `aria-busy` once it is pressed for a search, and the form is not.** After a link or a form that leaves the rest of a list on the page, what was pressed is so until that has come as well. A stylesheet that shows `a` and `form` while they are busy may want `button` too.
+
+### Fixed
+
+- **Pressing a link again asks again for the rest of a list that failed to come.** Only its own link did.
+- **Going back to a long list is at the right place where its pieces have a padding or a border.** Each that was out of sight came back higher by as much, so what was in the middle of the list ended up further down.
+- **A page with a long list that is loaded again right after a link that stays is still where it was.** The history had how far down the page was, and not how long, until somebody scrolled.
+
+### Internal
+
+- **The documentation of `Address::rest` says what the version of a list has to cover.** That is all that the list is ordered or narrowed by and that its address does not say, such as the plays for what was played lately. A random order needs its seed in the address.
+
 ## 0.4.0
 
 ### Added
