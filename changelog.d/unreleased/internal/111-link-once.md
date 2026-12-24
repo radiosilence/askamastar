@@ -1,0 +1,1 @@
+- **The stylesheet compiles once for each change under `sdo dev`.** Linking the web kit into `site/styles/` was itself seen as a change, so it compiled without end.

@@ -9,6 +9,8 @@ set -euo pipefail
 cd site
 kit=$(cargo metadata --format-version 1 --locked |
   python3 -c 'import json, sys; print(next(p["manifest_path"] for p in json.load(sys.stdin)["packages"] if p["name"] == "koan-kit-web"))')
-ln -sfn "$(dirname "$kit")" styles/kit
+kit=$(dirname "$kit")
+# Only when it has moved: `ln` makes its link under another name first, which `sdo dev` would run this again for.
+[ "$(readlink styles/kit)" = "$kit" ] || ln -sfn "$kit" styles/kit
 node styles/kit/kit-check.mjs templates src ../templates
 tailwindcss --input styles/site.css --output assets/site.css --minify
