@@ -69,9 +69,11 @@ of it at once stops the page for as long as the browser takes to lay it out. `re
 it, and the others come by themselves, a piece at a time:
 
 ```html
-{% for piece in first %}<ul class="piece">{% for title in piece %}<li>{{ title }}</li>{% endfor %}</ul>{% endfor %}
-<div{{ askamastar::rest("rest") }}>{% for piece in others %}<ul class="piece">{% for title in piece %}<li>{{ title }}</li>{% endfor %}</ul>{% endfor %}</div>
-{% if !at.whole && total > Index::FIRST %}<a{{ at.whole(true).rest("rest", version) }}>All {{ total }}</a>{% endif %}
+{% for piece in first %}<ul class="piece">{% for album in piece %}<li>{% include "albums/title.html" %}</li>{% endfor %}</ul>{% endfor %}
+<div{{ askamastar::rest("rest") }}>{% for piece in others %}<ul class="piece">{% for album in piece %}<li>{% include "albums/title.html" %}</li>{% endfor %}</ul>{% endfor %}</div>
+{% if !at.whole && total > Index::FIRST %}
+<a{{ at.whole(true).rest("rest", version) }} data-list="{{ at.open(vec![]) }}">All {{ total }}</a>
+{% endif %}
 ```
 
 ```rust,ignore
@@ -99,6 +101,35 @@ place, and goes on with it.
   asks again then, and the page does so by itself when it comes back into sight or is connected again. Where the answer
   led elsewhere, as to sign in, or was a refusal, the press goes to the page of the link.
 - What an action puts among the pieces is taken out as the list is next asked for, which has it where it belongs.
+- `data-list` is for a page on which something in the list opens, or that has another reason for links that stay. The list
+  stays with it for as long as that says the same, and nobody loses their place in it. Without it, such a link has all of
+  the rest sent again. It has everything that the list is ordered and narrowed by, and nothing that may differ while the
+  list is the same. That is the address without what is open, and without how much is shown of a list that has `more`.
+
+What is open is in the address, so that Back closes it. A link in each row to the page with that row open as well would be
+another in every row once one has opened, and all of the list would be sent again for that. A button is the same whatever
+is open, and its form, which is not in the list, has the others:
+
+```html
+<form id="opens"{{ at.form() }} data-visit="stay">
+  {% for id in at.open %}<input type="hidden" name="{{ Index::OPEN }}" value="{{ id }}">{% endfor %}
+</form>
+```
+
+```html
+<button form="opens" name="{{ Index::OPEN }}" value="{{ album.id }}">{{ album.title }}</button>
+{% if self.is_open(album) %}{{ album.artist }}, {{ album.year }} <a{{ self.without(album).stay() }}>Close</a>{% endif %}
+```
+
+`open` is a `Vec`, and `without` is `at.whole(false)` with the others in it, since the rest is drawn at the address of all
+of it. Only a row that is open has a link that depends on which are. The form may say the same row twice. The page answers
+that as it is, since a redirect to a tidier address forgets the pages to go back to. Where only one row is open at a
+time, a link does: it is the same whatever is open.
+
+A row in the rest opens once that has come, which is after the page. What was pressed is `aria-busy` until then.
+
+Without scripts, only a row that is among the first can be opened or closed. The page with a row open has the first of the
+list, as every page but the one with all of it.
 
 Any other link or search form on the page is followed in place as well, so a component that writes its own `<a href>`
 needs nothing added. One with a `target`, a `download`, a fragment or `rel="external"` is the browser's.
@@ -394,7 +425,7 @@ that is `required`. The second is for what only the server can tell, and for a f
 not for a password, which has no place in an address.
 
 A form is `aria-busy` while it is being answered. While a page is on its way, the link or the search that was pressed for
-it is, and the `<body>`. A stylesheet can show that where a page may be slow to come, since nothing else says that a press
+it is, or the button where that is not in its form, and the `<body>`. A stylesheet can show that where a page may be slow to come, since nothing else says that a press
 was taken. It is best shown after a moment. A page that comes at once would otherwise be drawn twice, and look slower:
 
 ```css

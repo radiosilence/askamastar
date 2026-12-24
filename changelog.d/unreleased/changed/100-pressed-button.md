@@ -1,0 +1,1 @@
+- **A button that is not in its form is `aria-busy` once it is pressed for a search, and the form is not.** After a link or a form that leaves the rest of a list on the page, what was pressed is so until that has come as well. A stylesheet that shows `a` and `form` while they are busy may want `button` too.

@@ -10,7 +10,9 @@
       header form { display: inline-block }
       ul { margin: 0; padding: 0 }
       li, #all { display: block; box-sizing: border-box; height: 5rem }
+      li.open { height: 20rem }
       #rest > ul { content-visibility: auto; contain-intrinsic-block-size: auto 100rem }
+      #rest > .padded { padding: 4px 0 6px; border: solid; border-width: 2px 0 1px }
       [hidden] { display: none }
     </style>
   </head>
@@ -21,6 +23,18 @@
       <a id="to-third"{{ Third::at().link() }}>Third</a>
       <a id="to-shelf"{{ at.whole(false).link() }}>Shelf</a>
       <a id="fours"{{ at.whole(false).q("4").stay() }}>Fours</a>
+      <span{{ askamastar::keep("tabs") }}><a id="fives"{{ at.whole(false).q("5").stay() }}>Fives</a></span>
+      <a id="all-open"{{ at.whole(true).open(vec![300]).stay() }}>All, one open</a>
+      <form id="opens"{{ at.form() }} data-visit="stay">
+        {%- if at.is_held %}<input type="hidden" name="{{ Shelf::IS_HELD }}" value="true">{% endif %}
+        {%- for n in at.open %}<input type="hidden" name="{{ Shelf::OPEN }}" value="{{ n }}">{% endfor -%}
+      </form>
+      <span{{ askamastar::keep("jumps") }}><form id="jump"{{ at.form() }} data-visit="stay">
+        {%- if at.is_held %}<input type="hidden" name="{{ Shelf::IS_HELD }}" value="true">{% endif -%}
+        <button name="{{ Shelf::OPEN }}" value="402">402</button><button name="{{ Shelf::OPEN }}" value="404">404</button>
+      </form></span>
+      <ul id="lifted" hidden>{% for row in lifted %}{{ row }}{% endfor %}</ul>
+      <div data-visit="stay"><form id="within"{{ at.form() }}><input name="{{ Shelf::Q }}" aria-label="Find within"></form></div>
       <button id="light" data-on:click="$lit = !$lit">Light</button>
       <form id="find"{{ at.live_form() }}><input name="{{ Shelf::Q }}" value="{{ at.q }}" aria-label="Find"></form>
       <form id="sign-out"{{ SignOut::at().form() }}><button>Sign out</button></form>
@@ -36,11 +50,11 @@
       {%- endfor %}
       <div{{ askamastar::rest("rest") }}>
         {%- for piece in others %}
-        <ul{% if has_kept %}{{ askamastar::keep(loop.index) }}{% endif %} data-attr:data-lit="$lit ? 'yes' : 'no'">{% for row in piece %}{{ row }}{% endfor %}</ul>
+        <ul{% if has_kept %}{{ askamastar::keep(loop.index) }}{% endif %}{% if has_padding %} class="padded"{% endif %} data-attr:data-lit="$lit ? 'yes' : 'no'">{% for row in piece %}{{ row }}{% endfor %}</ul>
         {%- endfor %}
       </div>
       {%- if total > 40 && !at.whole %}
-      <a id="all"{{ at.whole(true).rest("rest", version) }}>All {{ total }}</a>
+      <a id="all"{{ at.whole(true).rest("rest", version) }}{% if let Some(list) = list %} data-list="{{ list }}"{% endif %}>All {{ total }}</a>
       {%- endif %}
     </main>
   </body>

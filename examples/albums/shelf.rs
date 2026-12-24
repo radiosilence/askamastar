@@ -107,14 +107,15 @@ impl App {
         (albums, more)
     }
 
-    /// The first `shown` titles, how many there are, and a number that is another whenever they are.
+    /// The first `shown` of them by title, how many there are, and a number that is another whenever they are.
     #[expect(clippy::unused_async, reason = "it stands for a query")]
-    pub async fn titles(&self, shown: usize) -> (Vec<String>, usize, u64) {
-        let data = self.data();
-        let mut titles: Vec<_> = data.albums.iter().map(|a| a.title.clone()).collect();
-        titles.sort();
+    pub async fn titles(&self, shown: usize) -> (Vec<Record>, usize, u64) {
+        let mut titles = self.data().albums.clone();
+        titles.sort_by(|a, b| a.title.cmp(&b.title));
         let mut version = DefaultHasher::new();
-        titles.hash(&mut version);
+        for album in &titles {
+            (album.id, &album.title).hash(&mut version);
+        }
         let total = titles.len();
         titles.truncate(shown);
         (titles, total, version.finish())

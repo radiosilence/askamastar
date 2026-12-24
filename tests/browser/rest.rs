@@ -11,7 +11,7 @@ use crate::chrome::Chrome;
 use crate::{IDLE, at, shows};
 
 /// Notes how many pieces come with each answer that has the rest of the list.
-const COUNTS: &str = "window.came = []; const ask = fetch; window.fetch = async (to, how) => { \
+pub const COUNTS: &str = "window.came = []; const ask = fetch; window.fetch = async (to, how) => { \
      const answer = await ask(to, how); \
      if (how?.headers?.['askamastar-rest'] && answer.ok && !answer.redirected) answer.clone().text() \
      .then(said => window.came.push(said.split('\\f').length - 2)).catch(() => {}); \
@@ -23,7 +23,7 @@ const BY_HAND: &str = "window.drawing = []; window.on = 0; window.requestAnimati
      window.draw = times => { window.on = times; window.drawing.splice(0).forEach(draw => requestAnimationFrame(draw)); }; null";
 
 /// Those that are in it, each once and in order.
-fn has(rows: &str) -> String {
+pub fn has(rows: &str) -> String {
     format!(
         "(rows => rows.length == {rows} && rows.every((n, nth) => !nth || n > rows[nth - 1]))\
          ([...document.querySelectorAll('#shelf li')].map(li => +li.id.slice(4)))"
@@ -31,17 +31,17 @@ fn has(rows: &str) -> String {
 }
 
 /// What is under the header, and where from the top of the window.
-const TOP: &str = "(li => li && li.id + ' at ' + Math.round(li.getBoundingClientRect().top))\
+pub const TOP: &str = "(li => li && li.id + ' at ' + Math.round(li.getBoundingClientRect().top))\
      (document.elementsFromPoint(300, 120).find(one => one.localName == 'li'))";
 
-async fn all_of(path: &str) -> (Server, Chrome) {
+pub async fn all_of(path: &str) -> (Server, Chrome) {
     let (server, mut page) = at(path).await;
     page.until(&format!("{} && {IDLE}", has("600"))).await;
     (server, page)
 }
 
 /// Goes down to the row, and waits for that to be in the history. What is above it may turn out higher than was thought.
-async fn down_to(page: &mut Chrome, row: u32) {
+pub async fn down_to(page: &mut Chrome, row: u32) {
     page.until(&format!(
         "(off => Math.abs(off) > 1 ? (scrollBy(0, off), false) : history.state?.y == scrollY)\
          (document.querySelector('#row-{row}').getBoundingClientRect().top - 103)"
@@ -185,6 +185,28 @@ async fn going_back_has_the_same_row_in_the_same_place_before_the_answer_and_aft
         "the page alone, since it has the rest"
     );
     assert_eq!(page.read(saw).await, json!([was]), "and as it came");
+    page.close().await;
+}
+
+/// The browser is told how high what is in a piece is, and adds what is around that.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_piece_with_a_padding_is_as_high_after_going_back() {
+    let (server, mut page) = at("/plain").await;
+    server.app.act("pad");
+    page.read("document.body.visit('/shelf')").await;
+    page.until(&format!("{} && {IDLE}", has("600"))).await;
+    down_to(&mut page, 400).await;
+    let was = page.read(TOP).await;
+    // Each of them, and not only those that the browser has seen.
+    let high = "[...document.querySelectorAll('#rest > ul')].map(ul => ul.offsetHeight).join()";
+    let all = page.read(high).await;
+    page.press("#to-third").await;
+    page.until(&shows("Third", "/third")).await;
+    page.go(-1).await;
+    page.settles(&format!("{} && {IDLE} && {TOP} == {was}", has("600")))
+        .await;
+    assert_eq!(page.read(high).await, all);
     page.close().await;
 }
 

@@ -33,10 +33,11 @@ struct All {
     shown: usize,
 }
 
-/// The title of every album, from A to Z.
+/// The title of every album, from A to Z, some of which are open.
 #[get("/index")]
 struct Index {
     whole: bool,
+    open: Vec<u32>,
 }
 
 /// An artist's albums, searched.
@@ -130,8 +131,20 @@ struct IndexView {
     at: Index,
     total: usize,
     version: u64,
-    first: Vec<Vec<String>>,
-    others: Vec<Vec<String>>,
+    first: Vec<Vec<Record>>,
+    others: Vec<Vec<Record>>,
+}
+
+impl IndexView {
+    fn is_open(&self, album: &Record) -> bool {
+        self.at.open.contains(&album.id)
+    }
+
+    fn without(&self, album: &Record) -> Index {
+        let mut open = self.at.open.clone();
+        open.retain(|id| *id != album.id);
+        self.at.whole(false).open(open)
+    }
 }
 
 impl Index {

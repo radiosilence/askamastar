@@ -92,6 +92,10 @@ const SEEN: &str = "data-seen=\"\"";
 ///   it should by the time a form submits, so it is told not to. It would also give up a form for another sent to the
 ///   same address, which may be another row's.
 ///
+/// - `press` marks what was pressed for a visit: a link, a button that is not in its form, or the form. The mark is taken off
+///   as the page is there. Where a visit left a list on it, it is once that has come as well. A press that `comes` while any
+///   does, on the same link or button or to where the page is, would only have it start again. A form that is sent again
+///   may be for something else.
 /// - `hold` has Datastar leave alone what is [kept](crate::keep()), which it does to an element that says so both on the
 ///   page and in what is sent. It would drop a patch to something inside as well, so the page says so only while
 ///   something that has that kept element in it is put on the page, which `guard` sees to. Another page brings its own,
@@ -109,8 +113,8 @@ const SEEN: &str = "data-seen=\"\"";
 ///
 /// Where the page has a list whose [`rest`](crate::Address::rest) comes by itself, the link to that gives the element a
 /// `rest`, which `src/rest.rs` describes. It is told before a patch and after it, as the page is left, scrolled or
-/// followed, and when its link is pressed. Its element goes before a page of any other address is put on, also one that
-/// is near, since what is in it was the list of the address before.
+/// followed, and when its link is pressed. Its element goes before a page of any other address is put on, since what is in
+/// it was the list of the address before. It stays only where a visit is `near` and the page has the same list.
 ///
 /// And the listeners, in order:
 ///
@@ -234,7 +238,8 @@ const ATTRIBUTES: &str = concat!(
     r#" && !el.typing && !el.waiting && !el.spent.has(a.href) && el.visit(a.href, 'grow')), {rootMargin: '50%'});"#,
     r#" el.look = () => (el.eye.disconnect(), el.querySelectorAll('a[data-visit=more]').forEach(a => el.eye.observe(a)), el.rest?.look());"#,
     r#" el.guard = (elements, page, to = page ? elements.split(' data-at=&quot;')[1].split('&quot;')[0].replaceAll('&amp;' + '#38;', '&amp;') : el.dataset.at) =>"#,
-    r#" (el.rest?.before(page), to == el.dataset.at || document.querySelectorAll('[data-pieces]').forEach(list => list.remove()), el.path(el.dataset.at) == el.path(to))"#,
+    r#" (is_near => (el.rest?.before(page), to == el.dataset.at || document.querySelectorAll('[data-pieces]').forEach(list =>"#,
+    r#" is_near && el.rest?.same(list, elements) || list.remove()), is_near))(el.path(el.dataset.at) == el.path(to))"#,
     r#" ? (page && el.old.splice(0).forEach(one => one.remove()), elements?.includes(' data-keep=') && el.hold(elements)) : (el.old = [], document.querySelectorAll('[data-keep]').forEach(kept => kept.remove()));"#,
     r#" el.ours = to => to.origin == location.origin && !to.href.includes('#');"#,
     r#" el.query = (form, by) => (to => (to.search = new URLSearchParams(new FormData(form, by)), to))"#,
@@ -254,7 +259,7 @@ const ATTRIBUTES: &str = concat!(
     r#" {cancelable: !has_gone || !!el.entry, detail: {type: 'datastar-unreached', el: from, argsRaw: {to: new URL(to, location).href}}}))"#,
     r#" && (!has_gone || (navigation.entries().some(({key}) => key == el.entry)"#,
     r#" ? Object.values(navigation.traverseTo(el.entry)).forEach(done => done.catch(() => {}))"#,
-    r#" : history.pushState({y: scrollY}, '', el.dataset.at)), true))(el.here() != el.dataset.at);"#,
+    r#" : history.pushState({y: scrollY, ...el.rest?.high()}, '', el.dataset.at)), true))(el.here() != el.dataset.at);"#,
     r#" el.pages = new Map(); el.drawn = new WeakMap(); el.old = [];"#,
     r#" el.note = () => document.querySelectorAll('[data-keep]').forEach(kept => el.drawn.has(kept) || el.drawn.set(kept, kept.outerHTML));"#,
     r#" el.note();"#,
@@ -277,14 +282,15 @@ const ATTRIBUTES: &str = concat!(
     r#" const before = new Set(el.apart());"#,
     r#" el.put(el.pages.get(at)); el.at = el.dataset.at; el.old = el.apart().filter(one => !before.has(one) && !one.list); el.mark(); };"#,
     r#" el.press = on => { if (el.pressed) el.pressed.ariaBusy = null; el.pressed = on; if (on) on.ariaBusy = true; };"#,
-    r#" el.visit = (url, by, from = el) => el.gone ? location.assign(url) : (['typing', 'more', 'grow'].includes(by) || url == new URL(el.dataset.at, location) || el.store(),"#,
+    r#" el.visit = (url, by, from = el) => el.gone ? location.assign(url) : (el.press(), ['typing', 'more', 'grow'].includes(by) || url == new URL(el.dataset.at, location) || el.store(),"#,
     r#" el.visiting?.abort(), el.following?.abort(), el.rest?.stop(), el.visiting = new AbortController(),"#,
     r#" by == 'grow' ? el.spent.add(url) : el.spent.clear(), by == 'grow' || by == 'answer' || (el.typing = null),"#,
-    r#" ['grow', 'answer', 'typing'].includes(by) || el.moves++, el.by = by, by == 'back' && el.recall(url), el.shown = false, el.ariaBusy = true, el.press(), by == 'back' || el.keep(),"#,
+    r#" ['grow', 'answer', 'typing'].includes(by) || el.moves++, el.by = by, by == 'back' && el.recall(url), el.shown = false, el.ariaBusy = true, by == 'back' || el.keep(),"#,
     r#" (visiting => el.read(url, visiting.signal).then(is_absent => (visiting.signal.aborted && el.spent.delete(url),"#,
-    r#" visiting == el.visiting && (el.ariaBusy = null, el.press(),"#,
+    r#" visiting == el.visiting && (el.ariaBusy = null, by == 'stay' && el.shown || el.press(),"#,
     r#" el.shown || visiting.signal.aborted || by == 'answer' && 'live' in el.dataset && url == new URL(el.dataset.at, location)"#,
-    r#" || is_absent && el.stays(url, from) || by == 'typing' || by == 'grow' || location.assign(url), el.shown = true, el.follow()))))(el.visiting));"#,
+    r#" || is_absent && el.stays(url, from) || by == 'typing' || by == 'grow' || location.assign(url), el.shown = true, el.follow(), el.rest?.waits(true) || el.press()))))(el.visiting));"#,
+    r#" el.comes = (by, to, on) => by == 'stay' && !el.ariaBusy && el.rest?.waits() && (on?.ariaBusy == 'true' && on.localName != 'form' || to == new URL(el.dataset.at, location));"#,
     r#" el.follow = () => (el.mark(), el.look(), el.following?.abort(), el.following = new AbortController(), el.at = el.dataset.at,"#,
     r#" el.heard = Date.now(), el.lost = false, 'live' in el.dataset && void @get(el.at, {headers: {'last-event-id': el.dataset.seen, 'askamastar-ticket': el.dataset.ticket || ''},"#,
     r#" retry: 'always', retryMaxCount: Infinity, requestCancellation: el.following}));"#,
@@ -314,11 +320,13 @@ const ATTRIBUTES: &str = concat!(
     r#" data-on:click="(a => a?.href && el.ours(a) && !evt.defaultPrevented"#,
     r#" && !(evt.button || evt.metaKey || evt.ctrlKey || evt.shiftKey || evt.altKey)"#,
     r#" && a.matches('a[href]:not([target], [download], [rel~=external])') && !a.isContentEditable"#,
-    r#" && (evt.preventDefault(), a.dataset.visit == 'rest' && el.rest?.press(a) || (el.visit(a.href, a.dataset.visit == 'more' ? 'more' : a.closest('[data-visit=stay]') && 'stay'), el.press(a))))(evt.target.closest('a[href], button, input, select, textarea, label, summary'))""#,
+    r#" && (by => (evt.preventDefault(), a.dataset.visit == 'rest' && el.rest?.press(a) || el.comes(by, a.href, a) || (el.visit(a.href, by), el.press(a))))"#,
+    r#"(a.dataset.visit == 'more' ? 'more' : a.closest('[data-visit=stay]') && 'stay'))(evt.target.closest('a[href], button, input, select, textarea, label, summary'))""#,
     r#" data-on:submit="((form, by) => !evt.defaultPrevented && (form.getAttribute('method') || 'get').toLowerCase() == 'get'"#,
     r#" && Element.prototype.matches.call(form, ':not([target], [rel~=external])')"#,
     r#" && !by?.matches('[formaction], [formmethod], [formtarget]') && (to => el.ours(to)"#,
-    r#" && (evt.preventDefault(), el.visit(to.href), el.press(form)))(el.query(form, by)))(evt.target, evt.submitter)""#,
+    r#" && ((how, on) => (evt.preventDefault(), el.comes(how, to.href, on) || (el.visit(to.href, how), el.press(on))))"#,
+    r#"(form.getAttribute('data-visit') == 'stay' && 'stay', by && by.closest('form') != form ? by : form))(el.query(form, by)))(evt.target, evt.submitter)""#,
     r#" data-on:change="el.touch(evt.target)""#,
     r#" data-on:input="el.touch(evt.target), el.typed.add(evt.target), (form => form && (el.visiting?.abort(), el.moves++, el.typing = form))"#,
     r#"(evt.target.closest('form[data-visit=live]'))""#,
@@ -350,7 +358,7 @@ const ATTRIBUTES: &str = concat!(
     r#" el.querySelectorAll('input, select, textarea').forEach(el.blank),"#,
     r#" el.querySelectorAll(':popover-open').forEach(open => open.hidePopover())),"#,
     r#" el.dataset.at == el.here() || (el.by == 'back' || el.by == 'typing' || stays && el.near() && el.by != 'stay'"#,
-    r#" ? history.replaceState(history.state, '', el.dataset.at) : history.pushState(stays ? {y: scrollY} : null, '', el.dataset.at)),"#,
+    r#" ? history.replaceState(history.state, '', el.dataset.at) : history.pushState(stays ? {y: scrollY, ...el.rest?.high()} : null, '', el.dataset.at)),"#,
     r#" stays || scrollTo(0, el.by == 'back' && el.y || 0)))"#,
     r#"(el.by == 'typing' || el.near() && el.path(el.dataset.at) == el.path(el.at))))))(evt.detail)""#,
     r#" data-on-interval__duration.10s="'live' in el.dataset && !document.hidden && Date.now() - el.heard > 40000"#,
@@ -361,7 +369,9 @@ const ATTRIBUTES: &str = concat!(
 /// the address bar and the history on the page shown, and follow the page's changes. A layout that has [`head`] needs
 /// them, since the forms of its actions are sent by the `<body>`.
 ///
-/// While a page is on its way, the `<body>` is `aria-busy`, and so is the link or the search form that was pressed for it.
+/// While a page is on its way, the `<body>` is `aria-busy`, and so is the link or the search form that was pressed for it,
+/// or the button where that is not in its form. After a link or a form that [stays](crate::Address::stay) on a page and
+/// leaves the [`rest`](crate::Address::rest) of a list there, what was pressed is so until that has come too.
 /// A stylesheet can show that one where a page may be slow to come, since nothing else says that the press was taken. One
 /// that shows it at once has every quick page drawn twice, so it is better after a moment, as with a `transition-delay`.
 ///
@@ -387,7 +397,7 @@ const ATTRIBUTES: &str = concat!(
 ///
 /// `data-visit="stay"` and `data-visit="more"` on an `<a href>` are what [`stay`](crate::Address::stay) and
 /// [`more`](crate::Address::more) write, for a component to pass on. `stay` can be on an element around the links
-/// instead, such as the row a component draws tabs in.
+/// instead, such as the row a component draws tabs in. A form that searches has it on itself.
 ///
 /// What turns out not to be a page is asked for again by the browser. `rel="external"` is for what should be asked for
 /// once, such as a link that signs somebody in or works one time. An address that redirects to the page being shown is
