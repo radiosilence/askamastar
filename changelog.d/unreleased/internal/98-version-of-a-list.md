@@ -1,0 +1,1 @@
+- **The documentation of `Address::rest` says what the version of a list has to cover.** That is all that the list is ordered or narrowed by and that its address does not say, such as the plays for what was played lately. A random order needs its seed in the address.

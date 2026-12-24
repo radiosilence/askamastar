@@ -88,7 +88,10 @@ pieces, and gives up what is on its way for the page that it leads to. Going bac
 place, and goes on with it.
 
 - `version` is another whenever the list is, also by an action that answers with one item of it. The list is asked for
-  again then, and only the pieces that the page does not have are sent.
+  again then, and only the pieces that the page does not have are sent. It covers all that the list is ordered or narrowed
+  by and that the address does not say, or going back has the first of one list and the rest of another. The plays belong
+  in the version of what was played lately. A random order without a seed is another each time the page is loaded, so the
+  page redirects to its own address with one.
 - A piece is an element by itself with `content-visibility: auto`, which has the browser pass over it while it is out of
   sight, and with about its own height in `contain-intrinsic-block-size`. A page that is loaded again is scrolled by
   those heights. Two dozen items each is a good size, and in a grid the columns have to divide it. Its end tag has to be written.

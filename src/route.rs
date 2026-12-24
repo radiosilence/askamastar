@@ -110,12 +110,13 @@ pub trait Address: Route + Serialize + DeserializeOwned + Clone + fmt::Display {
     ///
     /// `version` says what the list is, such as a count of its changes or a hash of its rows. When it is another one the
     /// list is asked for again, and only the pieces that the page does not have are sent. So it has to change with
-    /// everything that the list shows, also with what an action answers with a view of one item. A list that is on its
-    /// way as it changes comes first, and the newer one a while later.
+    /// everything that the list shows, also with what an action answers with a view of one item, and with everything that
+    /// it is ordered or narrowed by and that the address does not say. A list that is on its way as it changes comes
+    /// first, and the newer one a while later.
     ///
     /// The link is `hidden` once all of it is there, has `aria-busy` while it is on its way, and `data-failed` if it did
-    /// not come. A press then asks for it again, or follows the link where that led
-    /// elsewhere, as to sign in, or was refused.
+    /// not come. A press then asks for it again, or follows the link where that led elsewhere, as to sign in, or was
+    /// refused.
     ///
     /// What is slow about a long list is laying it out, so a piece should be an element of its own that has
     /// `content-visibility: auto`, and `contain-intrinsic-block-size` with about the height it has. A few dozen items each
