@@ -139,3 +139,38 @@ fn a_route_can_have_fields_and_types_of_any_name() {
     let file = File::at(S("a".into()), "b").f("c");
     assert_eq!(file.to_string(), "/files/a/b?f=c");
 }
+
+#[get("/files/{drive}/{*path}")]
+#[derive(Debug, PartialEq)]
+struct Stored {
+    drive: String,
+    path: String,
+    #[default(1)]
+    page: u32,
+}
+
+#[tokio::test]
+async fn a_parameter_can_be_all_that_is_left_of_the_path() {
+    async fn stored(stored: Stored) -> String {
+        format!("{stored:?}")
+    }
+    let app: Router = Router::new().handle(stored);
+    let ask = async |address: &str| {
+        let request = Request::get(address).body(Body::empty()).unwrap();
+        let response = app.clone().oneshot(request).await.unwrap();
+        let status = response.status();
+        let body = to_bytes(response.into_body(), 1 << 20).await.unwrap();
+        (status, String::from_utf8(body.to_vec()).unwrap())
+    };
+    let plain = Stored::at("c", "music/a b/1.flac").page(2);
+    assert_eq!(plain.to_string(), "/files/c/music/a%20b/1.flac?page=2");
+    for path in ["a", "a/b/", "a//b", r#"a?b/c=d&e/#f"g'h/<i> %2F +é"#, "..."] {
+        let stored = Stored::at("c", path);
+        let read = ask(&stored.to_string()).await;
+        assert_eq!(read, (StatusCode::OK, format!("{stored:?}")), "{path}");
+    }
+    for path in ["", "/a", "..", "a/../b", "a/."] {
+        let address = Stored::at("c", path).to_string();
+        assert_eq!(ask(&address).await.0, StatusCode::NOT_FOUND, "{address}");
+    }
+}

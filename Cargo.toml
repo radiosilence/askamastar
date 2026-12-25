@@ -29,7 +29,7 @@ all-features = true
 redis = ["dep:redis", "tokio/macros"]
 
 [dependencies]
-askama = { version = "0.16.1", default-features = false, features = ["derive", "std"] }
+askama = { version = "0.16.1", default-features = false, features = ["config", "derive", "std"] }
 askama_datastar = "0.3.4"
 askamastar-macros = { path = "macros", version = "=0.7.1" }
 axum = { version = "0.8.9", default-features = false, features = ["original-uri"] }

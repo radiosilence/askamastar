@@ -1,7 +1,8 @@
 //! What can be done on every page.
 
-use askamastar::{Back, Said, post};
+use askamastar::{Back, Said, instead, post, view};
 use axum::extract::State;
+use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect};
 
 use crate::session::Session;
@@ -9,6 +10,14 @@ use crate::shelf::{App, AppError};
 
 /// What a page is loaded from.
 pub type Context = App;
+
+/// At an address that leads nowhere.
+#[view("albums/__root/lost.html")]
+struct Lost {}
+
+pub async fn lost() -> impl IntoResponse {
+    instead(StatusCode::NOT_FOUND, Lost {})
+}
 
 #[post("/ban")]
 pub struct Ban {

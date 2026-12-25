@@ -30,6 +30,9 @@ pub trait Route: Sized {
     /// The fields the path does not name.
     #[doc(hidden)]
     const KEYS: &'static [&'static str];
+    /// Those that a box is ticked for.
+    #[doc(hidden)]
+    const TICKS: &'static [&'static str];
 }
 
 /// The address of a page. [`get`](macro@crate::get) implements it.
@@ -230,6 +233,35 @@ pub fn segment(path: &mut String, value: &impl Serialize) {
     path.extend(utf8_percent_encode(text, RESERVED));
 }
 
+/// Writes `value` as all that is left of a path, with a `/` in it between two segments.
+///
+/// # Panics
+///
+/// As [`segment`] does.
+pub fn segments(path: &mut String, value: &impl Serialize) {
+    let written = serde_html_form::to_string([("", value)])
+        .expect("a parameter in a path is one value: text, a number or a unit variant");
+    let pair = form_urlencoded::parse(written.as_bytes()).next();
+    let text = pair.as_ref().map_or("", |(_, value)| value);
+    for (i, part) in text.split('/').enumerate() {
+        if i > 0 {
+            path.push('/');
+        }
+        let part = match part {
+            "" if i == 0 => NOTHING,
+            "." | ".." => NOTHING,
+            part => part,
+        };
+        path.extend(utf8_percent_encode(part, RESERVED));
+    }
+}
+
+/// Whether `value` is what the path of `T` has for `name` where no path can hold what was written.
+fn is_nothing<T: Route>(name: &str, value: &str) -> bool {
+    let is_rest = T::PATH.ends_with(&format!("{{*{name}}}"));
+    value == NOTHING || is_rest && value.split('/').any(|part| part == NOTHING)
+}
+
 type Pairs = Vec<(String, String)>;
 
 fn pairs(query: &[u8]) -> Pairs {
@@ -289,7 +321,10 @@ async fn params<T: Route>(parts: &mut Parts) -> Result<Pairs, Refused> {
         .iter()
         .map(|(k, v)| (k.to_owned(), v.to_owned()))
         .collect();
-    if params.iter().any(|(_, value)| value == NOTHING) {
+    if params
+        .iter()
+        .any(|(name, value)| is_nothing::<T>(name, value))
+    {
         return Err(Refused::nowhere());
     }
     Ok(params)
@@ -307,14 +342,26 @@ pub async fn from_address<T: Route + DeserializeOwned>(parts: &mut Parts) -> Res
 
 /// The route that `path` and `query` are the address of, if they are of `T`'s.
 pub fn from_text<T: Route + DeserializeOwned>(path: &str, query: &str) -> Option<T> {
-    let mut given = path.split('/');
+    let mut left = Some(path);
     let mut params = Pairs::new();
     for part in T::PATH.split('/') {
-        let given = given.next()?;
-        // A parameter is one whole segment.
+        // A parameter is one whole segment, or all that is left.
         let name = part
             .strip_prefix('{')
             .and_then(|part| part.strip_suffix('}'));
+        let rest = name.and_then(|name| name.strip_prefix('*'));
+        let name = rest.or(name);
+        let path = left?;
+        let given = match path.split_once('/') {
+            Some((given, after)) if rest.is_none() => {
+                left = Some(after);
+                given
+            }
+            _ => {
+                left = None;
+                path
+            }
+        };
         let Some(name) = name else {
             if part != given {
                 return None;
@@ -322,21 +369,31 @@ pub fn from_text<T: Route + DeserializeOwned>(path: &str, query: &str) -> Option
             continue;
         };
         let value = percent_decode_str(given).decode_utf8().ok()?;
-        if value.is_empty() || value == NOTHING {
+        if value.is_empty() || is_nothing::<T>(name, &value) {
             return None;
         }
         params.push((name.to_owned(), value.into_owned()));
     }
-    if given.next().is_some() {
+    if left.is_some() {
         return None;
     }
     from_parts(&params, query)
+}
+
+/// A browser sends `on` for a box that is ticked and has no `value`.
+fn ticked<T: Route>(said: &mut Pairs) {
+    for (key, value) in said {
+        if value == "on" && T::TICKS.contains(&key.as_str()) {
+            "true".clone_into(value);
+        }
+    }
 }
 
 fn from_parts<T: Route + DeserializeOwned>(params: &Pairs, query: &str) -> Option<T> {
     let mut query = pairs(query.as_bytes());
     // A parameter is what the path says it is, whatever the query says.
     query.retain(|(key, _)| T::KEYS.contains(&key.as_str()));
+    ticked::<T>(&mut query);
 
     if let Ok(route) = read(&params.iter().chain(&query).collect::<Vec<_>>()) {
         return Some(route);
@@ -370,6 +427,7 @@ where
     let RawForm(form) = form.map_err(|e| Refused(e.status(), e.body_text().into()))?;
     let mut form = pairs(&form);
     form.retain(|(key, _)| T::KEYS.contains(&key.as_str()));
+    ticked::<T>(&mut form);
 
     let without_empty = |names: &[&str]| {
         let is_kept =

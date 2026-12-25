@@ -21,6 +21,7 @@ use shelf::App;
 
 pub(crate) fn app(app: App) -> Router {
     routes::router()
+        .nowhere(routes::__root::lost)
         .datastar()
         .with_state(app)
         .layer(from_fn(Session::layer))

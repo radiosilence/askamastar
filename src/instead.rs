@@ -40,7 +40,7 @@ use crate::under::first;
 /// A list that grows by itself does not become it. The link to [`more`](crate::Address::more) waits to be pressed, as it
 /// does after any other error.
 ///
-/// Anywhere but in `load`, such as in a handler, it is `view` as an ordinary answer with `status`.
+/// It is a page in the handler of [`RouterExt::nowhere`](crate::RouterExt::nowhere) as well. In any other, it is `view` as an ordinary answer with `status`.
 pub fn instead(status: StatusCode, view: impl View) -> impl IntoResponse {
     Instead { status, view }
 }

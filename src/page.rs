@@ -5,7 +5,8 @@ use std::future::Future;
 use std::sync::Arc;
 
 use askama_datastar::{Html, address, events, go, is_datastar};
-use axum::extract::{FromRequestParts, OriginalUri, State};
+use axum::body::Body;
+use axum::extract::{FromRequestParts, OriginalUri, Request, State};
 use axum::http::request::Parts;
 use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
@@ -14,7 +15,9 @@ use crate::body::PAGE;
 use crate::clock::Instant;
 use crate::drawn::{Written, draw, gather};
 use crate::here::{Drawing, Here, during, within};
+use crate::nowhere::Nowhere;
 use crate::open::{Asked, Open, Was, take};
+use crate::route::Unread;
 use crate::under::first;
 use crate::{Address, Changes, View, prerender, rest};
 
@@ -129,7 +132,7 @@ pub async fn serve<P, S>(State(state): State<S>, mut parts: Parts) -> Response
 where
     P: Page + FromRequestParts<S, Rejection: IntoResponse>,
     P::Cx: FromRequestParts<S, Rejection: IntoResponse>,
-    S: Send + Sync,
+    S: Clone + Send + Sync + 'static,
 {
     let in_place = is_datastar(&parts.headers);
     let seen = parts.headers.get("last-event-id").filter(|_| in_place);
@@ -138,13 +141,21 @@ where
             Some(asked) => piece_by_piece::<P, S>(&state, &mut parts, asked).await,
             None => answer::<P, S>(&state, &mut parts, None).await,
         };
-        return answer.unwrap_or_else(|instead| {
-            let mut error = *instead;
-            // Tells it from what a proxy says while the application is away. It is no page of any path.
-            let no_page = HeaderValue::from_static("none");
-            error.headers_mut().entry(PAGE).or_insert(no_page);
-            error
-        });
+        let mut error = match answer {
+            Ok(page) => return page,
+            Err(instead) => *instead,
+        };
+        if error.status() == StatusCode::NOT_FOUND
+            && error.extensions().get::<Unread>().is_some()
+            && let Some(nowhere) = parts.extensions.get::<Nowhere<S>>().cloned()
+        {
+            let request = Request::from_parts(parts, Body::empty());
+            error = nowhere.answer(request, state).await;
+        }
+        // Tells it from what a proxy says while the application is away. It is no page of any path.
+        let no_page = HeaderValue::from_static("none");
+        error.headers_mut().entry(PAGE).or_insert(no_page);
+        return error;
     };
     let at = OriginalUri::from_request_parts(&mut parts, &()).await;
     let at = at.map_or_else(

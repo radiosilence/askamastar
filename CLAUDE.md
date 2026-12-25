@@ -151,6 +151,7 @@ mise run fast    # Cargo.lock and format, in seconds; the pre-push hook
 | `src/page.rs` | `Page`: loading a page, serving it and handing it on to be followed |
 | `src/part.rs` | `Part` and `Live`: a view that can load itself, and one written into what is around it |
 | `src/instead.rs` | `instead`: a page drawn in place of one that cannot be loaded |
+| `src/nowhere.rs` | `nowhere`: what answers for an address that no route has or a page cannot be read from |
 | `src/prerender.rs` | What a build is told that asks if a page can be drawn as the site is built |
 | `src/view.rs` | `View`: what a page draws, or part of one |
 | `src/changes.rs`, `src/topics.rs` | `Changes` and `Topics`: what says when, whom that is for, and what changed since a moment |
