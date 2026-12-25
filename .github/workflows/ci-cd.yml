@@ -151,6 +151,10 @@ jobs:
     needs: changes
     if: needs.changes.outputs.rust == 'true'
     timeout-minutes: 30
+    env:
+      # `mise x` installs what the wasm tests run in, and asks GitHub for it. Without a token that is refused whenever others
+      # have used up the runner's allowance. This one can only read.
+      MISE_GITHUB_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # stable
