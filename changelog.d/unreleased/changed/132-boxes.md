@@ -1,0 +1,1 @@
+- **A `bool` in a form is `false` when its box is not ticked.** It was refused with a 422 unless it had a default. A box that is ticked needs no `value="true"`.

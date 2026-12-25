@@ -1,0 +1,1 @@
+- **`askama.toml` is read.** Templates can be in another folder than `templates/`.

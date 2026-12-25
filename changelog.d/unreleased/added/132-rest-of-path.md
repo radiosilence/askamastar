@@ -1,0 +1,1 @@
+- **A parameter can be all that is left of a path.** `{*path}` in `/files/{*path}` holds the slashes too.
