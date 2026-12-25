@@ -253,6 +253,9 @@ what differs. The two drawings are compared as trees, on the server, by the elem
 ```
 
 One album renamed sends that `<li>`, one added is put in its place, and one removed is taken out, however long the list.
+Those that change places are moved by name and not sent, where there is only space between the items, as few of them as
+can be. Each is the element that it was, with what is typed and open in it, and its focus where the browser has
+[`moveBefore`](https://developer.mozilla.org/en-US/docs/Web/API/Element/moveBefore).
 A change to something with no `id` sends the nearest element around it that has one, or the page. Nothing says what on a
 page depends on what, so there is nothing to keep in step with the template.
 
@@ -293,8 +296,10 @@ async fn sign_out(session: Session, SignOut {}: SignOut) -> impl IntoResponse {
 - Text that is typed in an action's form stays where somebody else changes the same thing meanwhile, so whoever saves
   last has it their way. A box, a radio button or a `<select>` shows what the server says, and so does a form that a
   `@post` of your own was made from.
-- What somebody has opened, such as a `<details>`, is not in the address, so an update of it closes it unless it has
-  `data-preserve-attr="open"`.
+- A `<details>` that somebody has opened stays open through an update, unless the server had drawn it open and now does
+  not. It is known by its `id`, so one in a list has one. It is closed by a visit, by a change to it in the rest of
+  a list, which `rest` loads, and where the server no longer knows what the page showed, as after a restart.
+  `data-preserve-attr="open"` keeps it open through those as well.
 
 `Cx` is read when a page opens, when its stream connects again, which is about once a minute, and when an action's
 answer sets a cookie. What has to count sooner, such as a session that is ended on the server, is read in `load`.
@@ -861,8 +866,8 @@ skip. `start_paused` passes over the waiting where nothing that is loaded needs 
   with another default there would be no address for them.
 - A field of a search cannot be called `at`, `link`, `stay`, `more`, `rest`, `form`, `live_form` or `redirect`. Each
   field has a method of its name, and those are methods that every address has.
-- A list whose items change places is sent whole. What is sent says what to put, to change and to take out, and has no
-  word for moving.
+- A list whose items change places is sent whole if there is anything but space between them, such as a comma. That would
+  have to move as well, and has no name to be moved by.
 - What is inside an `<svg>`, a `<math>`, a `<pre>` or a `<template>` is sent with all of that element. A browser reads
   the same markup otherwise by itself than it does inside one of those.
 - An element whose end tag is left out is sent with what is around it, since where it ends is for the browser to work

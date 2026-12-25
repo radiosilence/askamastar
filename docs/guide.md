@@ -363,7 +363,8 @@ An element the browser changes is [kept](crate::keep()):
 </div>
 ```
 
-One that is only opened keeps that, and what is in it is still updated:
+A `<details>` that somebody opened stays open through an update without that. To have it stay through a visit and a restart
+of the server too, with what is in it still updated:
 
 ```html
 <details data-preserve-attr="open">

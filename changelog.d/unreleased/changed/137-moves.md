@@ -1,0 +1,1 @@
+- **A list whose items change places is no longer sent.** The page is told which goes where, and each keeps its focus, what is typed in it and what is open.

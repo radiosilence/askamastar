@@ -54,6 +54,34 @@ pub fn apply(html: &str, event: &str) -> String {
         return elements;
     }
     let mut html = html.to_owned();
+    if let Some(order) = line("order ") {
+        for line in order.lines() {
+            let line: Vec<_> = line.split(' ').collect();
+            let (beside, id, by, close) = (line[0], line[1], line[2], line.get(3));
+            let at = find(&html, id).0;
+            let mut one = html[at.clone()].to_owned();
+            let rest = html[..at.start].trim_ascii_end();
+            // Space after some text is of that.
+            let is_apart = close.is_none() && rest.ends_with('>');
+            let from = if is_apart { rest.len() } else { at.start };
+            html.replace_range(from..at.end, "");
+            let other = find(&html, by).0;
+            let space = if close.is_none() { " " } else { "" };
+            let to = match beside {
+                "before" => {
+                    one.push_str(space);
+                    other.start
+                }
+                "after" => {
+                    one.insert_str(0, space);
+                    other.end
+                }
+                _ => panic!("{line:?}"),
+            };
+            html.insert_str(to, &one);
+        }
+        return html;
+    }
     let ids = line("selector ").unwrap_or_default();
     let mut ids = ids
         .split(',')

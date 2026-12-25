@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Order</title>
+    {{ askamastar::head() }}
+  </head>
+  <body{{ askamastar::body() }}>
+    <h1 id="heading">Order</h1>
+    <ul id="rows">
+      {% for row in rows %}
+        <li id="row-{{ row }}">
+          <input aria-label="{{ row }}">
+          <details>
+            <summary>{% if row == "b" %}{{ done }} done{% else %}{{ row }}{% endif %}</summary>
+            <p>Opened by whoever reads it, which is nothing that the server is told of.</p>
+          </details>
+        </li>
+      {% endfor %}
+    </ul>
+  </body>
+</html>

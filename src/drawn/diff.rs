@@ -3,6 +3,7 @@
 //! Both are compared from the outside in. Where the only difference between two elements is in the elements inside them,
 //! those are what changed; where there is any other, the element is, and in the end the page.
 
+use std::collections::HashMap;
 use std::ops::Range;
 
 use askama_datastar::ElementPatchMode;
@@ -20,11 +21,21 @@ pub enum Change {
     Removed(Range<usize>),
     /// This is to be put before, after or inside the element with this `id`.
     Added(Range<usize>, ElementPatchMode, Range<usize>),
-    /// This is to take the place of the element with its `id`.
-    Changed(Range<usize>),
+    /// This is to take the place of the element with its `id`, which was at the second place.
+    Changed(Range<usize>, Range<usize>),
+    /// The element with the first `id` is to go beside the one with the second, both being on the page, and with space
+    /// between them if so.
+    Moved(Range<usize>, Beside, Range<usize>, bool),
 }
 
-/// This many changes at once are told of one by one, however few of a page they are.
+#[derive(Clone, Copy, Debug)]
+pub enum Beside {
+    Before,
+    After,
+}
+
+/// This many changes at once are told of one by one, however few of a page they are. Those that only moved are all told
+/// of together, and do not count.
 pub const FEW: usize = 128;
 
 /// About as many bytes as it takes to say `changes`.
@@ -32,7 +43,8 @@ pub fn size(changes: &[Change]) -> usize {
     let size = |change: &Change| match change {
         Change::Removed(id) => id.len() + 8,
         Change::Added(at, _, id) => at.len() + id.len() + 120,
-        Change::Changed(at) => at.len(),
+        Change::Changed(at, _) => at.len(),
+        Change::Moved(id, _, by, _) => id.len() + by.len() + 20,
     };
     changes.iter().map(size).sum()
 }
@@ -148,7 +160,7 @@ pub fn changes(was: &Inside<'_>, is: &Inside<'_>, same: Same) -> Option<Vec<Chan
             } else if is.id_of(j).is_some_and(|id| !were.contains(id)) {
                 j += 1;
             } else {
-                return None; // They are in another order.
+                return reordered(was, is, same);
             }
         }
         if (i, j) == (i_from, j_from) {
@@ -169,10 +181,7 @@ pub fn changes(was: &Inside<'_>, is: &Inside<'_>, same: Same) -> Option<Vec<Chan
             }
         }
         let (Some(old), Some(new)) = (was.elements.get(i), is.elements.get(j)) else {
-            // A browser takes about 0.4 ms over an element changed or removed alone, and 0.01 ms over one in a list that
-            // is as it was, so many are quicker in what they are in, though it is more to send.
-            let many = changes.len() > FEW && changes.len() * 32 > is.all;
-            return (!many).then_some(changes);
+            return (!is_many(&changes, is)).then_some(changes);
         };
         let untouched = old.place.at.end <= same.before || old.place.at.start >= same.was_after;
         if !untouched {
@@ -181,6 +190,119 @@ pub fn changes(was: &Inside<'_>, is: &Inside<'_>, same: Same) -> Option<Vec<Chan
         i += 1;
         j += 1;
     }
+}
+
+/// Whether so many changes are better made by sending all of what they are in. A browser takes about 0.4 ms over an element
+/// changed or removed alone, and 0.01 ms over one in a list that is as it was, though that is more to send.
+fn is_many(changes: &[Change], is: &Inside<'_>) -> bool {
+    let moved = |change: &&Change| matches!(change, Change::Moved(..));
+    let changes = changes.len() - changes.iter().filter(moved).count();
+    changes > FEW && changes * 32 > is.all
+}
+
+/// The same, where some that are on both are in another order. `None` if there is more than space between them, since that
+/// would have to move as well.
+///
+/// Each takes the space before it along, so there is some before all of them or before none. What is removed leaves its own,
+/// so there is some after the last as well if anything is. All are read inside the same, or a browser would have put a
+/// `<tr>` in a `<tbody>` nobody wrote, and what is beside it not.
+fn reordered(was: &Inside<'_>, is: &Inside<'_>, same: Same) -> Option<Vec<Change>> {
+    let is_spaced = !was.between(0).is_empty();
+    let is_even = |of: &Inside<'_>| {
+        (0..of.elements.len()).all(|element| {
+            let space = of.between(element);
+            is_blank(space) && space.is_empty() != is_spaced
+        })
+    };
+    let (after, now_after) = (
+        was.between(was.elements.len()),
+        is.between(is.elements.len()),
+    );
+    let ends_alike = after == now_after
+        || (is_blank(after) && is_blank(now_after) && !after.is_empty() && !now_after.is_empty());
+    let context = |of: &Inside<'_>, element: &Element| read_inside(element.html(of.page.html));
+    let first_context = context(is, is.elements.first()?);
+    let is_alike = |of: &Inside<'_>| {
+        let mut all = of.elements.iter();
+        all.all(|element| context(of, element) == first_context)
+    };
+    if !(is_even(was) && is_even(is) && ends_alike && is_alike(was) && is_alike(is)) {
+        return None;
+    }
+
+    let places: HashMap<&str, usize> = (0..was.elements.len())
+        .filter_map(|i| Some((was.id_of(i)?, i)))
+        .collect();
+    let are = is.ids();
+    let removed = (0..was.elements.len())
+        .filter(|&i| was.id_of(i).is_some_and(|id| !are.contains(id)))
+        .map(|i| Change::Removed(was.elements[i].id.clone()));
+    let mut changes: Vec<_> = removed.collect();
+    if !changes.is_empty() && is_spaced && now_after.is_empty() {
+        return None;
+    }
+
+    // Those on both, by where each is and was.
+    let both: Vec<(usize, usize)> = (0..is.elements.len())
+        .filter_map(|j| Some((j, *places.get(is.id_of(j)?)?)))
+        .collect();
+    let stays = longest_in_order(&both);
+    let first = both[stays.iter().position(|&stays| stays)?].0;
+    let id = |j: usize| is.elements[j].id.clone();
+    let mut before = None;
+    let mut moved = Vec::new();
+    for (&(j, i), stays) in both.iter().zip(stays) {
+        if !stays {
+            let (beside, by) = before.map_or((Beside::Before, first), |j| (Beside::After, j));
+            moved.push(Change::Moved(id(j), beside, id(by), is_spaced));
+        }
+        before = Some(j);
+        changes.extend(change(
+            was.page,
+            was.elements[i],
+            is.page,
+            is.elements[j],
+            same,
+        ));
+    }
+
+    let mut j = 0;
+    while j < is.elements.len() {
+        let is_new = |&j: &usize| is.id_of(j).is_some_and(|id| !places.contains_key(id));
+        let to = j + (j..is.elements.len()).take_while(is_new).count();
+        if to > j {
+            added(is, j..to, &mut changes)?;
+        }
+        j = to + 1;
+    }
+    if is_many(&changes, is) {
+        return None;
+    }
+    changes.extend(moved);
+    Some(changes)
+}
+
+/// Which of these to leave where they are, for as few as can be to move: the most whose second numbers go up.
+fn longest_in_order(both: &[(usize, usize)]) -> Vec<bool> {
+    // The last of the best run of each length so far, and what is before each in its run.
+    let mut ends: Vec<usize> = Vec::new();
+    let mut before = vec![None; both.len()];
+    for (n, &(_, place)) in both.iter().enumerate() {
+        let len = ends.partition_point(|&end| both[end].1 < place);
+        before[n] = len.checked_sub(1).map(|len| ends[len]);
+        if len == ends.len() {
+            ends.push(n);
+        } else {
+            ends[len] = n;
+        }
+    }
+    let mut stays = vec![false; both.len()];
+    let mut at = ends.last().copied();
+    while let Some(n) = at {
+        stays[n] = true;
+        at = before[n];
+    }
+    stays
 }
 
 /// What makes an element of one into that of the other which has the same `id`: what is inside it, if that is all that
@@ -194,7 +316,7 @@ fn change(was: Text<'_>, old: &Element, is: Text<'_>, new: &Element, same: Same)
         .flatten();
     let at = &new.place.at;
     let inside = inside.filter(|inside| size(inside) < at.len());
-    inside.unwrap_or_else(|| vec![Change::Changed(at.clone())])
+    inside.unwrap_or_else(|| vec![Change::Changed(at.clone(), old.place.at.clone())])
 }
 
 /// How to put `new` where they are, those with only space between them at once, and what is written around them that

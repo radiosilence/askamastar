@@ -1,0 +1,1 @@
+- **A `<details>` that somebody opened stays open through an update.** A visit, a restart of the server and a change to the rest of a list still close it, unless it has `data-preserve-attr="open"`.

@@ -3,7 +3,7 @@
 use std::ops::Range;
 use std::sync::Arc;
 
-use askama_datastar::{Html, PatchElements};
+use askama_datastar::Html;
 use tracing::debug;
 
 use crate::Changes;
@@ -14,6 +14,7 @@ use crate::part::AnyPart;
 
 #[cfg(test)]
 pub mod browser;
+mod details;
 mod diff;
 mod digest;
 mod elements;
@@ -30,11 +31,13 @@ mod sheet;
 mod tests;
 mod written;
 
+use details::left_open;
 use diff::{FEW, Inside, Text, changes, size};
 use elements::{Elements, Reread};
 pub use html::{elements, tags_have};
 pub use markup::{Markup, kept};
 use nested::{Nested, Place, Swap};
+pub use patch::Patch;
 use patch::Patches;
 use read::Ids;
 use same::Same;
@@ -170,11 +173,19 @@ impl Drawn {
         versioned(&html, &self.version(), stream)
     }
 
+    /// The page whole, for one that shows what was drawn as `was`.
+    fn instead(&self, was: &str, stream: &Stream) -> Patch {
+        let html = left_open(self.markup.drawn(0..self.markup.html.len()), was);
+        let version = self.version();
+        let whole = versioned(&html, &version, Some(stream));
+        Patch::Elements(whole.patch().id(version))
+    }
+
     /// Makes it `now`, and says what a page showing it as it was is sent to show that, in order. Nothing if it does
     /// already.
     ///
     /// Whatever is sent, the page it makes is this one, but for the space that is left where something was removed.
-    pub fn next(&mut self, now: Self, stream: &Stream) -> Vec<PatchElements> {
+    pub fn next(&mut self, now: Self, stream: &Stream) -> Vec<Patch> {
         let was = std::mem::replace(self, now);
         let read = was.elements.unwrap_or_else(|| Elements::of(&was.markup));
         self.after(&was.markup, read, stream)
@@ -182,7 +193,7 @@ impl Drawn {
 
     /// The same, where all that is new is the parts at these places among [`nodes`](Self::nodes), which are in order, and in
     /// no other of them. Nothing else of the page is read, if each of them can be sent without what is around it.
-    pub fn swap(&mut self, parts: Vec<(usize, Self)>, stream: &Stream) -> Vec<PatchElements> {
+    pub fn swap(&mut self, parts: Vec<(usize, Self)>, stream: &Stream) -> Vec<Patch> {
         let mut read = self
             .elements
             .take()
@@ -201,7 +212,7 @@ impl Drawn {
     }
 
     /// What a page that showed `was`, with these elements, is sent.
-    fn after(&mut self, was: &Markup, read: Elements, stream: &Stream) -> Vec<PatchElements> {
+    fn after(&mut self, was: &Markup, read: Elements, stream: &Stream) -> Vec<Patch> {
         let is = &self.markup;
         let Some(same) = Same::of(&was.html, &is.html) else {
             self.elements = Some(read);
@@ -215,7 +226,7 @@ impl Drawn {
             patches.add(&was.html, is, &changes);
             patches.events(self.version())
         } else {
-            vec![self.whole(Some(stream)).patch().id(self.version())]
+            vec![self.instead(&was.html, stream)]
         };
         self.elements = Some(elements);
         sent

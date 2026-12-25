@@ -2,12 +2,11 @@
 
 use std::fmt::Write as _;
 
-use askama_datastar::PatchElements;
 use axum::http::HeaderMap;
 
 use super::browser::{apply, read, spaced};
 use super::pages::Pages;
-use super::{Drawn, Written};
+use super::{Drawn, Patch, Written};
 use crate::body::Stream;
 use crate::clock::Instant;
 use crate::keep::keep;
@@ -32,9 +31,9 @@ fn stream() -> Stream {
     }
 }
 
-fn texts(events: Vec<PatchElements>) -> Vec<String> {
+fn texts(events: Vec<Patch>) -> Vec<String> {
     let events = events.into_iter();
-    let texts = events.map(|event| event.as_datastar_event().to_string());
+    let texts = events.map(Patch::text);
     texts.collect()
 }
 
@@ -174,11 +173,6 @@ fn a_change_outside_every_part_sends_what_is_around_it() {
     assert!(said(&was, &is)[0].starts_with("<body>"));
     let is = was.replace("<ul id=\"list\">", "<ul id=\"list\" class=\"x\">");
     assert!(said(&was, &is)[0].starts_with("<ul id=\"list\" class=\"x\">"));
-    let is = page("1", &[(2, "b"), (1, "a")]);
-    assert!(
-        said(&was, &is)[0].starts_with("<ul id=\"list\">"),
-        "another order"
-    );
 }
 
 #[test]
@@ -276,14 +270,101 @@ fn a_part_that_moves_to_another_list_is_in_one_of_them() {
     sent(&of(x, z), &of("none", &[x, z].concat()));
 }
 
-/// Taking one out and putting it back would lose what the browser knows of it, such as where the focus is.
+/// They are moved by name, as few of them as can be, so that the browser keeps what it knows of each.
 #[test]
-fn rows_that_changed_places_are_sent_in_their_list() {
-    let mut rows: Vec<_> = (0..40).map(|id| (id, "a")).collect();
-    let was = page("1", &rows);
-    rows.swap(3, 4);
-    let said = said(&was, &page("1", &rows));
-    assert!(said[0].starts_with("<ul id=\"list\">"), "{said:?}");
+fn rows_that_changed_places_are_moved_and_not_sent() {
+    let row = "a row that is longer than what is said of where it goes";
+    let rows = |ids: &[u32]| page("1", &ids.iter().map(|id| (*id, row)).collect::<Vec<_>>());
+    for (ids, order) in [
+        (&[2, 1, 3, 4, 5][..], "order before r2 r1"),
+        (&[5, 1, 2, 3, 4], "order before r5 r1"),
+        (&[2, 3, 4, 5, 1], "order after r1 r5"),
+        (&[1, 4, 2, 3, 5], "order after r4 r1"),
+        (&[4, 5, 1, 2, 3], "order before r4 r1|order after r5 r4"),
+    ] {
+        assert_eq!(
+            said(&rows(&[1, 2, 3, 4, 5]), &rows(ids)),
+            [order],
+            "{ids:?}"
+        );
+    }
+    let all: Vec<u32> = (0..500).collect();
+    let turned: Vec<u32> = (0..500).rev().collect();
+    let said = said(&rows(&all), &rows(&turned));
+    assert_eq!(said[0].split('|').count(), 499, "however many there are");
+}
+
+#[test]
+fn a_row_moves_as_others_come_go_and_change() {
+    let row = &"a row that is longer than what is said of where it goes ".repeat(4);
+    let new = &"another row, which is as long as the others that are here ".repeat(4);
+    let was = page("1", &[(1, row), (2, row), (3, row), (4, row), (5, row)]);
+    let is = page(
+        "1",
+        &[(9, new), (4, new), (8, new), (1, row), (3, row), (5, row)],
+    );
+    let said = said(&was, &is);
+    let starts = [
+        "selector [id=\"r2\"]",
+        "order before r4 r1",
+        "<li id=\"r4\">",
+        "selector [id=\"list\"]|mode prepend",
+        "selector [id=\"r4\"]|mode after",
+    ];
+    assert_eq!(said.len(), starts.len(), "{said:?}");
+    for (said, start) in said.iter().zip(starts) {
+        assert!(said.starts_with(start), "{said}");
+    }
+}
+
+/// A browser puts a `<tr>` in a `<tbody>` that nobody wrote, and the `<thead>` beside that.
+#[test]
+fn rows_beside_what_is_not_one_are_sent_in_their_table() {
+    let of = |rows: [&str; 2]| {
+        let rows = rows.map(|id| format!("<tr id=\"{id}\"><td>{id}</td></tr>"));
+        let foot = "long ".repeat(60);
+        let head = "<thead id=\"h\"><tr><th>all</th></tr></thead>";
+        format!(
+            "<body><table id=\"t\">{head}{}</table><p>{foot}</p></body>",
+            rows.concat()
+        )
+    };
+    assert!(said(&of(["a", "b"]), &of(["b", "a"]))[0].starts_with("<table id=\"t\">"));
+}
+
+/// What is between them would have to be moved as well.
+#[test]
+fn rows_with_something_between_them_are_sent_in_their_list() {
+    let of = |rows: &[&str]| {
+        let foot = "long ".repeat(60);
+        format!("<body><p id=\"all\">{}</p>{foot}</body>", rows.join(", "))
+    };
+    let (a, b) = ("<b id=\"a\">a</b>", "<b id=\"b\">b</b>");
+    assert!(said(&of(&[a, b]), &of(&[b, a]))[0].starts_with("<p id=\"all\">"));
+}
+
+#[test]
+fn what_somebody_opened_is_left_open_by_an_update() {
+    let page = |text: &str, open: &str| {
+        let foot = "long ".repeat(60);
+        format!(
+            "<body><div id=\"a\"><details{open}><summary>{text}</summary></details></div><p>{foot}</p></body>"
+        )
+    };
+    let sent = |was: &str, is: &str| next(&mut drawn(was), drawn(is)).concat();
+    let stays = "<details data-preserve-attr=\"open\">";
+    let is = page("2", "");
+    assert!(sent(&page("1", ""), &is).contains(stays));
+    let whole = sent(
+        &page("1", ""),
+        &is.replace("foot", "new").replace("long", "new"),
+    );
+    assert!(
+        whole.contains("</body>") && whole.contains(stays),
+        "{whole}"
+    );
+    assert!(sent(&page("1", " open"), &is).contains("<details><summary>2"));
+    assert!(sent(&page("1", ""), &page("2", " open")).contains("<details open>"));
 }
 
 /// The list around it goes on to where the next one ended.

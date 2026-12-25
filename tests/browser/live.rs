@@ -19,6 +19,51 @@ async fn what_somebody_else_does_is_shown_and_nothing_else_is_touched() {
     page.close().await;
 }
 
+/// The rows are the elements that they were, with what the browser alone knows of them, whichever of them moved.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_row_that_moves_keeps_its_focus_and_what_is_typed_and_open_in_it() {
+    let (server, mut page) = at("/order").await;
+    page.press("#row-b summary").await;
+    page.press("#row-d summary").await;
+    page.write("#row-d input", "half").await;
+    page.read(
+        "window.orders = 0, window.rows = [...document.querySelectorAll('#rows li')],\
+         document.addEventListener('datastar-fetch', ({detail}) => orders += detail.type == 'datastar-order')",
+    )
+    .await;
+    let acts = [
+        ("d", "dabc"),
+        ("c", "cdab"),
+        ("b", "bcda"),
+        ("e", "ebcda"),
+        ("a", "aebcd"),
+    ];
+    for (nth, (name, order)) in acts.into_iter().enumerate() {
+        server.app.act(name);
+        page.until(&format!(
+            "[...document.querySelectorAll('#rows li')].map(li => li.id.slice(-1)).join('') == '{order}'\
+             && document.querySelector('#row-b summary').textContent == '{} done'",
+            nth + 1
+        ))
+        .await;
+        let same = "document.activeElement == document.querySelector('#row-d input') && document.activeElement.value == 'half'\
+             && rows.every(row => row.isConnected)\
+             && [...document.querySelectorAll('#rows [open]')].map(open => open.closest('li').id).sort().join() == 'row-b,row-d'\
+             && [...document.querySelectorAll('#rows li')].every(row => row.previousSibling.nodeType == 3)";
+        assert_eq!(page.read(same).await, json!(true), "after {name}");
+    }
+    assert_eq!(page.read("orders").await, json!(4), "the rows are not sent");
+    // As while one is dragged about.
+    page.read("document.querySelector('#rows').setAttribute('data-ignore-morph', '')")
+        .await;
+    server.app.act("c");
+    page.until("orders == 5").await;
+    let is_left = "document.querySelector('#rows li').id == 'row-a'";
+    assert_eq!(page.read(is_left).await, json!(true));
+    page.close().await;
+}
+
 /// It is told of what changes in its part and of nothing else, so it is loaded again as one that follows nothing is.
 #[tokio::test]
 #[ignore = "needs Chrome"]
