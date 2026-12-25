@@ -121,7 +121,10 @@ fn addresses(page: &str) -> Vec<&str> {
 #[tokio::test]
 async fn what_a_page_writes_leads_to_where_it_is() {
     let app = app().under("/music");
-    let page = text(ask(&app, "GET", "/music/?q=a", &[]).await).await;
+    let response = ask(&app, "GET", "/music/?q=a", &[]).await;
+    assert_eq!(response.headers()["askamastar-page"], "/music/");
+    let page = text(response).await;
+    assert!(page.contains(r#" data-under="/music/""#), "{page}");
     let (all, elsewhere): (Vec<_>, Vec<_>) = addresses(&page)
         .into_iter()
         .partition(|address| address.starts_with("/music/"));

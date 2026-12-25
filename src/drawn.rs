@@ -32,7 +32,7 @@ mod written;
 
 use diff::{FEW, Inside, Text, changes, size};
 use elements::{Elements, Reread};
-pub use html::elements;
+pub use html::{elements, tags_have};
 pub use markup::{Markup, kept};
 use nested::{Nested, Place, Swap};
 use patch::Patches;

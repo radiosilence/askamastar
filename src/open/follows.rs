@@ -83,7 +83,7 @@ impl Follows {
     }
 
     fn follow(&mut self, who: usize, changes: Changes, began: Instant) {
-        for source in changes.0 {
+        for source in changes.sources {
             match source {
                 Source::Every(period) => self.ticks.add(who, period),
                 Source::Stream(changes) => self.streams.push(Numbered { who, changes }),

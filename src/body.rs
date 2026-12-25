@@ -7,7 +7,7 @@ use axum::http::HeaderName;
 
 use crate::here::{Drawing, here};
 use crate::open::Asked;
-use crate::under::start;
+use crate::under::{first, start};
 
 /// Where [`RouterExt::datastar`](crate::RouterExt::datastar) serves Datastar.
 pub const SCRIPT: &str = "/datastar.js";
@@ -23,7 +23,8 @@ pub fn head() -> Html {
     ))
 }
 
-/// The header of an answer that is a page, by which a visit knows it from anything else at an address of the site.
+/// The header of an answer that is a page, by which a visit knows it from anything else at an address of the site. It says
+/// which application's, by the address of its [first] page.
 pub const PAGE: HeaderName = HeaderName::from_static("askamastar-page");
 
 /// The version of the page, filled in once it is drawn. Askama escapes `"` in text, so this is found only where
@@ -251,7 +252,7 @@ const ATTRIBUTES: &str = concat!(
     r#".then(answer => (answer.redirected && (el.pages.clear(), el.rest?.clear()), answer.headers.get('askamastar-page') == el.dataset.under && (el.by != 'grow' || answer.ok && new URL(answer.url).pathname == location.pathname)"#,
     r#" && !(answer.redirected && answer.url == new URL(el.dataset.at, location))"#,
     r#" ? answer.text().then(elements => void (signal.aborted || el.put(elements))) : (answer.body?.cancel(), el.absent(answer))))"#,
-    r#".catch(() => signal.aborted || fetch(location.origin + el.dataset.under + '/datastar.js', {method: 'HEAD', redirect: 'manual',"#,
+    r#".catch(() => signal.aborted || fetch(location.origin + el.dataset.under + 'datastar.js', {method: 'HEAD', redirect: 'manual',"#,
     r#" cache: 'no-store', signal: AbortSignal.any?.([signal, AbortSignal.timeout(5000)]) ?? signal})"#,
     r#".then(el.absent, () => true));"#,
     r#" el.mark = () => el.here() == el.dataset.at && (el.entry = window.navigation?.currentEntry?.key);"#,
@@ -428,7 +429,7 @@ pub fn body() -> Html {
         // Drawn by something other than its route, such as a test of the template.
         return Html::new();
     };
-    let (at, under) = (escaped(&here.address), start());
+    let (at, under) = (escaped(&here.address), first());
     Html::trusted(format!(
         r#" data-at="{at}" data-under="{under}" {SEEN}{ATTRIBUTES}"#
     ))

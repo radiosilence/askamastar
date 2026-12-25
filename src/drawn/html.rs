@@ -260,6 +260,23 @@ pub fn ids(html: &str) -> impl Iterator<Item = &str> {
     })
 }
 
+/// Whether a tag in `html` has any of these, which are in lower case and without spaces. Whoever has no scripts has what is in
+/// a `<noscript>`.
+pub fn tags_have(html: &str, any: &[&str]) -> bool {
+    Tokens::of(html, 0).any(|token| {
+        let Token::Start(tag) = token else {
+            return false;
+        };
+        if tag.name.eq_ignore_ascii_case("noscript") {
+            let start = tag.at.end;
+            return tags_have(&html[start..text_end(html, start, tag.name)], any);
+        }
+        let mut tag = html[tag.at].to_ascii_lowercase();
+        tag.retain(|c| !c.is_ascii_whitespace());
+        any.iter().any(|one| tag.contains(one))
+    })
+}
+
 /// What an element is only read inside of, if anything, by its name.
 pub fn read_inside(html: &str) -> &'static str {
     let name = html[1..].split(|c: char| !c.is_ascii_alphanumeric());

@@ -28,13 +28,17 @@ use crate::topics::Bus;
 /// }
 /// ```
 ///
-/// `Changes::default()` is nothing, for what stays as it was loaded.
+/// `Changes::default()` is nothing for now, for what stays as it was loaded.
 ///
 /// Any stream of `()` can be made into one with `into`. It is first polled just before what it is for is loaded, so it may begin
 /// to listen then, and what it says at once, as one does that starts with the value there is, is no change. Several that
 /// come while a page is being loaded are one, and so are several that come sooner than it is loaded again.
 #[derive(Default)]
-pub struct Changes(pub(crate) SmallVec<[Source; 1]>);
+pub struct Changes {
+    pub(crate) sources: SmallVec<[Source; 1]>,
+    /// Whether nothing was said of when it changes, which is not the same as that nothing can change it for now.
+    is_unsaid: bool,
+}
 
 /// Where some of them come from.
 pub(crate) enum Source {
@@ -46,26 +50,43 @@ pub(crate) enum Source {
 
 impl Changes {
     pub(crate) fn of(source: Source) -> Self {
-        Self(smallvec![source])
+        Self {
+            sources: smallvec![source],
+            is_unsaid: false,
+        }
+    }
+
+    /// None, of a page that does not say when it changes.
+    pub(crate) fn unsaid() -> Self {
+        Self {
+            is_unsaid: true,
+            ..Self::default()
+        }
     }
 
     /// These and `other`.
     #[must_use]
     pub fn or(mut self, other: impl Into<Self>) -> Self {
-        self.0.append(&mut other.into().0);
+        let mut other = other.into();
+        self.sources.append(&mut other.sources);
+        self.is_unsaid &= other.is_unsaid;
         self
     }
 
     /// Whether none can come.
     pub(crate) fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.sources.is_empty()
+    }
+
+    pub(crate) fn is_unsaid(&self) -> bool {
+        self.is_unsaid
     }
 
     /// Has each stream begin to listen, before what it is for is loaded. One that is over, or is after what it says at once,
     /// is nothing.
     pub(crate) fn begun(mut self) -> Self {
         let mut cx = Context::from_waker(Waker::noop());
-        self.0.retain(|source| match source {
+        self.sources.retain(|source| match source {
             Source::Stream(changes) => match changes.poll_next_unpin(&mut cx) {
                 Poll::Ready(Some(())) => changes.poll_next_unpin(&mut cx) != Poll::Ready(None),
                 Poll::Ready(None) => false,
@@ -79,7 +100,7 @@ impl Changes {
     /// Whether they can be asked if any has come since a moment. A stream only says so as it comes.
     pub(crate) fn can_be_asked(&self) -> bool {
         let is_stream = |source: &Source| matches!(source, Source::Stream(_));
-        !self.0.iter().any(is_stream)
+        !self.sources.iter().any(is_stream)
     }
 }
 

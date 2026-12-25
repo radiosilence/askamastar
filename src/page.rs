@@ -15,8 +15,8 @@ use crate::clock::Instant;
 use crate::drawn::{Written, draw, gather};
 use crate::here::{Drawing, Here, during, within};
 use crate::open::{Asked, Open, Was, take};
-use crate::under::start;
-use crate::{Address, Changes, View, rest};
+use crate::under::first;
+use crate::{Address, Changes, View, prerender, rest};
 
 /// What is at an [`Address`].
 ///
@@ -79,7 +79,7 @@ pub trait Page: Address + Send + Sync + 'static {
     /// instead.
     fn changes(&self, cx: &Self::Cx) -> Changes {
         let _ = cx;
-        Changes::default()
+        Changes::unsaid()
     }
 }
 
@@ -203,7 +203,10 @@ where
     let asked = Asked::of(&parts.headers, page.to_string());
     let Some(seen) = seen else {
         let open = Open::load(page, cx, asked).await?;
-        return Ok(([(PAGE, start())], open.show()).into_response());
+        let may_change = open.may_change();
+        let page = open.show();
+        let told = prerender::told::<P>(&parts.headers, &page, may_change);
+        return Ok(([(PAGE, first())], told, page).into_response());
     };
     let until = parts.extensions.get().cloned();
     let left = match take(&asked).await {
