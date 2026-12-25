@@ -591,12 +591,13 @@ The names that a file can have:
 | `index.rs` | The page at `/`, and in a folder the page at the folder's address |
 | `library.rs`, `library/route.rs` | The page at `/library` |
 | `albums/$id.rs`, `albums.$id.rs` | The page at `/albums/{id}` |
+| `files/$.rs` | The page at every address below `/files`, `/files/{*splat}`, with what is left of it in the field `splat` |
 | `library/-actions.rs`, `library/-parts/row.rs` | More of the page at `/library`, at no address of its own |
 | `_signed_in.rs` | What the pages in `_signed_in/` share, which is in no address: `_signed_in/library.rs` is `/library` |
 | `(shop)/basket.rs` | The page at `/basket`, in a folder that only keeps files together |
 | `script[.]js.rs` | What is at `/script.js`. What is in brackets means only itself |
 
-There is no `$.rs`, since an address here names each of its segments. A `library_.edit.rs` is the page at `/library/edit`, as
+A `library_.edit.rs` is the page at `/library/edit`, as
 `library.edit.rs` is: a page has only the layout that its template [extends](#pages), so neither is inside the other.
 
 What is in the files:
@@ -607,7 +608,8 @@ What is in the files:
 - **A handler is a `pub async fn` in the file of its route,** which it takes as its first argument or its last. The router names
   both, so both are `pub`.
 - **`__root.rs` has a `pub type Context`,** which is the state of the router and what each page's `Cx` comes from. A
-  `pub async fn not_found` there answers for every address that has nothing.
+  `pub async fn not_found` there is given to `nowhere`: it answers for every address that has
+  nothing, and for one that a page has but cannot read.
 - **A `pub fn layer` puts something around the routes of its file and its folder:** a limit on what an upload is, in the
   `-actions.rs` that takes it, or a login, in `_signed_in.rs`. In `__root.rs` it is around everything.
 
