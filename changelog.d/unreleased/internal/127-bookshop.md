@@ -1,0 +1,1 @@
+- **The site serves a bookshop beside the to-do list.** It is an example of a website over a GraphQL API, and runs in the same process as the site.
