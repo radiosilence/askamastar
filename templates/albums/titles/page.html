@@ -1,0 +1,15 @@
+{% extends "albums/__root/layout.html" %}
+{% block title %}Titles{% endblock %}
+{% block main %}
+  <h1>Every title</h1>
+  <form id="opens"{{ at.form() }} data-visit="stay">
+    {% for id in at.open %}<input type="hidden" name="{{ Titles::OPEN }}" value="{{ id }}">{% endfor %}
+  </form>
+  {% for piece in first %}<ul class="piece">{% for album in piece %}<li>{% include "albums/titles/title.html" %}</li>{% endfor %}</ul>{% endfor %}
+  <div{{ askamastar::rest("rest") }}>
+    {% for piece in others %}<ul class="piece">{% for album in piece %}<li>{% include "albums/titles/title.html" %}</li>{% endfor %}</ul>{% endfor %}
+  </div>
+  {% if !at.whole && total > Titles::FIRST %}
+    <a{{ at.whole(true).rest("rest", version) }} data-list="{{ at.open(vec![]) }}">All {{ total }}</a>
+  {% endif %}
+{% endblock %}

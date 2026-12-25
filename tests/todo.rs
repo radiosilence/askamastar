@@ -14,8 +14,9 @@ use std::time::Duration;
 
 use axum::http::StatusCode;
 use client::{ask, send, text};
-use example::db::{Db, QUERY};
-use example::{firm, start};
+use db::{Db, QUERY};
+// The example's files name these as an application's do, by `crate`.
+use example::{db, firm, list, routes, start};
 use open::Open;
 use tokio::time::advance;
 

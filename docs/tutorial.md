@@ -207,9 +207,49 @@ pub fn tick(&self, id: u32, done: bool) {
 }
 ```
 
+# A file for each page
+
+All of this is in one file so far. From here on the list is made of parts, and a task has a page of its own, so each page
+has a file, in the folder `routes`. The file is named for the page's address, and what begins with a `-` is no page:
+
+```text
+main.rs
+db.rs, firm.rs, list.rs, log.rs, start.rs
+routes.rs               the router, written by sdo
+routes/
+  __root.rs             what every page has
+  index.rs              /
+  index/-actions.rs     what is done on the list
+  index/-parts.rs       what the list is made of
+  tasks/$id.rs          /tasks/{id}, and what is done there
+```
+
+[`sdo`](https://github.com/radiosilence/sando) writes `routes.rs` from the others, so nobody adds a page to a router by hand.
+That of the list says what every address is answered by:
+
+```rust,ignore
+pub fn router() -> ::axum::Router<__root::Context> {
+    ::axum::Router::new()
+        .page::<index::List>()               // GET  /
+        .handle(index::_actions::ask_price)  // POST /price
+        .handle(index::_actions::add)        // POST /sections/{section}/tasks
+        .handle(index::_actions::tick_step)  // POST /steps/{id}/tick
+        .page::<tasks::id::Details>()        // GET  /tasks/{id}
+        .handle(tasks::id::edit)             // POST /tasks/{id}
+        .handle(tasks::id::remove)           // POST /tasks/{id}/remove
+        .handle(tasks::id::add_step)         // POST /tasks/{id}/steps
+        .handle(tasks::id::tick)             // POST /tasks/{id}/tick
+}
+```
+
+An application that [`sdo new`](https://github.com/radiosilence/sando#starting-a-site) writes is laid out so from the start,
+and has the router written whenever a file changes while `sdo dev` runs. [The reference](crate::reference#files) has the names
+that a file can have.
+
 # A step by itself
 
-What follows a topic is a [`Part`](crate::Part), which is a view that can load itself. Those of the list are in `parts.rs`:
+What follows a topic is a [`Part`](crate::Part), which is a view that can load itself. Those of the list are in
+`routes/index/-parts.rs`:
 
 ```rust,ignore
 use std::time::Duration;
@@ -219,14 +259,15 @@ use axum::http::StatusCode;
 use axum::response::Result;
 use tokio::time::Instant;
 
-use super::db::{Db, Topic};
-use super::list::{Count, Price, Step, Task};
-use super::{AskPrice, Details, Tick, TickStep};
+use super::_actions::{AskPrice, TickStep};
+use crate::db::{Db, Topic};
+use crate::list::{Price, Step, Task};
+use crate::routes::tasks::id::{Details, Tick};
 ```
 
 ```rust,ignore
 /// A step, in the list and on the page of its task.
-#[view("todo/step.html")]
+#[view("todo/index/step.html")]
 pub struct StepRow {
     step: Step,
 }
@@ -262,7 +303,7 @@ A task is a part with others in it:
 
 ```rust,ignore
 /// A task on the list, and its steps.
-#[view("todo/task.html")]
+#[view("todo/index/task.html")]
 pub struct TaskRow {
     task: Task,
     steps: Vec<Live<StepRow>>,
@@ -322,18 +363,18 @@ for the step to follow.
 
 # The page itself
 
-`pages.rs` has the list and the page of a task:
+The page is in `routes/index.rs`:
 
 ```rust,ignore
-use askamastar::{Address as _, Changes, Live, Page, Part as _, instead, view};
+use askamastar::{Address as _, Changes, Live, Page, Part as _, get, view};
 use axum::extract::State;
-use axum::http::StatusCode;
 use axum::response::Result;
 
-use super::db::{Db, Topic};
-use super::list::{Person, Section, Task};
-use super::parts::{Progress, Queries, Quote, StepRow, TaskRow};
-use super::{Add, AddStep, Details, Edit, LONGEST, List, Remove};
+use super::_actions::Add;
+use super::_parts::{Quote, TaskRow};
+use crate::db::{Db, Topic};
+use crate::list::{Person, Section};
+use crate::routes::__root::{LONGEST, Layout};
 ```
 
 What is on the list depends on its address:
@@ -341,11 +382,11 @@ What is on the list depends on its address:
 ```rust,ignore
 /// The list, or what of it is asked for.
 #[get("/")]
-struct List {
+pub struct List {
     /// Only what is not done.
     left: bool,
     /// Only what this one does.
-    whose: Option<Person>,
+    pub whose: Option<Person>,
 }
 ```
 
@@ -390,11 +431,11 @@ what a list costs made this way and with [`live`](crate::Part::live), which is f
 # What every page has
 
 Each page says how much is done. As part of the page it would have every page loaded again whenever a task was ticked. As
-a part it is loaded alone:
+a part it is loaded alone, and it is in `routes/__root.rs` with whatever else every page has:
 
 ```rust,ignore
 /// How much is done, on every page.
-#[view("todo/progress.html")]
+#[view("todo/__root/progress.html")]
 pub struct Progress {
     count: Count,
 }
@@ -420,7 +461,7 @@ It says out of how many as well, so adding a task changes it, and not the list a
 
 ```rust,ignore
 /// What is added to one person's list is theirs.
-async fn add(State(db): State<Db>, back: Back, form: Add) -> Result<Redirect, Refusal> {
+pub async fn add(State(db): State<Db>, back: Back, form: Add) -> Result<Redirect, Refusal> {
     let whose = back.at::<List>().and_then(|list| list.whose);
     db.add(form.section, title(&form.title)?, whose);
     Ok(back.or(&List::at()))
@@ -440,12 +481,12 @@ There is one `Progress`, so its key is `()`. The layout makes it with [`live`](c
 
 ```rust,ignore
 pub struct Layout {
-    progress: Live<Progress>,
-    queries: Live<Queries>,
+    pub progress: Live<Progress>,
+    pub queries: Live<Queries>,
 }
 
 impl Layout {
-    async fn of(db: &Db) -> Result<Self> {
+    pub async fn of(db: &Db) -> Result<Self> {
         let (progress, queries) = tokio::join!(Progress::live((), db), Queries::live((), db));
         Ok(Self {
             progress: progress?,
@@ -455,7 +496,7 @@ impl Layout {
 }
 ```
 
-Each page has one in its view, as `ListView` has above, and its template begins with `{% extends "todo/layout.html" %}`,
+Each page has one in its view, as `ListView` has above, and its template begins with `{% extends "todo/__root/layout.html" %}`,
 which writes `{{ layout.progress }}` at the head of the page.
 
 `live` loads a part unless the window that it is for has it as it now is. When only the page around it is loaded again,
@@ -523,7 +564,8 @@ It is drawn every 20 seconds and sent when it says another minute.
 
 # The same part on another page
 
-A task has a page of its own, where it is renamed and given to somebody. Its steps are the part that the list has:
+A task has a page of its own, in `routes/tasks/$id.rs`, where it is renamed and given to somebody. Its steps are the part
+that the list has:
 
 ```rust,ignore
 impl Page for Details {

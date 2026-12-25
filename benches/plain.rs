@@ -24,10 +24,11 @@ use axum::extract::{Path, State};
 use axum::http::{Request, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use downloads::Jobs;
-use downloads::jobs::{self, Job};
+// The example's files name these as an application's do, by `crate`.
+use downloads::{Jobs, jobs, routes};
 use futures_util::StreamExt as _;
 use futures_util::stream::unfold;
+use jobs::Job;
 use tower::ServiceExt as _;
 
 const VIEWERS: u32 = 200;

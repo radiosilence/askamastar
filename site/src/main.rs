@@ -1,69 +1,35 @@
-//! askamastar.radiosilence.dev, an application of askamastar. Its pages are the README, `docs/` and the changelog as they
-//! are in the repository, and it serves `examples/todo` to whoever is reading.
+//! Serves the site, with the example that is on it.
 //!
 //! `mise run dev`, then open <http://127.0.0.1:3000>.
 
-mod assets;
 #[cfg(test)]
 mod card;
-mod docs;
 #[cfg(test)]
 mod in_chrome;
-mod lists;
-mod nav;
-mod pages;
-mod search;
 #[cfg(test)]
 mod tests;
-mod visitor;
+#[path = "../../examples/todo/main.rs"]
+#[expect(dead_code, reason = "the example's own `main`")]
+mod todo;
 
 use std::time::Duration;
 
-use askama_datastar::Csp;
 use askamastar::RouterExt as _;
+use askamastar_site::docs;
 use axum::Router;
-use axum::http::header::{
-    CONTENT_SECURITY_POLICY, HeaderName, HeaderValue, REFERRER_POLICY, X_CONTENT_TYPE_OPTIONS,
-};
 use futures_util::FutureExt as _;
+// The files of the example name these as an application's do, by `crate`.
+use todo::{db, firm, list, routes, start};
 use tokio::net::TcpListener;
 use tokio::time::sleep;
-use tower_http::compression::CompressionLayer;
-use tower_http::compression::predicate::{NotForContentType, Predicate as _, SizeAbove};
-use tower_http::set_header::SetResponseHeaderLayer;
-
-/// What a page may load. The first has two windows in it with the list in each.
-fn policy() -> Csp {
-    Csp::new().datastar().allow("frame-src", "'self'")
-}
 
 fn app() -> Router {
-    let header =
-        |name: HeaderName, value: HeaderValue| SetResponseHeaderLayer::if_not_present(name, value);
-    // By default the streams of open pages are left out, and the encoder that is taken for them keeps megabytes.
-    let compressible = SizeAbove::default()
-        .and(NotForContentType::IMAGES)
-        .and(NotForContentType::const_new("font/woff2"));
-    let compression = CompressionLayer::new()
-        .no_br()
-        .no_zstd()
-        .compress_when(compressible);
-    Router::new()
-        .merge(pages::router())
-        .merge(lists::router())
-        .merge(assets::router())
-        .datastar()
-        .fallback(pages::missing)
-        .layer(compression)
-        .layer(header(CONTENT_SECURITY_POLICY, policy().header_value()))
-        .layer(header(
-            X_CONTENT_TYPE_OPTIONS,
-            HeaderValue::from_static("nosniff"),
-        ))
-        .layer(header(
-            REFERRER_POLICY,
-            HeaderValue::from_static("same-origin"),
-        ))
+    askamastar_site::app(|| {
+        let db = db::Db::default();
+        start::fill(&db);
+        firm::ask(&db);
+        todo::app(db)
+    })
 }
 
 #[tokio::main]

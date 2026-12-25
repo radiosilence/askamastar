@@ -11,8 +11,10 @@ use flate2::write::GzDecoder;
 use futures_util::StreamExt as _;
 use tokio::time::timeout;
 
-use crate::assets::{self, AHEAD_OF, COMMIT};
-use crate::{app, docs};
+use askamastar_site::assets::{self, AHEAD_OF, COMMIT};
+use askamastar_site::docs;
+
+use crate::app;
 use client::{Following, IN_PLACE, ask, seen, send, text, ticket};
 
 fn addresses() -> Vec<String> {

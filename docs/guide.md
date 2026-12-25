@@ -92,7 +92,7 @@ the other beside it:
 
 ```rust,ignore
 #[get("/artists/{artist}")]
-struct Albums {
+pub struct Albums {
     artist: String,
     q: String,
     #[default(1)]
@@ -101,8 +101,8 @@ struct Albums {
 ```
 
 ```rust,ignore
-#[view("albums/artist.html")]
-struct AlbumsView {
+#[view("albums/artists/$artist/page.html")]
+pub struct AlbumsView {
     at: Albums,
     albums: Vec<Record>,
 }
@@ -125,11 +125,11 @@ impl Page for Albums {
 
 ```rust,ignore
 #[post("/albums/{id}/star")]
-struct Star {
+pub struct Star {
     id: u32,
 }
 
-async fn star(State(app): State<App>, back: Back, Star { id }: Star) -> Back {
+pub async fn star(State(app): State<App>, back: Back, Star { id }: Star) -> Back {
     app.star(id).await;
     back
 }

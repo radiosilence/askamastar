@@ -32,6 +32,9 @@ unsafe_code = "forbid"
 pedantic = { level = "warn", priority = -1 }
 # As the crate has it.
 unused_async_trait_impl = "allow"
+# The library is for the binary beside it.
+missing_panics_doc = "allow"
+must_use_candidate = "allow"
 
 [profile.release]
 lto = "thin"

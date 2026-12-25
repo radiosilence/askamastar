@@ -7,11 +7,12 @@ mod albums;
 
 mod client;
 
-use albums::shelf::App;
-use albums::{by_hand, shelf};
+// The example's files name these as an application's do, by `crate`.
+use albums::{by_hand, routes, session, shelf};
 use axum::Router;
 use client::{Following, IN_PLACE, ask, attribute, send, text, version};
 use futures_util::StreamExt as _;
+use shelf::App;
 
 /// The page of an artist's albums, both ways, over the same shelf.
 fn both() -> (App, Router, Router) {
@@ -200,18 +201,18 @@ async fn an_album_that_is_renamed_goes_where_its_title_is() {
 
 /// The first of a long list, and then what the browser asks for by itself.
 #[tokio::test]
-async fn the_rest_of_the_index_is_what_the_page_does_not_have() {
+async fn the_rest_of_the_titles_is_what_the_page_does_not_have() {
     let (shelf, _, app) = both();
     for n in 0..200 {
         shelf.add("Various", &format!("Volume {n:03}"), 1999);
     }
-    let page = text(ask(&app, "/index", &[]).await).await;
+    let page = text(ask(&app, "/titles", &[]).await).await;
     let titles = |html: &str| html.matches("<li>").count();
     assert_eq!(titles(&page), 72);
-    assert!(page.contains(" href=\"/index?whole=true\" data-visit=\"rest\" data-rest=\"rest\""));
+    assert!(page.contains(" href=\"/titles?whole=true\" data-visit=\"rest\" data-rest=\"rest\""));
 
     // Without scripts it is a page like any other.
-    let all = text(ask(&app, "/index?whole=true", &[]).await).await;
+    let all = text(ask(&app, "/titles?whole=true", &[]).await).await;
     assert_eq!(titles(&all), 223);
     assert!(!all.contains("data-visit=\"rest\""));
 
@@ -221,7 +222,7 @@ async fn the_rest_of_the_index_is_what_the_page_does_not_have() {
             ("askamastar-rest", "rest"),
             ("askamastar-has", has),
         ];
-        text(ask(&app, "/index?whole=true", &headers).await).await
+        text(ask(&app, "/titles?whole=true", &headers).await).await
     };
     let first = rest("").await;
     let (hashes, pieces) = first.split_once('\u{c}').unwrap();
@@ -244,20 +245,23 @@ async fn the_rest_of_the_index_is_what_the_page_does_not_have() {
         ("askamastar-rest", "rest"),
         ("askamastar-has", now),
     ];
-    let opened = text(ask(&app, "/index?whole=true&open=124&open=124", &headers).await).await;
+    let opened = text(ask(&app, "/titles?whole=true&open=124&open=124", &headers).await).await;
     let (_, pieces) = opened.split_once('\u{c}').unwrap();
     assert_eq!(pieces.matches('\u{c}').count(), 1);
     assert_eq!(
         pieces
-            .matches(" href=\"/index\" data-visit=\"stay\"")
+            .matches(" href=\"/titles\" data-visit=\"stay\"")
             .count(),
         1
     );
-    for at in ["/index", "/index?open=124"] {
+    for at in ["/titles", "/titles?open=124"] {
         let page = text(ask(&app, at, &[]).await).await;
-        assert!(page.contains(" data-list=\"/index\""), "{at}");
+        assert!(page.contains(" data-list=\"/titles\""), "{at}");
     }
 
     let nowhere = [IN_PLACE, ("askamastar-rest", "other")];
-    assert_eq!(ask(&app, "/index?whole=true", &nowhere).await.status(), 404);
+    assert_eq!(
+        ask(&app, "/titles?whole=true", &nowhere).await.status(),
+        404
+    );
 }

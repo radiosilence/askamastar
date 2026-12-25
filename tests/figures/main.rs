@@ -22,7 +22,9 @@ mod windows;
 
 use std::fs::{read_to_string, write};
 
-use example::list::Section;
+// The example's files name these as an application's do, by `crate`.
+use example::{db, firm, list, routes};
+use list::Section;
 use scene::{Moment, Press};
 use service::Done;
 use sheet::{Sheet, escaped};

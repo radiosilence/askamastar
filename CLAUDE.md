@@ -12,6 +12,7 @@ A typed router for axum, Askama and Datastar, published to crates.io as `askamas
 
 - **The address is the page's state.** What a page draws depends on its address and what it loads. Nothing is kept in signals, cookies or the stream's own memory that a reload would lose.
 - **A page is drawn one way.** A load, a visit in place and a live update all go through `Page::load` and `View::draw`; tested in `tests/notes.rs`.
+- **An address says where its code is.** The examples, the site and what `sdo new` writes have a file for each page, named for its address as TanStack Router names one, and `sdo` writes `routes.rs` from them. That is a convention and not the crate's: nothing in `src/` or `macros/` knows of it. `# Files` in the reference has the names. `mise run routes` writes the routers of this repository, and CI fails if one is not what its files say.
 - **An address round-trips.** A request to what `Display` writes gives the same value, whatever the text and whatever path the application is at; tested in `tests/routes/`.
 - **What is sent makes the page as it is.** Elements are sent only if doing what is said to the old page makes the new one, space left by what was removed aside; tested in `src/drawn/tests.rs` and `src/open/tests.rs` against thousands of generated pages.
 - **An open page is what loading it again would give**, for an application that tells of what it changes. At a change, each part told of since it *began* to be loaded is loaded again, or what is around it is. One is taken as the page has it only if all that it follows can be asked whether it changed, as `Topics` and `every` can and a stream cannot. The stream that is opened as a page is shown goes on from what was loaded to show it, for whoever has its ticket, asks for the same address with the same cookies and `Authorization`, and is let in by `Cx`. Any other loads the whole page and takes nothing from an earlier one, which is what puts right a change nobody told of. What the stream before it left is only compared with that, for whoever has the ticket and the version, so that they are sent what differs. Tested in `src/open/tests.rs` against generated trees of parts, and in `tests/parts/` and `tests/todo.rs`.
@@ -54,6 +55,11 @@ The attributes depend on the `evt.detail` of `datastar-fetch` events, on Datasta
 
 `macros/` generates code naming `::askamastar::__private`, so the two crates are released together and `askamastar` pins the exact version. `mise-tasks/release/bump` keeps the pin exact when a release moves it, and moves the version in the README.
 
+`#[get]` and `#[post]` ask the compiler which file they are in, and look on the disk for what is beside it. They see one
+route at a time, so nothing checks that a router has every route of its file: rustc warns of a handler or a page that is
+never used. The files of an example name its modules as `crate::db`, as an application's do, so whatever includes an example
+with `#[path]` has those modules at its own root as well.
+
 askama-analyzer reads `#[view("…")]` by its name and has its generated code reach askama as `::askamastar::__private::askama`. A change to either is a change there too.
 
 ## The README, the docs and their figures
@@ -88,10 +94,12 @@ figure or a language of code that it cannot make sense of is an error, which sto
 An item of the API that the docs begin to link to is added to `ITEMS` in `site/src/docs/links.rs`, which a test compares
 with what `cargo doc` writes.
 
-It serves `examples/todo/` as it is, with only its layout in `site/templates/todo/`, so a change to the example is a change
-to the site. `lists.rs` has a list for each visitor, since what a stranger types is on it, and bounds how many there are and
-how much each holds. `visitor.rs` knows a visitor by a number in a cookie. The list is at `/list` with the site around it and at `/window` by itself, which is what the other
-pages show in a frame. `sent.js` says what such a window is asked for and sent.
+It serves `examples/todo/` as it is, with only what is in `todo/__root/` drawn by templates of its own, so a change to the
+example is a change to the site. The site is a library and the example is in the binary beside it, since the files of each name
+their own application by `crate`. `lists.rs` has a list for each visitor, since what a stranger types is on it, and bounds how
+many there are and how much each holds. The list is at `/list` with the site around it and at `/window` by itself, which is
+what the other pages show in a frame. `visitor.rs` knows a visitor by a number in a cookie. `sent.js` says what such a window
+is asked for and sent.
 
 The look is koan-kit-web's: its stylesheet, typeface and components, from crates.io. What the kit lacks goes into the kit.
 `site/styles/` has what is the site's own: the text of the docs, the to-do list, and `code.css`, a class for each kind of
@@ -173,8 +181,8 @@ mise run fast    # Cargo.lock and format, in seconds; the pre-push hook
 | `examples/wishes.rs` | What the guide's code is cut from; `tests/guide.rs` runs it and checks that the two agree |
 | `examples/downloads/` | A larger one, for what a live queue asks of a page; `tests/downloads.rs` runs it |
 | `examples/one_page.rs` | A to-do list as one page that is loaded whole at each change, where the tutorial starts; `tests/one_page.rs` runs it |
-| `examples/todo/` | The same list made of parts, over a database that is slow and says what it was asked; `tests/todo.rs` runs it |
-| `site/` | The site: `docs/` draws the docs, `lists.rs` serves the to-do list, `search.rs` finds words in the docs, `nav.rs` leads to them, and `styles/` is compiled into the one stylesheet by `mise run style` |
+| `examples/todo/` | The same list made of parts, over a database that is slow and says what it was asked; `tests/todo.rs` runs it. `routes/` in this and in the two above has the pages |
+| `site/` | The site: `routes/` has its pages, `docs/` draws the docs, `lists.rs` keeps the to-do lists, `search.rs` finds words in the docs, and `styles/` is compiled into the one stylesheet by `mise run style` |
 | `benches/plain.rs` | The downloads example's list beside the same page wired by hand, for the README's figures |
 | `benches/rows.rs` | One change among ten thousand rows, the same way, as one view and with each row a part |
 | `benches/clicks.rs` | The same rows in Chrome, from a click to the page laid out again, for the reference's times; run by its name only |

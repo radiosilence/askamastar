@@ -1,9 +1,6 @@
-//! The example, `examples/todo`, as it is. What a stranger types is on it, so there is one for each visitor, which every
-//! window that they have open shares.
-
-#[path = "../../examples/todo/main.rs"]
-#[expect(dead_code, reason = "the example's own `main`")]
-mod todo;
+//! The lists that there are. What a stranger types is on one, so there is one for each visitor, which every window that they
+//! have open shares. Each is the example, with the site around it at `/list`, and by itself at `/window` for a frame in
+//! another page.
 
 use std::collections::HashMap;
 use std::hash::{BuildHasher as _, RandomState};
@@ -22,13 +19,17 @@ use tokio::time::Instant;
 use tower::ServiceExt as _;
 use tower_http::limit::RequestBodyLimitLayer;
 
-use crate::pages::{Story, missing};
 use crate::policy;
+use crate::routes::__root::not_found;
+use crate::routes::index::Story;
 use crate::visitor::{Visitor, known};
 
-/// Where a list is with the site around it, and where the same one is by itself, for a frame in another page.
+/// Where a list is with the site around it, and where it is by itself.
 pub const WHOLE: &str = "/list";
 pub const WINDOW: &str = "/window";
+
+/// How much a form may say.
+const FORM: usize = 1024;
 
 /// How many lists there are at once, and how many of them for one address, which may be a whole office's.
 const MOST: usize = 500;
@@ -38,18 +39,13 @@ const EACH: usize = 50;
 /// that is behind another.
 const LONG: Duration = Duration::from_hours(1);
 
-/// How much can be put on one, and how much a form may say.
+/// How much can be put on one.
 const ROOM: usize = 100;
-const FORM: usize = 1024;
 
-/// Whether the page being drawn is for a frame.
-pub fn is_in_a_window() -> bool {
-    // Every address begins with where the application is.
-    Story::at().to_string().starts_with(WINDOW)
-}
-
-#[derive(Clone, Default)]
-struct Lists {
+#[derive(Clone)]
+pub struct Lists {
+    /// Makes the application over a list of its own.
+    new: fn() -> Router,
     visits: Arc<Mutex<HashMap<Visitor, Visit>>>,
     numbers: RandomState,
 }
@@ -63,14 +59,10 @@ struct Visit {
 }
 
 impl Visit {
-    fn new(from: u64) -> Self {
-        let db = todo::db::Db::default();
-        todo::start::fill(&db);
-        todo::firm::ask(&db);
-        let whole = todo::app(db.clone()).under(WHOLE);
-        let window = todo::app(db).under(WINDOW);
+    fn new(list: Router, from: u64) -> Self {
+        let whole = list.clone().under(WHOLE);
         Self {
-            app: whole.merge(window).fallback(missing),
+            app: whole.merge(list.under(WINDOW)).fallback(not_found),
             from,
             added: 0,
             last: Instant::now(),
@@ -79,8 +71,16 @@ impl Visit {
 }
 
 impl Lists {
+    pub fn new(new: fn() -> Router) -> Self {
+        Self {
+            new,
+            visits: Arc::default(),
+            numbers: RandomState::new(),
+        }
+    }
+
     /// The application over the list of `who`, and whether that is full.
-    fn of(&self, who: Visitor, headers: &HeaderMap) -> (Router, bool) {
+    pub fn of(&self, who: Visitor, headers: &HeaderMap) -> (Router, bool) {
         // The proxy adds the address that it was asked from after whatever it was sent.
         let from = headers.get_all("x-forwarded-for").iter().next_back();
         let from = from.and_then(|from| from.as_bytes().rsplit(|byte| *byte == b',').next());
@@ -92,13 +92,15 @@ impl Lists {
         if !visits.contains_key(&who) {
             make_room(&mut visits, from);
         }
-        let visit = visits.entry(who).or_insert_with(|| Visit::new(from));
+        let visit = visits
+            .entry(who)
+            .or_insert_with(|| Visit::new((self.new)(), from));
         visit.last = now;
         (visit.app.clone(), visit.added >= ROOM)
     }
 
     /// Something was put on the list of `who`.
-    fn grew(&self, who: Visitor) {
+    pub fn grew(&self, who: Visitor) {
         if let Some(visit) = self.visits().get_mut(&who) {
             visit.added += 1;
         }
@@ -122,6 +124,26 @@ fn make_room(visits: &mut HashMap<Visitor, Visit>, from: u64) {
     if let Some(who) = longest_ago.map(|(who, _)| *who) {
         visits.remove(&who);
     }
+}
+
+pub fn router(lists: Lists) -> Router {
+    let theirs = any(theirs).layer(RequestBodyLimitLayer::new(FORM));
+    let at = |path: &str| {
+        Router::new()
+            .route(path, theirs.clone())
+            .route(&format!("{path}/"), theirs.clone())
+            .route(&format!("{path}/{{*rest}}"), theirs.clone())
+    };
+    at(WHOLE)
+        .merge(at(WINDOW))
+        .with_state(lists)
+        .layer(from_fn(known))
+}
+
+/// Whether the page being drawn is for a frame.
+pub fn is_in_a_window() -> bool {
+    // Every address begins with where the application is.
+    Story::at().to_string().starts_with(WINDOW)
 }
 
 async fn theirs(
@@ -149,20 +171,6 @@ async fn theirs(
     answer
 }
 
-pub fn router() -> Router {
-    let theirs = any(theirs).layer(RequestBodyLimitLayer::new(FORM));
-    let at = |path: &str| {
-        Router::new()
-            .route(path, theirs.clone())
-            .route(&format!("{path}/"), theirs.clone())
-            .route(&format!("{path}/{{*rest}}"), theirs.clone())
-    };
-    at(WHOLE)
-        .merge(at(WINDOW))
-        .with_state(Lists::default())
-        .layer(from_fn(known))
-}
-
 #[cfg(test)]
 mod tests {
     use tokio::time::advance;
@@ -171,7 +179,7 @@ mod tests {
 
     /// The lists of so many visitors, each from an address that `address` gives them, who come one after another.
     async fn visited(by: usize, address: impl Fn(usize) -> String) -> Lists {
-        let lists = Lists::default();
+        let lists = Lists::new(Router::new);
         for number in 0..by {
             lists.shown_to(number, &address(number));
             advance(Duration::from_millis(1)).await;

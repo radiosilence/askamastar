@@ -8,7 +8,9 @@ pub mod chrome;
 use serde_json::json;
 use tokio::net::TcpListener;
 
-use crate::{app, docs};
+use askamastar_site::docs;
+
+use crate::app;
 use chrome::Chrome;
 
 /// Where the site is served for a test.
