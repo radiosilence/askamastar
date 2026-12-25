@@ -1,15 +1,10 @@
 //! `/search`, which finds words in the docs.
 
-use askamastar::{Address as _, Page, RouterExt as _, get, view};
-use axum::Router;
+use askamastar::{Address as _, Page, get, view};
 use axum::response::Result;
 use koan_kit_web as kit;
 
 use crate::search::{Found, find};
-
-pub fn router() -> Router {
-    Router::new().page::<Search>()
-}
 
 #[get("/search")]
 pub struct Search {

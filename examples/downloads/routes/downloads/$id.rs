@@ -1,39 +1,28 @@
 //! `/downloads/{id}`, one of them: its files, what has happened to it, and what can be done about it.
 
-use askamastar::{
-    Address as _, Back, Changes, Page, RouterExt as _, get, instead, post, view, watch,
-};
-use axum::Router;
+use askamastar::{Address as _, Back, Changes, Page, get, instead, post, view, watch};
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{Redirect, Result};
 use serde::{Deserialize, Serialize};
 
-use super::super::__root::Layout;
-use super::super::index::Downloads;
 use crate::jobs::{self, Format, Job, Jobs};
-
-pub fn router() -> Router<Jobs> {
-    Router::new()
-        .page::<Download>()
-        .handle(choose)
-        .handle(act)
-        .handle(remove)
-}
+use crate::routes::__root::Layout;
+use crate::routes::index::Downloads;
 
 #[get("/downloads/{id}")]
 pub struct Download {
     id: u32,
 }
 
-#[view("downloads/downloads/id/page.html")]
+#[view("downloads/downloads/$id/page.html")]
 pub struct Detail {
     layout: Layout,
     job: Job,
 }
 
 /// In place of a download that has been removed, or never was.
-#[view("downloads/downloads/id/missing.html")]
+#[view("downloads/downloads/$id/missing.html")]
 struct Missing {
     layout: Layout,
 }
@@ -62,7 +51,11 @@ pub struct Choose {
     format: Format,
 }
 
-async fn choose(State(jobs): State<Jobs>, back: Back, Choose { id, format }: Choose) -> Redirect {
+pub async fn choose(
+    State(jobs): State<Jobs>,
+    back: Back,
+    Choose { id, format }: Choose,
+) -> Redirect {
     jobs.choose(id, format).await;
     back.or(&Downloads::at())
 }
@@ -80,7 +73,7 @@ pub enum What {
     Retry,
 }
 
-async fn act(State(jobs): State<Jobs>, back: Back, Act { id, what }: Act) -> Redirect {
+pub async fn act(State(jobs): State<Jobs>, back: Back, Act { id, what }: Act) -> Redirect {
     match what {
         What::Cancel => jobs.cancel(id).await,
         What::Retry => jobs.retry(id).await,
@@ -89,12 +82,12 @@ async fn act(State(jobs): State<Jobs>, back: Back, Act { id, what }: Act) -> Red
 }
 
 #[post("/downloads/{id}/remove")]
-struct Remove {
+pub struct Remove {
     id: u32,
 }
 
 /// Asked for on the download's own page, which is then gone.
-async fn remove(State(jobs): State<Jobs>, Remove { id }: Remove) -> Redirect {
+pub async fn remove(State(jobs): State<Jobs>, Remove { id }: Remove) -> Redirect {
     jobs.remove(id).await;
     Downloads::at().redirect()
 }

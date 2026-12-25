@@ -1,23 +1,21 @@
 //! What can be done on every page.
 
-use askamastar::{Back, RouterExt as _, Said, post};
-use axum::Router;
+use askamastar::{Back, Said, post};
 use axum::extract::State;
 use axum::response::{IntoResponse, Redirect};
 
 use crate::session::Session;
 use crate::shelf::{App, AppError};
 
-pub fn router() -> Router<App> {
-    Router::new().handle(ban).handle(sign_out)
-}
+/// What a page is loaded from.
+pub type Context = App;
 
 #[post("/ban")]
 pub struct Ban {
     user: String,
 }
 
-async fn ban(
+pub async fn ban(
     State(app): State<App>,
     back: Back,
     Ban { user }: Ban,
@@ -29,7 +27,7 @@ async fn ban(
 #[post("/sign-out")]
 pub struct SignOut {}
 
-async fn sign_out(session: Session, SignOut {}: SignOut) -> impl IntoResponse {
+pub async fn sign_out(session: Session, SignOut {}: SignOut) -> impl IntoResponse {
     session.clear();
     askamastar::afresh(Redirect::to("/"))
 }

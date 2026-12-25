@@ -23,7 +23,7 @@ mod visits;
 use app::Server;
 use chrome::Chrome;
 // Its files name these as an application's do, by `crate`.
-use example::{db, firm, list, start};
+use example::{db, firm, list, routes, start};
 
 async fn at(path: &str) -> (Server, Chrome) {
     let server = Server::start();

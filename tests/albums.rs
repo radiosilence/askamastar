@@ -8,7 +8,7 @@ mod albums;
 mod client;
 
 // The example's files name these as an application's do, by `crate`.
-use albums::{by_hand, session, shelf};
+use albums::{by_hand, routes, session, shelf};
 use axum::Router;
 use client::{Following, IN_PLACE, ask, attribute, send, text, version};
 use futures_util::StreamExt as _;

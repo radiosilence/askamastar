@@ -1,6 +1,6 @@
 //! `/`, the README.
 
-use askamastar::{Address as _, Page, RouterExt as _, get, view};
+use askamastar::{Address as _, Page, get, view};
 use axum::Router;
 use axum::middleware::from_fn;
 use axum::response::Result;
@@ -10,9 +10,9 @@ use crate::assets::AHEAD_OF;
 use crate::docs::{self, Doc};
 use crate::visitor::known;
 
-pub fn router() -> Router {
-    // It has the list in two frames, which ask for it at the same moment and have to do so as one visitor.
-    Router::new().page::<Story>().layer(from_fn(known))
+/// The page has the list in two frames, which ask for it at the same moment and have to do so as one visitor.
+pub fn layer(router: Router) -> Router {
+    router.layer(from_fn(known))
 }
 
 #[get("/")]

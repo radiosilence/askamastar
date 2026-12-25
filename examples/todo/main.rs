@@ -11,7 +11,7 @@ pub(crate) mod db;
 pub(crate) mod firm;
 pub(crate) mod list;
 pub(crate) mod log;
-mod routes;
+pub(crate) mod routes;
 pub(crate) mod start;
 
 use askamastar::RouterExt as _;

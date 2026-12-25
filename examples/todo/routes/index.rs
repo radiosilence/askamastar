@@ -1,26 +1,14 @@
-//! `/`, the list. `index/_actions.rs` is what can be done on it, and `index/_parts.rs` what it is made of.
+//! `/`, the list. `index/-actions.rs` is what can be done on it, and `index/-parts.rs` what it is made of.
 
-mod _actions;
-pub mod _parts;
-
-use askamastar::{Address as _, Changes, Live, Page, Part as _, RouterExt as _, get, view};
-use axum::Router;
+use askamastar::{Address as _, Changes, Live, Page, Part as _, get, view};
 use axum::extract::State;
 use axum::response::Result;
 
-use super::__root::{LONGEST, Layout};
+use super::_actions::Add;
+use super::_parts::{Quote, TaskRow};
 use crate::db::{Db, Topic};
 use crate::list::{Person, Section};
-use _actions::Add;
-use _parts::{Quote, TaskRow};
-
-pub fn router() -> Router<Db> {
-    Router::new()
-        .page::<List>()
-        .handle(_actions::add)
-        .handle(_actions::tick_step)
-        .handle(_actions::ask_price)
-}
+use crate::routes::__root::{LONGEST, Layout};
 
 /// The list, or what of it is asked for.
 #[get("/")]
@@ -28,7 +16,7 @@ pub struct List {
     /// Only what is not done.
     left: bool,
     /// Only what this one does.
-    whose: Option<Person>,
+    pub whose: Option<Person>,
 }
 
 #[view("todo/index/page.html")]

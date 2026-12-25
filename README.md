@@ -101,7 +101,7 @@ pub struct List {
     /// Only what is not done.
     left: bool,
     /// Only what this one does.
-    whose: Option<Person>,
+    pub whose: Option<Person>,
 }
 ```
 
@@ -151,26 +151,33 @@ serde = { version = "1", features = ["derive"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
-Each page is in a file that is named for its address, as with [TanStack Router](https://tanstack.com/router), so an
-address says where its code is:
-
-```text
-routes.rs
-routes/
-  __root.rs             what every page has
-  index.rs              /
-  index/_actions.rs     what is done on the list
-  index/_parts.rs       what the list is made of
-  tasks/id.rs           /tasks/{id}, and what is done there
-```
-
-A route in any other file does not compile, and the error says where it goes. The reference has [the
-names](https://github.com/radiosilence/askamastar/blob/main/docs/reference.md#files) that a file can have.
-
 [`sdo new`](https://github.com/radiosilence/sando#starting-a-site) writes an application to start from, a list that is shared
 as below, with what it takes to run it as one binary, in containers, on
 [Cloudflare Workers](https://github.com/radiosilence/sando#on-cloudflare-workers) or on
-[Kubernetes](https://github.com/radiosilence/sando#on-kubernetes).
+[Kubernetes](https://github.com/radiosilence/sando#on-kubernetes):
+
+```sh
+mise exec github:radiosilence/sando -- sdo new moving --template askamastar --deploy binary
+cd moving
+mise install
+mise run dev
+```
+
+Each page is in a file that is named for its address, and `sdo` writes the router from the files, as
+[TanStack Router](https://tanstack.com/router) does. A new file is a page as soon as it is saved:
+
+```text
+routes.rs               the router, written by sdo
+routes/
+  __root.rs             what every page has
+  index.rs              /
+  index/-actions.rs     what is done on the list
+  index/-parts.rs       what the list is made of
+  tasks/$id.rs          /tasks/{id}, and what is done there
+```
+
+The reference has [the names](https://github.com/radiosilence/askamastar/blob/main/docs/reference.md#files) that a file can
+have.
 
 The list is [`todo`](https://github.com/radiosilence/askamastar/tree/main/examples/todo), over a database that is slow on
 purpose, and shows what each tick asks of it.

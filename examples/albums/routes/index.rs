@@ -1,20 +1,15 @@
 //! `/`, every album.
 
-use askamastar::{Address as _, Changes, Live, Page, Part, RouterExt as _, get, view};
-use axum::Router;
+use askamastar::{Address as _, Changes, Live, Page, Part, get, view};
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::Result;
 
-use super::__root::{Ban, SignOut};
-use super::albums::id::{Album, Star};
-use super::artists::artist::Albums;
-use super::titles::Titles;
+use crate::routes::__root::{Ban, SignOut};
+use crate::routes::albums::id::{Album, Star};
+use crate::routes::artists::artist::Albums;
+use crate::routes::titles::Titles;
 use crate::shelf::{App, Record, Sort, Topic};
-
-pub fn router() -> Router<App> {
-    Router::new().page::<All>()
-}
 
 /// Every album.
 #[get("/")]

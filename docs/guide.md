@@ -101,7 +101,7 @@ pub struct Albums {
 ```
 
 ```rust,ignore
-#[view("albums/artists/artist/page.html")]
+#[view("albums/artists/$artist/page.html")]
 pub struct AlbumsView {
     at: Albums,
     albums: Vec<Record>,
@@ -129,7 +129,7 @@ pub struct Star {
     id: u32,
 }
 
-async fn star(State(app): State<App>, back: Back, Star { id }: Star) -> Back {
+pub async fn star(State(app): State<App>, back: Back, Star { id }: Star) -> Back {
     app.star(id).await;
     back
 }

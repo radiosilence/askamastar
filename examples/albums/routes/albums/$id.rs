@@ -1,39 +1,28 @@
 //! `/albums/{id}`, one of them, and what is done to it from here or from any list.
 
-use askamastar::{
-    Address as _, Back, Changes, Page, RouterExt as _, get, instead, post, view, watch,
-};
-use axum::Router;
+use askamastar::{Address as _, Back, Changes, Page, get, instead, post, view, watch};
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{Redirect, Result};
 
-use super::super::__root::SignOut;
-use super::super::artists::artist::Albums;
-use super::super::index::All;
-use super::super::titles::Titles;
+use crate::routes::__root::SignOut;
+use crate::routes::artists::artist::Albums;
+use crate::routes::index::All;
+use crate::routes::titles::Titles;
 use crate::shelf::{App, AppError, Record};
-
-pub fn router() -> Router<App> {
-    Router::new()
-        .page::<Album>()
-        .handle(star)
-        .handle(rename)
-        .handle(remove)
-}
 
 #[get("/albums/{id}")]
 pub struct Album {
     id: u32,
 }
 
-#[view("albums/albums/id/page.html")]
+#[view("albums/albums/$id/page.html")]
 pub struct AlbumView {
     album: Record,
 }
 
 /// In place of an album that is not there.
-#[view("albums/albums/id/missing.html")]
+#[view("albums/albums/$id/missing.html")]
 struct Missing {
     id: u32,
 }
@@ -59,18 +48,18 @@ pub struct Star {
     id: u32,
 }
 
-async fn star(State(app): State<App>, back: Back, Star { id }: Star) -> Back {
+pub async fn star(State(app): State<App>, back: Back, Star { id }: Star) -> Back {
     app.star(id).await;
     back
 }
 
 #[post("/albums/{id}/rename")]
-struct Rename {
+pub struct Rename {
     id: u32,
     title: String,
 }
 
-async fn rename(
+pub async fn rename(
     State(app): State<App>,
     Rename { id, title }: Rename,
 ) -> Result<Redirect, AppError> {
@@ -79,12 +68,12 @@ async fn rename(
 }
 
 #[post("/albums/{id}/remove")]
-struct Remove {
+pub struct Remove {
     id: u32,
 }
 
 /// Leaves somebody where they are, unless that is the page of what they removed.
-async fn remove(State(app): State<App>, back: Back, Remove { id }: Remove) -> Redirect {
+pub async fn remove(State(app): State<App>, back: Back, Remove { id }: Remove) -> Redirect {
     app.remove(id).await;
     match back.at::<Album>() {
         Some(shown) if shown.id == id => All::at().redirect(),

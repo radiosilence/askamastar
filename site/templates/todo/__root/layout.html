@@ -1,22 +1,22 @@
 <!doctype html>
 {# In place of the example's own. The list is the same, with the site around it or by itself in a frame of another page. #}
-{% let is_in_a_window = crate::routes::list::is_in_a_window() %}
+{% let is_in_a_window = askamastar_site::lists::is_in_a_window() %}
 <html lang="en-GB">
   <head>
-    {{ koan_kit_web::Head::new(crate::assets::url("site.css")) }}
+    {{ koan_kit_web::Head::new(askamastar_site::assets::url("site.css")) }}
     <title>{% block title %}{% endblock %} · askamastar</title>
     <meta
       name="description"
       content="The example: a to-do list that a household shares while it moves house."
     >
-    <link rel="icon" href="{{ crate::assets::url("icon.svg") }}">
+    <link rel="icon" href="{{ askamastar_site::assets::url("icon.svg") }}">
     {{ askamastar::head() }}
-    <script type="module" src="{{ crate::assets::url("sent.js") }}"></script>
+    <script type="module" src="{{ askamastar_site::assets::url("sent.js") }}"></script>
   </head>
   <body{{ askamastar::body() }}
     class="{% if is_in_a_window %}window{% else %}lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]{% endif %}"
   >
-    {% if !is_in_a_window %}{{ crate::routes::__root::Nav::at(crate::routes::list::WHOLE) }}{% endif %}
+    {% if !is_in_a_window %}{{ askamastar_site::routes::__root::Nav::at(askamastar_site::lists::WHOLE) }}{% endif %}
     <div class="list">
       {% if !is_in_a_window %}
         <p class="says">

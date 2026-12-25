@@ -1,17 +1,12 @@
 //! `/`, the list: what needs an answer, what is under way, and what is done with.
 
-use askamastar::{Address as _, Changes, Page, RouterExt as _, get, post, view, watch};
-use axum::Router;
+use askamastar::{Address as _, Changes, Page, get, post, view, watch};
 use axum::extract::State;
 use axum::response::{Redirect, Result};
 
-use super::__root::Layout;
-use super::downloads::id::{Act, Choose, Download, What};
 use crate::jobs::{self, Format, Job, Jobs, Problem};
-
-pub fn router() -> Router<Jobs> {
-    Router::new().page::<Downloads>().handle(add)
-}
+use crate::routes::__root::Layout;
+use crate::routes::downloads::id::{Act, Choose, Download, What};
 
 /// Every download, by what it needs.
 #[get("/")]
@@ -78,12 +73,12 @@ impl Page for Downloads {
 }
 
 #[post("/downloads")]
-struct Add {
+pub struct Add {
     link: String,
 }
 
 /// A link that cannot be added goes back in the address, so the page that explains it can be reloaded like any other.
-async fn add(State(jobs): State<Jobs>, Add { link }: Add) -> Redirect {
+pub async fn add(State(jobs): State<Jobs>, Add { link }: Add) -> Redirect {
     match jobs.add(&link).await {
         Ok(_) => Downloads::at().redirect(),
         Err(_) => Downloads::at().refused(link).redirect(),

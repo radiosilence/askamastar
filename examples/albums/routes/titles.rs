@@ -1,17 +1,12 @@
 //! `/titles`, the title of every album.
 
-use askamastar::{Address as _, Page, RouterExt as _, get, view};
-use axum::Router;
+use askamastar::{Address as _, Page, get, view};
 use axum::extract::State;
 use axum::response::Result;
 
-use super::__root::SignOut;
-use super::index::All;
+use crate::routes::__root::SignOut;
+use crate::routes::index::All;
 use crate::shelf::{App, Record};
-
-pub fn router() -> Router<App> {
-    Router::new().page::<Titles>()
-}
 
 /// The title of every album, from A to Z, some of which are open.
 #[get("/titles")]

@@ -6,7 +6,7 @@
 
   <div id="state">
     <p>{{ job.status() }}</p>
-    {% include "downloads/downloads/id/do.html" %}
+    {% include "downloads/downloads/$id/do.html" %}
     {% if job.state == jobs::State::Running %}<progress value="{{ job.got() }}" max="{{ job.size() }}" aria-label="{{ job.name }}"></progress>{% endif %}
   </div>
 

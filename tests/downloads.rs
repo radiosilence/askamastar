@@ -10,8 +10,8 @@ use axum::Router;
 use axum::http::StatusCode;
 use axum::response::Response;
 use client::{Following, ask, text};
-// The example's files name `jobs` as an application's do, by `crate`.
-use downloads::{Jobs, jobs};
+// The example's files name these as an application's do, by `crate`.
+use downloads::{Jobs, jobs, routes};
 
 fn queue() -> (Jobs, Router) {
     let jobs = Jobs::default();

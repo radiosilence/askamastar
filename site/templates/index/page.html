@@ -15,7 +15,7 @@
       <p class="my-3 text-pretty">The example is a to-do list that Nell and Idris share while they move house. Tick something on one.</p>
       <div class="mt-5 flex flex-wrap items-center gap-3">
         <p class="begin m-0 flex gap-3">
-          <a class="button primary" href="{{ crate::routes::list::WHOLE }}/">Open the list</a>
+          <a class="button primary" href="{{ crate::lists::WHOLE }}/">Open the list</a>
           <a class="button"{{ crate::routes::name::Chapter::at("tutorial").link() }}>Tutorial</a>
         </p>
         {{ kit::CopyField::new("To add the crate", add, "copy").copied("copied").grows() }}
@@ -30,7 +30,7 @@
         <iframe
           class="block h-[21rem] w-full border border-rule md:h-[31rem]"
           id="{{ name|lower }}"
-          src="{{ crate::routes::list::WINDOW }}/"
+          src="{{ crate::lists::WINDOW }}/"
           title="The list, as {{ name }} has it"
         ></iframe>
       </figure>

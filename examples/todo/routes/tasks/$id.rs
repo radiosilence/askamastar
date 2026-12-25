@@ -1,27 +1,15 @@
 //! `/tasks/{id}`, one task, and all that is done to it. It is little enough to be in one file.
 
-use askamastar::{
-    Address as _, Back, Changes, Live, Page, RouterExt as _, get, instead, post, view,
-};
-use axum::Router;
+use askamastar::{Address as _, Back, Changes, Live, Page, get, instead, post, view};
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{Redirect, Result};
 
-use super::super::__root::{LONGEST, Layout, Refusal, title};
-use super::super::index::_parts::StepRow;
-use super::super::index::List;
 use crate::db::{Db, Topic};
 use crate::list::{Person, Task};
-
-pub fn router() -> Router<Db> {
-    Router::new()
-        .page::<Details>()
-        .handle(tick)
-        .handle(add_step)
-        .handle(edit)
-        .handle(remove)
-}
+use crate::routes::__root::{LONGEST, Layout, Refusal, title};
+use crate::routes::index::_parts::StepRow;
+use crate::routes::index::List;
 
 /// One task, to be changed.
 #[get("/tasks/{id}")]
@@ -29,7 +17,7 @@ pub struct Details {
     id: u32,
 }
 
-#[view("todo/tasks/id/page.html")]
+#[view("todo/tasks/$id/page.html")]
 pub struct DetailsView {
     layout: Layout,
     task: Task,
@@ -37,7 +25,7 @@ pub struct DetailsView {
 }
 
 /// What there is in place of a task that has been taken off the list.
-#[view("todo/tasks/id/gone.html")]
+#[view("todo/tasks/$id/gone.html")]
 struct Gone {
     layout: Layout,
 }
@@ -71,40 +59,40 @@ pub struct Tick {
     done: bool,
 }
 
-async fn tick(State(db): State<Db>, back: Back, Tick { id, done }: Tick) -> Redirect {
+pub async fn tick(State(db): State<Db>, back: Back, Tick { id, done }: Tick) -> Redirect {
     db.tick(id, done);
     back.or(&List::at())
 }
 
 #[post("/tasks/{id}/steps")]
-struct AddStep {
+pub struct AddStep {
     id: u32,
     title: String,
 }
 
-async fn add_step(State(db): State<Db>, form: AddStep) -> Result<Redirect, Refusal> {
+pub async fn add_step(State(db): State<Db>, form: AddStep) -> Result<Redirect, Refusal> {
     db.add_step(form.id, title(&form.title)?);
     Ok(Details::at(form.id).redirect())
 }
 
 #[post("/tasks/{id}")]
-struct Edit {
+pub struct Edit {
     id: u32,
     title: String,
     who: Option<Person>,
 }
 
-async fn edit(State(db): State<Db>, form: Edit) -> Result<Redirect, Refusal> {
+pub async fn edit(State(db): State<Db>, form: Edit) -> Result<Redirect, Refusal> {
     db.edit(form.id, title(&form.title)?, form.who);
     Ok(List::at().redirect())
 }
 
 #[post("/tasks/{id}/remove")]
-struct Remove {
+pub struct Remove {
     id: u32,
 }
 
-async fn remove(State(db): State<Db>, Remove { id }: Remove) -> Redirect {
+pub async fn remove(State(db): State<Db>, Remove { id }: Remove) -> Redirect {
     db.remove(id);
     List::at().redirect()
 }

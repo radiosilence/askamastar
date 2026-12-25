@@ -8,7 +8,7 @@
 //! `session.rs` a session, and `by_hand.rs` the page that does without the crate.
 
 pub(crate) mod by_hand;
-mod routes;
+pub(crate) mod routes;
 pub(crate) mod session;
 pub(crate) mod shelf;
 

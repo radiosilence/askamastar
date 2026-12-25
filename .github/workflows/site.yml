@@ -62,6 +62,8 @@ jobs:
         run: |
           mise run style
           git diff --exit-code -- site/assets/site.css
+      - name: The routers are what their files say
+        run: mise run routes --check
       - run: cargo fmt -- --check
         working-directory: site
       - run: cargo clippy --locked --all-targets -- -D warnings

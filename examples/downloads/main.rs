@@ -7,7 +7,7 @@
 //! nothing of the web.
 
 pub(crate) mod jobs;
-mod routes;
+pub(crate) mod routes;
 
 use askamastar::RouterExt as _;
 use axum::Router;

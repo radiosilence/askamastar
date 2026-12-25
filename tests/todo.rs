@@ -16,7 +16,7 @@ use axum::http::StatusCode;
 use client::{ask, send, text};
 use db::{Db, QUERY};
 // The example's files name these as an application's do, by `crate`.
-use example::{db, firm, list, start};
+use example::{db, firm, list, routes, start};
 use open::Open;
 use tokio::time::advance;
 

@@ -210,38 +210,46 @@ pub fn tick(&self, id: u32, done: bool) {
 # A file for each page
 
 All of this is in one file so far. From here on the list is made of parts, and a task has a page of its own, so each page
-has a file, in a module that is called `routes`. The file is named for the page's address, and what begins with a `_` is
-no page:
+has a file, in the folder `routes`. The file is named for the page's address, and what begins with a `-` is no page:
 
 ```text
 main.rs
 db.rs, firm.rs, list.rs, log.rs, start.rs
-routes.rs
+routes.rs               the router, written by sdo
 routes/
   __root.rs             what every page has
   index.rs              /
-  index/_actions.rs     what is done on the list
-  index/_parts.rs       what the list is made of
-  tasks/id.rs           /tasks/{id}, and what is done there
+  index/-actions.rs     what is done on the list
+  index/-parts.rs       what the list is made of
+  tasks/$id.rs          /tasks/{id}, and what is done there
 ```
 
-Each page has a `router` of its own, and `routes.rs` has them together:
+[`sdo`](https://github.com/radiosilence/sando) writes `routes.rs` from the others, so nobody adds a page to a router by hand.
+That of the list says what every address is answered by:
 
 ```rust,ignore
-pub fn router() -> Router<Db> {
-    Router::new()
-        .merge(index::router())
-        .merge(tasks::id::router())
+pub fn router() -> ::axum::Router<__root::Context> {
+    ::axum::Router::new()
+        .page::<index::List>()               // GET  /
+        .handle(index::_actions::ask_price)  // POST /price
+        .handle(index::_actions::add)        // POST /sections/{section}/tasks
+        .handle(index::_actions::tick_step)  // POST /steps/{id}/tick
+        .page::<tasks::id::Details>()        // GET  /tasks/{id}
+        .handle(tasks::id::edit)             // POST /tasks/{id}
+        .handle(tasks::id::remove)           // POST /tasks/{id}/remove
+        .handle(tasks::id::add_step)         // POST /tasks/{id}/steps
+        .handle(tasks::id::tick)             // POST /tasks/{id}/tick
 }
 ```
 
-A route in any other file does not compile, and the error says where it goes. [The reference](crate::reference#files) has
-the names that a file can have.
+An application that [`sdo new`](https://github.com/radiosilence/sando#starting-a-site) writes is laid out so from the start,
+and has the router written whenever a file changes while `sdo dev` runs. [The reference](crate::reference#files) has the names
+that a file can have.
 
 # A step by itself
 
 What follows a topic is a [`Part`](crate::Part), which is a view that can load itself. Those of the list are in
-`routes/index/_parts.rs`:
+`routes/index/-parts.rs`:
 
 ```rust,ignore
 use std::time::Duration;
@@ -251,10 +259,10 @@ use axum::http::StatusCode;
 use axum::response::Result;
 use tokio::time::Instant;
 
-use super::super::tasks::id::{Details, Tick};
 use super::_actions::{AskPrice, TickStep};
 use crate::db::{Db, Topic};
 use crate::list::{Price, Step, Task};
+use crate::routes::tasks::id::{Details, Tick};
 ```
 
 ```rust,ignore
@@ -358,26 +366,15 @@ for the step to follow.
 The page is in `routes/index.rs`:
 
 ```rust,ignore
-use askamastar::{Address as _, Changes, Live, Page, Part as _, RouterExt as _, get, view};
-use axum::Router;
+use askamastar::{Address as _, Changes, Live, Page, Part as _, get, view};
 use axum::extract::State;
 use axum::response::Result;
 
-use super::__root::{LONGEST, Layout};
+use super::_actions::Add;
+use super::_parts::{Quote, TaskRow};
 use crate::db::{Db, Topic};
 use crate::list::{Person, Section};
-use _actions::Add;
-use _parts::{Quote, TaskRow};
-```
-
-```rust,ignore
-pub fn router() -> Router<Db> {
-    Router::new()
-        .page::<List>()
-        .handle(_actions::add)
-        .handle(_actions::tick_step)
-        .handle(_actions::ask_price)
-}
+use crate::routes::__root::{LONGEST, Layout};
 ```
 
 What is on the list depends on its address:
@@ -389,7 +386,7 @@ pub struct List {
     /// Only what is not done.
     left: bool,
     /// Only what this one does.
-    whose: Option<Person>,
+    pub whose: Option<Person>,
 }
 ```
 
@@ -567,7 +564,7 @@ It is drawn every 20 seconds and sent when it says another minute.
 
 # The same part on another page
 
-A task has a page of its own, in `routes/tasks/id.rs`, where it is renamed and given to somebody. Its steps are the part
+A task has a page of its own, in `routes/tasks/$id.rs`, where it is renamed and given to somebody. Its steps are the part
 that the list has:
 
 ```rust,ignore

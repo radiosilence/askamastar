@@ -8,10 +8,10 @@ use axum::http::StatusCode;
 use axum::response::Result;
 use tokio::time::Instant;
 
-use super::super::tasks::id::{Details, Tick};
 use super::_actions::{AskPrice, TickStep};
 use crate::db::{Db, Topic};
 use crate::list::{Price, Step, Task};
+use crate::routes::tasks::id::{Details, Tick};
 
 /// A task on the list, and its steps.
 #[view("todo/index/task.html")]

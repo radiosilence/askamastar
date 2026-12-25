@@ -7,9 +7,12 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use koan_kit_web as kit;
 
-use super::list::WHOLE;
 use crate::assets::{LOGO, VERSION};
 use crate::docs;
+use crate::lists::WHOLE;
+
+/// No page is loaded from anything but its address.
+pub type Context = ();
 
 /// It is the same around the site's own pages and around the list, which is an application by itself, so it goes by
 /// addresses alone.
@@ -35,6 +38,6 @@ impl Nav {
 #[view("__root/missing.html")]
 pub struct Missing {}
 
-pub async fn missing() -> impl IntoResponse {
+pub async fn not_found() -> impl IntoResponse {
     instead(StatusCode::NOT_FOUND, Missing {})
 }

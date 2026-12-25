@@ -1,24 +1,19 @@
 //! `/{name}`, one of the docs, or the changelog.
 
-use askamastar::{Page, RouterExt as _, get, instead, view};
-use axum::Router;
+use askamastar::{Page, get, instead, view};
 use axum::http::StatusCode;
 use axum::response::Result;
 use koan_kit_web as kit;
 
-use super::__root::Missing;
 use crate::docs::{self, Doc};
-
-pub fn router() -> Router {
-    Router::new().page::<Chapter>()
-}
+use crate::routes::__root::Missing;
 
 #[get("/{name}")]
 pub struct Chapter {
     name: String,
 }
 
-#[view("name/page.html")]
+#[view("$name/page.html")]
 pub struct ChapterView {
     doc: &'static Doc,
 }

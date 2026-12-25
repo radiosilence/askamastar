@@ -2,6 +2,9 @@
 
 use crate::jobs::{Jobs, Overall};
 
+/// What a page is loaded from.
+pub type Context = Jobs;
+
 pub struct Layout {
     pub overall: Overall,
 }

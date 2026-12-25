@@ -148,7 +148,7 @@ that page is inside.
 A page is an address, what it loads, and the view it draws.
 
 ```rust,ignore
-#[view("albums/artists/artist/page.html")]
+#[view("albums/artists/$artist/page.html")]
 pub struct AlbumsView {
     at: Albums,
     albums: Vec<Record>,
@@ -333,12 +333,12 @@ with `into`.
 
 ```rust,ignore
 #[post("/albums/{id}/rename")]
-struct Rename {
+pub struct Rename {
     id: u32,
     title: String,
 }
 
-async fn rename(
+pub async fn rename(
     State(app): State<App>,
     Rename { id, title }: Rename,
 ) -> Result<Redirect, AppError> {
@@ -483,94 +483,100 @@ like one that nothing answers.
 
 # Files
 
-An application has a module `routes`, with a file for each page that is named for its address. The names are those of
-[TanStack Router](https://tanstack.com/router/latest/docs/routing/file-naming-conventions):
+An application has a file for each page, named for the page's address, and [`sdo`](https://github.com/radiosilence/sando)
+writes the router from them. The names are those of
+[TanStack Router](https://tanstack.com/router/latest/docs/routing/file-naming-conventions), which writes its route tree in
+the same way:
 
 ```text
 src/
   main.rs
   shelf.rs               the data, and what goes on without anybody asking
-  routes.rs              which files there are
+  routes.rs              the router, written by sdo
   routes/
     __root.rs            what every page has
     index.rs             /
     titles.rs            /titles
-    artists/artist.rs    /artists/{artist}
-    albums/id.rs         /albums/{id}
+    artists/$artist.rs   /artists/{artist}
+    albums/$id.rs        /albums/{id}
 ```
 
-Each has the page, whatever is done under its address, and a `router` that lists them:
+A `[routes]` table in `Sando.toml`, which has nothing in it, turns this on. `sdo dev` then writes `routes.rs` whenever a file
+of `routes/` changes, `sdo routes` writes it once and lists every address with its file, and `sdo check` fails in CI if it is
+not what the files say. It is committed, and is an ordinary module with one function:
 
 ```rust,ignore
-pub fn router() -> Router<App> {
-    Router::new()
-        .page::<Album>()
-        .handle(star)
-        .handle(rename)
-        .handle(remove)
+pub fn router() -> ::axum::Router<__root::Context> {
+    ::axum::Router::new()
+        .page::<index::All>()               // GET  /
+        .page::<albums::id::Album>()        // GET  /albums/{id}
+        .handle(albums::id::remove)         // POST /albums/{id}/remove
+        .handle(albums::id::rename)         // POST /albums/{id}/rename
+        .handle(albums::id::star)           // POST /albums/{id}/star
+        .page::<artists::artist::Albums>()  // GET  /artists/{artist}
+        .handle(__root::ban)                // POST /ban
+        .handle(__root::sign_out)           // POST /sign-out
+        .page::<titles::Titles>()           // GET  /titles
 }
 ```
 
-`routes.rs` is those together, and has no route of its own:
-
-```rust,ignore
-pub fn router() -> Router<App> {
-    Router::new()
-        .merge(index::router())
-        .merge(titles::router())
-        .merge(artists::artist::router())
-        .merge(albums::id::router())
-        .merge(__root::router())
-}
-```
-
-What is too long to read in one file has others beside it. A name that begins with a `_` is in no address, and any other
-is, so the names say which of them are pages:
+The names that a file can have:
 
 | | |
 |---|---|
-| `library.rs` | The page at `/library`: its address, what it loads, its view and its `router` |
-| `library/_actions.rs` | What is done there: each `#[post]` under `/library`, with its handler |
-| `library/_reads.rs` | What else is read there: each `#[get]` under `/library` that is no page, such as a picture, or a form that opens |
-| `library/_parts.rs` | The [parts](#parts) that the page is made of |
-| `library/_shelf.rs` | Anything else that it needs, with no route in it |
-| `library/scan.rs` | Another page, at `/library/scan` |
-| `library/index.rs` | The page at `/library`, where `library.rs` has only what it shares with those below it |
-| `_signed_in/library.rs` | The page at `/library`, in a group whose pages share something, such as a layer that `_signed_in.rs` adds to them |
+| `__root.rs` | What every page has around it |
+| `index.rs` | The page at `/`, and in a folder the page at the folder's address |
+| `library.rs`, `library/route.rs` | The page at `/library` |
+| `albums/$id.rs`, `albums.$id.rs` | The page at `/albums/{id}` |
+| `library/-actions.rs`, `library/-parts/row.rs` | More of the page at `/library`, at no address of its own |
+| `_signed_in.rs` | What the pages in `_signed_in/` share, which is in no address: `_signed_in/library.rs` is `/library` |
+| `(shop)/basket.rs` | The page at `/basket`, in a folder that only keeps files together |
+| `script[.]js.rs` | What is at `/script.js`. What is in brackets means only itself |
 
-Any of them can be a folder as well, so `library/_actions/convert.rs` is more of what is done there. `__root.rs` has the
-same beside it for what is on every page, such as a button that signs somebody out. A folder that has no page of its own
-needs no file. It is `mod albums { pub mod id; }` in `routes.rs`.
+There is no `$.rs`, since an address here names each of its segments. A `library_.edit.rs` is the page at `/library/edit`, as
+`library.edit.rs` is: a page has only the layout that its template [extends](#pages), so neither is inside the other.
 
-An address that somebody has in front of them says where its code is, then: in the file that is named for the most of it.
-That is checked as the application is compiled. A route that is anywhere else is an error, which says where it goes. The
-check is for a module that is called `routes` and has files, so an application in one file has its routes where it likes,
-and so does one that calls the module something else.
+What is in the files:
 
-The templates are in folders of the same names. `templates/library/page.html` is what the page at `/library` draws, and
-what it is made of is beside it.
+- **A page's file has its address, what it loads and its view,** and is the only one in it. A `#[get]` that is no page, such as
+  a picture, and what a form posts to can be there too, or in a `-` file beside it, as long as they are under the page's address.
+  A page's own forms can be with it whatever they post to.
+- **A handler is a `pub async fn` in the file of its route,** which it takes as its first argument or its last. The router names
+  both, so both are `pub`.
+- **`__root.rs` has a `pub type Context`,** which is the state of the router and what each page's `Cx` comes from. A
+  `pub async fn not_found` there answers for every address that has nothing.
+- **A `pub fn layer` puts something around the routes of its file and its folder:** a limit on what an upload is, in the
+  `-actions.rs` that takes it, or a login, in `_signed_in.rs`. In `__root.rs` it is around everything.
+
+```rust,ignore
+/// The page has the list in two frames, which ask for it at the same moment and have to do so as one visitor.
+pub fn layer(router: Router) -> Router {
+    router.layer(from_fn(known))
+}
+```
+
+A module's name has only letters, digits and `_`, so `albums/$id.rs` is `routes::albums::id`, `sign-out.rs` is
+`routes::sign_out` and `index/-actions.rs` is `routes::index::_actions`. A page and the files beside it have the same `super`,
+which has what is `pub` in each: `super::_actions::Add` is the action in either, and `super::List` the page.
+
+Under `sdo dev` an empty new file becomes a page to start from, and one that is moved gets the address of its new name.
+What does not make a router is an error with its file and line: two files for one address, a route that is in the file of
+another page, one that nothing answers.
+
+The templates are in folders of the same names. `templates/albums/$id/page.html` is what the page at `/albums/{id}` draws,
+and what it is made of is beside it.
 
 What goes on after a request is answered, such as a queue, a cache or a job, is not in `routes`. Nor is the data, or
 anything else that would be there if the application had no pages.
 
-Whoever knows TanStack Router finds a few things otherwise, most of them because a module's name has only letters, digits
-and `_`:
-
-| TanStack Router | Here |
-|---|---|
-| `albums/$id.tsx` | `albums/id.rs` |
-| `-shelf.tsx`, `-components/` | `_shelf.rs`, `_parts/` |
-| `sign-out.tsx`, `script[.]js.tsx` | `sign_out.rs`, `script_js.rs` |
-| `(group)/` | `_group/` |
-| `albums.$id.tsx` | Folders alone |
-| `library.tsx` around the pages in `library/` | A template that they [extend](#pages) |
-| `routeTree.gen.ts` | `routes.rs`, which is written by hand |
+None of this is asked for by the crate. An application in one file has its routes where it likes, and adds them to
+[the router](#the-router) itself.
 
 # The router
 
 `page` and `handle` are methods on axum's `Router`, and any other route, layer or service goes beside them. `handle` reads
-the route off the handler's own arguments, so a path is written once. What the application needs once is added to all of
-them:
+the route off the handler's own arguments, so a path is written once. What the application needs once is added to all that
+`sdo` wrote:
 
 ```rust,ignore
 pub(crate) fn app(app: App) -> Router {

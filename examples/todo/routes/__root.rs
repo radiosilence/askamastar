@@ -7,6 +7,9 @@ use axum::response::Result;
 use crate::db::{Db, Topic};
 use crate::list::Count;
 
+/// What a page is loaded from.
+pub type Context = Db;
+
 pub struct Layout {
     pub progress: Live<Progress>,
     pub queries: Live<Queries>,

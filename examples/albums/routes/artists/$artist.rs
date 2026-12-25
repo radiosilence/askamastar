@@ -1,19 +1,14 @@
 //! `/artists/{artist}`, the albums of one.
 
-use askamastar::{Address as _, Changes, Page, RouterExt as _, get, view, watch};
-use axum::Router;
+use askamastar::{Address as _, Changes, Page, get, view, watch};
 use axum::extract::State;
 use axum::response::Result;
 
-use super::super::__root::SignOut;
-use super::super::albums::id::Star;
-use super::super::index::All;
-use super::super::titles::Titles;
+use crate::routes::__root::SignOut;
+use crate::routes::albums::id::Star;
+use crate::routes::index::All;
+use crate::routes::titles::Titles;
 use crate::shelf::{App, Record};
-
-pub fn router() -> Router<App> {
-    Router::new().page::<Albums>()
-}
 
 /// An artist's albums, searched.
 #[get("/artists/{artist}")]
@@ -24,7 +19,7 @@ pub struct Albums {
     page: u32,
 }
 
-#[view("albums/artists/artist/page.html")]
+#[view("albums/artists/$artist/page.html")]
 pub struct AlbumsView {
     at: Albums,
     albums: Vec<Record>,

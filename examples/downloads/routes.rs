@@ -1,18 +1,38 @@
-//! Where everything is. A file is named for the address of its page: `index.rs` is `/`, and `downloads/id.rs` is
-//! `/downloads/{id}`. `__root.rs` is what both have around them.
+//! Written by `sdo` from the files in `routes/`. What is changed here is lost.
 
-mod downloads {
-    pub mod id;
+use ::askamastar::RouterExt as _;
+
+#[path = "routes"]
+pub mod __root {
+    #[path = "__root.rs"]
+    mod __file;
+    pub use __file::*;
 }
-mod __root;
-mod index;
 
-use axum::Router;
+#[path = "routes"]
+pub mod downloads {
+    #[path = "downloads"]
+    pub mod id {
+        #[path = "$id.rs"]
+        mod __file;
+        pub use __file::*;
+    }
+}
 
-use crate::jobs::Jobs;
+#[path = "routes"]
+pub mod index {
+    #[path = "index.rs"]
+    mod __file;
+    pub use __file::*;
+}
 
-pub fn router() -> Router<Jobs> {
-    Router::new()
-        .merge(index::router())
-        .merge(downloads::id::router())
+#[rustfmt::skip]
+pub fn router() -> ::axum::Router<__root::Context> {
+    ::axum::Router::new()
+        .page::<index::Downloads>()         // GET  /
+        .handle(index::add)                 // POST /downloads
+        .page::<downloads::id::Download>()  // GET  /downloads/{id}
+        .handle(downloads::id::choose)      // POST /downloads/{id}/format
+        .handle(downloads::id::remove)      // POST /downloads/{id}/remove
+        .handle(downloads::id::act)         // POST /downloads/{id}/{what}
 }

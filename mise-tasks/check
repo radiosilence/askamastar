@@ -11,6 +11,7 @@ RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --all-features --no-de
 mise-tasks/wasm
 mise-tasks/redis
 mise run changelog --lint
+mise run routes --check
 actionlint
 find mise-tasks -type f -exec shellcheck {} +
 cd site

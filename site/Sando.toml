@@ -4,6 +4,9 @@
 [app]
 package = "askamastar-site"
 
+# `src/routes.rs` is written from the files in `src/routes/`.
+[routes]
+
 # What it writes is built into the site, which is then built again.
 [[steps]]
 name = "style"

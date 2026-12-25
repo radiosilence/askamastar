@@ -1,25 +1,58 @@
-//! Where everything is. A file is named for the address of its page: `index.rs` is `/`, and `albums/id.rs` is
-//! `/albums/{id}`. `__root.rs` has what can be done on every page.
+//! Written by `sdo` from the files in `routes/`. What is changed here is lost.
 
-mod albums {
-    pub mod id;
+use ::askamastar::RouterExt as _;
+
+#[path = "routes"]
+pub mod __root {
+    #[path = "__root.rs"]
+    mod __file;
+    pub use __file::*;
 }
-mod artists {
-    pub mod artist;
+
+#[path = "routes"]
+pub mod albums {
+    #[path = "albums"]
+    pub mod id {
+        #[path = "$id.rs"]
+        mod __file;
+        pub use __file::*;
+    }
 }
-mod __root;
-mod index;
-mod titles;
 
-use axum::Router;
+#[path = "routes"]
+pub mod artists {
+    #[path = "artists"]
+    pub mod artist {
+        #[path = "$artist.rs"]
+        mod __file;
+        pub use __file::*;
+    }
+}
 
-use crate::shelf::App;
+#[path = "routes"]
+pub mod index {
+    #[path = "index.rs"]
+    mod __file;
+    pub use __file::*;
+}
 
-pub fn router() -> Router<App> {
-    Router::new()
-        .merge(index::router())
-        .merge(titles::router())
-        .merge(artists::artist::router())
-        .merge(albums::id::router())
-        .merge(__root::router())
+#[path = "routes"]
+pub mod titles {
+    #[path = "titles.rs"]
+    mod __file;
+    pub use __file::*;
+}
+
+#[rustfmt::skip]
+pub fn router() -> ::axum::Router<__root::Context> {
+    ::axum::Router::new()
+        .page::<index::All>()               // GET  /
+        .page::<albums::id::Album>()        // GET  /albums/{id}
+        .handle(albums::id::remove)         // POST /albums/{id}/remove
+        .handle(albums::id::rename)         // POST /albums/{id}/rename
+        .handle(albums::id::star)           // POST /albums/{id}/star
+        .page::<artists::artist::Albums>()  // GET  /artists/{artist}
+        .handle(__root::ban)                // POST /ban
+        .handle(__root::sign_out)           // POST /sign-out
+        .page::<titles::Titles>()           // GET  /titles
 }

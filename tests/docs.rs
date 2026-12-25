@@ -158,16 +158,6 @@ fn every_link_to_the_repository_leads_somewhere() {
     }
 }
 
-/// A route in the wrong file is an error that leads to the rule.
-#[test]
-fn the_compiler_leads_to_a_part_of_the_reference() {
-    let check = read_to_string("macros/src/file.rs").unwrap();
-    let (_, heading) = check.split_once("/reference/index.html#").unwrap();
-    let (heading, _) = heading.split_once('"').unwrap();
-    let headings = headings(&read_to_string("docs/reference.md").unwrap());
-    assert!(headings.iter().any(|known| known == heading), "{heading}");
-}
-
 /// The README has a few of the costs, and the reference all of them.
 #[test]
 fn the_costs_are_the_same_everywhere() {
