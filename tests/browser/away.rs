@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use serde_json::json;
+use serde_json::{Value, json};
 use tokio::time::sleep;
 
 use crate::app::Server;
@@ -92,6 +92,12 @@ async fn a_page_that_is_gone_back_to_stays_where_nothing_answers() {
 
 /// One that is no longer in the page's memory is not. The address and the place in the history are its own by the time
 /// that it is asked for.
+/// Each place in the history, without its title, which Chrome puts there some time after the page has it.
+fn places(history: &Value) -> Vec<(&Value, &Value)> {
+    let entries = history["entries"].as_array().unwrap().iter();
+    entries.map(|each| (&each["id"], &each["url"])).collect()
+}
+
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn a_page_that_stays_as_somebody_goes_back_has_its_place_in_the_history() {
@@ -116,7 +122,7 @@ async fn a_page_that_stays_as_somebody_goes_back_has_its_place_in_the_history() 
             .await;
         let now = page.ask("Page.getNavigationHistory", json!({})).await;
         assert_eq!(now["currentIndex"], before["currentIndex"]);
-        assert_eq!(now["entries"], before["entries"]);
+        assert_eq!(places(&now), places(&before));
     }
     bring_back(&mut server).await;
     page.go(-1).await;

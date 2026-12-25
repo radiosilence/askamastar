@@ -1,6 +1,6 @@
 # askamastar
 
-A typed router for axum, Askama and Datastar, published to crates.io as `askamastar`, with its macros as `askamastar-macros`. An address is a struct, a page is an address with a loader and a view, and one drawing of it answers a page load, a visit in place and a live update. `askama_datastar` is the layer below: glue with no opinion on how an application is structured. That opinion is this crate, and anything useful without it belongs there.
+Web applications whose open pages keep themselves up to date, on axum, Askama and Datastar, with a typed router. Published to crates.io as `askamastar`, with its macros as `askamastar-macros`. An address is a struct, a page is an address with a loader and a view, and one drawing of it answers a page load, a visit in place and a live update. `askama_datastar` is the layer below: glue with no opinion on how an application is structured. That opinion is this crate, and anything useful without it belongs there.
 
 ## Git
 
@@ -77,7 +77,7 @@ None of it is written twice, so none of it can go stale unseen:
 
 The example is a to-do list that a household shares while it moves house, and stands for nothing else. The README, the
 tutorial and the site's first page say, in this order, what the crate is, what the example is and where it runs, and how a
-tick travels. All that is there to be looked up goes in `docs/reference.md`.
+tick travels. The README says why before the last of those, and there what the crate is not for. All that is there to be looked up goes in `docs/reference.md`.
 
 In a figure, and on the site, what has just changed is in the accent. The logo has one piece of five in it, which is the
 same thing said once. `tests/figures/logo.rs` draws it, for the README and for the site's tab. The figures have the
