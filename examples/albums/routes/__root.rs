@@ -1,6 +1,6 @@
 //! What can be done on every page.
 
-use askamastar::{Back, Said, instead, post, view};
+use askamastar::{Address as _, Back, Said, instead, post, view};
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect};
