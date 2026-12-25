@@ -1,0 +1,1 @@
+- **A release moves only the site's own packages in its lockfile.** The published askamastar is there too, for the bookshop.
