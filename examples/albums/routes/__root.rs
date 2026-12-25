@@ -5,6 +5,8 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect};
 
+use crate::routes::index::All;
+use crate::routes::titles::Titles;
 use crate::session::Session;
 use crate::shelf::{App, AppError};
 
