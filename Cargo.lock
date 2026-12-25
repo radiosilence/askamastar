@@ -121,8 +121,10 @@ dependencies = [
 name = "askamastar-macros"
 version = "0.7.1"
 dependencies = [
+ "basic-toml",
  "proc-macro2",
  "quote",
+ "serde",
  "syn",
 ]
 

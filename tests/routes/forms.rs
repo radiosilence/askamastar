@@ -193,3 +193,28 @@ async fn a_default_is_for_what_is_left_out() {
     let (status, said) = send(&app, "/all", "who=").await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{said}");
 }
+
+#[tokio::test]
+async fn a_box_is_true_as_it_is_ticked_and_false_as_it_is_not() {
+    #[post("/settings")]
+    struct Settings {
+        loud: bool,
+        #[default(true)]
+        kept: bool,
+        name: String,
+    }
+    async fn set(Settings { loud, kept, name }: Settings) -> String {
+        format!("{loud} {kept} {name}")
+    }
+    let app: Router = Router::new().handle(set);
+    for (form, said) in [
+        ("name=on", "false true on"),
+        ("name=a&loud=on&kept=false", "true false a"),
+        ("name=a&loud=true", "true true a"),
+    ] {
+        let answer = send(&app, "/settings", form).await;
+        assert_eq!(answer, (StatusCode::OK, said.to_owned()), "{form}");
+    }
+    let (status, _) = send(&app, "/settings", "name=a&loud=perhaps").await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+}

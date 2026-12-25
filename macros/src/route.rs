@@ -20,6 +20,8 @@ pub enum Method {
 struct Path {
     fixed: Vec<String>,
     params: Vec<String>,
+    /// Whether the last of them is all that is left of the path.
+    has_rest: bool,
 }
 
 /// The struct's fields by where they are read from.
@@ -30,6 +32,8 @@ struct Shape {
     rest: Vec<(Ident, Type, TokenStream)>,
     /// The names of those that are `None` where a form leaves them out.
     optional: Vec<String>,
+    /// Whether the last of `params` is all that is left of the path.
+    has_rest: bool,
     /// A function for each `#[default(…)]`, which serde calls by name.
     defaults: Vec<TokenStream>,
 }
@@ -41,8 +45,13 @@ pub fn expand(method: Method, path: &LitStr, mut item: ItemStruct) -> Result<Tok
             "a route is a plain struct: its fields own what the address says",
         ));
     }
-    let Path { fixed, params } = parse(path)?;
-    let shape = shape(method, path, &params, &mut item)?;
+    let Path {
+        fixed,
+        params,
+        has_rest,
+    } = parse(path)?;
+    let mut shape = shape(method, path, &params, &mut item)?;
+    shape.has_rest = has_rest;
 
     let keys = shape
         .rest
@@ -93,6 +102,7 @@ fn shape(method: Method, path: &LitStr, params: &[String], item: &mut ItemStruct
         params: Vec::new(),
         rest: Vec::new(),
         optional: Vec::new(),
+        has_rest: false,
         defaults: Vec::new(),
     };
     refuse_renames(&item.attrs)?;
@@ -140,6 +150,10 @@ fn shape(method: Method, path: &LitStr, params: &[String], item: &mut ItemStruct
                     format!("`{ident}` is in the path, so every address gives it"),
                 ));
             }
+            if is_one_of(&ty, &LISTS) {
+                let why = "a parameter of a path is one value: `{*parameter}` is a text with every `/` in it";
+                return Err(Error::new_spanned(ty, why));
+            }
             shape.params.push((ident, ty));
             continue;
         }
@@ -157,9 +171,9 @@ fn shape(method: Method, path: &LitStr, params: &[String], item: &mut ItemStruct
             shape.rest.push((ident, ty, quote!(Self::#default())));
         } else {
             // An address may leave out any of its search. A form says everything it was asked for, or is refused, but it
-            // has nothing to say an empty list with.
+            // has nothing to say an empty list with, or a box that is not ticked.
             let has_default = has_defaults || has_default(&field.attrs)?;
-            if method == Method::Get || is_one_of(&ty, &LISTS) && !has_default {
+            if method == Method::Get || is_one_of(&ty, &UNSAID) && !has_default {
                 field.attrs.push(parse_quote!(#[serde(default)]));
             }
             // An `Option` of another is there to tell what is left empty from what is left out.
@@ -222,6 +236,9 @@ const ABSENT: [&str; 4] = ["Option", "Vec", "VecDeque", "BTreeSet"];
 /// Those that are written once for each value they hold.
 const LISTS: [&str; 4] = ["Vec", "VecDeque", "BTreeSet", "HashSet"];
 
+/// Those that a form says nothing for: a list with nothing in it, and a box that is not ticked.
+const UNSAID: [&str; 5] = ["Vec", "VecDeque", "BTreeSet", "HashSet", "bool"];
+
 /// The path and the search are read by the fields' names, so a name serde alone knew of would never be read or written.
 fn refuse_renames(attrs: &[Attribute]) -> Result<()> {
     for attr in attrs.iter().filter(|attr| attr.path().is_ident("serde")) {
@@ -241,7 +258,7 @@ fn address(path: &LitStr, fixed: &[String], shape: &Shape, item: &ItemStruct) ->
     let (name, vis) = (&item.ident, &item.vis);
     let (idents, args, consts) = (shape.idents(), shape.args(), shape.consts(vis));
     let defaults = &shape.defaults;
-    let write = write_path(fixed, &idents, |ident| quote!(&self.#ident));
+    let write = write_path(fixed, &idents, shape.has_rest, |ident| quote!(&self.#ident));
     let plain = shape
         .rest
         .iter()
@@ -292,7 +309,7 @@ fn action(path: &LitStr, fixed: &[String], shape: &Shape, item: &ItemStruct) -> 
     let (idents, args, consts) = (shape.idents(), shape.args(), shape.consts(vis));
     let defaults = &shape.defaults;
     let types = shape.params.iter().map(|(_, ty)| ty);
-    let write = write_path(fixed, &idents, |ident| quote!(&#ident));
+    let write = write_path(fixed, &idents, shape.has_rest, |ident| quote!(&#ident));
     let doc = format!("The address `{}`.", path.value());
     quote! {
         #[allow(dead_code)]
@@ -381,6 +398,7 @@ impl Shape {
 fn write_path(
     fixed: &[String],
     params: &[&Ident],
+    has_rest: bool,
     value: impl Fn(&Ident) -> TokenStream,
 ) -> TokenStream {
     let mut pieces = Vec::new();
@@ -388,7 +406,12 @@ fn write_path(
         pieces.push(quote!(__path.push_str(#text);));
         if let Some(param) = params.get(i) {
             let value = value(param);
-            pieces.push(quote!(::askamastar::__private::segment(&mut __path, #value);));
+            let write = if has_rest && i + 1 == params.len() {
+                quote!(segments)
+            } else {
+                quote!(segment)
+            };
+            pieces.push(quote!(::askamastar::__private::#write(&mut __path, #value);));
         }
     }
     quote!({ let mut __path = ::askamastar::__private::start(); #(#pieces)* __path })
@@ -414,9 +437,18 @@ fn parse(path: &LitStr) -> Result<Path> {
     };
     let mut fixed = vec![String::new()];
     let mut params = Vec::new();
+    let mut has_rest = false;
     for (i, segment) in segments.split('/').enumerate() {
+        if has_rest {
+            return wrong(
+                "a `{*parameter}` is all that is left of the path, so nothing comes after it",
+            );
+        }
         fixed.last_mut().expect("it starts with one").push('/');
         if let Some(param) = segment.strip_prefix('{').and_then(|s| s.strip_suffix('}')) {
+            let rest = param.strip_prefix('*');
+            has_rest = rest.is_some();
+            let param = rest.unwrap_or(param);
             if syn::parse_str::<Ident>(param).is_err() {
                 return wrong(
                     "a parameter is a field's name in braces, and a whole segment of the path",
@@ -443,7 +475,11 @@ fn parse(path: &LitStr) -> Result<Path> {
             );
         }
     }
-    Ok(Path { fixed, params })
+    Ok(Path {
+        fixed,
+        params,
+        has_rest,
+    })
 }
 
 #[cfg(test)]
@@ -477,8 +513,8 @@ mod tests {
             ),
             ("/{id}/{id}", "the path names a parameter twice"),
             (
-                "/a/{*id}",
-                "a parameter is a field's name in braces, and a whole segment of the path",
+                "/a/{*id}/b",
+                "a `{*parameter}` is all that is left of the path, so nothing comes after it",
             ),
             (
                 "/a?id={id}",
@@ -491,7 +527,15 @@ mod tests {
 
     #[test]
     fn a_field_the_address_could_not_carry_says_why() {
-        let items: [(ItemStruct, &str); 9] = [
+        let items: [(ItemStruct, &str); 10] = [
+            (
+                parse_quote!(
+                    struct A {
+                        id: Vec<String>,
+                    }
+                ),
+                "is one value",
+            ),
             (
                 parse_quote!(
                     struct A {

@@ -37,6 +37,21 @@ fn kilobytes(said: &str) -> String {
 }
 
 #[tokio::test]
+async fn an_address_that_leads_nowhere_is_a_page_of_the_application() {
+    let (_, _, app) = both();
+    for at in ["/albums/five", "/nothing/here"] {
+        let answer = ask(&app, at, &[IN_PLACE]).await;
+        assert_eq!(answer.status(), 404, "{at}");
+        assert_eq!(answer.headers()["askamastar-page"], "/");
+        assert!(
+            text(answer)
+                .await
+                .contains("<h1>There is nothing here</h1>")
+        );
+    }
+}
+
+#[tokio::test]
 async fn an_address_that_is_wrong_in_part_is_the_page() {
     let (_, by_hand, app) = both();
     let (one, other) = said_of("`?page=x`");

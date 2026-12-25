@@ -1,0 +1,1 @@
+- **An application draws the page for an address that leads nowhere.** `nowhere` takes a handler for those that no route has, and for those of a page whose path cannot be read.

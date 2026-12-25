@@ -1,7 +1,7 @@
 //! Pages and actions on an axum router.
 
 use askama_datastar::{is_datastar, script};
-use axum::extract::{FromRequestParts, Request};
+use axum::extract::{FromRequestParts, Request, State};
 use axum::handler::Handler;
 use axum::http::uri::Authority;
 use axum::http::{HeaderName, Method, StatusCode, header};
@@ -13,6 +13,7 @@ use axum::{Extension, Router};
 use crate::answer::in_place;
 use crate::body::SCRIPT;
 use crate::here::{Drawing, Here, during};
+use crate::nowhere::Nowhere;
 use crate::under::under;
 use crate::until::Until;
 use crate::{Back, Page, Route, page};
@@ -51,6 +52,29 @@ pub trait RouterExt<S> {
     where
         H: Handler<T, S>,
         T: Handles<I> + 'static;
+
+    /// Has `handler` answer for an address that leads nowhere: one that no route has, and one of a page whose path cannot
+    /// be read, such as `/albums/abc` where the `id` is a number.
+    ///
+    /// ```ignore
+    /// async fn missing(State(app): State<App>) -> impl IntoResponse {
+    ///     instead(StatusCode::NOT_FOUND, Missing { layout: Layout::of(&app).await })
+    /// }
+    ///
+    /// let app = Router::new().page::<Album>().nowhere(missing);
+    /// ```
+    ///
+    /// What it answers with [`instead`](crate::instead()) is a page at the address that was asked for, shown in place where
+    /// a link leads there. It takes the state of the router that the pages are on, or none. It is for the pages that this has already, and is this router's
+    /// [`fallback`](Router::fallback), so there is one in an application. An action whose path cannot be read is still
+    /// answered with a line of text.
+    #[doc(alias = "404")]
+    #[doc(alias = "fallback")]
+    #[must_use]
+    fn nowhere<H, T>(self, handler: H) -> Self
+    where
+        H: Handler<T, S>,
+        T: 'static;
 
     /// Serves Datastar where [`head`](crate::head) loads it from.
     #[must_use]
@@ -145,6 +169,19 @@ impl<S: Clone + Send + Sync + 'static> RouterExt<S> for Router<S> {
             T::Route::PATH,
             on(T::Route::METHOD, handler).layer(from_fn(act)),
         )
+    }
+
+    fn nowhere<H, T>(self, handler: H) -> Self
+    where
+        H: Handler<T, S>,
+        T: 'static,
+    {
+        let nowhere = Nowhere::new(handler);
+        let unknown = nowhere.clone();
+        self.fallback(move |State(state): State<S>, request: Request| {
+            unknown.clone().answer(request, state)
+        })
+        .layer(Extension(nowhere))
     }
 
     fn datastar(self) -> Self {

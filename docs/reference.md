@@ -36,6 +36,11 @@ A field is in the path if the path names it: `artist` is `{artist}`. Every other
 A field at its default is left out of the address. One that does not parse is its default, and the others stand; a path
 parameter that does not parse is a 404.
 
+A parameter is one segment of the path. The last can be all that is left of it, as `{*path}` in `/files/{*path}`: its
+field is `path`, and a `/` in what it holds is one in the address.
+
+`None` and an empty list are written as nothing. An `Option<String>` reads `?q=` as `Some("")`.
+
 In a template, `link` writes a link's attributes and `form` a search form's:
 
 ```html
@@ -143,6 +148,26 @@ needs nothing added. One with a `target`, a `download`, a fragment or `rel="exte
 `live_form` also searches as its fields change. A link has `aria-current` when it leads to the page it is on, or to one
 that page is inside.
 
+## Search forms and links
+
+- A search form's address holds what its fields say. Any other part of the search that should be kept is an `<input
+  type="hidden">`.
+- A link or a redirect to something that is not a page, such as a file, or that leads back to the page shown, is asked
+  for twice: by the page, which reads its headers and no more, and then by the browser, since a script cannot hand it
+  what it was answered with. A link that should be asked for once, such as one that signs somebody in, has
+  `rel="external"`.
+
+## Going back
+
+Going back to one of the last eight pages shows it as it was left, before the server is asked, and what has changed
+since is then changed on it. Attributes named by `data-preserve-attr` stay as they were left. The pages are forgotten
+where the browser loads a page whole, as after signing out with `afresh`, and by a visit that is redirected.
+`Cache-Control: no-store` does not forget them, so signing out is an action, or a link with `rel="external"`.
+
+The pages before those in a tab's history are the browser's, which may show one as it was left, even after somebody
+has signed out. A page with something private on it sends `Cache-Control: no-store`, and a field for something private
+has `autocomplete="off"`.
+
 # Pages
 
 A page is an address, what it loads, and the view it draws.
@@ -189,6 +214,15 @@ let Some(album) = app.album(self.id).await else {
 ```
 
 A link that leads there shows that page in place, and an open page whose album is deleted ends on it.
+
+An address that no route has, and one whose path cannot be read, such as `/albums/abc` where the `id` is a number, are
+answered by the handler that is given to `nowhere`. What it answers with `instead` is a page in the same way:
+
+```rust,ignore
+pub async fn lost() -> impl IntoResponse {
+    instead(StatusCode::NOT_FOUND, Lost {})
+}
+```
 
 A part of a page that has a template of its own is a view as well. Written in another, it is markup:
 
@@ -250,6 +284,20 @@ async fn sign_out(session: Session, SignOut {}: SignOut) -> impl IntoResponse {
     askamastar::afresh(Redirect::to("/"))
 }
 ```
+
+## What stays as a page changes
+
+- What is typed in a form stays there while the page changes around it, unless the form comes to post something else:
+  when its action, a hidden field or a button's value differs, it is taken for another row's and is as the server
+  wrote it. A hidden field that differs at every drawing, such as the time, would empty it each time.
+- Text that is typed in an action's form stays where somebody else changes the same thing meanwhile, so whoever saves
+  last has it their way. A box, a radio button or a `<select>` shows what the server says, and so does a form that a
+  `@post` of your own was made from.
+- What somebody has opened, such as a `<details>`, is not in the address, so an update of it closes it unless it has
+  `data-preserve-attr="open"`.
+
+`Cx` is read when a page opens, when its stream connects again, which is about once a minute, and when an action's
+answer sets a cookie. What has to count sooner, such as a session that is ended on the server, is read in `load`.
 
 # Parts
 
@@ -481,6 +529,21 @@ the address that was asked for. `detail.el` is the `<body>`, or a form whose act
 and is shown by the browser. A `Content-Security-Policy` of your own needs `'self'` in its `connect-src`, or every visit looks
 like one that nothing answers.
 
+## What a form says
+
+- A form says nothing for a box that is not ticked. A `bool` is `false` then, and a `Vec` of several boxes is empty. A
+  box that is ticked is `true` with `value="true"` or with no `value`.
+- Anything else that a form leaves out is refused with a 422, unless it is an `Option` or has a default.
+- A field that is left empty is sent as an empty text. An `Option` without a default is `None` then, as for `<option
+  value="">`, unless an empty text is a value of its type: an `Option<String>` is `Some("")`, and so is one of a type
+  that takes any text.
+- A form with a file in it is `multipart/form-data`, which axum's own `Multipart` reads, in a handler on an ordinary
+  route.
+
+An action leads off the site with a 303, as `Redirect::to` answers. A 307 or a 308 posts the form again, which a
+script cannot do to another site unless that site allows it. Datastar follows one itself and acts on whatever answers,
+so its address has to be one the application chose, never one it was given.
+
 # Files
 
 An application has a file for each page, named for the page's address, and [`sdo`](https://github.com/radiosilence/sando)
@@ -581,6 +644,7 @@ the route off the handler's own arguments, so a path is written once. What the a
 ```rust,ignore
 pub(crate) fn app(app: App) -> Router {
     routes::router()
+        .nowhere(routes::__root::lost)
         .datastar()
         .with_state(app)
         .layer(from_fn(Session::layer))
@@ -634,6 +698,17 @@ is no socket to listen on and nothing to stop. Two things differ:
   each goes off later as an uncaught error.
 - Nothing is kept between a page and its stream. What is on a page is loaded twice as it opens, once to show it and once
   to follow it, and if anything on it changed in between, all of it is sent.
+
+## Behind a proxy, or at a path
+
+- An application at a path of a site is served with `under("/music")`, in place of axum's `nest`, so that its
+  addresses lead there.
+- `Host` has to be passed on unchanged: where a browser does not send `Sec-Fetch-Site`, as on plain HTTP, it is what a
+  POST's `Origin` is compared with.
+- The `askamastar-page` header has to be passed on. It tells a page from a file, and without it every link loads its
+  page whole, and a live form searches only when it is submitted.
+- Datastar evaluates its attributes, so a Content Security Policy needs `'unsafe-eval'`. `askama_datastar::Csp` writes
+  one.
 
 # Prerendering
 
@@ -719,6 +794,15 @@ They are expressions that Datastar reads, and all that askamastar has the browse
 An action that leads to another page takes two requests, its own and one for that page. One that leads to the live page
 it is on takes one, and the page's stream shows what it did.
 
+The server keeps the last drawing of each open page that is live, and an entry for each part of it. Ten thousand rows
+are about 4 MB for each viewer, or 7 MB with each row a part.
+
+On a page of thousands of elements, a style rule that asks of any element whether it is the last, such as `.panel >
+:last-child` or what Tailwind writes for `space-y`, `divide-y` and `last:`, has Safari work out every style again
+whenever anything is patched: for 5,000 tiles that is a quarter of a second. Datastar puts an element after the
+`<body>` as it patches, and the rule asks it of the `<body>` as well. One that names its element, `li:last-child`,
+does not.
+
 # Without scripts
 
 Links are links and forms are forms, so an application works before Datastar has loaded, and without it. A live form
@@ -771,66 +855,19 @@ skip. `start_paused` passes over the waiting where nothing that is loaded needs 
 
 # Limits
 
-- An application at a path of a site is served with `under("/music")`, and not with axum's `nest`, so that its addresses
-  lead there.
-- A search form's address holds what its fields say. Any other part of the search that should be kept is an
-  `<input type="hidden">`.
-- What is typed in a form stays there while the page changes around it, unless the form comes to post something else: when
-  its action, a hidden field or a button's value differs, it is taken for another row's and is as the server wrote it. A hidden field
-  that differs at every drawing, such as the time, would empty it each time.
-- Text that is typed in an action's form stays where somebody else changes the same thing meanwhile, so whoever saves last
-  has it their way. A box, a radio button or a `<select>` shows what the server says, and so does a form that a `@post` of
-  your own was made from.
-- A link or a redirect to something that is not a page, such as a file, or that leads back to the page shown, is asked
-  for twice: by the page, which reads its headers and no more, and then by the browser. A link that should be asked for
-  once, such as one that signs somebody in, has `rel="external"`.
-- A page is told from a file by its `askamastar-page` header. Without it, as behind a proxy or a layer that takes it out,
-  or from a host of files that sends no headers of a site's own, every link loads its page whole, and a live form searches
-  only when it is submitted.
-- Going back to one of the last eight pages shows it as it was left, before the server is asked. What has changed since is
-  then changed on it, so for that moment it can show something that is no longer so. Attributes named by
-  `data-preserve-attr` stay as they were left. The pages are forgotten where the browser loads a page whole, as after
-  signing out with `afresh`, and by a visit that is redirected. `Cache-Control: no-store` does not forget them, so signing
-  out is an action, or a link with `rel="external"`.
-- The pages before this one in a tab's history are the browser's, which may show one as it was left, even after somebody
-  has signed out. A page with something private on it sends `Cache-Control: no-store`, and a field for something private
-  has `autocomplete="off"`.
-- An action leads off the site with a 303, as `Redirect::to` answers. A 307 or a 308 posts the form again, which a script
-  cannot do to another site unless that site allows it. Datastar follows one itself and acts on whatever answers, so its
-  address has to be one the application chose, never one it was given.
-- What somebody has opened on the page, such as a `<details>`, is not in its address, so an update closes it unless the
-  element has `data-preserve-attr="open"`.
-- A path parameter is one whole segment, and there is no `{*rest}`. The 404 for one that does not parse is a line of text
-  that the application cannot replace. Where it should be a page, the parameter is a `String`, and
-  `load` parses it and answers with `instead` if that fails.
-- Templates are read from `templates/`, and `askama.toml` is not.
-- Datastar evaluates its attributes, so a Content Security Policy needs `'unsafe-eval'`. `askama_datastar::Csp` writes
-  one.
-- `None` and an empty list are written as nothing, so an `Option` or a `Vec` in a search cannot have another default.
-  An `Option<String>` reads `?q=` as `Some("")`.
-- A form sends nothing for a box that is not ticked. A `Vec` of several is empty then, and one by itself is a `bool` with
-  `#[default(false)]`, whose box has `value="true"`. Anything else that a form leaves out is refused with a 422, unless
-  it is an `Option` or has a default.
-- A field that is left empty is sent as an empty text. An `Option` without a default is `None` then, as for
-  `<option value="">`, unless an empty text is a value of its type: an `Option<String>` is `Some("")`, and so is one of a
-  type that takes any text.
-- A search has no field called `link`, `stay`, `more`, `rest`, `form`, `live_form` or `redirect`, which are methods of every address.
-- On a page of thousands of elements, a style rule that asks of any element whether it is the last, such as
-  `.panel > :last-child` or what Tailwind writes for `space-y`, `divide-y` and `last:`, has Safari work out every style again
-  whenever anything is patched: for 5,000 tiles that is a quarter of a second. Datastar puts an element after the
-  `<body>` as it patches, and the rule asks it of the `<body>` as well. One that names its element, `li:last-child`, does not.
-- What is inside an `<svg>`, a `<math>`, a `<pre>` or a `<template>` is not sent alone, and neither is an element whose
-  end tag is left out or whose `id` is anything but ASCII letters, digits and `-_.:`. What is around it is.
-- A list whose items change places is sent whole.
-- `Cx` is read when a page opens, and again when an action's answer sets a cookie. What else can change while the page is
-  open, such as a session kept on the server, is read in `load`.
-- A server keeps the last drawing of each open page that is live, and an entry for each part of it. Ten thousand rows are
-  about 4 MB for each viewer, or 7 MB with each row a part.
-- A part is loaded by itself on a page of the router. In a handler's answer it is a view and no more, until the page around
-  it is next loaded.
-- Behind a proxy, `Host` has to be passed on unchanged: where a browser does not send `Sec-Fetch-Site`, as on plain HTTP,
-  it is what a POST's `Origin` is compared with.
-- Uploads are not read: a handler for `multipart/form-data` is an ordinary axum route.
+- An `Option` or a list in a search has no default but `None` or the empty one. An address says nothing for those, so
+  with another default there would be no address for them.
+- A field of a search cannot be called `at`, `link`, `stay`, `more`, `rest`, `form`, `live_form` or `redirect`. Each
+  field has a method of its name, and those are methods that every address has.
+- A list whose items change places is sent whole. What is sent says what to put, to change and to take out, and has no
+  word for moving.
+- What is inside an `<svg>`, a `<math>`, a `<pre>` or a `<template>` is sent with all of that element. A browser reads
+  the same markup otherwise by itself than it does inside one of those.
+- An element whose end tag is left out is sent with what is around it, since where it ends is for the browser to work
+  out. So is one whose `id` has anything in it but ASCII letters, digits and `-_.:`, which would have to be escaped to
+  be found.
+- A part that a handler answers with is not followed until the page around it is next loaded. The page's stream has
+  not loaded it, so it does not know that it is there.
 
 # Examples
 

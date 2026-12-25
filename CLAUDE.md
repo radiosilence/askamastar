@@ -20,7 +20,8 @@ Web applications whose open pages keep themselves up to date, on axum, Askama an
 - **What is around a part does not depend on what the part says**, or a part drawn again in its place would not make the page as it is. One that something else has first, as a filter has what is in its block, is followed only if that passes on an empty text and a single character as they were made. Nothing does that looks at the text, unless it was written to, which `Part` says not to. Otherwise it is loaded with what is around it; tested in `src/drawn/sheet/tests.rs`, `src/open/tests.rs` and `tests/parts/filters.rs`.
 - **A change costs what changed.** What is loaded, drawn, compared, named and sent for a part does not grow with the page around it, but for moving text; tested by its queries in `tests/todo.rs` and measured by `benches/rows.rs`.
 - **No address and no text reaches an expression.** The attributes in `src/body.rs` are constant, and read `data-at`, `action` and `href`; tested in `tests/notes.rs`.
-- **A view is escaped before it is markup.** One is written into another as it is, so `#[view]` refuses a template that Askama does not escape; tested in `src/lib.rs`.
+- **A view is escaped before it is markup.** One is written into another as it is, so `#[view]` refuses a template that Askama does not escape, and an `askama.toml` with an escaper of its own for markup; tested in
+  `src/lib.rs` and `macros/src/view.rs`.
 - **What is kept is the browser's.** An element under `keep()` is not compared, and is not touched while its page is open; tested in `src/drawn/markup.rs` and `tests/browser/`.
 - **A visit reads only a page.** What comes back from an address is given to Datastar only if `serve` or `instead` marked it as a page of the same application, since Datastar acts on whatever it is given, and another application's scripts would not run; tested in `tests/browser/`.
 - **A page is prerendered only if nothing says that it may differ.** What a build is told wrongly is what everybody sees until
@@ -151,6 +152,7 @@ mise run fast    # Cargo.lock and format, in seconds; the pre-push hook
 | `src/page.rs` | `Page`: loading a page, serving it and handing it on to be followed |
 | `src/part.rs` | `Part` and `Live`: a view that can load itself, and one written into what is around it |
 | `src/instead.rs` | `instead`: a page drawn in place of one that cannot be loaded |
+| `src/nowhere.rs` | `nowhere`: what answers for an address that no route has or a page cannot be read from |
 | `src/prerender.rs` | What a build is told that asks if a page can be drawn as the site is built |
 | `src/view.rs` | `View`: what a page draws, or part of one |
 | `src/changes.rs`, `src/topics.rs` | `Changes` and `Topics`: what says when, whom that is for, and what changed since a moment |
