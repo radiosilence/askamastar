@@ -34,7 +34,7 @@ struct Escaper {
 /// Whether `config` has an escaper of its own for a template that a view can have. askama takes that before its own. One
 /// that cannot be read is askama's to refuse.
 fn replaces_escaper(config: &str) -> bool {
-    let config = basic_toml::from_str::<Config>(config);
+    let config = toml::from_str::<Config>(config);
     let escapers = config.map_or_else(|_| Vec::new(), |config| config.escaper);
     let mut extensions = escapers.iter().flat_map(|escaper| &escaper.extensions);
     extensions.any(|extension| {
