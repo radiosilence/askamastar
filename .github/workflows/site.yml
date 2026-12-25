@@ -22,6 +22,7 @@ on:
       - "Cargo.*"
       - "tests/browser/chrome.rs"
       - "tests/client/mod.rs"
+      - "mise-tasks/routes"
       - "mise-tasks/style"
       - ".github/workflows/site.yml"
 
