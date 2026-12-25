@@ -296,9 +296,10 @@ async fn sign_out(session: Session, SignOut {}: SignOut) -> impl IntoResponse {
 - Text that is typed in an action's form stays where somebody else changes the same thing meanwhile, so whoever saves
   last has it their way. A box, a radio button or a `<select>` shows what the server says, and so does a form that a
   `@post` of your own was made from.
-- A `<details>` that somebody has opened or closed stays so through an update, unless the server drew it open, before or
-  now: then it is as the server draws it. It is known by its `id`, so one in a list has one. To leave another attribute
-  to the browser, or to have a say in this, `data-preserve-attr` names those that stay.
+- A `<details>` that somebody has opened stays open through an update, unless the server had drawn it open and now does
+  not. It is known by its `id`, so one in a list has one. It is closed by a visit, by a change to it in what
+  [`rest`](crate::Route::rest) keeps, and where the server no longer knows what the page showed, as after a restart.
+  `data-preserve-attr="open"` keeps it open through those as well.
 
 `Cx` is read when a page opens, when its stream connects again, which is about once a minute, and when an action's
 answer sets a cookie. What has to count sooner, such as a session that is ended on the server, is read in `load`.

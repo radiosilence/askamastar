@@ -23,8 +23,9 @@ pub enum Change {
     Added(Range<usize>, ElementPatchMode, Range<usize>),
     /// This is to take the place of the element with its `id`, which was at the second place.
     Changed(Range<usize>, Range<usize>),
-    /// The element with the first `id` is to go beside the one with the second, both being on the page.
-    Moved(Range<usize>, Beside, Range<usize>),
+    /// The element with the first `id` is to go beside the one with the second, both being on the page, and with space
+    /// between them if so.
+    Moved(Range<usize>, Beside, Range<usize>, bool),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -43,7 +44,7 @@ pub fn size(changes: &[Change]) -> usize {
         Change::Removed(id) => id.len() + 8,
         Change::Added(at, _, id) => at.len() + id.len() + 120,
         Change::Changed(at, _) => at.len(),
-        Change::Moved(id, _, by) => id.len() + by.len() + 20,
+        Change::Moved(id, _, by, _) => id.len() + by.len() + 20,
     };
     changes.iter().map(size).sum()
 }
@@ -202,7 +203,9 @@ fn is_many(changes: &[Change], is: &Inside<'_>) -> bool {
 /// The same, where some that are on both are in another order. `None` if there is more than space between them, since that
 /// would have to move as well.
 ///
-/// Each takes the space before it along, so there is some before all of them or before none.
+/// Each takes the space before it along, so there is some before all of them or before none. What is removed leaves its own,
+/// so there is some after the last as well if anything is. All are read inside the same, or a browser would have put a
+/// `<tr>` in a `<tbody>` nobody wrote, and what is beside it not.
 fn reordered(was: &Inside<'_>, is: &Inside<'_>, same: Same) -> Option<Vec<Change>> {
     let is_spaced = !was.between(0).is_empty();
     let is_even = |of: &Inside<'_>| {
@@ -217,7 +220,13 @@ fn reordered(was: &Inside<'_>, is: &Inside<'_>, same: Same) -> Option<Vec<Change
     );
     let ends_alike = after == now_after
         || (is_blank(after) && is_blank(now_after) && !after.is_empty() && !now_after.is_empty());
-    if !(is_even(was) && is_even(is) && ends_alike) {
+    let context = |of: &Inside<'_>, element: &Element| read_inside(element.html(of.page.html));
+    let first_context = context(is, is.elements.first()?);
+    let is_alike = |of: &Inside<'_>| {
+        let mut all = of.elements.iter();
+        all.all(|element| context(of, element) == first_context)
+    };
+    if !(is_even(was) && is_even(is) && ends_alike && is_alike(was) && is_alike(is)) {
         return None;
     }
 
@@ -229,6 +238,9 @@ fn reordered(was: &Inside<'_>, is: &Inside<'_>, same: Same) -> Option<Vec<Change
         .filter(|&i| was.id_of(i).is_some_and(|id| !are.contains(id)))
         .map(|i| Change::Removed(was.elements[i].id.clone()));
     let mut changes: Vec<_> = removed.collect();
+    if !changes.is_empty() && is_spaced && now_after.is_empty() {
+        return None;
+    }
 
     // Those on both, by where each is and was.
     let both: Vec<(usize, usize)> = (0..is.elements.len())
@@ -242,7 +254,7 @@ fn reordered(was: &Inside<'_>, is: &Inside<'_>, same: Same) -> Option<Vec<Change
     for (&(j, i), stays) in both.iter().zip(stays) {
         if !stays {
             let (beside, by) = before.map_or((Beside::Before, first), |j| (Beside::After, j));
-            moved.push(Change::Moved(id(j), beside, id(by)));
+            moved.push(Change::Moved(id(j), beside, id(by), is_spaced));
         }
         before = Some(j);
         changes.extend(change(

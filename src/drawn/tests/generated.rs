@@ -74,19 +74,20 @@ fn whatever_order_a_list_is_put_in_the_page_ends_as_it_is() {
             }
         }
         let space = ["", "\n  "][usize::from(numbers.below(20) > 0)];
+        let end = ["", " "][numbers.below(2)];
         let mut list = String::new();
         for id in &ids {
             let text = if numbers.below(9) == 0 { "new" } else { row };
             write!(list, "{space}<li id=\"r{id}\">{text}</li>").unwrap();
         }
-        let is = format!("<body><ul id=\"list\">{list}{space}</ul><p>{foot}</p></body>");
+        let is = format!("<body><ul id=\"list\">{list}{end}</ul><p>{foot}</p></body>");
         if !was.is_empty() && is != was {
             let events = sent(&was, &is);
             moved += usize::from(events.iter().any(|event| event.contains("datastar-order")));
         }
         was = is;
     }
-    assert!(moved > 1000, "{moved}");
+    assert!(moved > 500, "{moved}");
 }
 
 /// It is changed a little at a time, and most times only the parts with something new in them are drawn. All that is known

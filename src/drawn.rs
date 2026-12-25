@@ -173,8 +173,8 @@ impl Drawn {
         versioned(&html, &self.version(), stream)
     }
 
-    /// The page whole, for one that is open. `was` is how that was drawn, if it is known.
-    pub fn instead(&self, was: Option<&str>, stream: &Stream) -> Patch {
+    /// The page whole, for one that shows what was drawn as `was`.
+    fn instead(&self, was: &str, stream: &Stream) -> Patch {
         let html = left_open(self.markup.drawn(0..self.markup.html.len()), was);
         let version = self.version();
         let whole = versioned(&html, &version, Some(stream));
@@ -226,7 +226,7 @@ impl Drawn {
             patches.add(&was.html, is, &changes);
             patches.events(self.version())
         } else {
-            vec![self.instead(Some(&was.html), stream)]
+            vec![self.instead(&was.html, stream)]
         };
         self.elements = Some(elements);
         sent

@@ -148,7 +148,8 @@ impl<P: Page> Open<P> {
         let is_it =
             |left: &Left| left.drawn.version() == seen && left.is_whole == self.stream.is_whole;
         let Some(left) = left.filter(is_it) else {
-            return vec![self.drawn.instead(None, &self.stream).into()];
+            let whole = self.drawn.whole(Some(&self.stream));
+            return vec![whole.patch().id(version).into()];
         };
         let now = Arc::unwrap_or_clone(mem::replace(&mut self.drawn, left.drawn));
         let patches = Arc::make_mut(&mut self.drawn).next(now, &self.stream);

@@ -81,18 +81,19 @@ impl Patches {
                     self.added
                         .push(added.selector(by_id(&is.html, id)).mode(*mode));
                 }
-                Change::Moved(id, beside, by) => {
+                Change::Moved(id, beside, by, is_spaced) => {
                     let beside = match beside {
                         Beside::Before => "before",
                         Beside::After => "after",
                     };
                     let [id, by] = [id, by].map(|id| &is.html[id.clone()]);
                     let start = if self.order.is_empty() { "" } else { "\n" };
-                    write!(self.order, "{start}order {beside} {id} {by}")
+                    let close = if *is_spaced { "" } else { " close" };
+                    write!(self.order, "{start}order {beside} {id} {by}{close}")
                         .expect("a string takes it");
                 }
                 Change::Changed(at, from) => {
-                    let html = left_open(is.drawn(at.clone()), Some(&was[from.clone()]));
+                    let html = left_open(is.drawn(at.clone()), &was[from.clone()]);
                     let inside = read_inside(&html);
                     let mut others = self.changed.iter_mut();
                     match others.find(|(other, _)| *other == inside) {

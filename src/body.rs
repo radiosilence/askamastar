@@ -107,7 +107,8 @@ const SEEN: &str = "data-seen=\"\"";
 ///   has everything else on the page inert, and nothing in sight to close.
 /// - `order` moves what has another place in its list, by the `id` of each and of the one it goes beside. It is the element
 ///   that is on the page, so it keeps its focus, what is typed in it and what is open, where the browser can move one
-///   without taking it out. Nothing moves in what Datastar ignores, as it changes nothing there. Each takes along the space that was before it, so what is around it reads as it was drawn.
+///   without taking it out. Nothing moves in what Datastar ignores, as it changes nothing there. The space that
+///   was before it goes, and there is some between it and the other, unless they are `close`.
 /// - `look` has `eye` tell when a link to [`more`](crate::Address::more) is near the window, which it does again of one
 ///   that was there already, and the list `grow`s. Each address is asked for once without a press: `spent` has those
 ///   that were and not those given up, so one that fails, or brings no further one, is where it ends. So is one that
@@ -236,11 +237,12 @@ const ATTRIBUTES: &str = concat!(
     r#".replaceAll('&quot;', '&amp;' + '#34;') + '&quot; data-keep=')));"#,
     r#" el.hold();"#,
     r#" el.order = lines => lines.split('\n').forEach(line => {"#,
-    r#" const [beside, id, by] = line.split(' '), one = document.getElementById(id), other = document.getElementById(by);"#,
+    r#" const [beside, id, by, close] = line.split(' '), one = document.getElementById(id), other = document.getElementById(by);"#,
     r#" if (!one || !other || other.parentNode.closest('[data-ignore-morph]')) return;"#,
-    r#" const space = node => node?.nodeType == 3 && !node.data.trim() ? node : null, own = space(one.previousSibling);"#,
-    r#" const put = (node, to) => { try { other.parentNode.moveBefore(node, to); } catch { other.parentNode.insertBefore(node, to); } };"#,
-    r#" put(one, beside == 'after' ? other.nextSibling : space(other.previousSibling) ?? other); own && put(own, one); });"#,
+    r#" const isSpace = node => node?.nodeType == 3 && !node.data.trim(); if (!close) while (isSpace(one.previousSibling)) one.previousSibling.remove();"#,
+    r#" const to = beside == 'after' ? other.nextSibling : other;"#,
+    r#" try { other.parentNode.moveBefore(one, to); } catch { other.parentNode.insertBefore(one, to); }"#,
+    r#" close || (beside == 'after' ? one : other).before(' '); });"#,
     r#" el.shut = () => document.querySelectorAll('dialog:modal:not([open])').forEach(shut => (shut.open = true, shut.close()));"#,
     r#" el.near = () => ['typing', 'stay', 'more', 'grow'].includes(el.by);"#,
     r#" el.path = at => el.near() ? at.split('?')[0] : at;"#,

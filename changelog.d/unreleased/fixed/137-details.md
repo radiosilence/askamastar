@@ -1,1 +1,1 @@
-- **A `<details>` that somebody opened stays open through an update.** It is closed only where the server had drawn it open. `data-preserve-attr="open"` is no longer needed for that.
+- **A `<details>` that somebody opened stays open through an update.** A visit, a restart of the server and a change to the rest of a list still close it, unless it has `data-preserve-attr="open"`.

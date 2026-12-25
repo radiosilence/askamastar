@@ -317,6 +317,21 @@ fn a_row_moves_as_others_come_go_and_change() {
     }
 }
 
+/// A browser puts a `<tr>` in a `<tbody>` that nobody wrote, and the `<thead>` beside that.
+#[test]
+fn rows_beside_what_is_not_one_are_sent_in_their_table() {
+    let of = |rows: [&str; 2]| {
+        let rows = rows.map(|id| format!("<tr id=\"{id}\"><td>{id}</td></tr>"));
+        let foot = "long ".repeat(60);
+        let head = "<thead id=\"h\"><tr><th>all</th></tr></thead>";
+        format!(
+            "<body><table id=\"t\">{head}{}</table><p>{foot}</p></body>",
+            rows.concat()
+        )
+    };
+    assert!(said(&of(["a", "b"]), &of(["b", "a"]))[0].starts_with("<table id=\"t\">"));
+}
+
 /// What is between them would have to be moved as well.
 #[test]
 fn rows_with_something_between_them_are_sent_in_their_list() {
