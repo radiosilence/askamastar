@@ -9,7 +9,7 @@ pub const REPOSITORY: &str = "https://github.com/radiosilence/askamastar/blob/ma
 pub const HERE: &str = "https://askamastar.radiosilence.dev";
 
 /// Where docs.rs has each item that the docs name. A test compares them with what `cargo doc` writes.
-const ITEMS: [(&str, &str); 14] = [
+const ITEMS: [(&str, &str); 15] = [
     ("Back", "struct.Back.html"),
     ("Page::changes", "trait.Page.html#method.changes"),
     ("Page::load", "trait.Page.html#tymethod.load"),
@@ -23,6 +23,7 @@ const ITEMS: [(&str, &str); 14] = [
     ("every()", "fn.every.html"),
     ("instead()", "fn.instead.html"),
     ("keep()", "fn.keep.html"),
+    ("rest()", "fn.rest.html"),
     ("watch()", "fn.watch.html"),
 ];
 
