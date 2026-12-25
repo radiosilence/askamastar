@@ -124,6 +124,8 @@ dependencies = [
 [[package]]
 name = "askamastar"
 version = "0.7.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0544a92013fb849c4a145ce2a9d0c6d7580b423e5ffe7edc1e828151f59389c6"
 dependencies = [
  "askama",
  "askama_datastar",
@@ -149,13 +151,11 @@ dependencies = [
 
 [[package]]
 name = "askamastar"
-version = "0.7.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0544a92013fb849c4a145ce2a9d0c6d7580b423e5ffe7edc1e828151f59389c6"
+version = "0.8.0"
 dependencies = [
  "askama",
  "askama_datastar",
- "askamastar-macros 0.7.1 (registry+https://github.com/rust-lang/crates.io-index)",
+ "askamastar-macros 0.8.0",
  "axum",
  "foldhash",
  "form_urlencoded",
@@ -178,17 +178,6 @@ dependencies = [
 [[package]]
 name = "askamastar-macros"
 version = "0.7.1"
-dependencies = [
- "basic-toml",
- "proc-macro2",
- "quote",
- "serde",
- "syn 3.0.10",
-]
-
-[[package]]
-name = "askamastar-macros"
-version = "0.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "89bb06cf6eae9489c9c7b3cc1618c67bc7f45a846f66265c878eaa218be60211"
 dependencies = [
@@ -198,12 +187,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "askamastar-macros"
+version = "0.8.0"
+dependencies = [
+ "basic-toml",
+ "proc-macro2",
+ "quote",
+ "serde",
+ "syn 3.0.10",
+]
+
+[[package]]
 name = "askamastar-site"
 version = "0.0.0"
 dependencies = [
  "askama",
  "askama_datastar",
- "askamastar 0.7.1",
+ "askamastar 0.8.0",
  "axum",
  "comrak",
  "flate2",
@@ -1003,7 +1003,7 @@ version = "0.9.1"
 source = "git+https://github.com/radiosilence/sando?rev=60e87eb7dec78819a65a97c2e997acdc850df306#60e87eb7dec78819a65a97c2e997acdc850df306"
 dependencies = [
  "anyhow",
- "askamastar 0.7.1 (registry+https://github.com/rust-lang/crates.io-index)",
+ "askamastar 0.7.1",
  "axum",
  "cynic",
  "cynic-codegen",
