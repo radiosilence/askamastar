@@ -6,7 +6,7 @@ use std::mem;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use askama_datastar::{Html, Pace, PatchElements, paced};
+use askama_datastar::{Html, Pace, paced};
 use axum::response::Response;
 use axum::response::sse::Event;
 use futures_util::StreamExt as _;
@@ -14,7 +14,7 @@ use futures_util::stream::{self, unfold};
 
 use crate::Page;
 use crate::body::Stream;
-use crate::drawn::{Drawn, Written};
+use crate::drawn::{Drawn, Patch, Written};
 use crate::here::{Drawing, Here};
 use crate::page::{Instead, write};
 use crate::until::Until;
@@ -148,8 +148,7 @@ impl<P: Page> Open<P> {
         let is_it =
             |left: &Left| left.drawn.version() == seen && left.is_whole == self.stream.is_whole;
         let Some(left) = left.filter(is_it) else {
-            let whole = self.drawn.whole(Some(&self.stream));
-            return vec![whole.patch().id(version).into()];
+            return vec![self.drawn.instead(None, &self.stream).into()];
         };
         let now = Arc::unwrap_or_clone(mem::replace(&mut self.drawn, left.drawn));
         let patches = Arc::make_mut(&mut self.drawn).next(now, &self.stream);
@@ -165,7 +164,7 @@ impl<P: Page> Open<P> {
     }
 
     /// Makes the page what it is now, by loading no more of it than has changed, and says how that differs from what it was.
-    async fn change(&mut self) -> Option<Vec<PatchElements>> {
+    async fn change(&mut self) -> Option<Vec<Patch>> {
         let told = lock(&self.follows).take();
         let shown = Arc::new(Shown::new(Arc::clone(&self.drawn), told));
         let here = Here {
@@ -208,7 +207,7 @@ impl<P: Page> Open<P> {
 }
 
 /// The events that make the version `was` this one.
-fn sent(patches: Vec<PatchElements>, was: &str, version: String) -> Vec<Event> {
+fn sent(patches: Vec<Patch>, was: &str, version: String) -> Vec<Event> {
     if patches.is_empty() && version != was {
         // It says the same in other parts. A browser that did not know would be sent all of it when it connects again.
         return vec![Event::default().event("datastar-version").id(version)];

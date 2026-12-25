@@ -56,6 +56,39 @@ fn whatever_changes_the_page_ends_as_it_is() {
     assert_eq!(whole, 0, "there is always an element around what changed");
 }
 
+/// Lists with nothing but space between their items, which come, go, change and take each other's places at once.
+#[test]
+fn whatever_order_a_list_is_put_in_the_page_ends_as_it_is() {
+    let mut numbers = Numbers(5);
+    let mut ids: Vec<usize> = (0..8).collect();
+    let row = "a row that is longer than what is said of where it goes";
+    let foot = "long ".repeat(200);
+    let mut was = String::new();
+    let mut moved = 0;
+    for _ in pages(4000) {
+        for _ in 0..numbers.below(4) {
+            let id = numbers.below(12);
+            ids.retain(|of| *of != id);
+            if numbers.below(4) > 0 {
+                ids.insert(numbers.below(ids.len() + 1), id);
+            }
+        }
+        let space = ["", "\n  "][usize::from(numbers.below(20) > 0)];
+        let mut list = String::new();
+        for id in &ids {
+            let text = if numbers.below(9) == 0 { "new" } else { row };
+            write!(list, "{space}<li id=\"r{id}\">{text}</li>").unwrap();
+        }
+        let is = format!("<body><ul id=\"list\">{list}{space}</ul><p>{foot}</p></body>");
+        if !was.is_empty() && is != was {
+            let events = sent(&was, &is);
+            moved += usize::from(events.iter().any(|event| event.contains("datastar-order")));
+        }
+        was = is;
+    }
+    assert!(moved > 1000, "{moved}");
+}
+
 /// It is changed a little at a time, and most times only the parts with something new in them are drawn. All that is known
 /// of it is what would be if it were drawn afresh.
 #[test]

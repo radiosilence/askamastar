@@ -363,13 +363,8 @@ An element the browser changes is [kept](crate::keep()):
 </div>
 ```
 
-One that is only opened keeps that, and what is in it is still updated:
-
-```html
-<details data-preserve-attr="open">
-```
-
-What is typed in a form is left alone without either.
+A `<details>` stays as somebody left it, and what is in it is still updated. That and what is typed in a form need
+neither.
 
 A script that puts `data-ignore-morph` on a list for a while, as one is dragged about in, has to change. It was safe when
 the whole list was sent each time. Here a change to one item is sent once, and Datastar drops what arrives for anything

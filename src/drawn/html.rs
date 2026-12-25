@@ -156,6 +156,28 @@ pub fn tag(html: &str, start: usize) -> Option<Tag<'_>> {
     }
 }
 
+/// The names of a tag's attributes. A value without quotes after a space is taken for one as well.
+pub fn names(tag: &str) -> impl Iterator<Item = &str> {
+    let mut quote = None;
+    // The last that was no space.
+    let mut before = ' ';
+    let ends = move |c: char| {
+        if quote.is_some() {
+            quote = quote.filter(|end| *end != c);
+            return false;
+        }
+        if matches!(c, '"' | '\'') && before == '=' {
+            quote = Some(c);
+        }
+        if !c.is_ascii_whitespace() {
+            before = c;
+        }
+        c.is_ascii_whitespace() || matches!(c, '<' | '/' | '>')
+    };
+    let written = tag.split(ends).filter(|name| !name.is_empty()).skip(1);
+    written.map(|name| name.split('=').next().unwrap_or(name))
+}
+
 /// Where the text of an element that holds only text ends.
 fn text_end(html: &str, start: usize, name: &str) -> usize {
     let bytes = html.as_bytes();

@@ -77,6 +77,16 @@ pub struct AlbumView {
     at: Album,
 }
 
+/// A list that has what was done last at its start, with something in each row that only the browser knows of.
+#[get("/order")]
+pub struct Order {}
+
+#[view("browser/order.html")]
+pub struct OrderView {
+    rows: Vec<String>,
+    done: usize,
+}
+
 /// A page that follows nothing itself, and has something on it that does.
 #[get("/still")]
 pub struct Still {}
@@ -287,6 +297,28 @@ impl Page for Album {
 
     async fn load(&self, (): &()) -> Result<AlbumView> {
         Ok(AlbumView { at: self.clone() })
+    }
+}
+
+impl Page for Order {
+    type Cx = State<App>;
+    type View = OrderView;
+
+    async fn load(&self, app: &State<App>) -> Result<OrderView> {
+        let done = app.done();
+        let mut rows: Vec<_> = ["a", "b", "c", "d"].map(str::to_owned).into();
+        for name in &done {
+            rows.retain(|row| row != name);
+            rows.insert(0, name.clone());
+        }
+        Ok(OrderView {
+            rows,
+            done: done.len(),
+        })
+    }
+
+    fn changes(&self, app: &State<App>) -> Changes {
+        watch(app.changed.subscribe())
     }
 }
 
