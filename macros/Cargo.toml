@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "The macros of askamastar, a typed router for axum, Askama and Datastar"
+description = "The macros of askamastar, for web applications whose open pages keep themselves up to date"
 include = ["src/", "LICENSE-MIT", "LICENSE-APACHE"]
 
 [lib]

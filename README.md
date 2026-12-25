@@ -2,8 +2,10 @@
 
 # askamastar
 
-A Rust library for web applications whose open pages keep themselves up to date. It is a typed router for
-[axum](https://docs.rs/axum), [Askama](https://docs.rs/askama) and [Datastar](https://data-star.dev).
+A Rust library for web applications whose open pages keep themselves up to date. When something changes, only the parts
+of a page that follow it are read again, and only the elements that came out different are sent, however long the page is.
+It is built on [axum](https://docs.rs/axum), [Askama](https://docs.rs/askama) and [Datastar](https://data-star.dev), with
+a router whose links and forms are checked as the application is compiled.
 
 The example is a to-do list that two people share while they move house. [It is running
 here](https://askamastar.radiosilence.dev/list/): open it in two windows and tick something in one. Or run your
@@ -12,6 +14,26 @@ own, in a clone of the repository:
 ```sh
 cargo run --example todo
 ```
+
+## Why
+
+A page that somebody leaves open is out of date as soon as somebody else changes something. One way out is a second
+application in the browser, with an API between the two, a cache that has to be told what is stale, and the same
+things described on both sides. The other is to send HTML from the server, and then there is a handler for the page,
+another for its stream, and code for each kind of change that says which piece of the page to replace. Nothing checks
+that those agree.
+
+Here a page has one function that loads what it shows and one template that draws it. A visit, a press and a change
+that somebody else made all go through those two. An action says what it changed, and what to send for that is found
+by comparing the new drawing with the one that the page has, so nobody writes it.
+
+That need not cost more. When one row of ten thousand changes, 0.4 kB of a page of 2.7 MB is sent, and with each row a
+part of the page the server spends 0.09 ms on it. [What it costs](#what-it-costs) has the same page wired by hand
+beside it.
+
+It does not suit everything. What a page shows is on the server, so it does nothing without a connection, and the
+server keeps the last drawing of each page that is open. A text editor, a game or something to be used on a train is
+better off with its state in the browser.
 
 ## How a tick travels
 
@@ -138,10 +160,10 @@ At eight that evening both phones say 11 of 12. What is left is *Give the ladder
 
 ## Using it
 
-askamastar is a router for axum. An address is a struct, a page is an address with what it loads and the Askama template
-it is drawn by, and links, forms and handlers are checked against the struct when the application is compiled. The only
-script file that the browser is sent is Datastar, a small one that puts new HTML in place of the old. What askamastar has it
-do is in attributes on the `<body>`.
+An address is a struct, a page is an address with what it loads and the Askama template it is drawn by, and links, forms
+and handlers are checked against the struct when the application is compiled. The only script file that the browser is
+sent is Datastar, a small one that puts new HTML in place of the old. What askamastar has it do is in attributes on the
+`<body>`.
 
 ```toml
 [dependencies]
