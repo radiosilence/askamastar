@@ -268,20 +268,29 @@ async fn the_minutes_are_not_on_the_list() {
 
 #[tokio::test]
 #[ignore = "needs Chrome"]
-async fn a_figure_of_the_readme_fits_a_phone() {
+async fn what_is_ticked_above_is_ticked_in_the_windows_further_down() {
     let at = serve().await;
     let mut page = Chrome::open(&at).await;
-    let drawn = "[...document.querySelectorAll('picture img')].map(img => {
-        img.loading = 'eager';
-        return img.complete && img.naturalWidth && [
-            img.currentSrc.includes('-narrow'),
-            img.parentElement.parentElement.scrollWidth <= img.parentElement.parentElement.clientWidth,
-        ].join(' ');
-    })";
-    let all = |is: &str| format!("{drawn}.length == 2 && {drawn}.every(is => is == '{is}')");
-    page.until(&all("false true")).await;
     on_a_phone(&mut page).await;
-    page.until(&all("true true")).await;
+    // They are asked for once they are near.
+    page.read("document.querySelector('#later-nell').scrollIntoView()")
+        .await;
+    page.read("document.querySelector('#later-idris').scrollIntoView()")
+        .await;
+    for name in ["#nell", "#later-nell", "#later-idris"] {
+        page.until(&format!("!!{}", within(name, "#step-2 button")))
+            .await;
+    }
+    page.read(&format!("{}.click()", within("#nell", "#step-2 button")))
+        .await;
+    for name in ["#later-nell", "#later-idris"] {
+        let button = within(name, "#step-2 button");
+        page.until(&format!("{button}?.ariaChecked == 'true'"))
+            .await;
+        let fits = "getBoundingClientRect().right <= innerWidth";
+        page.until(&format!("document.querySelector('{name}').{fits}"))
+            .await;
+    }
     page.close().await;
 }
 
