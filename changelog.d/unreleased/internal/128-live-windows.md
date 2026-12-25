@@ -1,0 +1,1 @@
+- **The site shows the to-do list itself where the README has pictures of it.** Its first page has two more live windows further down.
