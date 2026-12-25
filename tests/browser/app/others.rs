@@ -30,7 +30,7 @@ const PRETENCE: &str = "<title>Away</title><h1 id=\"heading\" data-init=\"@get('
 /// Another site that says it is a page of this one, and lets this one read it.
 pub async fn pretend() -> impl IntoResponse {
     let says = [
-        ("askamastar-page", ""),
+        ("askamastar-page", "/"),
         ("access-control-allow-origin", "*"),
         ("access-control-allow-headers", "*"),
         ("access-control-expose-headers", "*"),

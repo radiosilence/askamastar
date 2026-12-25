@@ -97,6 +97,13 @@ pub fn start() -> String {
     UNDER.with_borrow(|path| path.as_deref().unwrap_or_default().to_owned())
 }
 
+/// The application's first page, which is also what an answer that is one of its pages is known by. It is never empty: a host
+/// that is told of headers in a file has none that are.
+#[must_use]
+pub fn first() -> String {
+    format!("{}/", start())
+}
+
 /// `address` without that, if it is one of the application's.
 pub fn own(address: &str) -> Option<&str> {
     let own = address.strip_prefix(&*start())?;

@@ -15,8 +15,8 @@ use crate::clock::Instant;
 use crate::drawn::{Written, draw, gather};
 use crate::here::{Drawing, Here, during, within};
 use crate::open::{Asked, Open, Was, take};
-use crate::under::start;
-use crate::{Address, Changes, View, rest};
+use crate::under::first;
+use crate::{Address, Changes, View, prerender, rest};
 
 /// What is at an [`Address`].
 ///
@@ -203,7 +203,10 @@ where
     let asked = Asked::of(&parts.headers, page.to_string());
     let Some(seen) = seen else {
         let open = Open::load(page, cx, asked).await?;
-        return Ok(([(PAGE, start())], open.show()).into_response());
+        let is_live = open.is_live();
+        let page = open.show();
+        let told = prerender::told::<P>(&parts.headers, &page, is_live);
+        return Ok(([(PAGE, first())], told, page).into_response());
     };
     let until = parts.extensions.get().cloned();
     let left = match take(&asked).await {

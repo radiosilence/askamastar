@@ -12,7 +12,7 @@ use percent_encoding::percent_decode;
 use crate::body::PAGE;
 use crate::drawn::{elements, kept};
 use crate::keep::keep;
-use crate::under::start;
+use crate::under::first;
 
 /// The header that asks for what is inside an element of a page, and has its `id`.
 const REST: HeaderName = HeaderName::from_static("askamastar-rest");
@@ -232,7 +232,7 @@ impl Asked {
             answer.push(END);
         }
         let headers = [
-            (PAGE, start()),
+            (PAGE, first()),
             // It is at the address of a page, which it is not.
             (header::CACHE_CONTROL, "no-store".to_owned()),
         ];

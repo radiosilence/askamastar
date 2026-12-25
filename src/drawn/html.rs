@@ -260,6 +260,28 @@ pub fn ids(html: &str) -> impl Iterator<Item = &str> {
     })
 }
 
+/// Whether anything in `html` asks the application to do something: a form or a button that posts, or an attribute that has
+/// Datastar do so.
+pub fn posts(html: &str) -> bool {
+    const POSTS: [&str; 7] = [
+        "method=\"post",
+        "method='post",
+        "method=post",
+        "@post(",
+        "@put(",
+        "@patch(",
+        "@delete(",
+    ];
+    Tokens::of(html, 0).any(|token| {
+        let Token::Start(tag) = token else {
+            return false;
+        };
+        let mut tag = html[tag.at].to_ascii_lowercase();
+        tag.retain(|c| !c.is_ascii_whitespace());
+        POSTS.iter().any(|posts| tag.contains(posts))
+    })
+}
+
 /// What an element is only read inside of, if anything, by its name.
 pub fn read_inside(html: &str) -> &'static str {
     let name = html[1..].split(|c: char| !c.is_ascii_alphanumeric());
@@ -274,7 +296,30 @@ pub fn read_inside(html: &str) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use super::elements;
+    use super::{elements, posts};
+
+    #[test]
+    fn what_posts_is_an_attribute_and_not_what_is_said_of_one() {
+        for html in [
+            r#"<form method="post" action="/a">"#,
+            "<p><FORM action=/a METHOD = 'Post'>",
+            "<form method=post>",
+            r#"<form><button formmethod="post">"#,
+            r#"<a data-on:click="@post('/a')">"#,
+            r#"<svg><path data-on:click="$n = 1; @delete('/a')"/></svg>"#,
+        ] {
+            assert!(posts(html), "{html}");
+        }
+        for html in [
+            r#"<form method="get" action="/a">"#,
+            r#"<form action="/post">"#,
+            r#"<pre>&lt;form method="post"&gt; @post('/a')</pre>"#,
+            r#"<!-- <form method="post"> --><script>"<form method='post'>"</script>"#,
+            r#"<a data-on:click="@get('/a')">"#,
+        ] {
+            assert!(!posts(html), "{html}");
+        }
+    }
 
     #[test]
     fn each_element_is_whole_whatever_is_in_it() {

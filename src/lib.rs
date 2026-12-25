@@ -19,6 +19,7 @@ mod keep;
 mod open;
 mod page;
 mod part;
+mod prerender;
 pub mod reference;
 mod rest;
 mod route;

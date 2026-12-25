@@ -62,9 +62,14 @@ impl<P: Page> Open<P> {
         })
     }
 
-    /// The page, for whoever asked for it. If anything on it can change, this is kept for them to follow.
+    /// Whether anything on it can change.
+    pub fn is_live(&self) -> bool {
+        !lock(&self.follows).is_empty()
+    }
+
+    /// The page, for whoever asked for it. If it is live, this is kept for them to follow.
     pub fn show(mut self) -> Html {
-        if lock(&self.follows).is_empty() {
+        if !self.is_live() {
             return self.drawn.whole(None);
         }
         self.stream.asked.ticket = Ticket::new();

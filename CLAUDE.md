@@ -22,6 +22,9 @@ A typed router for axum, Askama and Datastar, published to crates.io as `askamas
 - **A view is escaped before it is markup.** One is written into another as it is, so `#[view]` refuses a template that Askama does not escape; tested in `src/lib.rs`.
 - **What is kept is the browser's.** An element under `keep()` is not compared, and is not touched while its page is open; tested in `src/drawn/markup.rs` and `tests/browser/`.
 - **A visit reads only a page.** What comes back from an address is given to Datastar only if `serve` or `instead` marked it as a page of the same application, since Datastar acts on whatever it is given, and another application's scripts would not run; tested in `tests/browser/`.
+- **A page is prerendered only if nothing says that it may differ.** What a build is told wrongly is what everybody sees until
+  the next, so where it is not known if a page is the same at every time and for everyone, it is left to the application;
+  tested in `tests/routes/prerender.rs`.
 - **What an action's error says is text.** It reaches the page as `data-failed` and in the `error` event's `argsRaw.text`, and is never markup or an expression; tested in `tests/browser/`.
 - **What an action says it did is text, and is kept nowhere.** It goes from the answer to one `datastar-said` event, after the page it leads to is shown, and never into a header, a cookie, markup or an expression; tested in `tests/routes/` and `tests/browser/`.
 - **It runs without tokio's timers.** Nothing outside `src/clock.rs` names a clock or a timer, but for `Topics::redis`,
@@ -135,6 +138,7 @@ mise run fast    # Cargo.lock and format, in seconds; the pre-push hook
 | `src/page.rs` | `Page`: loading a page, serving it and handing it on to be followed |
 | `src/part.rs` | `Part` and `Live`: a view that can load itself, and one written into what is around it |
 | `src/instead.rs` | `instead`: a page drawn in place of one that cannot be loaded |
+| `src/prerender.rs` | What a build is told that asks if a page can be drawn as the site is built |
 | `src/view.rs` | `View`: what a page draws, or part of one |
 | `src/changes.rs`, `src/topics.rs` | `Changes` and `Topics`: what says when, whom that is for, and what changed since a moment |
 | `src/clock.rs` | The clock and the timers: `std`'s and tokio's, or JavaScript's on `wasm32-unknown-unknown` |

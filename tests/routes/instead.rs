@@ -78,12 +78,12 @@ async fn a_page_drawn_instead_is_a_page_at_the_address_that_was_asked_for() {
         for (name, status) in [("gone", 404), ("forgotten", 410)] {
             let response = ask(&app, &format!("/jobs/{name}"), in_place).await;
             assert_eq!(response.status(), status);
-            assert_eq!(response.headers()["askamastar-page"], "");
+            assert_eq!(response.headers()["askamastar-page"], "/");
             let kind = &response.headers()["content-type"];
             assert_eq!(kind, "text/html; charset=utf-8");
 
             let page = text(response).await;
-            let at = format!(r#"<body data-at="/jobs/{name}" data-under="" data-seen=""#);
+            let at = format!(r#"<body data-at="/jobs/{name}" data-under="/" data-seen=""#);
             let seen = page.strip_prefix(&at).expect(&page);
             assert!(!seen.starts_with('"'), "it has its version: {page}");
             for live in ["data-live", "data-reopen-url"] {
