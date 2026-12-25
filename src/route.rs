@@ -30,9 +30,6 @@ pub trait Route: Sized {
     /// The fields the path does not name.
     #[doc(hidden)]
     const KEYS: &'static [&'static str];
-    /// Those that a box is ticked for.
-    #[doc(hidden)]
-    const TICKS: &'static [&'static str];
 }
 
 /// The address of a page. [`get`](macro@crate::get) implements it.
@@ -183,7 +180,7 @@ pub struct Unread;
 pub struct Refused(StatusCode, Cow<'static, str>);
 
 impl Refused {
-    fn nowhere() -> Self {
+    pub(crate) fn nowhere() -> Self {
         Self(StatusCode::NOT_FOUND, "There is nothing here.".into())
     }
 }
@@ -248,7 +245,8 @@ pub fn segments(path: &mut String, value: &impl Serialize) {
             path.push('/');
         }
         let part = match part {
-            "" if i == 0 => NOTHING,
+            // A path that begins with `//` names another host.
+            "" if text.is_empty() || i == 0 && path == "/" => NOTHING,
             "." | ".." => NOTHING,
             part => part,
         };
@@ -380,20 +378,10 @@ pub fn from_text<T: Route + DeserializeOwned>(path: &str, query: &str) -> Option
     from_parts(&params, query)
 }
 
-/// A browser sends `on` for a box that is ticked and has no `value`.
-fn ticked<T: Route>(said: &mut Pairs) {
-    for (key, value) in said {
-        if value == "on" && T::TICKS.contains(&key.as_str()) {
-            "true".clone_into(value);
-        }
-    }
-}
-
 fn from_parts<T: Route + DeserializeOwned>(params: &Pairs, query: &str) -> Option<T> {
     let mut query = pairs(query.as_bytes());
     // A parameter is what the path says it is, whatever the query says.
     query.retain(|(key, _)| T::KEYS.contains(&key.as_str()));
-    ticked::<T>(&mut query);
 
     if let Ok(route) = read(&params.iter().chain(&query).collect::<Vec<_>>()) {
         return Some(route);
@@ -427,7 +415,6 @@ where
     let RawForm(form) = form.map_err(|e| Refused(e.status(), e.body_text().into()))?;
     let mut form = pairs(&form);
     form.retain(|(key, _)| T::KEYS.contains(&key.as_str()));
-    ticked::<T>(&mut form);
 
     let without_empty = |names: &[&str]| {
         let is_kept =

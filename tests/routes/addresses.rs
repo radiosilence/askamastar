@@ -164,13 +164,28 @@ async fn a_parameter_can_be_all_that_is_left_of_the_path() {
     };
     let plain = Stored::at("c", "music/a b/1.flac").page(2);
     assert_eq!(plain.to_string(), "/files/c/music/a%20b/1.flac?page=2");
-    for path in ["a", "a/b/", "a//b", r#"a?b/c=d&e/#f"g'h/<i> %2F +é"#, "..."] {
+    for path in [
+        "a",
+        "/a",
+        "//a",
+        "a/b/",
+        "a//b",
+        r#"a?b/c=d&e/#f"g'h/<i> %2F +é"#,
+        "...",
+    ] {
         let stored = Stored::at("c", path);
         let read = ask(&stored.to_string()).await;
         assert_eq!(read, (StatusCode::OK, format!("{stored:?}")), "{path}");
     }
-    for path in ["", "/a", "..", "a/../b", "a/."] {
+    for path in ["", "..", "a/../b", "a/."] {
         let address = Stored::at("c", path).to_string();
         assert_eq!(ask(&address).await.0, StatusCode::NOT_FOUND, "{address}");
     }
+
+    #[get("/{*path}")]
+    struct Anything {
+        path: String,
+    }
+    let address = Anything::at("/example.org").to_string();
+    assert_eq!(address, "/%00/example.org", "`//` would name another host");
 }

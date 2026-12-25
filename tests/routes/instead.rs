@@ -186,12 +186,21 @@ async fn an_address_that_leads_nowhere_is_answered_with_the_applications_page() 
     async fn missing(State(status): State<StatusCode>) -> impl IntoResponse {
         instead(status, NoJob)
     }
-    let app = Router::new().page::<Numbered>().nowhere(missing);
-    let app: Router = app.with_state(StatusCode::NOT_FOUND);
-    for in_place in [false, true] {
-        assert_eq!(ask(&app, "/numbered/7", in_place).await.status(), 200);
+    async fn stateless() -> impl IntoResponse {
+        instead(StatusCode::NOT_FOUND, NoJob)
+    }
+    let app = || Router::new().page::<Numbered>();
+    let before: Router = app().nowhere(missing).with_state(StatusCode::NOT_FOUND);
+    let after: Router = app().with_state(StatusCode::NOT_FOUND).nowhere(stateless);
+    for (app, in_place) in [
+        (&before, false),
+        (&before, true),
+        (&after, false),
+        (&after, true),
+    ] {
+        assert_eq!(ask(app, "/numbered/7", in_place).await.status(), 200);
         for at in ["/numbered/seven", "/nothing/here"] {
-            let response = ask(&app, at, in_place).await;
+            let response = ask(app, at, in_place).await;
             assert_eq!(response.status(), StatusCode::NOT_FOUND);
             assert_eq!(response.headers()["askamastar-page"], "/");
             let page = text(response).await;

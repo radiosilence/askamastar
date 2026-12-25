@@ -147,7 +147,7 @@ where
         };
         if error.status() == StatusCode::NOT_FOUND
             && error.extensions().get::<Unread>().is_some()
-            && let Some(nowhere) = parts.extensions.get::<Nowhere<S>>().cloned()
+            && let Some(nowhere) = parts.extensions.get::<Nowhere>().cloned()
         {
             let request = Request::from_parts(parts, Body::empty());
             error = nowhere.answer(request, state).await;

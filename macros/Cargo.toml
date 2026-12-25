@@ -11,8 +11,10 @@ include = ["src/", "LICENSE-MIT", "LICENSE-APACHE"]
 proc-macro = true
 
 [dependencies]
+basic-toml = "0.1.10"
 proc-macro2 = "1.0.103"
 quote = "1.0.42"
+serde = { version = "1", features = ["derive"] }
 syn = { version = "3.0.10", features = ["full"] }
 
 [lints]

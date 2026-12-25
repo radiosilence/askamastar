@@ -32,8 +32,6 @@ struct Shape {
     rest: Vec<(Ident, Type, TokenStream)>,
     /// The names of those that are `None` where a form leaves them out.
     optional: Vec<String>,
-    /// The names of those that a box is ticked for.
-    ticks: Vec<String>,
     /// Whether the last of `params` is all that is left of the path.
     has_rest: bool,
     /// A function for each `#[default(…)]`, which serde calls by name.
@@ -80,7 +78,7 @@ pub fn expand(method: Method, path: &LitStr, mut item: ItemStruct) -> Result<Tok
         item.fields = Fields::Named(parse_quote!({}));
         item.semi_token = None;
     }
-    let (name, ticks) = (&item.ident, &shape.ticks);
+    let name = &item.ident;
     Ok(quote! {
         #[derive(#derives ::askamastar::__private::serde::Deserialize)]
         #[serde(crate = "::askamastar::__private::serde")]
@@ -91,7 +89,6 @@ pub fn expand(method: Method, path: &LitStr, mut item: ItemStruct) -> Result<Tok
             const METHOD: ::askamastar::__private::axum::routing::MethodFilter =
                 ::askamastar::__private::axum::routing::MethodFilter::#filter;
             const KEYS: &'static [&'static str] = &[#(#keys),*];
-            const TICKS: &'static [&'static str] = &[#(#ticks),*];
         }
 
         #own
@@ -105,7 +102,6 @@ fn shape(method: Method, path: &LitStr, params: &[String], item: &mut ItemStruct
         params: Vec::new(),
         rest: Vec::new(),
         optional: Vec::new(),
-        ticks: Vec::new(),
         has_rest: false,
         defaults: Vec::new(),
     };
@@ -154,11 +150,12 @@ fn shape(method: Method, path: &LitStr, params: &[String], item: &mut ItemStruct
                     format!("`{ident}` is in the path, so every address gives it"),
                 ));
             }
+            if is_one_of(&ty, &LISTS) {
+                let why = "a parameter of a path is one value: `{*parameter}` is a text with every `/` in it";
+                return Err(Error::new_spanned(ty, why));
+            }
             shape.params.push((ident, ty));
             continue;
-        }
-        if is_one_of(of_option(&ty).unwrap_or(&ty), &["bool"]) {
-            shape.ticks.push(ident.unraw().to_string());
         }
         if let Some(expr) = default {
             if method == Method::Get && is_one_of(&ty, &ABSENT) {
@@ -235,6 +232,9 @@ fn has_default(attrs: &[Attribute]) -> Result<bool> {
 
 /// The types that can hold a value written as nothing at all, which reads back as the default.
 const ABSENT: [&str; 4] = ["Option", "Vec", "VecDeque", "BTreeSet"];
+
+/// Those that are written once for each value they hold.
+const LISTS: [&str; 4] = ["Vec", "VecDeque", "BTreeSet", "HashSet"];
 
 /// Those that a form says nothing for: a list with nothing in it, and a box that is not ticked.
 const UNSAID: [&str; 5] = ["Vec", "VecDeque", "BTreeSet", "HashSet", "bool"];
@@ -527,7 +527,15 @@ mod tests {
 
     #[test]
     fn a_field_the_address_could_not_carry_says_why() {
-        let items: [(ItemStruct, &str); 9] = [
+        let items: [(ItemStruct, &str); 10] = [
+            (
+                parse_quote!(
+                    struct A {
+                        id: Vec<String>,
+                    }
+                ),
+                "is one value",
+            ),
             (
                 parse_quote!(
                     struct A {

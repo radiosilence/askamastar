@@ -43,7 +43,7 @@ percent-encoding = "2.3.2"
 redis = { version = "1.8.5", default-features = false, features = ["tokio-comp"], optional = true }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.154", default-features = false, features = ["std"] }
-serde_html_form = "0.4.1"
+serde_html_form = "0.4.2"
 smallvec = "1.16"
 tokio = { version = "1.54.1", default-features = false, features = ["rt", "sync"] }
 tracing = { version = "0.1.41", default-features = false }

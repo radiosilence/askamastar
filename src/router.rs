@@ -65,7 +65,7 @@ pub trait RouterExt<S> {
     /// ```
     ///
     /// What it answers with [`instead`](crate::instead()) is a page at the address that was asked for, shown in place where
-    /// a link leads there. It is for the pages that this has already, and is this router's
+    /// a link leads there. It takes the state of the router that the pages are on, or none. It is for the pages that this has already, and is this router's
     /// [`fallback`](Router::fallback), so there is one in an application. An action whose path cannot be read is still
     /// answered with a line of text.
     #[doc(alias = "404")]
