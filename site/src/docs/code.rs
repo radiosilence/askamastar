@@ -55,7 +55,7 @@ mod tests {
 
     #[test]
     fn code_says_which_example_it_is_from() {
-        let (path, line) = whence("#[get(\"/\")]\nstruct List {\n").unwrap();
+        let (path, line) = whence("#[get(\"/\")]\npub struct List {\n").unwrap();
         let (_, text) = EXAMPLES.iter().find(|(name, _)| *name == path).unwrap();
         assert_eq!(text.lines().nth(line - 1), Some("#[get(\"/\")]"));
         assert_eq!(whence("nothing\nof the kind\n"), None);
