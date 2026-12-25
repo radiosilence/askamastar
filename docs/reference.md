@@ -69,19 +69,23 @@ of it at once stops the page for as long as the browser takes to lay it out. `re
 it, and the others come by themselves, a piece at a time:
 
 ```html
-{% for piece in first %}<ul class="piece">{% for album in piece %}<li>{% include "albums/title.html" %}</li>{% endfor %}</ul>{% endfor %}
+{% for piece in first %}<ul class="piece">{% for album in piece %}<li>{% include "albums/titles/title.html" %}</li>{% endfor %}</ul>{% endfor %}
 <div{{ askamastar::rest("rest") }}>
-  {% for piece in others %}<ul class="piece">{% for album in piece %}<li>{% include "albums/title.html" %}</li>{% endfor %}</ul>{% endfor %}
+  {% for piece in others %}<ul class="piece">{% for album in piece %}<li>{% include "albums/titles/title.html" %}</li>{% endfor %}</ul>{% endfor %}
 </div>
-{% if !at.whole && total > Index::FIRST %}
+{% if !at.whole && total > Titles::FIRST %}
   <a{{ at.whole(true).rest("rest", version) }} data-list="{{ at.open(vec![]) }}">All {{ total }}</a>
 {% endif %}
 ```
 
 ```rust,ignore
-let shown = if self.whole { usize::MAX } else { Index::FIRST };
+let shown = if self.whole {
+    usize::MAX
+} else {
+    Titles::FIRST
+};
 let (titles, total, version) = app.titles(shown).await;
-let mut pieces = titles.chunks(Index::PIECE).map(<[_]>::to_vec);
+let mut pieces = titles.chunks(Titles::PIECE).map(<[_]>::to_vec);
 let first = pieces.by_ref().take(3).collect();
 let others = pieces.collect();
 ```
@@ -114,12 +118,12 @@ is open, and its form, which is not in the list, has the others:
 
 ```html
 <form id="opens"{{ at.form() }} data-visit="stay">
-  {% for id in at.open %}<input type="hidden" name="{{ Index::OPEN }}" value="{{ id }}">{% endfor %}
+  {% for id in at.open %}<input type="hidden" name="{{ Titles::OPEN }}" value="{{ id }}">{% endfor %}
 </form>
 ```
 
 ```html
-<button form="opens" name="{{ Index::OPEN }}" value="{{ album.id }}">{{ album.title }}</button>
+<button form="opens" name="{{ Titles::OPEN }}" value="{{ album.id }}">{{ album.title }}</button>
 {% if self.is_open(album) %}{{ album.artist }}, {{ album.year }} <a{{ self.without(album).stay() }}>Close</a>{% endif %}
 ```
 
@@ -144,8 +148,8 @@ that page is inside.
 A page is an address, what it loads, and the view it draws.
 
 ```rust,ignore
-#[view("albums/artist.html")]
-struct AlbumsView {
+#[view("albums/artists/artist/page.html")]
+pub struct AlbumsView {
     at: Albums,
     albums: Vec<Record>,
 }
@@ -189,8 +193,8 @@ A link that leads there shows that page in place, and an open page whose album i
 A part of a page that has a template of its own is a view as well. Written in another, it is markup:
 
 ```rust,ignore
-#[view("albums/card.html")]
-struct Card {
+#[view("albums/index/card.html")]
+pub struct Card {
     album: Record,
 }
 ```
@@ -477,25 +481,105 @@ the address that was asked for. `detail.el` is the `<body>`, or a form whose act
 and is shown by the browser. A `Content-Security-Policy` of your own needs `'self'` in its `connect-src`, or every visit looks
 like one that nothing answers.
 
-# The router
+# Files
 
-```rust,ignore
-Router::new()
-    .page::<All>()
-    .page::<Albums>()
-    .page::<Album>()
-    .page::<Index>()
-    .handle(star)
-    .handle(rename)
-    .handle(remove)
-    .handle(ban)
-    .handle(sign_out)
-    .datastar()
-    .with_state(app)
+An application has a module `routes`, with a file for each page that is named for its address. The names are those of
+[TanStack Router](https://tanstack.com/router/latest/docs/routing/file-naming-conventions):
+
+```text
+src/
+  main.rs
+  shelf.rs               the data, and what goes on without anybody asking
+  routes.rs              which files there are
+  routes/
+    __root.rs            what every page has
+    index.rs             /
+    titles.rs            /titles
+    artists/artist.rs    /artists/{artist}
+    albums/id.rs         /albums/{id}
 ```
 
-`handle` reads the route off the handler's own arguments, so a path is written once. These are methods on axum's
-`Router`, and any other route, layer or service goes beside them.
+Each has the page, whatever is done under its address, and a `router` that lists them:
+
+```rust,ignore
+pub fn router() -> Router<App> {
+    Router::new()
+        .page::<Album>()
+        .handle(star)
+        .handle(rename)
+        .handle(remove)
+}
+```
+
+`routes.rs` is those together, and has no route of its own:
+
+```rust,ignore
+pub fn router() -> Router<App> {
+    Router::new()
+        .merge(index::router())
+        .merge(titles::router())
+        .merge(artists::artist::router())
+        .merge(albums::id::router())
+        .merge(__root::router())
+}
+```
+
+What is too long to read in one file has others beside it. A name that begins with a `_` is in no address, and any other
+is, so the names say which of them are pages:
+
+| | |
+|---|---|
+| `library.rs` | The page at `/library`: its address, what it loads, its view and its `router` |
+| `library/_actions.rs` | What is done there: each `#[post]` under `/library`, with its handler |
+| `library/_reads.rs` | What else is read there: each `#[get]` under `/library` that is no page, such as a picture, or a form that opens |
+| `library/_parts.rs` | The [parts](#parts) that the page is made of |
+| `library/_shelf.rs` | Anything else that it needs, with no route in it |
+| `library/scan.rs` | Another page, at `/library/scan` |
+| `library/index.rs` | The page at `/library`, where `library.rs` has only what it shares with those below it |
+| `_signed_in/library.rs` | The page at `/library`, in a group whose pages share something, such as a layer that `_signed_in.rs` adds to them |
+
+Any of them can be a folder as well, so `library/_actions/convert.rs` is more of what is done there. `__root.rs` has the
+same beside it for what is on every page, such as a button that signs somebody out. A folder that has no page of its own
+needs no file. It is `mod albums { pub mod id; }` in `routes.rs`.
+
+An address that somebody has in front of them says where its code is, then: in the file that is named for the most of it.
+That is checked as the application is compiled. A route that is anywhere else is an error, which says where it goes. The
+check is for a module that is called `routes` and has files, so an application in one file has its routes where it likes,
+and so does one that calls the module something else.
+
+The templates are in folders of the same names. `templates/library/page.html` is what the page at `/library` draws, and
+what it is made of is beside it.
+
+What goes on after a request is answered, such as a queue, a cache or a job, is not in `routes`. Nor is the data, or
+anything else that would be there if the application had no pages.
+
+Whoever knows TanStack Router finds a few things otherwise, most of them because a module's name has only letters, digits
+and `_`:
+
+| TanStack Router | Here |
+|---|---|
+| `albums/$id.tsx` | `albums/id.rs` |
+| `-shelf.tsx`, `-components/` | `_shelf.rs`, `_parts/` |
+| `sign-out.tsx`, `script[.]js.tsx` | `sign_out.rs`, `script_js.rs` |
+| `(group)/` | `_group/` |
+| `albums.$id.tsx` | Folders alone |
+| `library.tsx` around the pages in `library/` | A template that they [extend](#pages) |
+| `routeTree.gen.ts` | `routes.rs`, which is written by hand |
+
+# The router
+
+`page` and `handle` are methods on axum's `Router`, and any other route, layer or service goes beside them. `handle` reads
+the route off the handler's own arguments, so a path is written once. What the application needs once is added to all of
+them:
+
+```rust,ignore
+pub(crate) fn app(app: App) -> Router {
+    routes::router()
+        .datastar()
+        .with_state(app)
+        .layer(from_fn(Session::layer))
+}
+```
 
 A server that stops gracefully waits for what it has begun to answer, which an open page is. `open_until(stopping)` ends
 the streams of open pages as the application begins to stop. Each page stays as it is, and its browser opens the stream

@@ -1,0 +1,37 @@
+{% extends "todo/__root/layout.html" %}
+{% block title %}{{ task.title }}{% endblock %}
+{% block main %}
+  <h1>{{ task.title }}</h1>
+  <form{{ Edit::at(task.id).form() }} class="edit">
+    <input
+      name="{{ Edit::TITLE }}"
+      value="{{ task.title }}"
+      aria-label="What"
+      maxlength="{{ LONGEST }}"
+      required
+    >
+    <fieldset>
+      <legend>Who</legend>
+      <label><input type="radio" name="{{ Edit::WHO }}" value=""{% if task.who.is_none() %} checked{% endif %}> Either</label>
+      {% for person in Person::ALL %}
+        <label><input type="radio" name="{{ Edit::WHO }}" value="{{ person }}"{% if task.who == Some(*person) %} checked{% endif %}> {{ person }}</label>
+      {% endfor %}
+    </fieldset>
+    <button>Save</button>
+  </form>
+  <section>
+    <h2>Steps</h2>
+    <ul id="steps">{% for step in steps %}{{ step }}{% endfor %}</ul>
+    <form{{ AddStep::at(task.id).form() }}>
+      <input
+        name="{{ AddStep::TITLE }}"
+        aria-label="Another step"
+        placeholder="Another step"
+        maxlength="{{ LONGEST }}"
+        required
+      >
+      <button>Add</button>
+    </form>
+  </section>
+  <form{{ Remove::at(task.id).form() }}><button>Take it off the list</button></form>
+{% endblock %}

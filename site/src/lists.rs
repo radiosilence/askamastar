@@ -1,9 +1,9 @@
-//! The example, `examples/todo`, as it is. What a stranger types is on it, so there is one for each visitor, which every
-//! window that they have open shares.
+//! The lists that there are. What a stranger types is on one, so there is one for each visitor, which every window that they
+//! have open shares.
 
 #[path = "../../examples/todo/main.rs"]
 #[expect(dead_code, reason = "the example's own `main`")]
-mod todo;
+pub mod todo;
 
 use std::collections::HashMap;
 use std::hash::{BuildHasher as _, RandomState};
@@ -11,24 +11,13 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use askamastar::RouterExt as _;
-use axum::extract::{Request, State};
-use axum::http::header::CONTENT_SECURITY_POLICY;
-use axum::http::{HeaderMap, Method, StatusCode};
-use axum::middleware::from_fn;
-use axum::response::{IntoResponse as _, Response};
-use axum::routing::any;
-use axum::{Extension, Router};
+use axum::Router;
+use axum::http::HeaderMap;
 use tokio::time::Instant;
-use tower::ServiceExt as _;
-use tower_http::limit::RequestBodyLimitLayer;
 
-use crate::pages::{Story, missing};
-use crate::policy;
-use crate::visitor::{Visitor, known};
-
-/// Where a list is with the site around it, and where the same one is by itself, for a frame in another page.
-pub const WHOLE: &str = "/list";
-pub const WINDOW: &str = "/window";
+use crate::routes::__root::missing;
+use crate::routes::list::{WHOLE, WINDOW};
+use crate::visitor::Visitor;
 
 /// How many lists there are at once, and how many of them for one address, which may be a whole office's.
 const MOST: usize = 500;
@@ -38,18 +27,11 @@ const EACH: usize = 50;
 /// that is behind another.
 const LONG: Duration = Duration::from_hours(1);
 
-/// How much can be put on one, and how much a form may say.
+/// How much can be put on one.
 const ROOM: usize = 100;
-const FORM: usize = 1024;
-
-/// Whether the page being drawn is for a frame.
-pub fn is_in_a_window() -> bool {
-    // Every address begins with where the application is.
-    Story::at().to_string().starts_with(WINDOW)
-}
 
 #[derive(Clone, Default)]
-struct Lists {
+pub struct Lists {
     visits: Arc<Mutex<HashMap<Visitor, Visit>>>,
     numbers: RandomState,
 }
@@ -80,7 +62,7 @@ impl Visit {
 
 impl Lists {
     /// The application over the list of `who`, and whether that is full.
-    fn of(&self, who: Visitor, headers: &HeaderMap) -> (Router, bool) {
+    pub fn of(&self, who: Visitor, headers: &HeaderMap) -> (Router, bool) {
         // The proxy adds the address that it was asked from after whatever it was sent.
         let from = headers.get_all("x-forwarded-for").iter().next_back();
         let from = from.and_then(|from| from.as_bytes().rsplit(|byte| *byte == b',').next());
@@ -98,7 +80,7 @@ impl Lists {
     }
 
     /// Something was put on the list of `who`.
-    fn grew(&self, who: Visitor) {
+    pub fn grew(&self, who: Visitor) {
         if let Some(visit) = self.visits().get_mut(&who) {
             visit.added += 1;
         }
@@ -122,45 +104,6 @@ fn make_room(visits: &mut HashMap<Visitor, Visit>, from: u64) {
     if let Some(who) = longest_ago.map(|(who, _)| *who) {
         visits.remove(&who);
     }
-}
-
-async fn theirs(
-    State(lists): State<Lists>,
-    Extension(who): Extension<Visitor>,
-    request: Request,
-) -> Response {
-    let path = request.uri().path();
-    let is_in_a_window = path.starts_with(WINDOW);
-    let is_to = |list| path.ends_with(list);
-    let adds = request.method() == Method::POST && ["/tasks", "/steps"].into_iter().any(is_to);
-    let (app, is_full) = lists.of(who, request.headers());
-    if adds && is_full {
-        return (StatusCode::CONFLICT, "This list is full.").into_response();
-    }
-    let Ok(mut answer) = app.oneshot(request).await;
-    // What the example refuses is not on the list.
-    if adds && !answer.status().is_client_error() {
-        lists.grew(who);
-    }
-    if is_in_a_window {
-        let policy = policy().allow("frame-ancestors", "'self'").header_value();
-        answer.headers_mut().insert(CONTENT_SECURITY_POLICY, policy);
-    }
-    answer
-}
-
-pub fn router() -> Router {
-    let theirs = any(theirs).layer(RequestBodyLimitLayer::new(FORM));
-    let at = |path: &str| {
-        Router::new()
-            .route(path, theirs.clone())
-            .route(&format!("{path}/"), theirs.clone())
-            .route(&format!("{path}/{{*rest}}"), theirs.clone())
-    };
-    at(WHOLE)
-        .merge(at(WINDOW))
-        .with_state(Lists::default())
-        .layer(from_fn(known))
 }
 
 #[cfg(test)]

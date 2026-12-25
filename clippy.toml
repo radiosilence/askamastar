@@ -1,0 +1,2 @@
+# Names of other projects that the docs mention.
+doc-valid-idents = ["TanStack", ".."]

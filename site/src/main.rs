@@ -10,8 +10,7 @@ mod docs;
 #[cfg(test)]
 mod in_chrome;
 mod lists;
-mod nav;
-mod pages;
+mod routes;
 mod search;
 #[cfg(test)]
 mod tests;
@@ -26,6 +25,8 @@ use axum::http::header::{
     CONTENT_SECURITY_POLICY, HeaderName, HeaderValue, REFERRER_POLICY, X_CONTENT_TYPE_OPTIONS,
 };
 use futures_util::FutureExt as _;
+// The files of the example name these as an application's do, by `crate`.
+use lists::todo::{db, firm, list};
 use tokio::net::TcpListener;
 use tokio::time::sleep;
 use tower_http::compression::CompressionLayer;
@@ -48,12 +49,9 @@ fn app() -> Router {
         .no_br()
         .no_zstd()
         .compress_when(compressible);
-    Router::new()
-        .merge(pages::router())
-        .merge(lists::router())
+    routes::router()
         .merge(assets::router())
         .datastar()
-        .fallback(pages::missing)
         .layer(compression)
         .layer(header(CONTENT_SECURITY_POLICY, policy().header_value()))
         .layer(header(

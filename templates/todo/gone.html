@@ -1,6 +1,0 @@
-{% extends "todo/layout.html" %}
-{% block title %}Not on the list{% endblock %}
-{% block main %}
-  <h1>Not on the list</h1>
-  <p>Somebody has taken it off. <a{{ List::at().link() }}>Back to the list</a></p>
-{% endblock %}

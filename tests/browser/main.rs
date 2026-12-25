@@ -22,6 +22,8 @@ mod visits;
 
 use app::Server;
 use chrome::Chrome;
+// Its files name these as an application's do, by `crate`.
+use example::{db, firm, list, start};
 
 async fn at(path: &str) -> (Server, Chrome) {
     let server = Server::start();
@@ -44,9 +46,9 @@ fn did(names: &str) -> String {
 }
 
 /// The list that the example begins with.
-fn list() -> example::db::Db {
-    let db = example::db::Db::default();
-    example::start::fill(&db);
+fn list() -> db::Db {
+    let db = db::Db::default();
+    start::fill(&db);
     db
 }
 

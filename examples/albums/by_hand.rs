@@ -1,4 +1,5 @@
-//! The page of an artist's albums wired to Datastar by hand, as the crate's `guide` sets it beside the one in `main.rs`.
+//! The page of an artist's albums wired to Datastar by hand, as the crate's `guide` sets it beside the one in
+//! `routes/artists/artist.rs`.
 
 use askama::Template;
 use askama_datastar::{Html, Pace, paced, script, stream};

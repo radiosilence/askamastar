@@ -80,6 +80,10 @@ pub use view::View;
 /// Every field is read and written with serde. `Clone`, `Serialize` and `Deserialize` are derived. A path parameter
 /// that does not parse names a page that is not there, and answers 404.
 ///
+/// An application with a module `routes` has each page in the file that is named for it: `/artists/{artist}/albums` is in
+/// `routes/artists/artist/albums.rs`. One in another file there fails to compile, as the
+/// [reference](crate::reference#files) says.
+///
 /// A path naming something the struct does not have fails to compile:
 ///
 /// ```compile_fail
@@ -114,6 +118,9 @@ pub use askamastar_macros::get;
 /// has it for anything that reads a body.
 ///
 /// `at` gives the [`Action`] a template writes on a `<form>`.
+///
+/// In a module `routes` it is in the file of the page that its address is under, or in `_actions.rs` beside that, and in
+/// another it fails to compile, as the [reference](crate::reference#files) says.
 pub use askamastar_macros::post;
 
 /// What a page draws, or part of one: a struct and its Askama template, named by its path under `templates/`.
@@ -174,6 +181,22 @@ pub use askamastar_macros::post;
 /// }
 /// ```
 pub use askamastar_macros::view;
+
+/// The compiler tells the macros which file a route is in. The same route, in the file that is named for it and in another:
+///
+/// ```
+/// mod library {
+///     include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/files/routes/library.rs"));
+/// }
+/// ```
+///
+/// ```compile_fail
+/// mod wishlist {
+///     include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/files/routes/wishlist.rs"));
+/// }
+/// ```
+#[cfg(doctest)]
+struct Files;
 
 #[doc(hidden)]
 pub mod __private {
