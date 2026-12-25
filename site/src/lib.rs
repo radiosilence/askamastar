@@ -5,6 +5,7 @@
 //! the binary, and is given to this.
 
 pub mod assets;
+pub mod bookshop;
 pub mod docs;
 pub mod lists;
 pub mod routes;
@@ -44,6 +45,7 @@ pub fn app(new: fn() -> Router) -> Router {
         .merge(lists::router(Lists::new(new)))
         .merge(assets::router())
         .datastar()
+        .merge(bookshop::router())
         .layer(compression)
         .layer(header(CONTENT_SECURITY_POLICY, policy().header_value()))
         .layer(header(

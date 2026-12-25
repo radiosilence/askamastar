@@ -30,10 +30,18 @@ pub mod search {
     pub use __file::*;
 }
 
+#[path = "routes"]
+pub mod website {
+    #[path = "website.rs"]
+    mod __file;
+    pub use __file::*;
+}
+
 #[rustfmt::skip]
 pub fn router() -> ::axum::Router<__root::Context> {
     ::axum::Router::new()
         .page::<search::Search>()    // GET  /search
+        .page::<website::Website>()  // GET  /website
         .page::<name::Chapter>()     // GET  /{name}
         .merge(index::layer(::axum::Router::new()
             .page::<index::Story>()  // GET  /
