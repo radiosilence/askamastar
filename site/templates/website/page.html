@@ -1,0 +1,11 @@
+{% extends "__root/layout.html" %}
+{% block title %}The bookshop · askamastar{% endblock %}
+{% block name %}The bookshop{% endblock %}
+{% block nav %}{{ crate::routes::__root::Nav::at("/website") }}{% endblock %}
+{% block main %}
+  <div class="max-w-[70rem]">
+    <h1 class="m-0 text-display font-thin">The bookshop</h1>
+    <p class="my-4 max-w-[46rem] text-pretty">A website whose books and authors come from an API, which each page asks in GraphQL for what it shows. It runs inside this site, at <a href="{{ AT }}/">{{ AT }}/</a>, and is <a href="https://github.com/radiosilence/sando/tree/main/examples/graphql">an example of sandō’s</a>.</p>
+    <iframe class="block h-[40rem] w-full border border-rule" id="shop" src="{{ AT }}/" title="The bookshop"></iframe>
+  </div>
+{% endblock %}

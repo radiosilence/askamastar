@@ -1,7 +1,7 @@
 # askamastar.radiosilence.dev as a container. It packages a binary that is built outside it: CI builds one for each
 # architecture (.github/workflows/site.yml) and gives this a directory with <arch>/askamastar-site in it.
 #
-# No CA bundle: the site makes no requests.
+# No CA bundle: the only requests that the site makes are to the API of its bookshop, which it serves itself.
 
 FROM scratch
 

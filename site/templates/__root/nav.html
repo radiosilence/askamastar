@@ -38,6 +38,10 @@
       class="{{ entry }}"
       href="{{ WHOLE }}/"{% if self.is_here(WHOLE) %} aria-current="page"{% endif %}
     >The list</a>
+    <a
+      class="{{ entry }}"
+      href="/website"{% if self.is_here("/website") %} aria-current="page"{% endif %}
+    >The bookshop</a>
     {%- for doc in docs::chapters() %}
       <a
         class="{{ entry }}"

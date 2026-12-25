@@ -319,6 +319,8 @@ async fn no_page_is_wider_than_a_small_window() {
         "/list/",
         "/list/tasks/3",
         "/window/",
+        "/website",
+        "/bookshop/",
         "/search?q=part",
         "/nothing",
     ];

@@ -101,6 +101,10 @@ many there are and how much each holds. The list is at `/list` with the site aro
 what the other pages show in a frame. `visitor.rs` knows a visitor by a number in a cookie. `sent.js` says what such a window
 is asked for and sent.
 
+`bookshop.rs` serves sandō's `examples/graphql` at `/bookshop`, with the API that it asks on a port of the machine's own, and
+`/website` has it in a frame. It is a dependency from git, at a revision of sandō, and its build script builds its assets in.
+A change to the shop is made there, and comes here with the next revision.
+
 The look is koan-kit-web's: its stylesheet, typeface and components, from crates.io. What the kit lacks goes into the kit.
 `site/styles/` has what is the site's own: the text of the docs, the to-do list, and `code.css`, a class for each kind of
 word in code. `mise run style` compiles them into `site/assets/site.css`, which is committed, and refuses a class that is

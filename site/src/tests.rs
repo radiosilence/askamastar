@@ -23,6 +23,9 @@ fn addresses() -> Vec<String> {
         "/list/",
         "/list/tasks/3",
         "/window/",
+        "/website",
+        "/bookshop/",
+        "/bookshop/books/the-moonstone",
         "/search",
         "/search?q=part",
     ];
@@ -207,13 +210,16 @@ async fn a_tick_shows_in_every_window_that_its_visitor_has_open() {
 }
 
 #[tokio::test]
-async fn only_the_list_by_itself_is_shown_in_a_frame_and_only_by_the_site() {
+async fn only_an_example_by_itself_is_shown_in_a_frame_and_only_by_the_site() {
     let app = app();
     for (address, by) in [
         ("/", "'none'"),
         ("/list/", "'none'"),
         ("/window/", "'self'"),
         ("/window/tasks/3", "'self'"),
+        ("/website", "'none'"),
+        ("/bookshop/", "'self'"),
+        ("/bookshop/about", "'self'"),
     ] {
         let answer = ask(&app, address, &[]).await;
         let policy = answer.headers()["content-security-policy"]
