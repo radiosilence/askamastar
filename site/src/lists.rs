@@ -19,14 +19,14 @@ use tokio::time::Instant;
 use tower::ServiceExt as _;
 use tower_http::limit::RequestBodyLimitLayer;
 
+pub use crate::docs::WINDOW;
 use crate::policy;
 use crate::routes::__root::not_found;
 use crate::routes::index::Story;
 use crate::visitor::{Visitor, known};
 
-/// Where a list is with the site around it, and where it is by itself.
+/// Where a list is with the site around it. By itself it is at [`WINDOW`].
 pub const WHOLE: &str = "/list";
-pub const WINDOW: &str = "/window";
 
 /// How much a form may say.
 const FORM: usize = 1024;

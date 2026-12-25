@@ -2,6 +2,7 @@
 
 use std::fmt::Write as _;
 
+use super::WINDOW;
 use crate::assets::{self, FIGURES};
 
 /// Where the README and the docs have them from.
@@ -9,6 +10,34 @@ const RAW: &str = "https://raw.githubusercontent.com/radiosilence/askamastar/mai
 
 /// The star at the head of the README. Every page has it in its navigation.
 const LOGO: &str = "logo.svg";
+
+/// What is shown in place of a picture that the README has of the list, open in two windows. It has pictures since nothing
+/// runs where it is read, and here the list does. The first page begins with two windows, just above the first picture.
+fn live(name: &str) -> Option<String> {
+    match name {
+        "tick.svg" | "tick-narrow.svg" => Some(String::new()),
+        "add.svg" | "add-narrow.svg" => Some(windows("later-")),
+        _ => None,
+    }
+}
+
+/// The list as each of the two who share it has it, in a frame whose `id` is their name after `before`.
+pub fn windows(before: &str) -> String {
+    let window = |name: &str| {
+        let id = name.to_lowercase();
+        format!(
+            r#"<figure class="m-0">
+<figcaption class="mb-2 text-meta text-muted">{name}’s window</figcaption>
+<iframe class="block h-[21rem] w-full border border-rule md:h-[31rem]" loading="lazy" id="{before}{id}" src="{WINDOW}/" title="The list, as {name} has it"></iframe>
+</figure>
+"#
+        )
+    };
+    let both = ["Nell", "Idris"].map(window).concat();
+    format!(
+        "<div class=\"windows my-8 grid max-w-[70rem] gap-x-8 gap-y-5 md:grid-cols-2\">\n{both}</div>\n"
+    )
+}
 
 /// An `<img>` of the docs as it is shown here, or a `<picture>` of one that is drawn for a narrow window as well. Each has
 /// its size, so that nothing moves when it comes.
@@ -20,6 +49,9 @@ pub fn figure(html: &str) -> Result<String, String> {
         let (name, after) = part.split_once('"').ok_or("a figure has no end")?;
         if name == LOGO {
             return Ok(String::new());
+        }
+        if let Some(live) = live(name) {
+            return Ok(live);
         }
         let (width, height) = size(name)?;
         let url = assets::find(name).ok_or_else(|| format!("there is no {name}"))?;
@@ -66,24 +98,23 @@ mod tests {
     }
 
     #[test]
-    fn one_that_is_drawn_for_a_narrow_window_has_the_size_of_each() {
-        let html = figure(&format!(
-            r#"<picture>
-<source media="(max-width: 40rem)" srcset="{RAW}tick-narrow.svg">
-<img alt="two windows" src="{RAW}tick.svg">
+    fn a_picture_of_the_two_windows_is_the_two_windows() {
+        let picture = |name| {
+            figure(&format!(
+                r#"<picture>
+<source media="(max-width: 40rem)" srcset="{RAW}{name}-narrow.svg">
+<img alt="two windows" src="{RAW}{name}.svg">
 </picture>"#
-        ));
-        let html = html.unwrap();
+            ))
+        };
+        assert_eq!(picture("tick").unwrap(), "");
+        let live = picture("add").unwrap();
+        assert_eq!(live.matches("<iframe").count(), 2, "{live}");
         assert!(
-            html.contains(r#" srcset="/assets/tick-narrow.svg?v="#),
-            "{html}"
+            live.contains(r#" id="later-nell" src="/window/""#),
+            "{live}"
         );
-        for size in [
-            r#" width="340" height="950">"#,
-            r#" width="840" height="446">"#,
-        ] {
-            assert!(html.contains(size), "{html}");
-        }
+        assert!(!live.contains("<img"), "{live}");
     }
 
     #[test]

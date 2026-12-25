@@ -23,19 +23,7 @@
     </div>
     <div class="size-52 justify-self-center text-strong max-lg:hidden">{{ crate::assets::LOGO.as_str()|safe }}</div>
   </div>
-  <div class="windows mt-8 grid max-w-[70rem] gap-x-8 gap-y-5 md:grid-cols-2">
-    {% for name in ["Nell", "Idris"] %}
-      <figure class="m-0">
-        <figcaption class="mb-2 text-meta text-muted">{{ name }}’s window</figcaption>
-        <iframe
-          class="block h-[21rem] w-full border border-rule md:h-[31rem]"
-          id="{{ name|lower }}"
-          src="{{ crate::lists::WINDOW }}/"
-          title="The list, as {{ name }} has it"
-        ></iframe>
-      </figure>
-    {% endfor %}
-  </div>
+  {{ docs::windows("")|safe }}
   <div class="story mt-10">
     {% if let Some(released) = ahead_of %}
       <p class="max-w-[46rem] text-meta text-muted">This describes main

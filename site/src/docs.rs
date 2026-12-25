@@ -9,8 +9,12 @@ mod page;
 
 use std::sync::LazyLock;
 
+pub use figure::windows;
 use links::Leads;
 pub use links::{API, HERE};
+
+/// Where the list is by itself, to be shown in a frame.
+pub const WINDOW: &str = "/window";
 
 /// What a page is made from.
 struct Source {

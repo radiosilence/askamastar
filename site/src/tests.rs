@@ -96,6 +96,9 @@ async fn the_first_page_says_what_the_crate_is_and_has_the_list_open_twice() {
     assert_eq!(lead.matches("<iframe").count(), 2);
     assert!(!story.contains("A Rust library for "));
     assert!(story.contains("How a tick travels"));
+    // The README has pictures of the list. The site has the list.
+    assert_eq!(story.matches("<iframe").count(), 2);
+    assert!(!story.contains("<img"), "{story}");
 }
 
 #[tokio::test]

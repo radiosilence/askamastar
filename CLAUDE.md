@@ -99,7 +99,8 @@ example is a change to the site. The site is a library and the example is in the
 their own application by `crate`. `lists.rs` has a list for each visitor, since what a stranger types is on it, and bounds how
 many there are and how much each holds. The list is at `/list` with the site around it and at `/window` by itself, which is
 what the other pages show in a frame. `visitor.rs` knows a visitor by a number in a cookie. `sent.js` says what such a window
-is asked for and sent.
+is asked for and sent. The README has pictures of two windows, `docs/tick.svg` and `docs/add.svg`, since nothing runs where it
+is read; in their place the first page has the windows themselves (`site/src/docs/figure.rs`).
 
 `bookshop.rs` serves sandō's `examples/graphql` at `/bookshop`, with the API that it asks on a port of the machine's own, and
 `/website` has it in a frame. It is a dependency from git, at a revision of sandō, and its build script builds its assets in.
