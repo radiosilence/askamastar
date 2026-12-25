@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
 #MISE description="Write the routers of the examples and the site from their files, or with --check see that they are what the files say"
-#MISE tools={"github:radiosilence/sando"="0.7.0"}
+#MISE tools={"github:radiosilence/sando"="0.11.0"}
 set -euo pipefail
 sdo routes "$@" examples/{albums,downloads,todo}/routes site/src/routes

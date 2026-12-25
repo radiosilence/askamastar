@@ -46,5 +46,5 @@ pub fn router() -> ::axum::Router<__root::Context> {
         .merge(index::layer(::axum::Router::new()
             .page::<index::Story>()  // GET  /
         ))
-        .fallback(__root::not_found)
+        .nowhere(__root::not_found)
 }
