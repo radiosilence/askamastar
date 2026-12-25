@@ -40,6 +40,8 @@ pub struct Open<P: Page> {
     drawn: Arc<Drawn>,
     /// Asked by the stream if anybody has been told, and by what is loaded for that whom.
     follows: Arc<Mutex<Follows>>,
+    /// Whether the page says when it changes, though it may be that nothing changes it now.
+    says_when: bool,
 }
 
 impl<P: Page> Open<P> {
@@ -47,7 +49,9 @@ impl<P: Page> Open<P> {
     pub async fn load(page: P, cx: P::Cx, asked: Asked) -> Result<Self, Instead> {
         let mut follows = Follows::default();
         // Before the page is loaded, so that a change while it loads is drawn after it, not missed.
-        let changes = page.changes(&cx).begun();
+        let changes = page.changes(&cx);
+        let says_when = !changes.is_unsaid();
+        let changes = changes.begun();
         let is_whole = !changes.is_empty();
         follows.page(changes);
         let here = Here::new(Arc::clone(&asked.address), Drawing::Loading);
@@ -59,12 +63,23 @@ impl<P: Page> Open<P> {
             stream,
             drawn: Arc::new(drawn),
             follows: Arc::new(Mutex::new(follows)),
+            says_when,
         })
     }
 
-    /// The page, for whoever asked for it. If anything on it can change, this is kept for them to follow.
+    /// Whether anything on it may change at some time, if not now.
+    pub fn may_change(&self) -> bool {
+        self.says_when || !self.drawn.nodes.is_empty()
+    }
+
+    /// Whether anything on it can change now.
+    fn is_live(&self) -> bool {
+        !lock(&self.follows).is_empty()
+    }
+
+    /// The page, for whoever asked for it. If it is live, this is kept for them to follow.
     pub fn show(mut self) -> Html {
-        if lock(&self.follows).is_empty() {
+        if !self.is_live() {
             return self.drawn.whole(None);
         }
         self.stream.asked.ticket = Ticket::new();

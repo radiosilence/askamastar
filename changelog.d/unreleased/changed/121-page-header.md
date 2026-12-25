@@ -1,0 +1,1 @@
+- **`askamastar-page` is the address of the first page.** The header was empty for an application at the root of its site, and a host that is told of headers in a file, as Cloudflare is in `_headers`, has none that are. A page that is served as a file can have it now, and is shown in place. A page that is open while the server is upgraded loads the next one whole.

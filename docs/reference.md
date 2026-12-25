@@ -545,6 +545,29 @@ is no socket to listen on and nothing to stop. Two things differ:
 - Nothing is kept between a page and its stream. What is on a page is loaded twice as it opens, once to show it and once
   to follow it, and if anything on it changed in between, all of it is sent.
 
+# Prerendering
+
+A page that is the same for everyone until the next deployment can be drawn as the site is built. It is served from then on
+without asking the application, so it is there sooner, and also while what it was read from is not.
+[`sdo build`](https://github.com/radiosilence/sando#prerendering) does so for a site that wants it. It goes from page to
+page by their links and asks for each with the header `sando-prerender: true`. The answer says `true` in the same header,
+or why the page is left to the application:
+
+| It is left to the application if | because |
+|---|---|
+| its address has a search | what serves a file has one for every search |
+| it has `changes`, even if nothing can change it now, or a part is on it | whoever has it open is sent them |
+| its `Cx` is an extractor other than `State` or `()` | that may read who asks |
+| something on it posts | it may show what that does |
+| it asks for the [`rest`](crate::rest()) of a list | a file is all of a page, and cannot answer with that alone |
+| it keeps a stream open with `askama_datastar::reopen` | that is there to change it |
+
+A page that reads what somebody may change, and does not say when it does, is as it was when the site was built. One that
+should not be is named in `Sando.toml` under `skip`, or has `changes`, which may answer `Changes::default()`.
+
+A page that was drawn ahead is shown in place as any other is, if it is served with the headers that the application
+answered with. It is known by its `askamastar-page`.
+
 # How it works
 
 A page is loaded and drawn one way, whatever asked for it:
@@ -672,7 +695,8 @@ skip. `start_paused` passes over the waiting where nothing that is loaded needs 
   for twice: by the page, which reads its headers and no more, and then by the browser. A link that should be asked for
   once, such as one that signs somebody in, has `rel="external"`.
 - A page is told from a file by its `askamastar-page` header. Without it, as behind a proxy or a layer that takes it out,
-  every link loads its page whole, and a live form searches only when it is submitted.
+  or from a host of files that sends no headers of a site's own, every link loads its page whole, and a live form searches
+  only when it is submitted.
 - Going back to one of the last eight pages shows it as it was left, before the server is asked. What has changed since is
   then changed on it, so for that moment it can show something that is no longer so. Attributes named by
   `data-preserve-attr` stay as they were left. The pages are forgotten where the browser loads a page whole, as after

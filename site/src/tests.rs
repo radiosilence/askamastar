@@ -107,7 +107,8 @@ async fn what_waits_to_be_released_is_had_from_the_repository() {
         });
         let says =
             format!("This describes main{at}, which is ahead of {version}, the last release.");
-        assert!(page.contains(&says), "{page}");
+        let said: Vec<_> = page.split_whitespace().collect();
+        assert!(said.join(" ").contains(&says), "{page}");
     }
 }
 
