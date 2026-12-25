@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.8.0
+
+### Added
+
+- **`askama.toml` is read.** Templates can be in another folder than `templates/`.
+- **An application draws the page for an address that leads nowhere.** `nowhere` takes a handler for those that no route has, and for those of a page whose path cannot be read.
+- **A parameter can be all that is left of a path.** `{*path}` in `/files/{*path}` holds the slashes too.
+
+### Changed
+
+- **The README says why.** It begins with what a change costs, and says what is different from a page wired by hand and what the crate does not suit.
+- **A `bool` in a form is `false` when its box is not ticked.** It was refused with a 422 unless it had a default. A box that is ticked needs no `value="true"`.
+
+### Internal
+
+- **mise asks GitHub for the releases of our own tools.** Its index of versions can be hours behind, which had CI run an `sdo` from before the one it needs.
+- **The site's tests ask GitHub for their tools with a token.** Without one they failed whenever others had used up the runner's allowance.
+- **The site serves a bookshop beside the to-do list.** It is an example of a website over a GraphQL API, and runs in the same process as the site.
+- **The site shows the to-do list itself where the README has pictures of it.** Its first page has two more live windows further down.
+- **A release moves only the site's own packages in its lockfile.** The published askamastar is there too, for the bookshop.
+
 ## 0.7.1
 
 ### Changed
