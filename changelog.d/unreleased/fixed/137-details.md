@@ -1,0 +1,1 @@
+- **A `<details>` that somebody opened stays open through an update.** It is closed only where the server had drawn it open. `data-preserve-attr="open"` is no longer needed for that.
