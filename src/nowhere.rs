@@ -16,10 +16,11 @@ use crate::here::{Drawing, Here, during};
 use crate::route::Refused;
 
 type Answer = Pin<Box<dyn Future<Output = Response> + Send>>;
+type Asked = dyn Fn(Request, &dyn Any) -> Answer + Send + Sync;
 
 /// The application's own handler for it, which is given the state of whichever router had the request.
 #[derive(Clone)]
-pub struct Nowhere(Arc<dyn Fn(Request, &dyn Any) -> Answer + Send + Sync>);
+pub struct Nowhere(Arc<Asked>);
 
 impl Nowhere {
     pub fn new<H, T, S>(handler: H) -> Self
