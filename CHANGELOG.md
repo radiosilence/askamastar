@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.0
+
+### Changed
+
+- **`$.rs` is in the reference.** It is the page at every address below its folder, and `sdo` 0.11 writes it into the router.
+- **A list whose items change places is no longer sent.** The page is told which goes where, and each keeps its focus, what is typed in it and what is open.
+
+### Fixed
+
+- **A `<details>` that somebody opened stays open through an update.** A visit, a restart of the server and a change to the rest of a list still close it, unless it has `data-preserve-attr="open"`.
+
+### Internal
+
+- **`askama.toml` is read with a crate that is maintained.** The audit refuses one that is not.
+
 ## 0.8.0
 
 ### Added

@@ -167,7 +167,7 @@ sent is Datastar, a small one that puts new HTML in place of the old. What askam
 
 ```toml
 [dependencies]
-askamastar = "0.8"
+askamastar = "0.9"
 axum = "0.8"
 serde = { version = "1", features = ["derive"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
