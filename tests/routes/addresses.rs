@@ -149,6 +149,11 @@ struct Stored {
     page: u32,
 }
 
+#[get("/{*path}")]
+struct Anything {
+    path: String,
+}
+
 #[tokio::test]
 async fn a_parameter_can_be_all_that_is_left_of_the_path() {
     async fn stored(stored: Stored) -> String {
@@ -182,10 +187,6 @@ async fn a_parameter_can_be_all_that_is_left_of_the_path() {
         assert_eq!(ask(&address).await.0, StatusCode::NOT_FOUND, "{address}");
     }
 
-    #[get("/{*path}")]
-    struct Anything {
-        path: String,
-    }
     let address = Anything::at("/example.org").to_string();
     assert_eq!(address, "/%00/example.org", "`//` would name another host");
 }
