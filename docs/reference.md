@@ -556,12 +556,14 @@ or why the page is left to the application:
 | It is left to the application if | because |
 |---|---|
 | its address has a search | what serves a file has one for every search |
-| it has `changes`, or a part of it does | whoever has it open is sent them |
+| it has `changes`, even if nothing can change it now, or a part is on it | whoever has it open is sent them |
 | its `Cx` is an extractor other than `State` or `()` | that may read who asks |
 | something on it posts | it may show what that does |
+| it asks for the [`rest`](crate::rest()) of a list | a file is all of a page, and cannot answer with that alone |
+| it keeps a stream open with `askama_datastar::reopen` | that is there to change it |
 
 A page that reads what somebody may change, and does not say when it does, is as it was when the site was built. One that
-should not be is named in `Sando.toml` under `skip`, or says when it changes, for which [`every`](crate::every()) will do.
+should not be is named in `Sando.toml` under `skip`, or has `changes`, which may answer `Changes::default()`.
 
 A page that was drawn ahead is shown in place as any other is, if it is served with the headers that the application
 answered with. It is known by its `askamastar-page`.

@@ -57,21 +57,40 @@ impl Page for Named {
     type View = Around;
 
     async fn load(&self, State(()): &State<()>) -> Result<Around> {
+        let form = || format!("<form{}></form>", Rename::at(7, Tab::Notes).form());
         Ok(Around(match self.name.as_str() {
-            "contact" => format!("<form{}></form>", Rename::at(7, Tab::Notes).form()),
+            "contact" => form(),
+            "plain" => format!("<noscript>{}</noscript>", form()),
             "count" => Count::live((), &()).await?.to_string(),
+            "albums" => format!("<ul{}></ul>", askamastar::rest("albums")),
+            "chat" => format!("<div{}></div>", askama_datastar::reopen("/said")),
             "gone" => {
                 return Err(instead(StatusCode::NOT_FOUND, Around("Gone".to_owned())).into());
             }
             _ => "All about it".to_owned(),
         }))
     }
+}
 
-    fn changes(&self, State(()): &State<()>) -> Changes {
-        if self.name == "clock" {
-            every(Duration::from_secs(1))
-        } else {
+/// A job, which changes until it is done.
+#[get("/jobs/{done}")]
+struct Job {
+    done: bool,
+}
+
+impl Page for Job {
+    type Cx = ();
+    type View = Around;
+
+    async fn load(&self, (): &()) -> Result<Around> {
+        Ok(Around("How far it is".to_owned()))
+    }
+
+    fn changes(&self, (): &()) -> Changes {
+        if self.done {
             Changes::default()
+        } else {
+            every(Duration::from_secs(1))
         }
     }
 }
@@ -106,6 +125,7 @@ impl Page for Mine {
 async fn told(at: &str, asks: Option<&str>) -> Option<String> {
     let app: Router = Router::new()
         .page::<Named>()
+        .page::<Job>()
         .page::<Search>()
         .page::<Mine>();
     let mut request = Request::get(at);
@@ -120,16 +140,19 @@ async fn told(at: &str, asks: Option<&str>) -> Option<String> {
 
 #[tokio::test]
 async fn a_page_can_be_drawn_ahead_unless_something_says_that_it_may_differ() {
+    let changes = Some("it says when it changes, or a part of it does");
+    let posts = Some("something on it posts, and it may show what that does");
     for (at, says) in [
         ("/about", Some("true")),
         ("/things/search", Some("its address has a search")),
-        ("/clock", Some("it is live")),
-        ("/count", Some("it is live")),
+        ("/jobs/false", changes),
+        ("/jobs/true", changes),
+        ("/count", changes),
         ("/things/mine", Some("its Cx may depend on who asks")),
-        (
-            "/contact",
-            Some("something on it posts, and it may show what that does"),
-        ),
+        ("/contact", posts),
+        ("/plain", posts),
+        ("/albums", Some("a list on it is asked for in pieces")),
+        ("/chat", Some("it has a stream of its own")),
         ("/gone", None),
     ] {
         assert_eq!(told(at, Some("true")).await.as_deref(), says, "{at}");

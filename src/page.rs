@@ -79,7 +79,7 @@ pub trait Page: Address + Send + Sync + 'static {
     /// instead.
     fn changes(&self, cx: &Self::Cx) -> Changes {
         let _ = cx;
-        Changes::default()
+        Changes::unsaid()
     }
 }
 
@@ -203,9 +203,9 @@ where
     let asked = Asked::of(&parts.headers, page.to_string());
     let Some(seen) = seen else {
         let open = Open::load(page, cx, asked).await?;
-        let is_live = open.is_live();
+        let may_change = open.may_change();
         let page = open.show();
-        let told = prerender::told::<P>(&parts.headers, &page, is_live);
+        let told = prerender::told::<P>(&parts.headers, &page, may_change);
         return Ok(([(PAGE, first())], told, page).into_response());
     };
     let until = parts.extensions.get().cloned();
