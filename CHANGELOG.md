@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.7.0
+
+### Added
+
+- **A build is told which pages it can draw ahead.** A page that is asked for with `sando-prerender: true` answers with the same if it is the same at every time and for everyone, and otherwise says why it may not be: its address has a search, it or a part of it says when it changes, its `Cx` may read who asks, or something on it posts or is asked for later. sandō writes those that can be into the program, or beside a Worker. [Prerendering](https://docs.rs/askamastar/latest/askamastar/reference/index.html#prerendering) has the rest.
+
+### Changed
+
+- **`askamastar-page` is the address of the first page.** The header was empty for an application at the root of its site, and a host that is told of headers in a file, as Cloudflare is in `_headers`, has none that are. A page that is served as a file can have it now, and is shown in place. A page that is open while the server is upgraded loads the next one whole.
+
+### Internal
+
+- **Templates are formatted with askama-analyzer 0.9.0.** What they render does not change.
+- **Tests hold with the templates' new line breaks.** They matched markup within one line.
+- **The site's development task runs sandō 0.6.0.** A build error stays in the open page when the page next updates itself.
+- **The README and the reference point to `sdo new`.** It writes an application to start from, with what it takes to run it on Cloudflare Workers or Kubernetes.
+
 ## 0.6.0
 
 ### Added
