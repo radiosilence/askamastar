@@ -297,8 +297,8 @@ async fn sign_out(session: Session, SignOut {}: SignOut) -> impl IntoResponse {
   last has it their way. A box, a radio button or a `<select>` shows what the server says, and so does a form that a
   `@post` of your own was made from.
 - A `<details>` that somebody has opened stays open through an update, unless the server had drawn it open and now does
-  not. It is known by its `id`, so one in a list has one. It is closed by a visit, by a change to it in what
-  [`rest`](crate::Route::rest) keeps, and where the server no longer knows what the page showed, as after a restart.
+  not. It is known by its `id`, so one in a list has one. It is closed by a visit, by a change to it in the rest of
+  a list, which `rest` loads, and where the server no longer knows what the page showed, as after a restart.
   `data-preserve-attr="open"` keeps it open through those as well.
 
 `Cx` is read when a page opens, when its stream connects again, which is about once a minute, and when an action's
