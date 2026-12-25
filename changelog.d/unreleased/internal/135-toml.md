@@ -1,0 +1,1 @@
+- **`askama.toml` is read with a crate that is maintained.** The audit refuses one that is not.
