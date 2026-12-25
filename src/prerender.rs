@@ -57,7 +57,6 @@ mod tests {
 
     /// An extractor of an application's own that happens to be called the same.
     mod own {
-        #[expect(dead_code, reason = "only its name is read")]
         pub struct State<T>(T);
     }
 
