@@ -1,0 +1,1 @@
+- **The tests ask GitHub for their tools with a token.** Without one a release failed when others had used up the runner's allowance.
