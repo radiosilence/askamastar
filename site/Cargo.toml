@@ -17,8 +17,8 @@ askamastar = { path = ".." }
 axum = "0.8.9"
 comrak = { version = "1.4.0", default-features = false }
 # The bookshop, a website over a GraphQL API, and the API. They are examples of sandō's.
-graphql-example = { git = "https://github.com/radiosilence/sando", rev = "60e87eb7dec78819a65a97c2e997acdc850df306", features = ["carried"] }
-graphql-example-api = { git = "https://github.com/radiosilence/sando", rev = "60e87eb7dec78819a65a97c2e997acdc850df306" }
+graphql-example = { git = "https://github.com/radiosilence/sando", rev = "31a8777838b00fc57fb80890b7e7aadaf61ece7e", features = ["carried"] }
+graphql-example-api = { git = "https://github.com/radiosilence/sando", rev = "31a8777838b00fc57fb80890b7e7aadaf61ece7e" }
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 koan-kit-web = "0.28.0"
 serde = { version = "1.0.230", features = ["derive"] }
