@@ -37,7 +37,8 @@ Web applications whose open pages keep themselves up to date, on axum, Askama an
   versions of an application that run at once: a topic's name is what it is as JSON, and a message that makes no sense is
   taken as something missed. Nothing an action does waits for the channel or fails with it, and whenever something may have
   been missed, every page is loaded again. Tested in `tests/shared/`, through a server by `mise run redis`.
-- **It works without scripts.** Every link has an `href` and every form an `action`; tested in `tests/notes.rs`.
+- **It works without scripts.** Every link has an `href` and every form an `action`; tested in `tests/notes.rs`. A button
+  that an application writes with `data-press="submit"` is the one exception, and the docs say so wherever they name it.
 - **The page goes where an action's answer says as it goes anywhere else.** An action sent in place is told its redirect in an event, not redirected, since `fetch` would hide where it ended and could not leave the site; tested in `tests/routes/`.
 - **The browser is sent no script but Datastar.** Behaviour is attributes on `<body>`, on forms and on the link to the rest of a list.
 

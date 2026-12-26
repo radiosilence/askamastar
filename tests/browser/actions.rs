@@ -103,19 +103,18 @@ async fn a_post_of_the_pages_own_after_a_link_says_where_the_page_ends() {
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn a_page_read_in_during_a_post_is_where_it_stays_after_a_link_to_the_same_page() {
-    let (_server, mut page) = at("/plain").await;
+    let (server, mut page) = at("/plain").await;
     page.read("document.querySelector('#read').setAttribute('data-on:click', \"@get('/')\")")
         .await;
     page.press("#to-plain").await;
     page.until(IDLE).await;
     page.press("#own-late").await;
     page.press("#read").await;
-    page.settles(&format!(
-        "{} && {} && {IDLE}",
-        shows("Home", "/"),
-        did("late")
-    ))
-    .await;
+    let is_home = format!("{} && {IDLE}", shows("Home", "/"));
+    page.settles(&is_home).await;
+    // A page that is read in like this is not followed at once, so it does not say what was done.
+    assert_eq!(server.app.done(), ["late"]);
+    page.settles(&is_home).await;
     page.close().await;
 }
 

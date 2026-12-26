@@ -106,15 +106,14 @@
           >
         {%- endfor %}
       </form>
-      {#- Rows without an `id`, the first of which goes each time. -#}
+      {#- Rows without an `id`, the first of which goes each time. Only the button says which it is. -#}
       <ul>
         {%- for n in done..done + 2 %}
           <li>
             <form{{ Do::at().form() }}>
               <input type="hidden" name="{{ Do::TO }}" value="held">
-              <input type="hidden" name="{{ Do::MS }}" value="{{ n }}">
               <input class="row" name="{{ Do::NAME }}" aria-label="Row {{ n }}">
-              <button>Send</button>
+              <button type="button" data-press="submit" name="{{ Do::MS }}" value="{{ n }}">Send</button>
             </form>
           </li>
         {%- endfor %}

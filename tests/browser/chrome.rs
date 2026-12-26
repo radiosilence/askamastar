@@ -205,9 +205,18 @@ impl Chrome {
 
     /// Presses Enter, wherever the focus is.
     pub async fn enter(&mut self) {
+        self.key("Enter", "\r", 13).await;
+    }
+
+    /// Presses the space bar, wherever the focus is.
+    pub async fn space(&mut self) {
+        self.key(" ", " ", 32).await;
+    }
+
+    async fn key(&mut self, key: &str, text: &str, code: u32) {
         for kind in ["keyDown", "keyUp"] {
             let event =
-                json!({"type": kind, "key": "Enter", "text": "\r", "windowsVirtualKeyCode": 13});
+                json!({"type": kind, "key": key, "text": text, "windowsVirtualKeyCode": code});
             self.ask("Input.dispatchKeyEvent", event).await;
         }
     }

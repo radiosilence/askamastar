@@ -1,2 +1,2 @@
-<button form="opens" name="{{ Titles::OPEN }}" value="{{ album.id }}">{{ album.title }}</button>
+<button{% if is_rest %} type="button" data-press="submit"{% endif %} form="opens" name="{{ Titles::OPEN }}" value="{{ album.id }}">{{ album.title }}</button>
 {% if self.is_open(album) %}{{ album.artist }}, {{ album.year }} <a{{ self.without(album).stay() }}>Close</a>{% endif %}
