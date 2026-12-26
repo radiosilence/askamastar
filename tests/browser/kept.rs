@@ -5,6 +5,8 @@ use std::time::Duration;
 use serde_json::json;
 use tokio::time::sleep;
 
+use crate::app::Server;
+use crate::chrome::Chrome;
 use crate::{IDLE, at, did, shows};
 
 #[tokio::test]
@@ -44,6 +46,102 @@ async fn what_is_kept_outlives_the_page_being_drawn_again_and_not_the_page() {
         "[document.querySelector('dialog').open, document.querySelector('#said').textContent]";
     assert_eq!(page.read(dialog).await, json!([false, "as drawn"]));
     assert_eq!(page.read("document.title").await, json!("Plain"));
+    page.close().await;
+}
+
+const DRAFT: &str = "/draft?is_held=true";
+
+/// What its fields say.
+const SAID: &str = "[...document.querySelectorAll('#edit :is(input:not([type=submit]), textarea, select)')]\
+     .map(at => at.type == 'checkbox' ? at.checked : at.value).join()";
+
+/// A page whose fields were written in, saved and left, and which is gone back to and not answered yet.
+async fn gone_back_to() -> (Server, Chrome) {
+    let server = Server::start();
+    server.app.answer();
+    let mut page = Chrome::open(&server.address(DRAFT)).await;
+    page.until(&shows("Draft", DRAFT)).await;
+    page.write("#title", " title").await;
+    page.write("#note", "\n\"noted\" & ").await;
+    page.press("#tick").await;
+    page.press("#untick").await;
+    page.read("document.querySelector('#pick').value = 'three'")
+        .await;
+    page.write("#secret", "hunter2").await;
+    page.write("[aria-label='Other twin']", "second").await;
+    page.until(&format!(
+        "document.querySelector('#secret').value == 'hunter2' && {SAID}.endsWith('second')"
+    ))
+    .await;
+    // It is saved as somebody goes on to the next field.
+    for _ in 0..500 {
+        if !server.app.done().is_empty() {
+            break;
+        }
+        sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(server.app.done(), ["Old title"]);
+    page.press("#to-album").await;
+    page.until(&format!("{} && {IDLE}", shows("Album", "/albums/a")))
+        .await;
+    server.app.hold();
+    page.go(-1).await;
+    page.until(&shows("Draft", DRAFT)).await;
+    (server, page)
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_kept_field_says_what_it_did_until_the_server_answers_and_a_password_does_not() {
+    let (server, mut page) = gone_back_to().await;
+    let note = "document.querySelector('#note').value";
+    page.settles(&format!(
+        "{note}.includes('\\n\"noted\" & ') && {SAID} == ['Old title', {note}, true, false, 'three', '', '', 'second'].join()"
+    ))
+    .await;
+    let stored = page.read("[...document.body.pages.values()].join()").await;
+    assert!(!stored.as_str().unwrap().contains("hunter2"));
+    server.app.answer();
+    page.settles(&format!(
+        "{IDLE} && {SAID} == 'Old title,as drawn,false,true,two,,,'"
+    ))
+    .await;
+    page.close().await;
+}
+
+/// The server had read what it answers with before that was saved.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_is_typed_in_a_kept_field_before_the_server_answers_stays() {
+    for focused in ["title", ""] {
+        let (server, mut page) = gone_back_to().await;
+        page.read("document.querySelector('#title').value = 'Typed'")
+            .await;
+        page.write("#title", " again").await;
+        if focused.is_empty() {
+            page.read("document.activeElement.blur()").await;
+        }
+        let typed = format!(
+            "document.querySelector('#title').value == 'Typed again' && document.activeElement.id == '{focused}' \
+             && !!document.querySelector('#edit #within')"
+        );
+        page.until(&typed).await;
+        server.app.answer();
+        page.settles(&format!("{IDLE} && {typed}")).await;
+        page.close().await;
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_kept_field_that_somebody_is_in_as_the_server_answers_is_the_one_they_are_in() {
+    let (server, mut page) = gone_back_to().await;
+    page.press("#note").await;
+    server.app.answer();
+    page.settles(&format!(
+        "{IDLE} && document.activeElement.id == 'note' && !!document.querySelector('#edit #within')"
+    ))
+    .await;
     page.close().await;
 }
 

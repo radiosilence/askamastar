@@ -56,7 +56,7 @@
         {%- for way in ["plain", "late", "here", "nowhere", "afresh"] %}
           <form id="tell-{{ way }}"{{ Tell::at(*way).form() }}><button>{{ way }}</button></form>
         {%- endfor %}
-        {%- for way in ["plain", "here", "nowhere"] %}
+        {%- for way in ["plain", "here", "nowhere", "late", "late-here", "late-afresh"] %}
           <button id="own-{{ way }}" type="button" data-on:click="@post('{{ Tell::at(*way) }}')">{{ way }}</button>
         {%- endfor %}
       </div>

@@ -105,7 +105,7 @@ pub async fn act(State(app): State<App>, back: Back, Do { name, ms, to }: Do) ->
 }
 
 pub async fn tell(State(app): State<App>, back: Back, Tell { way }: Tell) -> (Said, Response) {
-    if way == "late" {
+    if way.starts_with("late") {
         sleep(Duration::from_millis(400)).await;
     }
     app.act(&way);
@@ -114,8 +114,8 @@ pub async fn tell(State(app): State<App>, back: Back, Tell { way }: Tell) -> (Sa
     }
     let answer = match way.as_str() {
         "plain" | "late" => Plain::at().redirect().into_response(),
-        "here" => back.into_response(),
-        "afresh" => afresh(Plain::at().redirect()),
+        "here" | "late-here" => back.into_response(),
+        "afresh" | "late-afresh" => afresh(Plain::at().redirect()),
         _ => StatusCode::NO_CONTENT.into_response(),
     };
     (said(WORDS), answer)

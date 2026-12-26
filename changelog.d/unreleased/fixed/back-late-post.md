@@ -1,0 +1,1 @@
+- **An action that an attribute of your own posts leaves people where they have gone.** Somebody who had followed a link or gone back before its answer came was taken to the page that led to, or shown it under the address of another. They stay where they are now, as after a form from `form()`, and are told what was done there.

@@ -45,11 +45,18 @@ const SEEN: &str = "data-seen=\"\"";
 /// - `store` keeps the last few pages that were left, as they were, and `recall` puts one on the page while a visit `back`
 ///   asks for it, so that going back is not a wait with the wrong page in sight. The server's answer then changes what
 ///   is different. A picture that had loaded is drawn with the rest, not a moment later as a lazy one is. A dialog is
-///   closed, and nothing is on its way. What is kept is as the server drew it, which `note` has. Datastar does not compare
-///   that, nor what the application has it ignore, so what came with the stored page is `old`: it goes as the answer is
-///   put on the page, which brings its own. What both pages have, such as a player, has been there all along. The pages
-///   are in the memory of this document, so what loads another forgets them, as signing out does. So does a visit that
-///   is redirected, which one that signs somebody out by a link may be.
+///   closed, and nothing is on its way. What is kept is as the server drew it, which `note` has, and `fill` has its
+///   fields say what they did, but for a password. A field is known by its `id`, its name and its type, where there are as
+///   many of those in what was drawn. Datastar does not compare what is kept, nor what the application has it ignore, so
+///   what came with the stored page is `old`: it goes as the answer is put on the page, which brings its own, unless
+///   somebody is in it or has typed there since. What Datastar ignores on both pages, such as a player, has been there all
+///   along. The pages are in the memory of this document, so what loads another forgets them, as signing out does. So does
+///   a visit that is redirected, which one that signs somebody out by a link may be.
+/// - A Content Security Policy refuses a style in markup, and not one that a script sets. So a stored page has the styles
+///   there were in `data-styled`, and `recall` sets them as a script does. That needs no telling who gave an element its
+///   style: one that the policy refused as the server wrote it was never there, and is not put back. The root's is not
+///   stored, and is left as it is while the page is put back. A script has it say something of the window, such as how high
+///   the keyboard is, which may be another height by then. What is kept has the style that `note` found on it.
 /// - `press` has what was pressed for a visit say that it is `aria-busy` until the visit ends.
 /// - `read` asks for the page and hands it to Datastar as an answer to a `@get` of its own would be. Datastar is not
 ///   asked to read it, because it acts on whatever comes: it runs a script, takes JSON for signals and anything else for
@@ -81,17 +88,19 @@ const SEEN: &str = "data-seen=\"\"";
 ///   typed, opened or were sent should outlast that, which only another document is sure of. It is then `gone`: nothing
 ///   is read into it, and it is loaded again if the browser brings it back as it was. A person who had moved on
 ///   meanwhile stays where they are, loaded again.
+/// - `goes` is what the answer to an action comes to: `leave`, unless the person has gone elsewhere since it was sent:
+///   followed a link, gone back, typed a search, or been taken to another page. What the action said is then told of where
+///   they are, or are leaving. An answer that is `afresh` has that page loaded again. An action that an attribute of the
+///   application's own posts is known by what posted it, which has `asked`.
 /// - `say` tells of what an action [`said`](crate::said()) it did, in the event Datastar passes on from an answer that
 ///   says only that. `leave` does so once the page the answer leads to is shown, since what listens on this one, and
 ///   what that would show, may go with it. Where the browser loads the page there is nothing left to tell. The words are
 ///   the event's data, and are in no markup and no expression.
 /// - `send` posts a form for [`Action::form`](crate::Action::form), once however the connection fares, and then goes
-///   where the `answer` says, unless the person has gone elsewhere since: followed a link, gone back, typed a search,
-///   or been taken to another page by another form. A visit that only shows what another form did is not that. What the
-///   action said is then told of where they are, or are leaving. Datastar checks the form again, whatever
-///   `formnovalidate` said to the browser, and never finishes with one it will not send; the browser has checked what
-///   it should by the time a form submits, so it is told not to. It would also give up a form for another sent to the
-///   same address, which may be another row's.
+///   where the answer `goes`. A visit that only shows what another form did is not going elsewhere. Datastar checks the
+///   form again, whatever `formnovalidate` said to the browser, and never finishes with one it will not send; the browser
+///   has checked what it should by the time a form submits, so it is told not to. It would also give up a form for another
+///   sent to the same address, which may be another row's.
 ///
 /// - `press` marks what was pressed for a visit: a link, a button that is not in its form, or the form. The mark is taken off
 ///   as the page is there. Where a visit left a list on it, it is once that has come as well. A press that `comes` while any
@@ -131,9 +140,10 @@ const SEEN: &str = "data-seen=\"\"";
 /// - Going back shows the page as it was left, at once where that is `store`d, `y` down it, which is kept in the history
 ///   as the page scrolls. The browser is not to scroll as well, which Chrome does once the page is there, to a place of
 ///   its own in it. That is said of each entry as it is left, and taken back as the document goes or while it is out of
-///   sight, since a page that is loaded again is the browser's to scroll. So going back from a fragment is scrolled here
-///   too; pressing one has no `y` yet. Going back and forward again before the page came is staying. A page that is
-///   `gone` is not shown as it was left.
+///   sight, since a page that is loaded again is the browser's to scroll. An entry that was left in place still says so if
+///   another document loads it, as a jump past a page that was loaded whole does, so `data-init` scrolls to its `y`. Going
+///   back from a fragment is scrolled here too; pressing one has no `y` yet. Going back and forward again before the page
+///   came is staying. A page that is `gone` is not shown as it was left.
 /// - Before Datastar acts on an answer: an error that came in an event, for the `text` it has to say, is made the one
 ///   Datastar would have told of, so that whatever listens for those hears both. What an answer to a form says is noted
 ///   for `send`, with the words beside it, a whole page being what a login in front of the action answers with, which
@@ -252,7 +262,7 @@ const ATTRIBUTES: &str = concat!(
     r#" el.guard = (elements, page, to = page ? elements.split(' data-at=&quot;')[1].split('&quot;')[0].replaceAll('&amp;' + '#38;', '&amp;') : el.dataset.at) =>"#,
     r#" (is_near => (el.rest?.before(page), to == el.dataset.at || document.querySelectorAll('[data-pieces]').forEach(list =>"#,
     r#" is_near && el.rest?.same(list, elements) || list.remove()), is_near))(el.path(el.dataset.at) == el.path(to))"#,
-    r#" ? (page && el.old.splice(0).forEach(one => one.remove()), elements?.includes(' data-keep=') && el.hold(elements)) : (el.old = [], document.querySelectorAll('[data-keep]').forEach(kept => kept.remove()));"#,
+    r#" ? (page && el.old.splice(0).forEach(one => one.contains(document.activeElement) || one.remove()), elements?.includes(' data-keep=') && el.hold(elements)) : (el.old = [], document.querySelectorAll('[data-keep]').forEach(kept => kept.remove()));"#,
     r#" el.ours = to => to.origin == location.origin && !to.href.includes('#');"#,
     r#" el.query = (form, by) => (to => (to.search = new URLSearchParams(new FormData(form, by)), to))"#,
     r#"(new URL(form.getAttribute('action') || location, document.baseURI));"#,
@@ -272,9 +282,19 @@ const ATTRIBUTES: &str = concat!(
     r#" && (!has_gone || (navigation.entries().some(({key}) => key == el.entry)"#,
     r#" ? Object.values(navigation.traverseTo(el.entry)).forEach(done => done.catch(() => {}))"#,
     r#" : history.pushState({y: scrollY, ...el.rest?.high()}, '', el.dataset.at)), true))(el.here() != el.dataset.at);"#,
-    r#" el.pages = new Map(); el.drawn = new WeakMap(); el.old = [];"#,
+    r#" el.pages = new Map(); el.drawn = new WeakMap(); el.asked = new WeakMap(); el.old = [];"#,
     r#" el.note = () => document.querySelectorAll('[data-keep]').forEach(kept => el.drawn.has(kept) || el.drawn.set(kept, kept.outerHTML));"#,
     r#" el.note();"#,
+    r#" el.fill = (to, from) => { const what = 'input:not([type=password], [type=file], [autocomplete*=password i]), textarea, select';"#,
+    r#" const kinds = one => [one, ...one.querySelectorAll(what)].filter(field => field.matches(what)).reduce((kinds, field) =>"#,
+    r#" ((kinds[[field.id, field.name, field.type].join('\n')] ??= []).push(field), kinds), {});"#,
+    r#" const drawn = Object.entries(kinds(to)), shown = drawn.length ? kinds(from) : {};"#,
+    r#" drawn.forEach(([kind, fields]) => shown[kind]?.length == fields.length && fields.forEach((field, nth) => {"#,
+    r#" const {value, checked, options} = shown[kind][nth];"#,
+    r#" if (options) Array.from(field.options).forEach((option, at) => option.toggleAttribute('selected', !!options[at]?.selected));"#,
+    r#" else if (field.localName == 'textarea') field.textContent = '\n' + value;"#,
+    r#" else if (['checkbox', 'radio'].includes(field.type)) field.toggleAttribute('checked', checked);"#,
+    r#" else if (field.value != value) field.setAttribute('value', value); })); };"#,
     r#" el.store = () => {"#,
     r#" const page = document.documentElement, to = document.implementation.createHTMLDocument('');"#,
     r#" const bare = one => { const is_kept = one.matches?.('[data-keep]'), is_all = !is_kept && !one.querySelector?.('[data-keep]'), copy = to.importNode(one, is_all);"#,
@@ -284,15 +304,21 @@ const ATTRIBUTES: &str = concat!(
     r#" each('img', (img, shown) => shown.complete && shown.naturalWidth && (img.removeAttribute('loading'), img.setAttribute('decoding', 'sync')));"#,
     r#" each('body, a, form', one => (one.removeAttribute('aria-busy'), one.removeAttribute('data-failed')));"#,
     r#" each('dialog[open]', dialog => dialog.removeAttribute('open'));"#,
-    r#" each('[data-keep]', (kept, shown) => kept.outerHTML = el.drawn.get(shown) ?? '');"#,
+    r#" copy.removeAttribute('style'); copy.setAttribute('data-preserve-attr', [copy.dataset.preserveAttr, 'style'].join(' '));"#,
+    r#" each('[style]', (one, shown) => (one.setAttribute('data-styled', shown.style?.cssText ?? ''), one.removeAttribute('style')));"#,
+    r#" each('[data-keep]', (kept, shown) => { const {previousSibling: before, parentNode: around} = kept, drawn = el.drawn.get(shown);"#,
+    r#" kept.outerHTML = drawn ?? ''; drawn && el.fill(before ? before.nextSibling : around.firstChild, shown); });"#,
     r#" el.pages.delete(el.dataset.at); el.pages.set(el.dataset.at, copy.outerHTML);"#,
     r#" if (el.pages.size > 8) el.pages.delete(el.pages.keys().next().value); };"#,
     r#" el.put = elements => document.dispatchEvent(new CustomEvent('datastar-fetch',"#,
     r#" {detail: {type: 'datastar-patch-elements', el, argsRaw: {elements}}}));"#,
     r#" el.apart = () => Array.from(document.querySelectorAll('[data-keep], [data-ignore-morph]'));"#,
     r#" el.recall = at => { if (!el.pages.has(at)) return;"#,
-    r#" const before = new Set(el.apart());"#,
-    r#" el.put(el.pages.get(at)); el.at = el.dataset.at; el.old = el.apart().filter(one => !before.has(one) && !one.list); el.mark(); };"#,
+    r#" const before = new Set(el.apart()); let last;"#,
+    r#" el.put(el.pages.get(at)); el.at = el.dataset.at;"#,
+    r#" el.old = el.apart().filter(one => (one.hasAttribute('data-keep') || !before.has(one)) && !one.list && !last?.contains(one) && (last = one)); el.mark();"#,
+    r#" document.querySelectorAll('[data-styled]').forEach(one => (one.style.cssText = one.dataset.styled, one.removeAttribute('data-styled')));"#,
+    r#" scrollTo(0, el.y || 0); };"#,
     r#" el.press = on => { if (el.pressed) el.pressed.ariaBusy = null; el.pressed = on; if (on) on.ariaBusy = true; };"#,
     r#" el.visit = (url, by, from = el) => el.gone ? location.assign(url) : (el.press(), ['typing', 'more', 'grow'].includes(by) || url == new URL(el.dataset.at, location) || el.store(),"#,
     r#" el.visiting?.abort(), el.following?.abort(), el.rest?.stop(), el.visiting = new AbortController(),"#,
@@ -313,14 +339,15 @@ const ATTRIBUTES: &str = concat!(
     r#"(el.shorter.has(to.href) ? new URL(el.dataset.at, location) : to)"#,
     r#" : to.protocol == 'javascript:' || (el.visiting?.abort(), el.gone = afresh,"#,
     r#" to.origin == location.origin && (to.hash = ''), location.assign(to.href));"#,
+    r#" el.goes = (moves, to, afresh, from, text) => moves == el.moves ? el.leave(to, afresh, from, text)"#,
+    r#" : afresh ? el.leave(new URL(location), true) : el.say(from, text);"#,
     r#" el.told = to => to.href == new URL(el.dataset.at, location) && el.here() == el.dataset.at"#,
     r#" && el.dataset.live == 'page' && !el.ariaBusy && !el.lost && Date.now() - el.heard < 20000;"#,
     r#" el.send = (form, post) => form.ariaBusy == 'true' || ((sent, checks) => (el.visiting?.abort(), el.waiting++,"#,
     r#" el.sent.set(form, sent), el.touched.add(form), form.ariaBusy = true, form.removeAttribute('data-failed'),"#,
     r#" form.noValidate = true, post({contentType: 'form', retry: 'never', requestCancellation: 'disabled'})"#,
     r#".catch(() => sent.failed ??= '')"#,
-    r#".then(() => sent.to && (sent.moves == el.moves ? el.leave(new URL(sent.to, sent.from), sent.afresh, form, sent.text)"#,
-    r#" : sent.afresh ? el.leave(new URL(location), true) : el.say(form, sent.text)))"#,
+    r#".then(() => sent.to && el.goes(sent.moves, new URL(sent.to, sent.from), sent.afresh, form, sent.text))"#,
     r#".then(() => (el.sent.get(sent.form) == sent && (form => (el.sent.delete(form), form.ariaBusy = null,"#,
     r#" sent.failed != null ? form.setAttribute('data-failed', sent.failed) : sent.to ? (el.reset(form), el.touched.delete(form))"#,
     r#" : sent.typed.forEach(([field, value, drawn]) => el.of(field) == form && field.value == value"#,
@@ -328,7 +355,8 @@ const ATTRIBUTES: &str = concat!(
     r#" --el.waiting || el.look())), form.noValidate = checks))"#,
     r#"({form, typed: el.fields(form).filter(field => el.typed.has(field)).map(field => [field, field.value, field.defaultValue]),"#,
     r#" moves: el.moves, from: new URL(form.getAttribute('action'), location)}, form.noValidate);"#,
-    r#" history.replaceState(history.state, '', el.dataset.at + location.hash); el.follow()""#,
+    r#" history.replaceState(history.state, '', el.dataset.at + location.hash);"#,
+    r#" history.scrollRestoration == 'manual' && history.state?.y >= 0 && scrollTo(0, history.state.y); el.follow()""#,
     r#" data-on:click="(a => a?.href && el.ours(a) && !evt.defaultPrevented"#,
     r#" && !(evt.button || evt.metaKey || evt.ctrlKey || evt.shiftKey || evt.altKey)"#,
     r#" && a.matches('a[href]:not([target], [download], [rel~=external])') && !a.isContentEditable"#,
@@ -340,6 +368,7 @@ const ATTRIBUTES: &str = concat!(
     r#" && ((how, on) => (evt.preventDefault(), el.comes(how, to.href, on) || (el.visit(to.href, how), el.press(on))))"#,
     r#"(form.getAttribute('data-visit') == 'stay' && 'stay', by && by.closest('form') != form ? by : form))(el.query(form, by)))(evt.target, evt.submitter)""#,
     r#" data-on:change="el.touch(evt.target)""#,
+    r#" data-on:input__capture="el.old = el.old.filter(one => !one.contains(evt.target))""#,
     r#" data-on:input="el.touch(evt.target), el.typed.add(evt.target), (form => form && (el.visiting?.abort(), el.moves++, el.typing = form))"#,
     r#"(evt.target.closest('form[data-visit=live]'))""#,
     r#" data-on:input__debounce.200ms="el.typing?.isConnected && el.visit(el.query(el.typing).href, 'typing')""#,
@@ -353,7 +382,7 @@ const ATTRIBUTES: &str = concat!(
     r#" && (el.touched.forEach(form => el.contains(form) || el.touched.delete(form)), el.forms = Array.from(el.touched, el.known)), sent)"#,
     r#" ? type == 'error' ? sent.failed = argsRaw.text ?? '' : type == 'datastar-go' ? (sent.to = argsRaw.to, sent.afresh = argsRaw.afresh, sent.text = argsRaw.text)"#,
     r#" : page ? (sent.to = el.dataset.at, sent.afresh = true, evt.stopImmediatePropagation()) : el.guard(argsRaw.elements)"#,
-    r#" : type == 'datastar-go' ? el.leave(new URL(argsRaw.to, location), argsRaw.afresh, evt.detail.el, argsRaw.text)"#,
+    r#" : type == 'datastar-go' ? el.goes(el.asked.get(evt.detail.el), new URL(argsRaw.to, location), argsRaw.afresh, evt.detail.el, argsRaw.text)"#,
     r#" : page && !argsRaw.elements.includes(' data-at=') ? evt.stopImmediatePropagation()"#,
     r#" : type == 'datastar-patch-elements' && (el.guard(argsRaw.elements, page), evt.detail.el == el && el.deafen()))"#,
     r#"(evt.detail, el.sent.get(evt.detail.el), evt.detail.type == 'datastar-patch-elements'"#,
@@ -361,6 +390,7 @@ const ATTRIBUTES: &str = concat!(
     r#" data-on:datastar-fetch="(({type, el: from, argsRaw}) => (from == el && (type == 'datastar-over' ? (delete el.dataset.live, el.following.abort()) : type.startsWith('datastar-')"#,
     r#" ? (el.heard = Date.now(), el.lost = false) : type == 'retrying' && (el.lost = true)),"#,
     r#" type == 'datastar-order' && (el.rest?.before(), el.order(argsRaw.order), el.rest?.after(), el.look(), el.dataset.seen = ''),"#,
+    r#" type == 'started' && el.asked.set(from, el.moves),"#,
     r#" type == 'started' && !el.sent.has(from) && el.typed.forEach(field => el.of(field) == el.of(from) && el.typed.delete(field)),"#,
     r#" type == 'datastar-patch-elements' && (el.rest?.after(), el.hear(), el.hold(), el.note(), el.shut(), el.look(),"#,
     r#" el.forms && el.settle(el.forms),"#,

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Draft</title>
+    {{ askamastar::head() }}
+  </head>
+  <body{{ askamastar::body() }}>
+    <h1 id="heading">Draft</h1>
+    <a id="to-album" href="/albums/a">Album</a>
+    <div{{ askamastar::keep("edit") }}>
+      <input id="title" value="{{ title }}" aria-label="Title" data-on:change="@post('/draft/' + encodeURIComponent(el.value))">
+      <textarea id="note" aria-label="Note">as drawn</textarea>
+      <input id="tick" type="checkbox" aria-label="Tick">
+      <input id="untick" type="checkbox" checked aria-label="Untick">
+      <select id="pick" aria-label="Pick"><option>one<option selected>two<option>three</select>
+      <input id="secret" type="password" aria-label="Secret">
+      <input name="twin" aria-label="Twin"><input name="twin" aria-label="Other twin">
+      <input type="submit">
+      <i{{ askamastar::keep("within") }}>{{ drawn }}</i>
+    </div>
+    <p id="tall">Tall</p>
+  </body>
+</html>

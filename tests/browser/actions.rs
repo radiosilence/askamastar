@@ -1,7 +1,12 @@
 //! An action that is sent in place.
 
-use serde_json::json;
+use std::time::Duration;
 
+use serde_json::json;
+use tokio::time::sleep;
+
+use crate::app::Server;
+use crate::chrome::Chrome;
 use crate::{IDLE, app, at, did, shows};
 
 #[tokio::test]
@@ -13,6 +18,69 @@ async fn a_link_followed_during_an_action_is_where_the_page_stays() {
     page.settles(&format!("{} && {IDLE}", shows("Plain", "/plain")))
         .await;
     assert_eq!(server.app.done(), ["here"]);
+    page.close().await;
+}
+
+/// One that an attribute of the page's own posts, which is no form's.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_link_followed_during_a_post_of_the_pages_own_is_where_the_page_stays() {
+    for way in ["late", "late-here"] {
+        let (server, mut page) = at("/").await;
+        page.press(&format!("#own-{way}")).await;
+        page.press("#to-slow").await;
+        page.settles(&format!("{} && {IDLE}", shows("Slow", "/slow")))
+            .await;
+        assert_eq!(server.app.done(), [way]);
+        page.close().await;
+    }
+}
+
+/// The address is already that of the page they went back to when the answer comes, and the page has yet to.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn going_back_during_a_post_of_the_pages_own_is_where_the_page_stays() {
+    let slow = "/slow?is_held=true";
+    for way in ["late", "late-here"] {
+        for is_stored in [true, false] {
+            let server = Server::start();
+            server.app.answer();
+            let mut page = Chrome::open(&server.address(slow)).await;
+            page.until(&shows("Slow", slow)).await;
+            page.press("#to-third").await;
+            page.until(&format!("{} && {IDLE}", shows("Third", "/third")))
+                .await;
+            server.app.hold();
+            if !is_stored {
+                page.read("document.body.pages.clear()").await;
+            }
+            page.press(&format!("#own-{way}")).await;
+            page.go(-1).await;
+            // Longer than the answer takes.
+            sleep(Duration::from_secs(1)).await;
+            assert_eq!(server.app.done(), [way]);
+            server.app.answer();
+            page.settles(&format!("{} && {IDLE}", shows("Slow", slow)))
+                .await;
+            page.close().await;
+        }
+    }
+}
+
+/// Who is signed in has changed, so nothing of the page that they went to is left either.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_link_followed_during_a_sign_out_of_the_pages_own_is_loaded_again() {
+    let (_server, mut page) = at("/").await;
+    page.read("window.loaded = 'once'").await;
+    page.press("#own-late-afresh").await;
+    page.press("#to-third").await;
+    page.until(&shows("Third", "/third")).await;
+    page.settles(&format!(
+        "{} && window.loaded == null",
+        shows("Third", "/third")
+    ))
+    .await;
     page.close().await;
 }
 

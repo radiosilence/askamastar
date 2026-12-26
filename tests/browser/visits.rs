@@ -98,6 +98,35 @@ async fn a_long_list_is_where_it_was_left_each_time_and_once_it_is_loaded_again(
     page.close().await;
 }
 
+/// Only the entry that a document is left at is given back to the browser to scroll. The one before it is not.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_page_that_another_document_loads_from_an_entry_left_in_place_is_where_it_was() {
+    let feed = "/feed?shown=450&fails_at=455";
+    let (_server, mut page) = at(feed).await;
+    page.until(IDLE).await;
+    page.read("window.loaded = 'once'; scrollTo(0, 5000)").await;
+    page.until("history.state?.y == 5000").await;
+    page.press("#to-plain").await;
+    page.until(&format!("{} && {IDLE}", shows("Plain", "/plain")))
+        .await;
+    page.read("document.querySelector('#links').hidden = false")
+        .await;
+    page.press("#external").await;
+    page.until(&format!(
+        "{} && !window.loaded && !!document.body.visit",
+        shows("Third", "/third")
+    ))
+    .await;
+    page.go(-2).await;
+    page.settles(&format!(
+        "!!document.body?.visit && {} && {IDLE} && !window.loaded && scrollY == 5000",
+        shows("Feed", feed)
+    ))
+    .await;
+    page.close().await;
+}
+
 /// The browser is told not to scroll, so going back from a part of the page is the page's to do as well.
 #[tokio::test]
 #[ignore = "needs Chrome"]
@@ -141,6 +170,49 @@ async fn the_browser_scrolls_a_page_that_was_out_of_sight() {
     page.settles(&scrolls("auto")).await;
     page.read(&sight(false)).await;
     page.settles(&scrolls("manual")).await;
+    page.close().await;
+}
+
+/// A policy without `'unsafe-inline'` refuses a style in markup, and not one that a script gives an element. What it gives
+/// the root is of the window, such as how high the keyboard is, and is not the page's to put back.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_style_that_a_script_gave_is_put_back_where_a_policy_refuses_one_in_markup() {
+    let draft = "/draft?is_held=true";
+    let server = Server::start();
+    server.app.answer();
+    let mut page = Chrome::open(&server.address(draft)).await;
+    page.until(&shows("Draft", draft)).await;
+    page.read(
+        "window.refused = []; document.addEventListener('securitypolicyviolation', evt => \
+         window.refused.push(evt.violatedDirective)); \
+         document.documentElement.style.setProperty('--inset', '1px'); \
+         document.querySelector('#to-album').style.position = 'fixed'; \
+         document.querySelector('#tall').style.height = '4000px'; scrollTo(0, 1500)",
+    )
+    .await;
+    page.until("history.state?.y == 1500").await;
+    page.press("#to-album").await;
+    page.until(&format!("{} && {IDLE}", shows("Album", "/albums/a")))
+        .await;
+    server.app.hold();
+    page.read("document.documentElement.style.setProperty('--inset', '2px')")
+        .await;
+    page.go(-1).await;
+    page.until(&shows("Draft", draft)).await;
+    page.settles("window.refused.length == 0").await;
+    page.settles(&format!(
+        "{} && scrollY == 1500 && document.querySelector('#tall').style.height == '4000px' \
+         && document.documentElement.style.cssText == '--inset: 2px;'",
+        shows("Draft", draft)
+    ))
+    .await;
+    server.app.answer();
+    page.settles(&format!(
+        "{} && {IDLE} && window.refused.length == 0 && !document.querySelector('[style], [data-styled]')",
+        shows("Draft", draft)
+    ))
+    .await;
     page.close().await;
 }
 
