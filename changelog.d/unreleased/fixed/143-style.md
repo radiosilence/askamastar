@@ -1,0 +1,1 @@
+- **Going back breaks no Content Security Policy.** A style that a script had set, as `data-show` does, was put back as markup, which a policy without `'unsafe-inline'` refuses and reports. It is set as a script sets it, and that of `<html>` is left as it is.
