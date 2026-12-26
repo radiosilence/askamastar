@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
 use askama_datastar::{Html, events};
-use askamastar::{RouterExt, keep};
+use askamastar::{RouterExt, Submission, keep};
 use axum::Router;
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -42,6 +42,8 @@ pub struct App {
     is_locked: Arc<Mutex<bool>>,
     drawn: Arc<AtomicU32>,
     asked: Arc<AtomicU32>,
+    /// Which submission each of those was.
+    submissions: Arc<Mutex<Vec<Submission>>>,
     /// Which release of it this is.
     release: Arc<AtomicU32>,
     /// Another site.
@@ -59,6 +61,11 @@ impl App {
     /// How many times something has been asked for with [`actions::Do`], whether it was done yet or not.
     pub fn asked(&self) -> u32 {
         self.asked.load(Ordering::Relaxed)
+    }
+
+    /// Which submission each of those was.
+    pub fn submissions(&self) -> Vec<Submission> {
+        self.submissions.lock().unwrap().clone()
     }
 
     /// Kilobytes of the large file that a visit has read.

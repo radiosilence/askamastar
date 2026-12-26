@@ -17,6 +17,7 @@ mod released;
 mod rest;
 mod said;
 mod strangers;
+mod submitted;
 mod typing;
 mod under;
 mod visits;

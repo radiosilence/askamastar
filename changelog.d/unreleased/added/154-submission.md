@@ -1,0 +1,1 @@
+- **`Submission` says which submission of a form a request is.** A browser may send a form again by itself where the connection is cut before an answer comes. Both requests have the same `id`, and another press or another tab has another, so an action that must not be done twice can store it and answer the second as the first.
