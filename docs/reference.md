@@ -140,10 +140,10 @@ that as it is, since a redirect to a tidier address forgets the pages to go back
 time, a link does: it is the same whatever is open.
 
 As a submit is put in the page, Chrome goes over all the fields of its form, so each piece takes longer the more of the
-list is there. With 7,000 rows that comes to a second or more. A `type="button"` costs nothing of the kind, and
-`data-press="submit"` has the `<body>` make it a submit while it is pressed, with the mouse or a key. Without scripts it
-does nothing, so the rows that the page opens with have ordinary buttons. A `type="button"` that does not say so sends
-nothing, whatever its `form`.
+list is there. With 7,000 rows that came to 0.8 s here, and to 3.6 s in an application. A `type="button"` costs nothing of
+the kind, and `data-press="submit"` has the `<body>` make it a submit while it is pressed, with the mouse or a key.
+Without scripts it does nothing, so the rows that the page opens with have ordinary buttons. A `type="button"` that does
+not say so sends nothing, whatever its `form`.
 
 A row in the rest opens once that has come, which is after the page. What was pressed is `aria-busy` until then.
 
