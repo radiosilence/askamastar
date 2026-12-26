@@ -54,7 +54,7 @@ async fn an_action_that_the_browser_asks_for_again_is_the_same_submission() {
     let server = Server::start();
     let behind = server.address("").replace("http://", "");
     let proxy = cutting_once(behind).await;
-    let mut page = Chrome::open(&format!("{proxy}/plain")).await;
+    let mut page = Chrome::open(&format!("{proxy}/feed")).await;
     page.until(IDLE).await;
     page.press("#star button").await;
     while server.app.asked() < 2 {

@@ -196,7 +196,7 @@ is kept with it, so what is said of it is in a signal, which the next page shows
 ```
 
 Nothing is loaded whole for a change to an open page, a search that is typed, a link that stays, or going back to a page
-with text that was typed on it, so what was typed is not lost. What an action said is lost where the page that it leads to
+that has again what was written in something that is kept, so nothing that is there is lost. What an action said is lost where the page that it leads to
 is loaded whole.
 
 ## Going back

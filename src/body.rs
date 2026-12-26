@@ -84,8 +84,8 @@ const SEEN: &str = "data-seen=\"\"";
 ///   alone, and the hash in its name: eight or more digits of base 16, or the eight characters that Vite writes, which are
 ///   told from a word by their capitals and digits. One that the document does not have in any version is only another
 ///   page's. It asks nothing of a visit that does not leave the page, where what was typed would be lost, nor of a stream.
-///   The next that leaves finds the same. What is `left` is the page from before `recall` has put another there, and going
-///   back to one with text that was typed on it leaves that be. `read` then gives the address that it ended at, which
+///   The next that leaves finds the same. What is `left` is the page from before `recall` has put another there, and one that
+///   was `refilled` with what somebody had written on it is left be. `read` then gives the address that it ended at, which
 ///   `load` has the browser ask for: as it is for a page gone back to, so that it keeps its place in the history and,
 ///   `whole` being so, where it was scrolled to.
 /// - `random` tells one submission of a form from another. The browser may send one again by itself, with the same headers.
@@ -315,7 +315,7 @@ const ATTRIBUTES: &str = concat!(
     r#" el.renews = elements => el.scripts(new DOMParser().parseFromString(elements.split(/<\/head|<body/i)[0], 'text/html'))"#,
     r#".some(src => !el.loaded.includes(src) && el.loaded.some(old => el.unversioned(old) == el.unversioned(src)));"#,
     r#" el.leaves = to => to.href != el.left.href && !['typing', 'grow'].includes(el.by) && !(el.near() && to.pathname == el.left.pathname)"#,
-    r#" && !(el.by == 'back' && Array.from(el.typed).some(field => field.isConnected));"#,
+    r#" && !el.refilled;"#,
     r#" el.outdated = (elements, to) => el.leaves(new URL(to)) && el.renews(elements)"#,
     r#" && document.dispatchEvent(new CustomEvent('datastar-fetch', {cancelable: true, detail: {type: 'datastar-outdated', el, argsRaw: {to}}}));"#,
     r#" el.load = (to, by) => by == 'back' ? (el.whole = true, el.scrolls(), location.reload()) : location.assign(to);"#,
@@ -377,14 +377,14 @@ const ATTRIBUTES: &str = concat!(
     r#" said = Array.from(document.querySelectorAll('[data-left-said]'), field => [field, JSON.parse(field.dataset.leftSaid)]);"#,
     r#" said.forEach(([field]) => field.removeAttribute('data-left-said')); };"#,
     r#" el.put(el.pages.get(at)); el.dress = null; el.at = el.dataset.at;"#,
-    r#" el.old = el.apart().filter(one => (one.hasAttribute('data-keep') || !before.has(one)) && !one.list && !last?.contains(one) && (last = one)); el.mark();"#,
+    r#" el.old = el.apart().filter(one => (one.hasAttribute('data-keep') || !before.has(one)) && !one.list && !last?.contains(one) && (last = one)); el.mark(); el.refilled = !!said?.length;"#,
     r#" said?.forEach(([field, said]) => { if (field.options) Array.from(field.options).forEach(option => option.selected = said.includes(option.value));"#,
     r#" else if (typeof said == 'boolean') field.checked = said; else field.value = said; el.touch(field); el.typed.add(field); }); };"#,
     r#" el.press = on => { if (el.pressed) el.pressed.ariaBusy = null; el.pressed = on; if (on) on.ariaBusy = true; };"#,
     r#" el.visit = (url, by, from = el) => el.gone ? location.assign(url) : (el.press(), ['typing', 'more', 'grow'].includes(by) || url == new URL(el.dataset.at, location) || el.store(),"#,
     r#" el.visiting?.abort(), el.following?.abort(), el.rest?.stop(), el.visiting = new AbortController(),"#,
     r#" by == 'grow' ? el.spent.add(url) : el.spent.clear(), by == 'grow' || by == 'answer' || (el.typing = null),"#,
-    r#" (el.counts = !['grow', 'answer', 'typing'].includes(by)) && el.moves++, el.by = by, el.going = url, el.left = new URL(el.dataset.at, location), by == 'back' && el.recall(url), el.shown = false, el.ariaBusy = true, by == 'back' || el.keep(),"#,
+    r#" (el.counts = !['grow', 'answer', 'typing'].includes(by)) && el.moves++, el.by = by, el.going = url, el.left = new URL(el.dataset.at, location), el.refilled = false, by == 'back' && el.recall(url), el.shown = false, el.ariaBusy = true, by == 'back' || el.keep(),"#,
     r#" (visiting => el.read(url, visiting.signal).then(missing => (visiting.signal.aborted && el.spent.delete(url), visiting == el.visiting && el.shown && el.sent.has(from) && (el.sent.get(from).shown = true),"#,
     r#" visiting == el.visiting && (el.ariaBusy = null, el.counts = false, by == 'stay' && el.shown || el.press(),"#,
     r#" el.shown || visiting.signal.aborted || (missing?.length ? (el.load(missing, by), true) : by == 'answer' && 'live' in el.dataset && url == new URL(el.dataset.at, location))"#,
@@ -543,8 +543,8 @@ const ATTRIBUTES: &str = concat!(
 /// a new version, and the event comes again at the next visit. The reference has an example.
 ///
 /// What is changed on an open page, a search that is typed and a link that [stays](crate::Address::stay) load nothing whole,
-/// and nor does going back to a page with text that was typed on it, so nothing that was typed is lost. The next visit to
-/// another page does. What an action [`said`](crate::said()) is lost where the page that it leads to is loaded whole. A
+/// and nor does going back to a page that has again what was written in something that is [kept](crate::keep()), so
+/// nothing that is there is lost. The next visit to another page does. What an action [`said`](crate::said()) is lost where the page that it leads to is loaded whole. A
 /// stylesheet needs none of this: a new one applies as it comes.
 ///
 /// Without scripts, the same page works by loading each address whole.
