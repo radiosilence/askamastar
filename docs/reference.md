@@ -903,7 +903,7 @@ page. They are expressions that Datastar reads, and all that askamastar has the 
 9.8 kB gzipped, which fits in the 14 kB or so that a new connection is usually sent before the browser has answered. A
 server that compresses each page as it is asked for spends about 0.45 ms on them with gzip, or 0.35 ms with brotli at
 quality 4. They are sent as they are written: with shorter names throughout and no spare spaces, a page would be at most
-0.9 kB less, gzipped. The page with the [`rest`](crate::rest()) of a list has 17 kB more on its link, 6 kB gzipped,
+0.9 kB less, gzipped. The page with the [`rest`](crate::rest()) of a list has 17 kB more on its link, 5 kB gzipped,
 and no other page has that.
 
 An action that leads to another page takes two requests, its own and one for that page. One that leads to the live page
