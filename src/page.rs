@@ -234,11 +234,13 @@ where
 {
     // A page that was kept has a `Cx`, and goes on with that. This may still refuse whoever has been signed out meanwhile.
     let (page, cx) = read::<P, S>(state, parts).await?;
+    let cx = Arc::new(cx);
     let asked = Asked::of(&parts.headers, page.to_string());
     let Some(seen) = seen else {
         let open = match step::From::of(&parts.headers) {
             Some(from) => {
-                match step::<P, S>(state, parts, Open::load(page, cx, asked), &from).await? {
+                let open = Open::load(page, Arc::clone(&cx), asked);
+                match step::<P, S>(state, parts, open, &cx, &from).await? {
                     Ok(step) => return Ok(step),
                     Err(open) => *open,
                 }
@@ -261,11 +263,13 @@ where
 }
 
 /// Answers with what makes the page `open` of the one that a step is taken `from`. Both are loaded at once. That is the page
-/// `open` itself where all of it is to be sent.
+/// `open` itself where all of it is to be sent. Both have the `cx` of this request, so what is done where that is extracted is
+/// done once. One that depends on the address makes another page than the browser has, whose version says so.
 async fn step<P, S>(
     state: &S,
     parts: &Parts,
     open: impl Future<Output = Result<Open<P>, Instead>>,
+    cx: &P::Cx,
     from: &step::From,
 ) -> Result<Result<Response, Box<Open<P>>>, Instead>
 where
@@ -276,9 +280,9 @@ where
     let was = async {
         let mut parts = parts.clone();
         rest::search(&mut parts, &from.address)?;
-        let (page, cx) = read::<P, S>(state, &mut parts).await.ok()?;
+        let page = P::from_request_parts(&mut parts, state).await.ok()?;
         let here = Here::new(page.to_string(), Drawing::Loading);
-        write(&page, &cx, here, 0).await.ok()
+        write(&page, cx, here, 0).await.ok()
     };
     let (open, was) = join(open, was).await;
     let open = open?;

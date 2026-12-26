@@ -37,7 +37,7 @@ use kept::{Left, Ticket, keep};
 /// A page as it was loaded, and what it follows from before that on.
 pub struct Open<P: Page> {
     page: P,
-    cx: P::Cx,
+    cx: Arc<P::Cx>,
     stream: Stream,
     drawn: Arc<Drawn>,
     /// Asked by the stream if anybody has been told, and by what is loaded for that whom.
@@ -48,7 +48,7 @@ pub struct Open<P: Page> {
 
 impl<P: Page> Open<P> {
     /// Loads `page`, which is what was `asked` for.
-    pub async fn load(page: P, cx: P::Cx, asked: Asked) -> Result<Self, Instead> {
+    pub async fn load(page: P, cx: Arc<P::Cx>, asked: Asked) -> Result<Self, Instead> {
         let mut follows = Follows::default();
         // Before the page is loaded, so that a change while it loads is drawn after it, not missed.
         let changes = page.changes(&cx);

@@ -78,9 +78,9 @@ was, so it costs the browser about as much at the end of a long list as at the s
 shown takes an `id` as well, as do the links above, whose addresses have it too. A link to the start of the list, as in
 a menu, differs by its `aria-current` once more is shown, so without an `id` the first step is sent whole and those
 after it are not. The server loads the page that the browser has once more for that, beside the longer one, to compare
-the two. Nothing is kept for it, and the page need not be live. If that page has changed since, or takes more than
-elements with an `id` to change, all of the longer one is sent, which is logged at `debug`. Without an `id` on the link
-all of it is sent each time, and the page is loaded once.
+the two. Nothing is kept for it, and the page need not be live. All of the longer one is sent if that page has changed
+since, on the server or by what an action did to it in the browser, or if what differs takes more than elements with an
+`id`, which is logged at `debug`. Without an `id` on the link all of it is sent each time, and the page is loaded once.
 
 Where the whole of a long list belongs on the page, `more` would have somebody scroll for what is coming anyway, and all
 of it at once stops the page for as long as the browser takes to lay it out. `rest` has the page open with the first of
@@ -347,8 +347,8 @@ should not do what is done once for whoever opens it. [`AskedBy`](crate::AskedBy
 `Stream`, or `Other` for what asks for no page. A `Cx` extracts it, and a layer reads it from the headers with
 `AskedBy::of`.
 
-`Cx` is read when a page opens, when its stream connects again, which is about once a minute, and when an action's
-answer sets a cookie. What has to count sooner, such as a session that is ended on the server, is read in `load`.
+`Cx` is read when a page opens, when the rest of its list is asked for, when its stream connects again, which is about
+once a minute, and when an action's answer sets a cookie. What has to count sooner, such as a session that is ended on the server, is read in `load`.
 
 # Parts
 

@@ -78,6 +78,52 @@ async fn a_step_brings_what_is_new() {
     }
 }
 
+/// Has the next answer wait in the browser for `window.goes()`.
+const HOLDS: &str = "const ask = fetch; window.goes = null; window.fetch = async (to, how) => { window.fetch = ask; \
+     const answer = await ask(to, how); await new Promise(goes => window.goes = goes); return answer; }; null";
+
+/// What a step says is of the page as it was when it was asked for.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_step_is_asked_for_again_if_the_page_has_changed_meanwhile() {
+    let (_server, mut page) = at("/feed?shown=60").await;
+    page.until(IDLE).await;
+    page.read(HOLDS).await;
+    page.read("scrollTo(0, document.body.scrollHeight)").await;
+    page.until("!!window.goes").await;
+    // As an action's own answer does, to the row that those which are new come after.
+    page.read(
+        "document.dispatchEvent(new CustomEvent('datastar-fetch', {detail: {type: 'datastar-patch-elements', \
+         el: document.body, argsRaw: {selector: '#row-59', mode: 'remove'}}})); window.goes()",
+    )
+    .await;
+    page.settles(&format!("{ROWS} >= 65 && {IDLE} && {AS_LOADED}"))
+        .await;
+    page.close().await;
+}
+
+/// What is kept is not in the version, and is the server's own once it has answered.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_step_from_a_page_gone_back_to_has_what_is_kept_as_well() {
+    const NTH: &str = "+document.querySelector('[data-keep]').textContent";
+    let (server, mut page) = at("/feed?shown=60").await;
+    page.until(&format!("{IDLE} && {NTH} == {}", server.app.loads()))
+        .await;
+    let first = server.app.loads();
+    page.press("#to-plain").await;
+    page.settles(&shows("Plain", "/plain")).await;
+    page.read(HOLDS).await;
+    page.go(-1).await;
+    page.until(&format!("!!window.goes && {ROWS} == 60")).await;
+    page.press("#more").await;
+    page.settles(&format!(
+        "{ROWS} >= 65 && {IDLE} && {NTH} > {first} && {AS_LOADED}"
+    ))
+    .await;
+    page.close().await;
+}
+
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn a_list_that_fails_to_grow_waits_to_be_pressed() {
