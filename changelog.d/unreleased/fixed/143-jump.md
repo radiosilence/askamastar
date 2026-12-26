@@ -1,0 +1,1 @@
+- **A page reached by going back several at once is where it was left.** It opened at its top if a page after it had been loaded whole, as with `history.go(-2)` or a long press on Back.
