@@ -1,0 +1,1 @@
+- **`AskedBy` says whether a page is opened, loaded in place or followed.** It is read from a request by a page's `Cx` or by a layer: `Browser` may be sent to a sign-in on another site, `Page` and `Stream` may not, and `Other` asks for no page. Applications read `last-event-id` and `datastar-request` for it, which are how the `<body>` works and not theirs to know.
