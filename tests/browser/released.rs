@@ -27,7 +27,7 @@ async fn a_page_with_a_newer_script_is_loaded_whole() {
     let (server, mut page) = opened().await;
     page.press("#to-two").await;
     page.settles(&format!(
-        "{} && {IDLE} && window.loaded",
+        "{} && {IDLE} && window.loaded == 'once'",
         shows("two", "/released/two")
     ))
     .await;
@@ -38,11 +38,11 @@ async fn a_page_with_a_newer_script_is_loaded_whole() {
         shows("one", "/released/one")
     ))
     .await;
-    // Going back is to a page that this document has nothing of.
+    // This document has the new script, so the next visit is in place again.
     page.read(NOTED).await;
-    page.go(-1).await;
+    page.press("#to-two").await;
     page.settles(&format!(
-        "{} && {IDLE} && window.loaded",
+        "{} && {IDLE} && window.loaded == 'once'",
         shows("two", "/released/two")
     ))
     .await;
