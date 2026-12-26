@@ -5,8 +5,10 @@
   <form id="opens"{{ at.form() }} data-visit="stay">
     {% for id in at.open %}<input type="hidden" name="{{ Titles::OPEN }}" value="{{ id }}">{% endfor %}
   </form>
+  {% let is_rest = false %}
   {% for piece in first %}<ul class="piece">{% for album in piece %}<li>{% include "albums/titles/title.html" %}</li>{% endfor %}</ul>{% endfor %}
   <div{{ askamastar::rest("rest") }}>
+    {% let is_rest = true %}
     {% for piece in others %}<ul class="piece">{% for album in piece %}<li>{% include "albums/titles/title.html" %}</li>{% endfor %}</ul>{% endfor %}
   </div>
   {% if !at.whole && total > Titles::FIRST %}
