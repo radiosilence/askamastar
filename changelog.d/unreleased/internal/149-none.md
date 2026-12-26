@@ -1,0 +1,1 @@
+- **The reference says how an optional field of an address is cleared.** It is given a `None` that has its type, as `at.near(None::<u32>)`. A bare `None` does not compile, since a method takes an `Option` of a value and one of a reference, and `None` could be either.

@@ -75,7 +75,8 @@ pub use view::View;
 /// The struct is what a handler or a [`Page`] is given, and what writes the address. It has:
 ///
 /// - `at`, taking the path's parameters in the path's order: the address with nothing searched for.
-/// - a method for each field of the search, giving the same address with that field changed.
+/// - a method for each field of the search, giving the same address with that field changed. An `Option` is cleared with a
+///   `None` that has its type, as `None::<u32>`: see [`Arg`].
 /// - a constant for each, `Albums::PAGE`, holding the name a form sends it under.
 /// - [`link`](Address::link) and [`form`](Address::form), which write it into a template.
 ///
