@@ -52,6 +52,26 @@ async fn what_an_action_that_leads_nowhere_did_is_said() {
     is_told("/", "#tell-nowhere button", None, ("Home", "/")).await;
 }
 
+/// The words come once the view is on the page, so that what shows them can be in it.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_an_action_did_is_said_beside_the_view_it_answers_with() {
+    let (_server, mut page) = at("/plain").await;
+    page.read(
+        "document.addEventListener('datastar-fetch', ({detail: {type, el}}) => \
+         type == 'datastar-said' && (window.told = el.id + document.querySelector('#told').textContent))",
+    )
+    .await;
+    page.press("#tell-view button").await;
+    let words = json!(app::WORDS);
+    page.settles(&format!(
+        "{} && {IDLE} && !window.ran && window.told == 'tell-viewTold' && document.querySelector('#heard').textContent == {words}",
+        shows("Plain", "/plain")
+    ))
+    .await;
+    page.close().await;
+}
+
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn what_an_action_did_is_said_to_somebody_who_has_gone_elsewhere() {

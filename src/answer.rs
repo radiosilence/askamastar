@@ -76,9 +76,12 @@ pub struct Said(String);
 ///
 /// It is the event in which a component hears [why an action failed](crate::Action::form), whose type is `error`.
 ///
-/// The words are only ever text. They are dropped if they are over 4 kB, and from an answer that is an error, has a body,
-/// or is a 307 or a 308, which has the form posted again. Where the answer leads to a file, they are said on the page
-/// shown, which stays as the browser downloads it.
+/// An action that answers with a [view](macro@crate::view) says them beside it, once that is on the page:
+/// `(said("Two-step sign-in is off."), Factors { .. })`.
+///
+/// The words are only ever text. They are dropped if they are over 4 kB, and from an answer that is an error, has a body
+/// other than a view's, or is a 307 or a 308, which has the form posted again. Where the answer leads to a file, they are
+/// said on the page shown, which stays as the browser downloads it.
 ///
 /// They are kept nowhere, so they can be lost. The browser loads the page itself after a redirect that is [`afresh`], sets
 /// a cookie or leads off the site, and without scripts, and is told nothing. Somebody on their way to another page when the
@@ -104,7 +107,7 @@ pub async fn in_place(answer: Response) -> Response {
     if status.is_client_error() || status.is_server_error() {
         failed(answer).await
     } else {
-        told(answer)
+        told(answer).await
     }
 }
 
@@ -165,13 +168,65 @@ fn in_event(mut response: Response, event: String) -> Response {
     response
 }
 
+/// Whether Datastar puts what it is answered with on the page.
+fn is_view(response: &Response) -> bool {
+    let kind = response.headers().get(header::CONTENT_TYPE);
+    response.status() == StatusCode::OK
+        && kind.is_some_and(|kind| kind.as_bytes().starts_with(b"text/html"))
+}
+
+/// What a header of an answer says of where a view goes, and the name that an event has for the same.
+const PLACES: [(&str, &str); 5] = [
+    ("datastar-selector", "selector"),
+    ("datastar-mode", "mode"),
+    ("datastar-namespace", "namespace"),
+    ("datastar-use-view-transition", "useViewTransition"),
+    (
+        "datastar-view-transition-selector",
+        "viewTransitionSelector",
+    ),
+];
+
+/// A view as the event that Datastar would have made of it, and then what was `said`.
+async fn beside(response: Response, said: &str) -> Response {
+    let (mut parts, body) = response.into_parts();
+    let Ok(view) = to_bytes(body, usize::MAX).await else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    let view = String::from_utf8_lossy(&view);
+    // After a whole page the browser loads its own again, and nothing is told on one that may have been somebody else's.
+    if view.contains("</body>") {
+        return Response::from_parts(parts, Body::from(view.into_owned()));
+    }
+    let mut event = String::from("event: datastar-patch-elements\n");
+    let mut say = |name: &str, text: &str| {
+        for part in ["data: ", name, " ", text, "\n"] {
+            event.push_str(part);
+        }
+    };
+    for (header, name) in PLACES {
+        let place = parts.headers.remove(header);
+        if let Some(place) = place.as_ref().and_then(|place| place.to_str().ok()) {
+            say(name, place);
+        }
+    }
+    // A carriage return would end a line of an event, and is a line feed to whoever reads markup.
+    let view = view.replace("\r\n", "\n");
+    for line in view.split(['\n', '\r']) {
+        say("elements", line);
+    }
+    event.push('\n');
+    event.push_str(said);
+    in_event(Response::from_parts(parts, Body::empty()), event)
+}
+
 /// A redirect, for the `<body>` to go there as it would to a link. A `fetch` would end at a page that Datastar cannot say
 /// the address of, and would fail if it left the site. A 307 or a 308 asks for the form to be posted again, which `fetch`
 /// does and a visit would not.
 ///
 /// What the action [`said`] goes with it, for the `<body>` to say there. Beside an answer that leads nowhere and has
-/// nothing in it, that is an event by itself, the one an application listens for.
-fn told(response: Response) -> Response {
+/// nothing in it, that is an event by itself, the one an application listens for, and beside a view it comes after that.
+async fn told(response: Response) -> Response {
     let said = response.extensions().get::<Said>();
     let text = said.map_or_else(String::new, |Said(words)| text(words));
     let is_redirect = matches!(
@@ -183,11 +238,18 @@ fn told(response: Response) -> Response {
         .filter(|_| is_redirect)
         .and_then(|to| std::str::from_utf8(to.as_bytes()).ok())
     else {
-        let is_empty = response.status().is_success() && response.body().is_end_stream();
-        if text.is_empty() || !is_empty {
+        if text.is_empty() || !response.status().is_success() {
             return response;
         }
-        return in_event(response, format!("event: datastar-said\n{text}\n"));
+        let said = format!("event: datastar-said\n{text}\n");
+        if response.body().is_end_stream() {
+            return in_event(response, said);
+        }
+        return if is_view(&response) {
+            beside(response, &said).await
+        } else {
+            response
+        };
     };
     // A page's stream was opened with the cookies there were, and goes on drawing by those.
     let is_afresh = response.extensions().get::<Afresh>().is_some()

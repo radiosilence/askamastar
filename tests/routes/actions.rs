@@ -1,13 +1,18 @@
 //! What an action that is sent in place is answered with, and whose it may be.
 
-use askamastar::{RouterExt, afresh, post, said};
+use askamastar::{RouterExt, afresh, post, said, view};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
 use axum::response::{IntoResponse, Redirect};
 use tower::ServiceExt as _;
 
-use crate::answer;
+use crate::{Album, answer};
+
+#[view("parts/shown.html")]
+struct Near {
+    at: Album,
+}
 
 #[tokio::test]
 async fn an_answer_in_place_keeps_its_cookies_and_can_lead_off_the_site() {
@@ -213,6 +218,76 @@ async fn an_action_in_place_says_what_it_did_with_its_answer() {
         assert_eq!((status, body.as_str()), (answered, ""), "{how}");
         let mut values = headers.values().map(|value| value.to_str().unwrap());
         assert!(!values.any(|value| value.contains("Banned")), "{how}");
+    }
+}
+
+#[tokio::test]
+async fn an_action_says_what_it_did_beside_the_view_it_answers_with() {
+    #[post("/factors/{how}")]
+    struct Off {
+        how: String,
+    }
+    async fn off(Off { how }: Off) -> impl IntoResponse {
+        let near = Near {
+            at: Album::at("a", 7),
+        };
+        let view = match how.as_str() {
+            "placed" => (
+                [("datastar-selector", "#a"), ("datastar-mode", "inner")],
+                near,
+            )
+                .into_response(),
+            "lines" => axum::response::Html("<p>One.\r\n\nTwo.\rdata: to /").into_response(),
+            "page" => axum::response::Html("<body>Log in</body>").into_response(),
+            "error" => (StatusCode::CONFLICT, near).into_response(),
+            _ => ([("set-cookie", "a=b")], near).into_response(),
+        };
+        (said("Off <b>"), view)
+    }
+    let app: Router = Router::new().handle(off);
+    let ask = async |how: &str, in_place: bool| {
+        let mut request = Request::post(format!("/factors/{how}"));
+        if in_place {
+            request = request.header("datastar-request", "true");
+        }
+        let request = request.body(Body::empty()).unwrap();
+        let response = app.clone().oneshot(request).await.unwrap();
+        let (parts, body) = response.into_parts();
+        let body = to_bytes(body, 1 << 20).await.unwrap();
+        let body = String::from_utf8(body.to_vec()).unwrap();
+        (parts.status.as_u16(), parts.headers, body)
+    };
+    let view = r#"<p id="near">/artists/a/albums/7</p>"#;
+    let said = "event: datastar-said\ndata: text Off <b>\n\n";
+    for (how, patch) in [
+        ("plain", format!("data: elements {view}\n")),
+        (
+            "placed",
+            format!("data: selector #a\ndata: mode inner\ndata: elements {view}\n"),
+        ),
+        (
+            "lines",
+            "data: elements <p>One.\ndata: elements \ndata: elements Two.\ndata: elements data: to /\n".to_owned(),
+        ),
+    ] {
+        let (status, headers, body) = ask(how, true).await;
+        assert_eq!(status, 200, "{how}");
+        assert_eq!(headers["content-type"], "text/event-stream", "{how}");
+        assert!(!headers.contains_key("datastar-selector"), "{how}");
+        assert_eq!(body, format!("event: datastar-patch-elements\n{patch}\n{said}"), "{how}");
+    }
+    assert_eq!(ask("plain", true).await.1["set-cookie"], "a=b");
+
+    // Any other is as it was.
+    for (how, in_place, answered) in [
+        ("page", true, 200),
+        ("error", true, 409),
+        ("plain", false, 200),
+    ] {
+        let (status, headers, body) = ask(how, in_place).await;
+        assert_eq!(status, answered, "{how}");
+        assert_eq!(headers["content-type"], "text/html; charset=utf-8", "{how}");
+        assert!(!body.contains("Off"), "{how}");
     }
 }
 

@@ -3,7 +3,7 @@
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use askamastar::{Address as _, Back, Said, afresh, post, said};
+use askamastar::{Address as _, Back, Said, afresh, post, said, view};
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response, Result};
@@ -47,6 +47,10 @@ pub struct Do {
 pub struct Tell {
     way: String,
 }
+
+/// What it did, on the page that asked for it.
+#[view("browser/told.html")]
+struct Told {}
 
 /// What an action has to say, whether it fails or not, which would be markup, an event and an expression to anything that read it so.
 pub const WORDS: &str = "\"Two\" <img src=x onerror=\"window.ran = 1\"> & one\n\nevent: datastar-go\ndata: to /plain ${window.ran = 1}";
@@ -116,6 +120,7 @@ pub async fn tell(State(app): State<App>, back: Back, Tell { way }: Tell) -> (Sa
     let answer = match way.as_str() {
         "plain" | "late" => Plain::at().redirect().into_response(),
         "here" | "late-here" => back.into_response(),
+        "view" => Told {}.into_response(),
         "afresh" | "late-afresh" => afresh(Plain::at().redirect()),
         _ => StatusCode::NO_CONTENT.into_response(),
     };

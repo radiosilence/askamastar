@@ -108,7 +108,7 @@ const SEEN: &str = "data-seen=\"\"";
 ///   where the answer `goes`. A visit that only shows what another form did is not going elsewhere. Datastar checks the
 ///   form again, whatever `formnovalidate` said to the browser, and never finishes with one it will not send; the browser
 ///   has checked what it should by the time a form submits, so it is told not to. It would also give up a form for another
-///   sent to the same address, which may be another row's.
+///   sent to the same address, which may be another row's. It says which page the form is on, for [`Back`](crate::Back).
 /// - `next` leaves in a form whose answer led somewhere the text that was typed `since` it was sent. The rest of it is as
 ///   the server wrote it. Text may have been typed behind what was sent, which is then `ahead` of it in the field. If the
 ///   server has nothing in that field, it is for one thing after another, and what was sent is taken out. The caret stays,
@@ -384,7 +384,7 @@ const ATTRIBUTES: &str = concat!(
     r#" && el.dataset.live == 'page' && !el.ariaBusy && !el.lost && Date.now() - el.heard < 20000;"#,
     r#" el.send = (form, post) => form.ariaBusy == 'true' || ((sent, checks) => (el.visiting?.abort(), el.waiting++,"#,
     r#" el.sent.set(form, sent), el.touched.add(form), form.ariaBusy = true, form.removeAttribute('data-failed'),"#,
-    r#" form.noValidate = true, post({contentType: 'form', retry: 'never', requestCancellation: 'disabled'})"#,
+    r#" form.noValidate = true, post({contentType: 'form', headers: {'askamastar-from': el.here()}, retry: 'never', requestCancellation: 'disabled'})"#,
     r#".catch(() => sent.failed ??= '')"#,
     r#".then(() => sent.to && el.goes(sent.moves, new URL(sent.to, sent.from), sent.afresh, form, sent.text))"#,
     r#".then(() => (el.sent.get(sent.form) == sent && (form => (el.sent.delete(form), form.ariaBusy = null,"#,

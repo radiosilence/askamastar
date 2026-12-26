@@ -1,0 +1,1 @@
+- **`Back` works where the browser sends no `Referer`.** A form that is sent in place says itself which page it is on, in a header that a `Referrer-Policy` does not take away. Before, the answer led nowhere under `no-referrer`, and nothing told the page that the action was done.

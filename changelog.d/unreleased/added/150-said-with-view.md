@@ -1,0 +1,1 @@
+- **An action can say what it did beside a view.** `(said("Two-step sign-in is off."), Factors { .. })` puts the view on the page and then says the words, in the event that those of a redirect come in. Before, they were dropped from an answer that had a body.
