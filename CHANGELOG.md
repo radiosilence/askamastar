@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.11.0
+
+### Added
+
+- **`Submission` says which submission of a form a request is.** A browser may send a form again by itself where the connection is cut before an answer comes. Both requests have the same `id`, and another press or another tab has another, so an action that must not be done twice can store it and answer the second as the first.
+- **Fields that several addresses have are written once.** A struct under `#[group]` holds them, and each address has a field of that type that says `#[group]` as well. The address is what it would be with the fields one by one, and is read as it would be then.
+
+### Changed
+
+- **A visit to a page of a newer release loads it whole.** A page that was open during a deployment went on with the scripts of the old version and was sent the markup of the new one. A visit to a page whose `<head>` has another version of a script that the document was loaded with is now left to the browser, as is going back to one. A cancelable `datastar-outdated` event comes first, for an application that has something going on.
+- **A list that grows with `more` is sent only what is new.** That takes an `id` on the link and on each row, and the server loads the page before it once more to compare the two. Without one on the link, all of the page is sent as before.
+- **`Address` no longer implies `DeserializeOwned`.** An address with a `#[group]` has no such implementation, since it is read in pieces. A function that reads an address with serde itself says so, as `A: Address + DeserializeOwned`, and takes any but those.
+- **An element is sent alone whatever its `id` is.** One whose `id` had anything in it but ASCII letters, digits and `-_.:`, such as a path or a name with an accent, was sent with all that is around it. Only one with a space, a `"`, a `&` or a `\` in it still is.
+
+### Internal
+
+- **The site is published again.** A page of the browser tests had styles in attributes, which the check of the site's stylesheet refuses.
+
 ## 0.10.0
 
 ### Added
