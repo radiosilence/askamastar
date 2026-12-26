@@ -208,7 +208,7 @@ const ATTRIBUTES: &str = concat!(
     r#" el.touched.delete(form); form.ariaBusy = null; form.removeAttribute('data-failed');"#,
     r#" if (!el.sent.has(form)) return form;"#,
     r#" const copy = form.cloneNode(false), focused = document.activeElement;"#,
-    r#" copy.append(...form.childNodes); form.replaceWith(copy);"#,
+    r#" copy.append(...form.childNodes); form.replaceWith(copy); el.drawn.has(form) && el.drawn.set(copy, el.drawn.get(form));"#,
     r#" focused?.closest('form') == copy && focused.focus({preventScroll: true});"#,
     r#" return copy; };"#,
     r#" el.renew = form => (el.reset(form), el.free(form));"#,

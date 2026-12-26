@@ -185,10 +185,11 @@ since is then changed on it. Attributes named by `data-preserve-attr` stay as th
 [kept](crate::keep()) is shown as the server first drew it, with what its fields said, unless that may be private: a
 password, a one-time code, something of a payment card, or whatever has `autocomplete="off"`, on the field or on its
 form. [`keep`](crate::keep()) says which other fields are as they were drawn. The server's own element takes its place
-with the answer, unless somebody is in it or has typed there by then. The `style` of `<html>` is that of the page being
-left until the answer comes, so one that differs from page to page goes on the `<body>`. The pages are forgotten where
-the browser loads a page whole, as after signing out with `afresh`, and by a visit that is redirected. `Cache-Control:
-no-store` does not forget them, so signing out is an action, or a link with `rel="external"`.
+with the answer, unless somebody is in it or has typed there by then. In the rest of a list that is only where the
+server has something else for it. The `style` of `<html>` is that of the page being left until the answer comes, so one
+that differs from page to page goes on the `<body>`. The pages are forgotten where the browser loads a page whole, as
+after signing out with `afresh`, and by a visit that is redirected. `Cache-Control: no-store` does not forget them, so
+signing out is an action, or a link with `rel="external"`.
 
 The pages before those in a tab's history are the browser's, which may show one as it was left, even after somebody
 has signed out. A page with something private on it sends `Cache-Control: no-store`, and a field for something private

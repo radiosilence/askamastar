@@ -195,7 +195,7 @@ const ATTRIBUTES: &str = concat!(
     r#" if (was && was.at.parentNode != box) { list.retry = true; throw 0; } room();"#,
     r#" const template = document.createElement('template'); template.innerHTML = html; const one = template.content.firstElementChild;"#,
     r#" const news = new Map(Array.from(template.content.querySelectorAll('[data-keep]'), kept =>"#,
-    r#" { kept.removeAttribute('data-ignore-morph'); body.drawn.set(kept, kept.outerHTML); return [name(kept), kept.outerHTML]; }));"#,
+    r#" { kept.removeAttribute('data-ignore-morph'); const html = kept.outerHTML; body.drawn.set(kept, html); return [name(kept), html]; }));"#,
     r#" const differs = kept => news.has(name(kept)) && news.get(name(kept)) != body.drawn.get(kept);"#,
     r#" const ids = 'keep' in one.dataset ? null : Array.from(one.querySelectorAll('[id]'), name);"#,
     r#" const of = row => { const at = row.closest('[data-pieces] > *'); return pieces.find(({it}) => it.at == at); };"#,
