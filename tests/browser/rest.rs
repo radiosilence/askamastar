@@ -1004,6 +1004,35 @@ async fn the_focus_is_not_given_back_to_somebody_who_pressed_elsewhere() {
     page.close().await;
 }
 
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_row_that_moves_from_the_rest_into_the_page_is_the_same_row() {
+    for (moves, is_live) in [(true, true), (false, true), (true, false), (false, false)] {
+        let at = if is_live {
+            "/shelf?is_live=true"
+        } else {
+            "/shelf"
+        };
+        let (server, mut page) = all_of(at).await;
+        if !moves {
+            page.read("delete Element.prototype.moveBefore").await;
+        }
+        fill(&mut page, 40).await;
+        server.app.act("drop 3");
+        if !is_live {
+            page.read("document.body.visit('/shelf', 'stay')").await;
+        }
+        page.until(&format!(
+            "{} && {IDLE} && !document.querySelector('#rest #row-40')",
+            has("599")
+        ))
+        .await;
+        page.settles(&format!("{} && {}", is_as_filled(40), is_written_in(40)))
+            .await;
+        page.close().await;
+    }
+}
+
 /// The server knows nothing of what a script put there, and that its answer does not have it says nothing.
 #[tokio::test]
 #[ignore = "needs Chrome"]

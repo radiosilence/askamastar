@@ -83,8 +83,8 @@ pub fn rest(id: impl Display) -> Html {
 /// - A row that somebody is writing in goes on having the focus. It is `move`d and not taken out, and has a `seat` in the
 ///   list, out of sight, until its piece comes or the answer ends. Where the browser cannot move it, or it was in the head
 ///   of the list, it is given the focus back once it is there, unless something else has it by then or somebody has
-///   pressed anything since, as to close a phone's keyboard. One inside something
-///   kept stays where it is: the server does not know what a script put there.
+///   pressed anything since, as to close a phone's keyboard. So is one that a patch moves out of the rest. One inside
+///   something kept stays where it is: the server does not know what a script put there.
 /// - An `id` that a piece has twice, as of an icon that is in each of its rows, says nothing of where any of them was.
 /// - One that did not come waits for a press, or for the page to be in sight or connected `again`: a phone that is locked
 ///   breaks what is on its way. The browser may say so only after that, so one that is on its way then is tried once more
@@ -209,7 +209,9 @@ const ATTRIBUTES: &str = concat!(
     r#" piece.inner = ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'].reduce((high, side) => high - parseFloat(style[side]), piece.high); })); };"#,
     r#" rest.after = () => { const changed = seen.takeRecords(), gone = left.takeRecords();"#,
     r#" if (boxes().some(({list}) => list)) lose(gone.flatMap(({target, removedNodes}) => Array.from(removedNodes)"#,
-    r#".filter(one => one.nodeType == 1 && !one.isConnected && !old.includes(one) && (one == patched || !shown.includes(target)))), focus); if (!changed.length) return;"#,
+    r#".filter(one => one.nodeType == 1 && !one.isConnected && !old.includes(one) && (one == patched || !shown.includes(target)))), focus);"#,
+    r#" if (focus?.isConnected && document.activeElement == body && gone.some(({removedNodes}) => Array.from(removedNodes).some(one => one.contains(focus))))"#,
+    r#" focus.focus({preventScroll: true}); if (!changed.length) return;"#,
     r#" const ours = boxes().filter(box => box.list?.key == at(box)).map(({list}) => list);"#,
     r#" boxes().flatMap(({list}) => list?.pieces ?? []).filter(({it}) => changed.some(({target}) => it.at.contains(target))).forEach(({it}) => { it.hash = '';"#,
     r#" held.forEach(list => ours.includes(list) || list.pieces.some(piece => piece.it == it) && (list.version = null)); }); };"#,

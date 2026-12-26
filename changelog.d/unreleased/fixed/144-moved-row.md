@@ -1,1 +1,1 @@
-- **An item that moves from one piece of a long list to another keeps its tick, its text and its focus.** So does one that moves out of the first of the list into the rest. It is known by its `id`, and was drawn again before.
+- **An item that moves from one piece of a long list to another keeps its tick, its text and its focus.** So does one that moves between those and the first of the list. It is known by its `id`, and was drawn again before.
