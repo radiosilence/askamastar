@@ -25,6 +25,10 @@
       <input type="hidden" name="{{ Do::NAME }}" value="left"><input type="hidden" name="{{ Do::TO }}" value="back">
       <button>Leave</button>
     </form>
+    <form id="place"{{ Do::at().form() }}>
+      <input type="hidden" name="{{ Do::NAME }}" value="placed"><input type="hidden" name="{{ Do::TO }}" value="/released/two#say">
+      <button>Place</button>
+    </form>
     {% if let Some(count) = count %}{{ count }}{% endif %}
     <form id="say"{{ Do::at().form() }}><input name="{{ Do::NAME }}" aria-label="Say"></form>
     <ul id="done">{% for name in done %}<li>{{ name }}</li>{% endfor %}</ul>

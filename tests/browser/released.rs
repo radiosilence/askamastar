@@ -219,6 +219,20 @@ async fn an_action_that_leads_to_a_page_with_a_newer_script_has_it_loaded_whole(
     page.close().await;
 }
 
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn an_action_that_leads_to_a_place_on_a_page_with_a_newer_script_has_it_there() {
+    let (server, mut page) = opened().await;
+    server.app.deploy();
+    page.press("#place button").await;
+    page.settles(&format!(
+        "{} && {IDLE} && !window.loaded && location.hash == '#say'",
+        shows("two", "/released/two")
+    ))
+    .await;
+    page.close().await;
+}
+
 /// As the reference has it, with the element that this page has from there.
 #[tokio::test]
 #[ignore = "needs Chrome"]

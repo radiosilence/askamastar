@@ -607,10 +607,19 @@ without harm. One that cannot, such as one that makes a key or takes a payment, 
 [`Submission`](crate::Submission). Its `id` is drawn at random as the form is sent, so a request that is sent again has
 the same, and a second press or another tab has another.
 
-The crate keeps nothing between requests. The application stores the `id` in the transaction that does what was asked for,
-unique for each account, with what it answers, and answers a request whose `id` is there with that. The second answer is
-the one that arrives. Some minutes are long enough to keep it. Where the answer has a secret in it that should not be kept
-for that long, the second is told that the first was done, and never that something else has taken its place.
+The crate keeps nothing between requests, so the application stores the `id`, unique for each account, or by itself where
+there is no account yet, as in signing up. It does so before anything else, since the second request can come while the
+first is still being done, and in the transaction that does what was asked for. Where that is a call to another service,
+which no transaction holds, the `id` is stored first and is passed on as that service's idempotency key. What was answered
+is stored with it for some minutes, and a request whose `id` is there is answered with that, since the second answer is the
+one that arrives. Where the answer has a secret in it that should not be kept for that long, the second is told that the
+first was done, and never that something else has taken its place.
+
+This knows only a request that the browser has sent again by itself. **A form that failed may have been done all the
+same**, as when the answer is lost for good or a proxy gives up with a 504, and somebody who presses again makes another
+submission, with another `id`. So an action that must not be done twice also looks for what was made already before it
+does it again, such as a payment for the same order, or shows that and asks. The words for a failure without an answer do
+not say to try again.
 
 Without scripts there is no `id`, nor for a `@post` of the application's own. A number in the form does not do instead: two
 tabs, or a page that is gone back to, say the same one of two different submissions.

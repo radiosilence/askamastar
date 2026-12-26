@@ -85,7 +85,8 @@ const SEEN: &str = "data-seen=\"\"";
 ///   told from a word by their capitals and digits. One that the document does not have in any version is only another
 ///   page's. It asks nothing of a visit that does not leave the page, where what was typed would be lost, nor of a stream.
 ///   The next that leaves finds the same. What is `left` is the page from before `recall` has put another there. `read`
-///   then gives the address that it ended at, which `load` has the browser ask for: as it is for a page gone back to, so
+///   then gives the address that a redirect ended at, or else the one that was asked for, which may name a place on the
+///   page. That is what `load` has the browser ask for: as it is for a page gone back to, so
 ///   that it keeps its place in the history and, `whole` being so, where it was scrolled to.
 /// - `random` tells one submission of a form from another. The browser may send one again by itself, with the same headers.
 /// - `stays` tells of a visit that nothing answered, and is whether something that heard it has the page stay. Going back
@@ -320,7 +321,7 @@ const ATTRIBUTES: &str = concat!(
     r#" el.read = (url, signal) => fetch(url, {mode: 'same-origin', cache: 'no-store', headers: {'datastar-request': 'true'}, signal})"#,
     r#".then(answer => (answer.redirected && (el.pages.clear(), el.rest?.clear()), answer.headers.get('askamastar-page') == el.dataset.under && (el.by != 'grow' || answer.ok && new URL(answer.url).pathname == location.pathname)"#,
     r#" && !(answer.redirected && answer.url == new URL(el.dataset.at, location))"#,
-    r#" ? answer.text().then(elements => signal.aborted ? undefined : el.outdated(elements, answer.url) ? answer.url : void el.put(elements)) : (answer.body?.cancel(), el.absent(answer))))"#,
+    r#" ? answer.text().then(elements => signal.aborted ? undefined : el.outdated(elements, answer.url) ? answer.redirected ? answer.url : url : void el.put(elements)) : (answer.body?.cancel(), el.absent(answer))))"#,
     r#".catch(() => signal.aborted || fetch(location.origin + el.dataset.under + 'datastar.js', {method: 'HEAD', redirect: 'manual',"#,
     r#" cache: 'no-store', signal: AbortSignal.any?.([signal, AbortSignal.timeout(5000)]) ?? signal})"#,
     r#".then(el.absent, () => true));"#,

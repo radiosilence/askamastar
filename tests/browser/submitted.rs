@@ -2,9 +2,11 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::{TcpListener, TcpStream};
+use tokio::time::sleep;
 
 use crate::IDLE;
 use crate::app::Server;
@@ -48,6 +50,18 @@ async fn pass(mut browser: TcpStream, behind: String, is_cut: Arc<AtomicBool>) {
     }
 }
 
+/// Waits until the action has been asked for `times` times.
+async fn asked(server: &Server, times: u32) {
+    let since = Instant::now();
+    while server.app.asked() < times {
+        assert!(
+            since.elapsed() < Duration::from_secs(10),
+            "it is not asked for {times} times"
+        );
+        sleep(Duration::from_millis(20)).await;
+    }
+}
+
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn an_action_that_the_browser_asks_for_again_is_the_same_submission() {
@@ -57,19 +71,19 @@ async fn an_action_that_the_browser_asks_for_again_is_the_same_submission() {
     let mut page = Chrome::open(&format!("{proxy}/feed")).await;
     page.until(IDLE).await;
     page.press("#star button").await;
-    while server.app.asked() < 2 {
-        page.until(IDLE).await;
-    }
+    asked(&server, 2).await;
     page.settles(IDLE).await;
-    let submissions = server.app.submissions();
-    assert_eq!(submissions.len(), 2, "one press");
-    assert!(submissions[0].id().is_some());
-    assert_eq!(submissions[0], submissions[1]);
+    let ids = || -> Vec<_> {
+        let submissions = server.app.submissions().into_iter();
+        submissions.map(|one| one.id().map(str::to_owned)).collect()
+    };
+    let first = ids();
+    assert_eq!(first.len(), 2, "one press");
+    assert!(first[0].is_some());
+    assert_eq!(first[0], first[1]);
 
     page.press("#star button").await;
-    while server.app.asked() < 3 {
-        page.until(IDLE).await;
-    }
-    assert_ne!(server.app.submissions()[2], submissions[0]);
+    asked(&server, 3).await;
+    assert_ne!(ids()[2], first[0]);
     page.close().await;
 }

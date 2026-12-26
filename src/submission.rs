@@ -44,10 +44,15 @@ use axum::http::{HeaderMap, HeaderName};
 /// }
 /// ```
 ///
-/// The crate keeps none of them. The application does, for some minutes, and stores one in the transaction that does what
-/// was asked for, so that of two requests that come at once one waits for the other. It is unique only for each account,
-/// since whoever sends a request chooses what is in it.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// The crate keeps none of them. The application does, for some minutes. It stores one before it does anything else, in the
+/// transaction that does what was asked for, so that of two requests that come at once one waits for the other. Where the
+/// work is a call to another service, the `id` is that one's idempotency key as well. It is unique only for each account,
+/// since whoever sends a request chooses what is in it, and by itself where there is no account yet.
+///
+/// It knows only the browser's own repeat. A form that failed may have been done all the same, as when its answer was lost
+/// for good or a proxy gave up on it, and somebody who presses again makes another submission. So the action also looks
+/// for what was made already before it does it again, or shows that and asks.
+#[derive(Clone, Debug)]
 pub struct Submission(Option<String>);
 
 /// The header in which the `<body>` says it.
