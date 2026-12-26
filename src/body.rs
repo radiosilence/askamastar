@@ -74,7 +74,7 @@ const SEEN: &str = "data-seen=\"\"";
 ///   what waits for a visit would otherwise wait for the stream.
 /// - `told` is whether the page's own stream shows what an action did, so that an answer leading to the page the person is
 ///   on needs no visit. Not when that is told only of the page's parts, is between tries, or has been quiet for longer than
-///   its heartbeat.
+///   its heartbeat. Nor where what was sent is `ahead` of more, since that stream may say only later what the field holds.
 /// - `leave` goes where an answer says. An address that the page had while its list was `shorter`, as for an action
 ///   sent before the list grew, is taken for the one it has now. If the answer is `afresh`, because it set a cookie or
 ///   was a whole page, the browser loads it. The page may have been somebody's who has just signed out, and nothing they
@@ -92,6 +92,13 @@ const SEEN: &str = "data-seen=\"\"";
 ///   `formnovalidate` said to the browser, and never finishes with one it will not send; the browser has checked what
 ///   it should by the time a form submits, so it is told not to. It would also give up a form for another sent to the
 ///   same address, which may be another row's.
+/// - `next` leaves in a form whose answer led somewhere the text that was typed `since` it was sent. The rest of it is as
+///   the server wrote it. Text may have been typed behind what was sent, which is then `ahead` of it in the field. If the
+///   server has nothing in that field, it is for one thing after another, and what was sent is taken out. The caret stays,
+///   but in a kind of field that does not say where it is. If it has something, that is what was sent, and what was typed
+///   is more of it. The `input` listener notes which fields were typed `on` in, and which of them have begun with something
+///   else since, so that nothing of what was sent is in them. Until the page that the answer led to has been `shown`, a
+///   field may have nothing in it only because the page is as it was, so all of it stays if that never came.
 ///
 /// - `press` marks what was pressed for a visit: a link, a button that is not in its form, or the form. The mark is taken off
 ///   as the page is there. Where a visit left a list on it, it is once that has come as well. A press that `comes` while any
@@ -216,6 +223,15 @@ const ATTRIBUTES: &str = concat!(
     r#" el.hear = () => { const which = el.which(), deaf = el.deaf?.filter(([field, , name, drawn]) =>"#,
     r#" (delete field.value, el.contains(field) && (field.name != name || field.defaultValue != drawn))); el.deaf = null;"#,
     r#" deaf?.forEach(([field, was]) => (which(field) == was && !field.readOnly && !field.matches(':disabled') ? el.tell : el.clear)(field)); };"#,
+    r#" el.since = sent => el.fields(sent.form).filter(field => el.is_typed(field) && field.value != sent.held.get(field));"#,
+    r#" el.ahead = sent => el.since(sent).filter(field => sent.on.has(field) && !field.defaultValue && field.type != 'file');"#,
+    r#" el.next = sent => {"#,
+    r#" const since = el.since(sent), ahead = sent.shown ? el.ahead(sent) : [];"#,
+    r#" if (!since.length) return el.reset(sent.form), el.touched.delete(sent.form);"#,
+    r#" el.fields(sent.form).forEach(field => since.includes(field) || el.clear(field));"#,
+    r#" ahead.forEach(field => { const {length} = sent.held.get(field);"#,
+    r#" field.selectionStart == null ? field.value = field.value.slice(length) : field.setRangeText('', 0, length, 'preserve'); });"#,
+    r#" ahead.forEach(el.tell); };"#,
     r#" el.known = form => [form, el.posts(form), el.fields(form), el.typing == form, el.sent.get(form),"#,
     r#" form.hasAttribute('data-preserve-attr') ? form.getAttribute('data-failed') : null];"#,
     r#" el.settle = forms => {"#,
@@ -301,7 +317,7 @@ const ATTRIBUTES: &str = concat!(
     r#" el.visiting?.abort(), el.following?.abort(), el.rest?.stop(), el.visiting = new AbortController(),"#,
     r#" by == 'grow' ? el.spent.add(url) : el.spent.clear(), by == 'grow' || by == 'answer' || (el.typing = null),"#,
     r#" ['grow', 'answer', 'typing'].includes(by) || el.moves++, el.by = by, by == 'back' && el.recall(url), el.shown = false, el.ariaBusy = true, by == 'back' || el.keep(),"#,
-    r#" (visiting => el.read(url, visiting.signal).then(is_absent => (visiting.signal.aborted && el.spent.delete(url),"#,
+    r#" (visiting => el.read(url, visiting.signal).then(is_absent => (visiting.signal.aborted && el.spent.delete(url), visiting == el.visiting && el.shown && el.sent.has(from) && (el.sent.get(from).shown = true),"#,
     r#" visiting == el.visiting && (el.ariaBusy = null, by == 'stay' && el.shown || el.press(),"#,
     r#" el.shown || visiting.signal.aborted || by == 'answer' && 'live' in el.dataset && url == new URL(el.dataset.at, location)"#,
     r#" || is_absent && el.stays(url, from) || by == 'typing' || by == 'grow' || location.assign(url), el.shown = true, el.follow(), el.rest?.waits(true) || el.press()))))(el.visiting));"#,
@@ -312,7 +328,7 @@ const ATTRIBUTES: &str = concat!(
     r#" el.say = (from, text) => text && document.dispatchEvent(new CustomEvent('datastar-fetch',"#,
     r#" {detail: {type: 'datastar-said', el: from, argsRaw: {text}}}));"#,
     r#" el.leave = (to, afresh, from, text) => to.origin == location.origin && !afresh"#,
-    r#" ? (to => Promise.resolve(el.told(to) || el.visit(to.href, 'answer', from)).then(() => el.say(from, text)))"#,
+    r#" ? (to => Promise.resolve(el.told(to) && !(el.sent.has(from) && el.ahead(el.sent.get(from)).length) || el.visit(to.href, 'answer', from)).then(() => el.say(from, text)))"#,
     r#"(el.shorter.has(to.href) ? new URL(el.dataset.at, location) : to)"#,
     r#" : to.protocol == 'javascript:' || (el.visiting?.abort(), el.gone = afresh,"#,
     r#" to.origin == location.origin && (to.hash = ''), location.assign(to.href));"#,
@@ -325,11 +341,11 @@ const ATTRIBUTES: &str = concat!(
     r#".then(() => sent.to && (sent.moves == el.moves ? el.leave(new URL(sent.to, sent.from), sent.afresh, form, sent.text)"#,
     r#" : sent.afresh ? el.leave(new URL(location), true) : el.say(form, sent.text)))"#,
     r#".then(() => (el.sent.get(sent.form) == sent && (form => (el.sent.delete(form), form.ariaBusy = null,"#,
-    r#" sent.failed != null ? form.setAttribute('data-failed', sent.failed) : sent.to ? (el.reset(form), el.touched.delete(form))"#,
+    r#" sent.failed != null ? form.setAttribute('data-failed', sent.failed) : sent.to ? el.next(sent)"#,
     r#" : sent.typed.forEach(([field, value, drawn]) => el.of(field) == form && field.value == value"#,
     r#" && (field.defaultValue == drawn ? el.typed.delete(field) : el.clear(field)))))(sent.form),"#,
     r#" --el.waiting || el.look())), form.noValidate = checks))"#,
-    r#"({form, typed: el.fields(form).filter(field => el.typed.has(field)).map(field => [field, field.value, field.defaultValue]),"#,
+    r#"({form, on: new Set(), held: new Map(el.fields(form).map(field => [field, field.value])), typed: el.fields(form).filter(field => el.typed.has(field)).map(field => [field, field.value, field.defaultValue]),"#,
     r#" moves: el.moves, from: new URL(form.getAttribute('action'), location)}, form.noValidate);"#,
     r#" history.replaceState(history.state, '', el.dataset.at + location.hash); el.follow()""#,
     r#" data-on:click__capture="(late => late && (late.type = 'submit', setTimeout(() => late.type = 'button')))"#,
@@ -345,7 +361,8 @@ const ATTRIBUTES: &str = concat!(
     r#" && ((how, on) => (evt.preventDefault(), el.comes(how, to.href, on) || (el.visit(to.href, how), el.press(on))))"#,
     r#"(form.getAttribute('data-visit') == 'stay' && 'stay', by && by.closest('form') != form ? by : form))(el.query(form, by)))(evt.target, evt.submitter)""#,
     r#" data-on:change="el.touch(evt.target)""#,
-    r#" data-on:input="el.touch(evt.target), el.typed.add(evt.target), (form => form && (el.visiting?.abort(), el.moves++, el.typing = form))"#,
+    r#" data-on:input="el.touch(evt.target), el.typed.add(evt.target),"#,
+    r#" (sent => sent && (sent.held.has(evt.target) && String(evt.target.value).startsWith(sent.held.get(evt.target)) ? sent.on.add(evt.target) : (sent.held.delete(evt.target), sent.on.delete(evt.target))))(el.sent.get(el.of(evt.target))), (form => form && (el.visiting?.abort(), el.moves++, el.typing = form))"#,
     r#"(evt.target.closest('form[data-visit=live]'))""#,
     r#" data-on:input__debounce.200ms="el.typing?.isConnected && el.visit(el.query(el.typing).href, 'typing')""#,
     r#" data-on:popstate__window="el.here() == el.dataset.at ? (el.visiting?.abort(), el.mark(), evt.state?.y >= 0 && scrollTo(0, evt.state.y))"#,

@@ -304,6 +304,9 @@ async fn sign_out(session: Session, SignOut {}: SignOut) -> impl IntoResponse {
 - Text that is typed in an action's form stays where somebody else changes the same thing meanwhile, so whoever saves
   last has it their way. A box, a radio button or a `<select>` shows what the server says, and so does a form that a
   `@post` of your own was made from.
+- An action that redirects empties its form. If that leads to the page that the form is on, text that was typed since it
+  was sent stays, such as the next line of a chat. What was sent is taken from in front of that where the server has nothing in the field. Where it has something,
+  as in a title that was saved, what was typed is more of the same, and all of it stays.
 - A `<details>` that somebody has opened stays open through an update, unless the server had drawn it open and now does
   not. It is known by its `id`, so one in a list has one. It is closed by a visit, by a change to it in the rest of
   a list, which `rest` loads, and where the server no longer knows what the page showed, as after a restart.
