@@ -480,6 +480,51 @@ async fn a_button_sends_nothing_that_it_should_not() {
     page.close().await;
 }
 
+/// The page is noted for going back while the button is still a submit.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_button_that_was_pressed_is_one_again_after_going_back() {
+    let (server, mut page) = all_of("/shelf").await;
+    page.press("#row-5 .too").await;
+    page.settles(&has_open("5")).await;
+    server.app.act("hold");
+    page.go(-1).await;
+    page.until(&format!(
+        "location.search == '' && {OPEN} == '' && document.body.ariaBusy == 'true'"
+    ))
+    .await;
+    assert_eq!(
+        page.read("document.querySelector('#row-5 .too').type")
+            .await,
+        json!("button"),
+        "before the answer"
+    );
+    server.app.answer();
+    page.settles(&has_open("")).await;
+    page.close().await;
+}
+
+/// It has the place of an ordinary one by the time that the press is over.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_button_that_is_drawn_again_as_it_is_pressed_is_what_was_drawn() {
+    let (server, mut page) = all_of("/shelf").await;
+    server.app.act("hold");
+    page.read(
+        "window.one = document.querySelector('#row-5 .too'); addEventListener('submit', () => \
+         document.body.put('<li id=\"row-5\"><button class=\"too\" form=\"opens\" name=\"open\" value=\"5\">Open</button></li>'))",
+    )
+    .await;
+    page.press("#row-5 .too").await;
+    page.settles(
+        "window.one.isConnected && window.one.textContent == 'Open' && window.one.type == 'submit'",
+    )
+    .await;
+    server.app.answer();
+    page.settles(&has_open("5")).await;
+    page.close().await;
+}
+
 /// Each piece of it is another once something comes before all of them.
 #[tokio::test]
 #[ignore = "needs Chrome"]

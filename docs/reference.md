@@ -145,6 +145,9 @@ the kind, and `data-press="submit"` has the `<body>` make it a submit while it i
 Without scripts it does nothing, so the rows that the page opens with have ordinary buttons. A `type="button"` that does
 not say so sends nothing, whatever its `form`.
 
+It is for rows, and not for the only button of a form. While it is not pressed the form has no such submit, so Enter in a
+field does not press it, and `requestSubmit` refuses it.
+
 A row in the rest opens once that has come, which is after the page. What was pressed is `aria-busy` until then.
 
 Without scripts, only a row that is among the first can be opened or closed. The page with a row open has the first of the

@@ -154,6 +154,9 @@ pub trait Address: Route + Serialize + DeserializeOwned + Clone + fmt::Display {
     /// fields of its form, so a list takes longer to put in the more of it there is. One of these is a submit only while it
     /// is pressed, with the mouse or a key, and does all that a submit does then. That is the `<body>`'s doing, so without
     /// scripts it does nothing. A `type="button"` without the `data-press` is left alone.
+    ///
+    /// It is for rows, and not for the only button of a form. While it is not pressed the form has no such submit, so Enter
+    /// in a field does not press it, and `requestSubmit` refuses it.
     #[must_use]
     fn form(&self) -> Html {
         Html::trusted(format!(" action=\"{}\"", self.path()))

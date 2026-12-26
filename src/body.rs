@@ -131,8 +131,9 @@ const SEEN: &str = "data-seen=\"\"";
 /// And the listeners, in order:
 ///
 /// - A `type="button"` that says `data-press="submit"` is made a submit before the browser acts on a press of it, whatever
-///   else hears that, and is a button again after it. So the rest is the browser's: which form it is of, that a disabled
-///   one does nothing, and who the submitter is. It counts at any time for what its form `posts`.
+///   else hears that, and is a button again after it, if it still says so. So the rest is the browser's: which form it is
+///   of, that a disabled one does nothing, and who the submitter is. It counts at any time for what its form `posts`, and
+///   is a button in what the page `store`s.
 /// - Links and searches become visits, whoever wrote them, where the address is `ours` and nothing about them asks for
 ///   the browser. An address with a fragment is not one, since a visit does not go down to it. Nor is a link that is
 ///   being written, or one with a control in it that was what was pressed. A letter typed into a live form gives up the
@@ -301,6 +302,7 @@ const ATTRIBUTES: &str = concat!(
     r#" const copy = bare(page), each = (what, change) => { const shown = page.querySelectorAll(':is(' + what + '):not([data-keep] *)');"#,
     r#" copy.querySelectorAll(what).forEach((one, nth) => change(one, shown[nth])); };"#,
     r#" each('img', (img, shown) => shown.complete && shown.naturalWidth && (img.removeAttribute('loading'), img.setAttribute('decoding', 'sync')));"#,
+    r#" each('button[data-press=submit]', late => late.type = 'button');"#,
     r#" each('body, a, form', one => (one.removeAttribute('aria-busy'), one.removeAttribute('data-failed')));"#,
     r#" each('dialog[open]', dialog => dialog.removeAttribute('open'));"#,
     r#" each('[data-keep]', (kept, shown) => kept.outerHTML = el.drawn.get(shown) ?? '');"#,
@@ -348,7 +350,7 @@ const ATTRIBUTES: &str = concat!(
     r#"({form, on: new Set(), held: new Map(el.fields(form).map(field => [field, field.value])), typed: el.fields(form).filter(field => el.typed.has(field)).map(field => [field, field.value, field.defaultValue]),"#,
     r#" moves: el.moves, from: new URL(form.getAttribute('action'), location)}, form.noValidate);"#,
     r#" history.replaceState(history.state, '', el.dataset.at + location.hash); el.follow()""#,
-    r#" data-on:click__capture="(late => late && (late.type = 'submit', setTimeout(() => late.type = 'button')))"#,
+    r#" data-on:click__capture="(late => late && (late.type = 'submit', setTimeout(() => late.dataset.press == 'submit' && (late.type = 'button'))))"#,
     r#"(evt.target.closest('button[type=button][data-press=submit]'))""#,
     r#" data-on:click="(a => a?.href && el.ours(a) && !evt.defaultPrevented"#,
     r#" && !(evt.button || evt.metaKey || evt.ctrlKey || evt.shiftKey || evt.altKey)"#,
