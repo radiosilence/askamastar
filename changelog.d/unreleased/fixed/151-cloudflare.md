@@ -1,0 +1,1 @@
+- **Cloudflare's own errors count as a server that is not there.** It answers for an origin that is away with 520 to 524 and 530, and a visit that met one was left to the browser, which ended whatever the page had going on. It now raises `datastar-unreached`, as after a 502, a 503 or a 504.
