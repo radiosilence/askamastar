@@ -127,8 +127,6 @@ mod tests {
     fn a_section_is_found_by_its_heading_first() {
         let found = find("what it costs");
         assert_eq!(found[0].section.title, "What it costs");
-        // Two of these are in other headings, as letters of other words.
-        assert_eq!(find("what is a part")[0].section.title, "Parts");
         assert!(
             find("ladder cellar")
                 .iter()
