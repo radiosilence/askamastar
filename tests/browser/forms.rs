@@ -620,12 +620,16 @@ async fn what_is_typed_behind_what_was_sent_is_for_the_next() {
     }
 }
 
-/// The one has no caret that a script could ask for. The other is in another form's element by then.
+/// The one has no caret that a script could ask for. The other is in another element by then, which a live page would
+/// have begun anew.
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn what_is_typed_behind_what_was_sent_is_for_the_next_in_any_field() {
-    for (field, first, second) in [("guest", "a@b.c", "x@y.z"), ("moved", "one", "two")] {
-        for path in AHEAD {
+    for (field, first, second, paths) in [
+        ("guest", "a@b.c", "x@y.z", &AHEAD[..]),
+        ("moved", "one", "two", &AHEAD[..1]),
+    ] {
+        for path in paths {
             let (server, mut page) = at(path).await;
             send(&mut page, field, first).await;
             go_on(&mut page, second).await;

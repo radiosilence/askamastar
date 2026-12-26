@@ -96,7 +96,8 @@ const SEEN: &str = "data-seen=\"\"";
 ///   the server wrote it. Text may have been typed behind what was sent, which is then `ahead` of it in the field. If the
 ///   server has nothing in that field, it is for one thing after another, and what was sent is taken out. The caret stays,
 ///   but in a kind of field that does not say where it is. If it has something, that is what was sent, and what was typed
-///   is more of it. Text that the `input` listener saw begin with something else has none of what was sent in it.
+///   is more of it. The `input` listener notes which fields were typed `on` in, and which of them have begun with something
+///   else since, so that nothing of what was sent is in them.
 ///
 /// - `press` marks what was pressed for a visit: a link, a button that is not in its form, or the form. The mark is taken off
 ///   as the page is there. Where a visit left a list on it, it is once that has come as well. A press that `comes` while any
@@ -219,7 +220,7 @@ const ATTRIBUTES: &str = concat!(
     r#" (delete field.value, el.contains(field) && (field.name != name || field.defaultValue != drawn))); el.deaf = null;"#,
     r#" deaf?.forEach(([field, was]) => (which(field) == was && !field.readOnly && !field.matches(':disabled') ? el.tell : el.clear)(field)); };"#,
     r#" el.since = sent => el.fields(sent.form).filter(field => el.is_typed(field) && field.value != sent.held.get(field));"#,
-    r#" el.ahead = sent => el.since(sent).filter(field => sent.held.has(field) && !field.defaultValue && !field.hidden && field.type != 'file');"#,
+    r#" el.ahead = sent => el.since(sent).filter(field => sent.on.has(field) && !field.defaultValue && field.type != 'file');"#,
     r#" el.next = sent => {"#,
     r#" const since = el.since(sent), ahead = el.ahead(sent);"#,
     r#" if (!since.length) return el.reset(sent.form), el.touched.delete(sent.form);"#,
@@ -340,7 +341,7 @@ const ATTRIBUTES: &str = concat!(
     r#" : sent.typed.forEach(([field, value, drawn]) => el.of(field) == form && field.value == value"#,
     r#" && (field.defaultValue == drawn ? el.typed.delete(field) : el.clear(field)))))(sent.form),"#,
     r#" --el.waiting || el.look())), form.noValidate = checks))"#,
-    r#"({form, held: new Map(el.fields(form).map(field => [field, field.value])), typed: el.fields(form).filter(field => el.typed.has(field)).map(field => [field, field.value, field.defaultValue]),"#,
+    r#"({form, on: new Set(), held: new Map(el.fields(form).map(field => [field, field.value])), typed: el.fields(form).filter(field => el.typed.has(field)).map(field => [field, field.value, field.defaultValue]),"#,
     r#" moves: el.moves, from: new URL(form.getAttribute('action'), location)}, form.noValidate);"#,
     r#" history.replaceState(history.state, '', el.dataset.at + location.hash); el.follow()""#,
     r#" data-on:click="(a => a?.href && el.ours(a) && !evt.defaultPrevented"#,
@@ -355,7 +356,7 @@ const ATTRIBUTES: &str = concat!(
     r#"(form.getAttribute('data-visit') == 'stay' && 'stay', by && by.closest('form') != form ? by : form))(el.query(form, by)))(evt.target, evt.submitter)""#,
     r#" data-on:change="el.touch(evt.target)""#,
     r#" data-on:input="el.touch(evt.target), el.typed.add(evt.target),"#,
-    r#" (held => String(evt.target.value).startsWith(held?.get(evt.target)) || held?.delete(evt.target))(el.sent.get(el.of(evt.target))?.held), (form => form && (el.visiting?.abort(), el.moves++, el.typing = form))"#,
+    r#" (sent => sent && (sent.held.has(evt.target) && String(evt.target.value).startsWith(sent.held.get(evt.target)) ? sent.on.add(evt.target) : (sent.held.delete(evt.target), sent.on.delete(evt.target))))(el.sent.get(el.of(evt.target))), (form => form && (el.visiting?.abort(), el.moves++, el.typing = form))"#,
     r#"(evt.target.closest('form[data-visit=live]'))""#,
     r#" data-on:input__debounce.200ms="el.typing?.isConnected && el.visit(el.query(el.typing).href, 'typing')""#,
     r#" data-on:popstate__window="el.here() == el.dataset.at ? (el.visiting?.abort(), el.mark(), evt.state?.y >= 0 && scrollTo(0, evt.state.y))"#,
