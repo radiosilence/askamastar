@@ -738,3 +738,75 @@ async fn a_visit_that_is_given_up_does_not_hold_up_the_list() {
     .await;
     page.close().await;
 }
+
+/// A server with one thread, or a browser with one connection to spare, has the page first.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn the_page_is_asked_for_first_and_does_not_wait_for_the_rest() {
+    let (server, mut page) = at("/shelf?is_held=true").await;
+    server.app.answer();
+    page.until(&has_open("")).await;
+    down_to(&mut page, 400).await;
+    server.app.hold();
+    page.read(
+        "window.asked = []; const ask = fetch; window.fetch = (to, how) => \
+         { window.asked.push(how?.headers?.['askamastar-rest'] ? 'rest' : 'page'); return ask(to, how); }; null",
+    )
+    .await;
+    page.press("#row-402 .alone").await;
+    page.settles(&format!(
+        "location.search.endsWith('open=402') && !document.body.ariaBusy && {OPEN} == ''"
+    ))
+    .await;
+    assert_eq!(page.read("window.asked.join()").await, json!("page,rest"));
+    server.app.answer();
+    page.settles(&has_open("402")).await;
+    assert_eq!(page.read("window.asked.join()").await, json!("page,rest"));
+    page.close().await;
+}
+
+/// The browser cannot know that the list is another one there, so the server says that it has nothing of this one.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_link_that_changes_the_list_has_the_rest_of_the_new_one() {
+    let (_server, mut page) = all_of("/shelf").await;
+    page.read("performance.clearResourceTimings()").await;
+    page.press("#fours").await;
+    page.settles(&format!(
+        "location.search == '?q=4' && {} && {IDLE} \
+         && [...document.querySelectorAll('#shelf li')].every(li => li.id.includes('4'))",
+        has("195")
+    ))
+    .await;
+    assert_eq!(
+        page.read(ASKED).await,
+        json!("/shelf?q=4 /shelf?q=4 /shelf?whole=true&q=4")
+    );
+    page.close().await;
+}
+
+/// What comes beside the page is of the version before that, and so is what the page's link said as it was asked for.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_change_between_the_two_answers_is_there_in_the_end() {
+    let (server, mut page) = at("/shelf?is_held=true&is_live=true").await;
+    server.app.answer();
+    page.until(&has_open("")).await;
+    down_to(&mut page, 400).await;
+    server.app.hold();
+    page.press("#row-402 .alone").await;
+    page.settles(&format!(
+        "location.search.endsWith('open=402') && !document.body.ariaBusy && {OPEN} == ''"
+    ))
+    .await;
+    server.app.act("mark 300");
+    page.until("document.querySelector('#all').dataset.version == 1")
+        .await;
+    server.app.answer();
+    page.settles(&format!(
+        "!!document.querySelector('#row-300 b') && {}",
+        has_open("402")
+    ))
+    .await;
+    page.close().await;
+}
