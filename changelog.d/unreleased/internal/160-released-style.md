@@ -1,0 +1,1 @@
+- **The site is published again.** A page of the browser tests had styles in attributes, which the check of the site's stylesheet refuses.
