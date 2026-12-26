@@ -288,7 +288,7 @@ const ATTRIBUTES: &str = concat!(
     r#" && !el.typing && !el.waiting && !el.spent.has(a.href) && el.visit(a.href, 'grow')), {rootMargin: '50%'});"#,
     r#" el.look = () => (el.eye.disconnect(), el.querySelectorAll('a[data-visit=more]').forEach(a => el.eye.observe(a)), el.rest?.look());"#,
     r#" el.guard = (elements, page, to = page ? elements.split(' data-at=&quot;')[1].split('&quot;')[0].replaceAll('&amp;' + '#38;', '&amp;') : el.dataset.at) =>"#,
-    r#" (is_near => (el.rest?.before(page), to == el.dataset.at || document.querySelectorAll('[data-pieces]').forEach(list =>"#,
+    r#" (is_near => (el.rest?.before(page, to == el.dataset.at && elements), to == el.dataset.at || document.querySelectorAll('[data-pieces]').forEach(list =>"#,
     r#" is_near && el.rest?.same(list, elements) || list.remove()), is_near))(el.path(el.dataset.at) == el.path(to))"#,
     r#" ? (page && el.old.splice(0).forEach(one => one.contains(document.activeElement) || one.remove()), elements?.includes(' data-keep=') && el.hold(elements)) : (el.old = [], document.querySelectorAll('[data-keep]').forEach(kept => kept.remove()));"#,
     r#" el.ours = to => to.origin == location.origin && !to.href.includes('#');"#,
