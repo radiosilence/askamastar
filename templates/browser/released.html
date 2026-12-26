@@ -11,7 +11,7 @@
   </head>
   <body{{ askamastar::body() }}>
     <h1 id="heading">{{ at.name }}</h1>
-    {% for name in ["one", "two", "more"] %}<a id="to-{{ name }}"{{ Released::at(name).link() }}>{{ name }}</a> {% endfor %}
+    {% for name in ["one", "two", "more"] %}<a id="to-{{ name }}"{{ Released::at(*name).link() }}>{{ name }}</a> {% endfor %}
     <a id="stay"{{ at.q("stays").stay() }}>Stay</a>
     <form id="search"{{ at.live_form() }}><input name="{{ Released::Q }}" value="{{ at.q }}" aria-label="Search"></form>
     <form id="say"{{ Do::at().form() }}><input name="{{ Do::NAME }}" aria-label="Say"></form>
