@@ -15,8 +15,12 @@ pub(crate) const KEEP: &str = " data-keep=\"\" data-ignore-morph=\"\"";
 /// these is as the server drew it when the page is opened, and after that is changed only by what is patched into it by
 /// name. Another page has its own, and so has the same page once it is loaded [`afresh`](crate::afresh()), as after signing out.
 ///
-/// Going back shows it as the server first drew it, with what its fields said as the page was left, except a password. The
-/// server's own takes its place with the answer, unless somebody is in it or has typed there by then.
+/// Going back shows it as the server first drew it, with what its fields said as the page was left. The server's own
+/// takes its place with the answer, unless somebody is in it or has typed there by then. A field is as it was drawn if
+/// what it said may be private: a password, a one-time code, something of a payment card, or whatever has
+/// `autocomplete="off"`, on the field or on its form. So is one whose form was still being sent, one that a `form`
+/// attribute ties to a form it is not in, and one whose attributes, or its form's, have changed since, as those of
+/// another row have. Its value, class and style may change.
 ///
 /// A page is its address, the search included, so following a link to `?page=2` leaves it for another. The exceptions are
 /// a search that is being typed, and a link written with [`stay`](crate::Address::stay) or

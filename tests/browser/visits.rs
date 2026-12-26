@@ -544,3 +544,34 @@ async fn what_was_pressed_is_busy_until_its_page_comes() {
         .await;
     page.close().await;
 }
+
+/// Such as the width of a column that somebody has dragged, which the application has the page keep.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_style_that_the_page_preserves_is_as_it_was_left_last() {
+    let is = |width: &str| {
+        format!(
+            "{} && {IDLE} && document.querySelector('#side').style.width == '{width}' \
+             && !document.querySelector('[data-left-style]')",
+            shows("Home", "/")
+        )
+    };
+    let wide = |width: &str| format!("document.querySelector('#side').style.width = '{width}'");
+    let (_server, mut page) = at("/").await;
+    page.read(&wide("200px")).await;
+    page.press("#to-plain").await;
+    page.until(&format!("{} && {IDLE}", shows("Plain", "/plain")))
+        .await;
+    page.read(&wide("300px")).await;
+    page.go(-1).await;
+    page.settles(&is("300px")).await;
+    // A page without that column has nothing to preserve.
+    page.read("document.querySelector('#to-third').href = '/albums/a'")
+        .await;
+    page.press("#to-third").await;
+    page.until(&format!("{} && {IDLE}", shows("Album", "/albums/a")))
+        .await;
+    page.go(-1).await;
+    page.settles(&is("300px")).await;
+    page.close().await;
+}

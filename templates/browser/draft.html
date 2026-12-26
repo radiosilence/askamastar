@@ -21,10 +21,20 @@
     </div>
     <div{{ askamastar::keep("talk") }}>
       <form id="comment"{{ Do::at().form() }}>
-        <input type="hidden" name="{{ Do::TO }}" value="back">
+        <input type="hidden" name="{{ Do::TO }}" value="held back">
         <input id="words" name="{{ Do::NAME }}" aria-label="Words">
         <button>Say</button>
       </form>
+      <form id="rename" data-on:submit="@post('/draft/one')"><input id="name" aria-label="Name"></form>
+    </div>
+    <div{{ askamastar::keep("private") }}>
+      <input id="public" aria-label="Public">
+      <input autocomplete="off" aria-label="Off">
+      <input autocomplete="one-time-code" aria-label="Code">
+      <input autocomplete="billing cc-number" aria-label="Card">
+      <input name="shown" type="password" aria-label="Shown">
+      <input name="either" type="password" aria-label="Either"><input name="either" aria-label="Or">
+      <form autocomplete="off"><input aria-label="Quiet"></form>
     </div>
     <p id="tall">Tall</p>
   </body>

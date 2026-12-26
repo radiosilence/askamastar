@@ -65,8 +65,11 @@ async fn gone_back_to() -> (Server, Chrome) {
     page.write("#note", "\n\"noted\" & ").await;
     page.press("#tick").await;
     page.press("#untick").await;
-    page.read("document.querySelector('#pick').value = 'three'")
-        .await;
+    // A script that has a field grow with its text says so in its style.
+    page.read(
+        "document.querySelector('#note').style.height = '80px'; document.querySelector('#pick').value = 'three'",
+    )
+    .await;
     page.write("#secret", "hunter2").await;
     page.write("[aria-label='Other twin']", "second").await;
     page.until(&format!(
@@ -160,6 +163,50 @@ async fn a_kept_form_that_is_sent_before_the_server_answers_is_empty_then() {
     page.close().await;
 }
 
+/// Whether something is private is for its field to say, or for its form. One that shows a password is a field of text.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_may_be_private_in_a_kept_field_is_not_stored() {
+    let server = Server::start();
+    server.app.answer();
+    let mut page = Chrome::open(&server.address(DRAFT)).await;
+    page.read(
+        "document.querySelectorAll('#private input').forEach(field => field.value = 'hunter2'); \
+         document.querySelector('#public').value = 'public'; document.querySelector('[name=shown]').type = 'text'; \
+         document.querySelectorAll('[name=either]').forEach((field, nth) => field.type = ['text', 'password'][nth])",
+    )
+    .await;
+    leave_and_go_back(&server, &mut page).await;
+    let stored = page.read("[...document.body.pages.values()].join()").await;
+    assert!(!stored.as_str().unwrap().contains("hunter2"));
+    page.settles(
+        "Array.from(document.querySelectorAll('#private input'), field => field.value).join() == 'public,,,,,,,'",
+    )
+    .await;
+    page.close().await;
+}
+
+/// It would look as if it had not been sent.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_is_on_its_way_as_the_page_is_left_is_not_in_a_kept_field_again() {
+    let server = Server::start();
+    server.app.answer();
+    let mut page = Chrome::open(&server.address(DRAFT)).await;
+    page.write("#words", "hello").await;
+    server.app.hold();
+    page.press("#comment button").await;
+    page.until("document.querySelector('#comment').ariaBusy == 'true'")
+        .await;
+    leave_and_go_back(&server, &mut page).await;
+    let is_empty = "document.querySelector('#words').value == ''";
+    page.settles(is_empty).await;
+    server.app.answer();
+    page.settles(&format!("{IDLE} && {is_empty}")).await;
+    assert_eq!(server.app.done(), ["hello"]);
+    page.close().await;
+}
+
 /// The stored page has the form and the choices that the server drew, which are others than the page had by then.
 #[tokio::test]
 #[ignore = "needs Chrome"]
@@ -170,12 +217,15 @@ async fn what_was_said_for_something_else_is_not_in_a_kept_field() {
     page.write("#words", "for another").await;
     page.read(
         "document.querySelector('#comment [type=hidden]').value = '/plain'; \
+         document.querySelector('#title').value = document.querySelector('#name').value = 'for another'; \
+         document.querySelector('#title').setAttribute('data-on:change', \"@post('/draft/two')\"); \
+         document.querySelector('#rename').setAttribute('data-on:submit', \"@post('/draft/two')\"); \
          document.querySelector('#pick').innerHTML = '<option>four<option>five<option selected>six'",
     )
     .await;
     leave_and_go_back(&server, &mut page).await;
     page.settles(
-        "document.querySelector('#words').value == '' && document.querySelector('#pick').value == 'two'",
+        "['#words', '#name', '#title', '#pick'].map(at => document.querySelector(at).value).join() == ',,Old,two'",
     )
     .await;
     page.close().await;
