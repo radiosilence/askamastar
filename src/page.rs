@@ -240,7 +240,7 @@ where
             Some(from) => {
                 match step::<P, S>(state, parts, Open::load(page, cx, asked), &from).await? {
                     Ok(step) => return Ok(step),
-                    Err(open) => open,
+                    Err(open) => *open,
                 }
             }
             None => Open::load(page, cx, asked).await?,
@@ -267,7 +267,7 @@ async fn step<P, S>(
     parts: &Parts,
     open: impl Future<Output = Result<Open<P>, Instead>>,
     from: &step::From,
-) -> Result<Result<Response, Open<P>>, Instead>
+) -> Result<Result<Response, Box<Open<P>>>, Instead>
 where
     P: Page + FromRequestParts<S, Rejection: IntoResponse>,
     P::Cx: FromRequestParts<S, Rejection: IntoResponse>,
@@ -284,6 +284,6 @@ where
     let open = open?;
     Ok(match was {
         Some(was) => open.step(was, from),
-        None => Err(open),
+        None => Err(Box::new(open)),
     })
 }

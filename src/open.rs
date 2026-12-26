@@ -87,10 +87,10 @@ impl<P: Page> Open<P> {
 
     /// What makes the page this one that a step is taken `from`, which was drawn once more as `was`. The page itself if
     /// that is not what the browser has, or if all of it would be sent.
-    pub fn step(mut self, was: Written, from: &step::From) -> Result<Response, Self> {
+    pub fn step(mut self, was: Written, from: &step::From) -> Result<Response, Box<Self>> {
         let mut drawn = Drawn::once(was);
         if drawn.version() != from.seen {
-            return Err(self);
+            return Err(Box::new(self));
         }
         let now = Drawn::clone(&self.drawn);
         let Some(patches) = drawn.step(now, &from.address, &self.stream.asked.address) else {
@@ -98,7 +98,7 @@ impl<P: Page> Open<P> {
                 address = %self.stream.asked.address,
                 "a step of a list that grows is sent whole: what differs from the page before takes an `id` to be sent alone"
             );
-            return Err(self);
+            return Err(Box::new(self));
         };
         self.drawn = Arc::new(drawn);
         let (at, version) = (Arc::clone(&self.stream.asked.address), self.drawn.version());
