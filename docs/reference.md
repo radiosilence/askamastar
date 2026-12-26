@@ -74,8 +74,10 @@ of it at once stops the page for as long as the browser takes to lay it out. `re
 it, and the others come by themselves, a piece at a time:
 
 ```html
+{% let is_rest = false %}
 {% for piece in first %}<ul class="piece">{% for album in piece %}<li>{% include "albums/titles/title.html" %}</li>{% endfor %}</ul>{% endfor %}
 <div{{ askamastar::rest("rest") }}>
+  {% let is_rest = true %}
   {% for piece in others %}<ul class="piece">{% for album in piece %}<li>{% include "albums/titles/title.html" %}</li>{% endfor %}</ul>{% endfor %}
 </div>
 {% if !at.whole && total > Titles::FIRST %}
@@ -128,7 +130,7 @@ is open, and its form, which is not in the list, has the others:
 ```
 
 ```html
-<button form="opens" name="{{ Titles::OPEN }}" value="{{ album.id }}">{{ album.title }}</button>
+<button{% if is_rest %} type="button" data-press="submit"{% endif %} form="opens" name="{{ Titles::OPEN }}" value="{{ album.id }}">{{ album.title }}</button>
 {% if self.is_open(album) %}{{ album.artist }}, {{ album.year }} <a{{ self.without(album).stay() }}>Close</a>{% endif %}
 ```
 
@@ -136,6 +138,12 @@ is open, and its form, which is not in the list, has the others:
 of it. Only a row that is open has a link that depends on which are. The form may say the same row twice. The page answers
 that as it is, since a redirect to a tidier address forgets the pages to go back to. Where only one row is open at a
 time, a link does: it is the same whatever is open.
+
+As a submit is put in the page, Chrome goes over all the fields of its form, so each piece takes longer the more of the
+list is there. With 7,000 rows that comes to a second or more. A `type="button"` costs nothing of the kind, and
+`data-press="submit"` has the `<body>` make it a submit while it is pressed, with the mouse or a key. Without scripts it
+does nothing, so the rows that the page opens with have ordinary buttons. A `type="button"` that does not say so sends
+nothing, whatever its `form`.
 
 A row in the rest opens once that has come, which is after the page. What was pressed is `aria-busy` until then.
 
@@ -813,7 +821,8 @@ does not.
 # Without scripts
 
 Links are links and forms are forms, so an application works before Datastar has loaded, and without it. A live form
-needs a button to be sent by, which can go in a `<noscript>`.
+needs a button to be sent by, which can go in a `<noscript>`. A button with `data-press="submit"` is the exception, and
+does nothing until Datastar has loaded.
 
 # Testing
 

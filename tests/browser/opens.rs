@@ -404,6 +404,82 @@ async fn a_form_can_stay() {
     page.close().await;
 }
 
+/// It is `type="button"` for the browser to put it in the page sooner, and a submit for as long as a press takes.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_button_that_says_so_sends_its_form_however_it_is_pressed() {
+    let (_server, mut page) = all_of("/shelf").await;
+    page.read(
+        "window.sent = []; addEventListener('submit', ({submitter: by}) => \
+         window.sent.push([by.type, by.value, by.localName].join(' ')), true)",
+    )
+    .await;
+    down_to(&mut page, 400).await;
+    let mut open = Vec::new();
+    for (row, how) in [("402", "mouse"), ("403", "enter"), ("404", "space")] {
+        let button = format!("#row-{row} .too");
+        if how == "mouse" {
+            page.press(&format!("{button} i")).await;
+        } else {
+            page.read(&format!("document.querySelector('{button}').focus()"))
+                .await;
+            if how == "enter" {
+                page.enter().await;
+            } else {
+                page.space().await;
+            }
+        }
+        open.push(row);
+        page.settles(&format!(
+            "{} && document.querySelector('{button}').type == 'button'",
+            has_open(&open.join(","))
+        ))
+        .await;
+    }
+    let sent = json!([
+        "submit 402 button",
+        "submit 403 button",
+        "submit 404 button"
+    ]);
+    assert_eq!(page.read("window.sent").await, sent);
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_button_sends_nothing_that_it_should_not() {
+    let (server, mut page) = all_of("/shelf").await;
+    down_to(&mut page, 400).await;
+    let loads = server.app.loads();
+    let not = [
+        "(_, one) => one.removeAttribute('data-press')",
+        "(_, one) => one.disabled = true",
+        "(to, one) => to.addEventListener('click', event => event.preventDefault())",
+    ];
+    for (nth, how) in not.into_iter().enumerate() {
+        let button = format!("#row-{} .too", 402 + nth);
+        page.read(&format!(
+            "(one => ({how})(one.firstElementChild, one))(document.querySelector('{button}'))"
+        ))
+        .await;
+        page.press(&format!("{button} i")).await;
+        page.settles(&format!(
+            "location.search == '' && {} && document.querySelector('{button}').type == 'button'",
+            has_open("")
+        ))
+        .await;
+    }
+    assert_eq!(server.app.loads(), loads);
+    // One that keeps the press to itself is sent all the same, as a submit is.
+    page.read(
+        "document.querySelector('#row-405 .too').addEventListener('click', event => event.stopImmediatePropagation())",
+    )
+    .await;
+    page.press("#row-405 .too").await;
+    page.settles(&has_open("405")).await;
+    page.close().await;
+}
+
 /// Each piece of it is another once something comes before all of them.
 #[tokio::test]
 #[ignore = "needs Chrome"]

@@ -123,6 +123,9 @@ const SEEN: &str = "data-seen=\"\"";
 ///
 /// And the listeners, in order:
 ///
+/// - A `type="button"` that says `data-press="submit"` is made a submit before the browser acts on a press of it, whatever
+///   else hears that, and is a button again after it. So the rest is the browser's: which form it is of, that a disabled
+///   one does nothing, and who the submitter is. It counts at any time for what its form `posts`.
 /// - Links and searches become visits, whoever wrote them, where the address is `ours` and nothing about them asks for
 ///   the browser. An address with a fragment is not one, since a visit does not go down to it. Nor is a link that is
 ///   being written, or one with a control in it that was what was pressed. A letter typed into a live form gives up the
@@ -194,7 +197,7 @@ const ATTRIBUTES: &str = concat!(
     r#" || Array.from(field.attributes).some(({name}) => name.startsWith('data-bind')) || el.clear(field);"#,
     r#" el.fields = form => Array.from(Reflect.get(HTMLFormElement.prototype, 'elements', form));"#,
     r#" el.posts = form => [form.getAttribute('action'), ...el.fields(form)"#,
-    r#".filter(field => field.name && ['hidden', 'submit'].includes(field.type)).map(field => [field.name, field.value])].join('\n');"#,
+    r#".filter(field => field.name && (['hidden', 'submit'].includes(field.type) || field.dataset.press == 'submit')).map(field => [field.name, field.value])].join('\n');"#,
     r#" el.of = field => field.form ?? field.closest('form');"#,
     r#" el.touch = field => (form => form && el.touched.add(form))(el.of(field));"#,
     r#" el.is_typed = field => field.matches('input, textarea') && !['checkbox', 'radio'].includes(field.type)"#,
@@ -329,6 +332,8 @@ const ATTRIBUTES: &str = concat!(
     r#"({form, typed: el.fields(form).filter(field => el.typed.has(field)).map(field => [field, field.value, field.defaultValue]),"#,
     r#" moves: el.moves, from: new URL(form.getAttribute('action'), location)}, form.noValidate);"#,
     r#" history.replaceState(history.state, '', el.dataset.at + location.hash); el.follow()""#,
+    r#" data-on:click__capture="(late => late && (late.type = 'submit', setTimeout(() => late.type = 'button')))"#,
+    r#"(evt.target.closest('button[type=button][data-press=submit]'))""#,
     r#" data-on:click="(a => a?.href && el.ours(a) && !evt.defaultPrevented"#,
     r#" && !(evt.button || evt.metaKey || evt.ctrlKey || evt.shiftKey || evt.altKey)"#,
     r#" && a.matches('a[href]:not([target], [download], [rel~=external])') && !a.isContentEditable"#,
