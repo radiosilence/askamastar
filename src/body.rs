@@ -139,6 +139,11 @@ const SEEN: &str = "data-seen=\"\"";
 ///   leads to another path, such as a login, which is for a press to show. Nothing is asked for while a visit is on its
 ///   way, a search is being typed, or a form is `waiting`: its answer may name the page as it was when it was sent. A
 ///   press asks again, and leaves a visit that fails to the browser as any other does.
+/// - `from` has a step of such a list say at which address and version the page is, for the server to send what differs.
+///   Not where a link to `more` has no `id`, since all of the page would be sent anyway, or where the page has the rest
+///   of a list, which is by its address. `play` does what such an answer says, all of it before anything is drawn. Its
+///   last event, `datastar-at`, has the address, the version and the stream that the page has with that, and from there
+///   it is a page that came whole.
 ///
 /// Where the page has a list whose [`rest`](crate::Address::rest) comes by itself, the link to that gives the element a
 /// `rest`, which `src/rest.rs` describes. It is told before a patch and after it, as the page is left, scrolled or
@@ -306,7 +311,7 @@ const ATTRIBUTES: &str = concat!(
     r#" el.read = (url, signal) => fetch(url, {mode: 'same-origin', cache: 'no-store', headers: {'datastar-request': 'true', ...el.from()}, signal})"#,
     r#".then(answer => (answer.redirected && (el.pages.clear(), el.rest?.clear()), answer.headers.get('askamastar-page') == el.dataset.under && (el.by != 'grow' || answer.ok && new URL(answer.url).pathname == location.pathname)"#,
     r#" && !(answer.redirected && answer.url == new URL(el.dataset.at, location))"#,
-    r#" ? answer.text().then(said => void (signal.aborted || (answer.headers.get('content-type').startsWith('text/event-stream') ? el.play(said) : el.put(said)))) : (answer.body?.cancel(), el.absent(answer))))"#,
+    r#" ? answer.text().then(said => void (signal.aborted || (answer.headers.get('content-type')?.startsWith('text/event-stream') ? el.play(said) : el.put(said)))) : (answer.body?.cancel(), el.absent(answer))))"#,
     r#".catch(() => signal.aborted || fetch(location.origin + el.dataset.under + 'datastar.js', {method: 'HEAD', redirect: 'manual',"#,
     r#" cache: 'no-store', signal: AbortSignal.any?.([signal, AbortSignal.timeout(5000)]) ?? signal})"#,
     r#".then(el.absent, () => true));"#,
