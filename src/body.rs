@@ -77,6 +77,18 @@ const SEEN: &str = "data-seen=\"\"";
 ///   it does so too where the address leads to another site, so the server is asked for the script that the page has
 ///   already. It is given five seconds, or as long as it takes in a browser that cannot join that limit to
 ///   the visit's own.
+/// - `outdated` is whether the page that a visit brings is for the browser to load, since it has another version of a
+///   script than the document was `loaded` with, as after a deployment. That is noted before anything is put on the page,
+///   and not again when Datastar runs `data-init` anew because it has changed: a patch changes what the `<head>` names and
+///   not what has run. A script is the same one, `unversioned`, whatever the `v` in its query, a query that is a value
+///   alone, and the hash in its name: eight or more digits of base 16, or the eight characters that Vite writes, which are
+///   told from a word by their capitals and digits. One that the document does not have in any version is only another
+///   page's. It asks nothing of a visit that does not leave the page, where what was typed would be lost, nor of a stream.
+///   The next that leaves finds the same. What is `left` is the page from before `recall` has put another there. `read`
+///   then gives the address that a redirect ended at, or else the one that was asked for, which may name a place on the
+///   page. That is what `load` has the browser ask for: as it is for a page gone back to, so
+///   that it keeps its place in the history and, `whole` being so, where it was scrolled to.
+/// - `random` tells one submission of a form from another. The browser may send one again by itself, with the same headers.
 /// - `stays` tells of a visit that nothing answered, and is whether something that heard it has the page stay. Going back
 ///   has by then changed the address, also for a link that was pressed before the page came, so the browser is taken to the
 ///   entry that the page had, which `mark` keeps, or given another if that has gone since. Where a browser cannot say
@@ -300,9 +312,18 @@ const ATTRIBUTES: &str = concat!(
     r#" el.ours = to => to.origin == location.origin && !to.href.includes('#');"#,
     r#" el.query = (form, by) => (to => (to.search = new URLSearchParams(new FormData(form, by)), to))"#,
     r#"(new URL(form.getAttribute('action') || location, document.baseURI));"#,
-    r#" el.scrolls = () => history.scrollRestoration = document.hidden ? 'auto' : 'manual';"#,
+    r#" el.scrolls = () => history.scrollRestoration = document.hidden && !el.whole ? 'auto' : 'manual';"#,
     r#" el.keep = () => el.here() == el.dataset.at && (el.scrolls(), history.replaceState({...history.state, y: scrollY, ...el.rest?.high()}, ''));"#,
     r#" el.absent = answer => [502, 503, 504, 520, 521, 522, 523, 524, 530].includes(answer.status) && !answer.headers.has('askamastar-page');"#,
+    r#" el.scripts = page => Array.from(page.querySelectorAll('head script[src]'), script => script.getAttribute('src')); el.loaded ??= el.scripts(document);"#,
+    r#" el.unversioned = src => src.replace(/\?[^=&]*$|([?&])v=[^&]*/, (_, start) => start ?? '').replace(/[.-](?=[a-f]*\d)[\da-f]{8,}(?=\.)/, '')"#,
+    r#".replace(/[.-](?=[\w-]{8}\.)(?=(?:[^.A-Z]*[A-Z]){3}|[^.A-Z]*[A-Z][^.\d]*\d|[^.\d]*\d[^.A-Z]*[A-Z])[\w-]{8}/, '');"#,
+    r#" el.renews = elements => el.scripts(new DOMParser().parseFromString(elements.split(/<\/head|<body/i)[0], 'text/html'))"#,
+    r#".some(src => !el.loaded.includes(src) && el.loaded.some(old => el.unversioned(old) == el.unversioned(src)));"#,
+    r#" el.leaves = to => to.href != el.left.href && !['typing', 'grow'].includes(el.by) && !(el.near() && to.pathname == el.left.pathname);"#,
+    r#" el.outdated = (elements, to) => el.leaves(new URL(to)) && el.renews(elements)"#,
+    r#" && document.dispatchEvent(new CustomEvent('datastar-fetch', {cancelable: true, detail: {type: 'datastar-outdated', el, argsRaw: {to}}}));"#,
+    r#" el.load = (to, by) => by == 'back' ? (el.whole = true, el.scrolls(), location.reload()) : location.assign(to);"#,
     r#" el.from = () => ['more', 'grow'].includes(el.by) && el.dataset.seen && !el.old.length && !el.querySelector('a[data-visit=more]:not([id]), [data-pieces]')"#,
     r#" ? {'askamastar-from': el.dataset.at, 'askamastar-seen': el.dataset.seen} : {};"#,
     r#" el.play = events => events.split('\n\n').forEach(event => { const said = {}; let type; event.split('\n').forEach(line => {"#,
@@ -312,8 +333,9 @@ const ATTRIBUTES: &str = concat!(
     r#" el.read = (url, signal, from = el.from()) => fetch(url, {mode: 'same-origin', cache: 'no-store', headers: {'datastar-request': 'true', ...from}, signal})"#,
     r#".then(answer => (answer.redirected && (el.pages.clear(), el.rest?.clear()), answer.headers.get('askamastar-page') == el.dataset.under && (el.by != 'grow' || answer.ok && new URL(answer.url).pathname == location.pathname)"#,
     r#" && !(answer.redirected && answer.url == new URL(el.dataset.at, location))"#,
-    r#" ? answer.text().then(said => signal.aborted || (!answer.headers.get('content-type')?.startsWith('text/event-stream') ? void el.put(said)"#,
-    r#" : from['askamastar-seen'] == el.dataset.seen ? void el.play(said) : el.read(url, signal))) : (answer.body?.cancel(), el.absent(answer))))"#,
+    r#" ? answer.text().then(said => signal.aborted ? undefined : answer.headers.get('content-type')?.startsWith('text/event-stream')"#,
+    r#" ? from['askamastar-seen'] == el.dataset.seen ? void el.play(said) : el.read(url, signal)"#,
+    r#" : el.outdated(said, answer.url) ? answer.redirected ? answer.url : url : void el.put(said)) : (answer.body?.cancel(), el.absent(answer))))"#,
     r#".catch(() => signal.aborted || fetch(location.origin + el.dataset.under + 'datastar.js', {method: 'HEAD', redirect: 'manual',"#,
     r#" cache: 'no-store', signal: AbortSignal.any?.([signal, AbortSignal.timeout(5000)]) ?? signal})"#,
     r#".then(el.absent, () => true));"#,
@@ -375,11 +397,11 @@ const ATTRIBUTES: &str = concat!(
     r#" el.visit = (url, by, from = el) => el.gone ? location.assign(url) : (el.press(), ['typing', 'more', 'grow'].includes(by) || url == new URL(el.dataset.at, location) || el.store(),"#,
     r#" el.visiting?.abort(), el.following?.abort(), el.rest?.stop(), el.visiting = new AbortController(),"#,
     r#" by == 'grow' ? el.spent.add(url) : el.spent.clear(), by == 'grow' || by == 'answer' || (el.typing = null),"#,
-    r#" (el.counts = !['grow', 'answer', 'typing'].includes(by)) && el.moves++, el.by = by, el.going = url, by == 'back' && el.recall(url), el.shown = false, el.ariaBusy = true, by == 'back' || el.keep(),"#,
-    r#" (visiting => [el.read(url, visiting.signal), by == 'stay' && el.rest?.beside(url)][0].then(is_absent => (visiting.signal.aborted && el.spent.delete(url), visiting == el.visiting && el.shown && el.sent.has(from) && (el.sent.get(from).shown = true),"#,
+    r#" (el.counts = !['grow', 'answer', 'typing'].includes(by)) && el.moves++, el.by = by, el.going = url, el.left = new URL(el.dataset.at, location), by == 'back' && el.recall(url), el.shown = false, el.ariaBusy = true, by == 'back' || el.keep(),"#,
+    r#" (visiting => [el.read(url, visiting.signal), by == 'stay' && el.rest?.beside(url)][0].then(missing => (visiting.signal.aborted && el.spent.delete(url), visiting == el.visiting && el.shown && el.sent.has(from) && (el.sent.get(from).shown = true),"#,
     r#" visiting == el.visiting && (el.ariaBusy = null, el.counts = false, by == 'stay' && el.shown || el.press(),"#,
-    r#" el.shown || visiting.signal.aborted || by == 'answer' && 'live' in el.dataset && url == new URL(el.dataset.at, location)"#,
-    r#" || is_absent && el.stays(url, from) || by == 'typing' || by == 'grow' || location.assign(url), el.shown = true, el.follow(), el.rest?.waits(true) || el.press()))))(el.visiting));"#,
+    r#" el.shown || visiting.signal.aborted || (missing?.length ? (el.load(missing, by), true) : by == 'answer' && 'live' in el.dataset && url == new URL(el.dataset.at, location))"#,
+    r#" || missing && el.stays(url, from) || by == 'typing' || by == 'grow' || location.assign(url), el.shown = true, el.follow(), el.rest?.waits(true) || el.press()))))(el.visiting));"#,
     r#" el.comes = (by, to, on) => by == 'stay' && !el.ariaBusy && el.rest?.waits() && (on?.ariaBusy == 'true' && on.localName != 'form' || to == new URL(el.dataset.at, location));"#,
     r#" el.follow = (asked = el.asked.get(el)) => (el.mark(), el.look(), el.following?.abort(), el.following = new AbortController(), el.at = el.dataset.at,"#,
     r#" el.heard = Date.now(), el.lost = false, 'live' in el.dataset && void @get(el.at, {headers: {'last-event-id': el.dataset.seen, 'askamastar-ticket': el.dataset.ticket || ''},"#,
@@ -395,9 +417,10 @@ const ATTRIBUTES: &str = concat!(
     r#" : afresh ? el.leave(new URL(el.ariaBusy && el.by != 'grow' ? el.going : location, location), true) : el.say(from, text);"#,
     r#" el.told = to => to.href == new URL(el.dataset.at, location) && el.here() == el.dataset.at"#,
     r#" && el.dataset.live == 'page' && !el.ariaBusy && !el.lost && Date.now() - el.heard < 20000;"#,
+    r#" el.random = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');"#,
     r#" el.send = (form, post) => form.ariaBusy == 'true' || ((sent, checks) => (el.visiting?.abort(), el.waiting++,"#,
     r#" el.sent.set(form, sent), el.touched.add(form), form.ariaBusy = true, form.removeAttribute('data-failed'),"#,
-    r#" form.noValidate = true, post({contentType: 'form', headers: {'askamastar-from': el.here()}, retry: 'never', requestCancellation: 'disabled'})"#,
+    r#" form.noValidate = true, post({contentType: 'form', headers: {'askamastar-from': el.here(), 'askamastar-submission': el.random()}, retry: 'never', requestCancellation: 'disabled'})"#,
     r#".catch(() => sent.failed ??= '')"#,
     r#".then(() => sent.to && el.goes(sent.moves, new URL(sent.to, sent.from), sent.afresh, form, sent.text))"#,
     r#".then(() => (el.sent.get(sent.form) == sent && (form => (el.sent.delete(form), form.ariaBusy = null,"#,
@@ -429,7 +452,7 @@ const ATTRIBUTES: &str = concat!(
     r#" data-on:input__debounce.200ms="el.typing?.isConnected && el.visit(el.query(el.typing).href, 'typing')""#,
     r#" data-on:popstate__window="el.here() == el.dataset.at ? (el.visiting?.abort(), el.mark(), evt.state?.y >= 0 && scrollTo(0, evt.state.y))"#,
     r#" : (el.y = evt.state?.y, el.visit(el.here(), 'back'))""#,
-    r#" data-on:pagehide__window="history.scrollRestoration = 'auto'""#,
+    r#" data-on:pagehide__window="el.whole || (history.scrollRestoration = 'auto')""#,
     r#" data-on:visibilitychange__window="el.scrolls()""#,
     r#" data-on:pageshow__window="evt.persisted && el.gone && location.reload()""#,
     r#" data-on:scroll__window__debounce.200ms="el.keep()""#,
@@ -520,6 +543,23 @@ const ATTRIBUTES: &str = concat!(
 /// where a list with [`more`](crate::Address::more) grows by itself, the page stays whatever is called. Going back to one
 /// of the last few pages stays there. To any other it is undone, so that the page has its address and its place in the
 /// history. The event cannot be cancelled then where a browser lacks the Navigation API that this needs.
+///
+/// # A new version of the application
+///
+/// A page that is open while the application is deployed keeps the scripts that it was loaded with, and what it is sent from
+/// then on was drawn for the new ones. So where a visit leads to a page with another version of one of them in its
+/// `<head>`, the browser loads that page whole. A version is the `v` in the query of the address, as in
+/// `/app.js?v=3aab60d6`, a query that is a value alone, as in `/app.js?3aab60d6`, or a hash in the name, as in
+/// `/app.3aab60d6.js` or `/app-DkWb3xzA.js`. Of a script whose address stays the same nothing is known, and nothing is done.
+///
+/// A page that should not be left like that, as while music plays, calls `preventDefault` on the event that comes first, of
+/// the type `datastar-outdated`, with the address in `detail.argsRaw.to`. The page is then shown in place, as it is without
+/// a new version, and the event comes again at the next visit. The reference has an example.
+///
+/// What is changed on an open page, a search that is typed and a link that [stays](crate::Address::stay) load nothing whole,
+/// so nothing that was typed is lost. The next visit to another page does, and so does going back to one. What was written
+/// there is shown until the server answers, as it is without a new version. What an action [`said`](crate::said()) is lost
+/// where the page that it leads to is loaded whole. A stylesheet needs none of this: a new one applies as it comes.
 ///
 /// Without scripts, the same page works by loading each address whole.
 #[must_use]

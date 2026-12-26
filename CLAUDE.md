@@ -154,6 +154,7 @@ mise run fast    # Cargo.lock and format, in seconds; the pre-push hook
 | `src/action.rs` | `Action`: a form that posts |
 | `src/back.rs` | `Back`: the page a form was sent from |
 | `src/asked_by.rs` | `AskedBy`: whether a page is opened, loaded in place or followed |
+| `src/submission.rs` | `Submission`: which submission of a form a request is, for an action that must not be done twice |
 | `src/page.rs` | `Page`: loading a page, serving it and handing it on to be followed |
 | `src/part.rs` | `Part` and `Live`: a view that can load itself, and one written into what is around it |
 | `src/instead.rs` | `instead`: a page drawn in place of one that cannot be loaded |

@@ -7,6 +7,7 @@ mod back;
 mod forms;
 mod instead;
 mod prerender;
+mod submission;
 mod under;
 mod views;
 

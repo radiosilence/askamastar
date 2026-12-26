@@ -27,6 +27,7 @@ mod rest;
 mod route;
 mod router;
 mod step;
+mod submission;
 mod topics;
 pub mod tutorial;
 mod under;
@@ -47,6 +48,7 @@ pub use part::{Live, Part};
 pub use rest::rest;
 pub use route::{Address, Refused, Route};
 pub use router::{Handles, RouterExt};
+pub use submission::Submission;
 pub use topics::{Exchange, Topics};
 pub use view::View;
 
