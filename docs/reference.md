@@ -184,6 +184,31 @@ that page is inside.
   what it was answered with. A link that should be asked for once, such as one that signs somebody in, has
   `rel="external"`.
 
+## A new version of the application
+
+A page that is open while the application is deployed has the scripts of the old version, and is sent the markup of the
+new one. Where a link, a form, an action or going back leads to a page with another version of a script in its `<head>`,
+the browser loads that page whole, once. The version is the `v` in the query of the address, as in `/app.js?v=3aab60d6`,
+a query that is a value alone, or a hash in the name, as in `/app.3aab60d6.js` or `/app-DkWb3xzA.js`. Nothing is done for
+a script whose address stays the same, or for one that only some pages have.
+
+An event comes first, of the type `datastar-outdated`. An application that has something going on, such as music, calls its
+`preventDefault` to have the page in place, and the event comes again at the next visit. The page that is left takes what
+is kept with it, so what is said of it is in a signal, which the next page shows too:
+
+```html
+<output
+  data-signals:newer__ifmissing="''"
+  data-text="$newer"
+  data-on:datastar-fetch="evt.detail.type == 'datastar-outdated' && !document.querySelector('audio').paused
+    && (evt.preventDefault(), $newer = 'There is a new version. Load the page again to have it.')"
+></output>
+```
+
+Nothing is loaded whole for a change to an open page, a search that is typed or a link that stays, so what was typed is
+not lost. What an action said is lost where the page that it leads to
+is loaded whole.
+
 ## Going back
 
 Going back to one of the last eight pages shows it as it was left, before the server is asked, and what has changed
@@ -558,7 +583,7 @@ be emptied when what is around it is next sent:
 ```
 
 They are kept nowhere, so they are lost where the browser loads the page itself, as it does after a redirect that sets a
-cookie or leads off the site and without scripts, and on somebody who is on their way to another page when the answer
+cookie or leads off the site, for a page of [a newer version](#a-new-version-of-the-application) and without scripts, and on somebody who is on their way to another page when the answer
 comes. They are never the only place that says something that matters.
 
 A link that is pressed while the server is away, or while a phone has no signal, leads to what the browser shows then. A
@@ -577,6 +602,31 @@ the address that was asked for. `detail.el` is the `<body>`, or a form whose act
 "try again" would have it done twice. An error of the application's own from `load` is none of these, whatever its status,
 and is shown by the browser. A `Content-Security-Policy` of your own needs `'self'` in its `connect-src`, or every visit looks
 like one that nothing answers.
+
+## An action that must not be done twice
+
+A form is sent once, however the connection fares. A browser may still send the request again by itself where the
+connection is cut before an answer comes, as Chrome does with one that was open already. Most actions can be done twice
+without harm. One that cannot, such as one that makes a key or takes a payment, asks which submission it is with
+[`Submission`](crate::Submission). Its `id` is drawn at random as the form is sent, so a request that is sent again has
+the same, and a second press or another tab has another.
+
+The crate keeps nothing between requests, so the application stores the `id`, unique for each account, or by itself where
+there is no account yet, as in signing up. It does so before anything else, since the second request can come while the
+first is still being done, and in the transaction that does what was asked for. Where that is a call to another service,
+which no transaction holds, the `id` is stored first and is passed on as that service's idempotency key. What was answered
+is stored with it for some minutes, and a request whose `id` is there is answered with that, since the second answer is the
+one that arrives. Where the answer has a secret in it that should not be kept for that long, the second is told that the
+first was done, and never that something else has taken its place.
+
+This knows only a request that the browser has sent again by itself. **A form that failed may have been done all the
+same**, as when the answer is lost for good or a proxy gives up with a 504, and somebody who presses again makes another
+submission, with another `id`. So an action that must not be done twice also looks for what was made already before it
+does it again, such as a payment for the same order, or shows that and asks. Its form has
+words of its own for a `data-failed` that is empty: that it may have been done, where the ones above say to try again.
+
+Without scripts there is no `id`, nor for a `@post` of the application's own. A number in the form does not do instead: two
+tabs, or a page that is gone back to, say the same one of two different submissions.
 
 ## What a form says
 

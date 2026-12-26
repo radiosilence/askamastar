@@ -18,6 +18,7 @@ const ITEMS: [(&str, &str); 17] = [
     ("Part::changes", "trait.Part.html#tymethod.changes"),
     ("Part::into_live", "trait.Part.html#method.into_live"),
     ("Part::live", "trait.Part.html#method.live"),
+    ("Submission", "struct.Submission.html"),
     ("Topics", "struct.Topics.html"),
     ("Topics::changed", "struct.Topics.html#method.changed"),
     ("Topics::shared", "struct.Topics.html#method.shared"),

@@ -84,7 +84,8 @@ pub struct Said(String);
 /// said on the page shown, which stays as the browser downloads it.
 ///
 /// They are kept nowhere, so they can be lost. The browser loads the page itself after a redirect that is [`afresh`], sets
-/// a cookie or leads off the site, and without scripts, and is told nothing. Somebody on their way to another page when the
+/// a cookie or leads off the site, for a page with [a newer script](crate::body()), and
+/// without scripts, and is told nothing. Somebody on their way to another page when the
 /// answer comes is told on the one they are leaving, and what shows it goes with that. So this is never the only place that
 /// says something that matters.
 #[must_use]

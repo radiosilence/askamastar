@@ -3,7 +3,7 @@
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use askamastar::{Address as _, Back, Said, afresh, post, said, view};
+use askamastar::{Address as _, Back, Said, Submission, afresh, post, said, view};
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response, Result};
@@ -82,8 +82,14 @@ pub async fn note_on(State(app): State<App>, back: Back, NoteOn { id, text }: No
     back.or(&Feed::at())
 }
 
-pub async fn act(State(app): State<App>, back: Back, Do { name, ms, to }: Do) -> Result<Response> {
+pub async fn act(
+    State(app): State<App>,
+    back: Back,
+    submission: Submission,
+    Do { name, ms, to }: Do,
+) -> Result<Response> {
     app.asked.fetch_add(1, Ordering::Relaxed);
+    app.submissions.lock().unwrap().push(submission);
     sleep(Duration::from_millis(ms)).await;
     if to == "fail" {
         return Err(StatusCode::INTERNAL_SERVER_ERROR.into());

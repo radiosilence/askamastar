@@ -8,6 +8,7 @@ mod forms;
 mod groups;
 mod instead;
 mod prerender;
+mod submission;
 mod under;
 mod views;
 
