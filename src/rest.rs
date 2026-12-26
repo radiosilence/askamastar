@@ -6,7 +6,7 @@ use std::hash::BuildHasher as _;
 use askama_datastar::Html;
 use axum::extract::OriginalUri;
 use axum::http::request::Parts;
-use axum::http::{HeaderMap, HeaderName, StatusCode, Uri, header};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode, Uri, header};
 use axum::response::{IntoResponse as _, Response};
 use foldhash::fast::FixedState;
 use percent_encoding::{NON_ALPHANUMERIC, percent_decode, utf8_percent_encode};
@@ -104,8 +104,9 @@ pub fn rest(id: impl Display) -> Html {
 ///   as the page is. Only the new page has the link to all of it, so the request is for the page, and the server draws
 ///   that, reads the link in it and then what that leads to. It answers with nothing if the list is another one. What
 ///   comes counts only if the link on the page says the same by then, its version included, and if the pieces are those
-///   that the request said. Otherwise it is asked for as any other. It ends with the `work` that it is for, or as a next
-///   visit begins, and not with the visit, which something typed may end later.
+///   that the request said. Otherwise it is asked for as any other. It ends with the `work` that it is for, or that has
+///   no use for it, as a next visit begins, and as this one is given up before its page is there. Something typed may end
+///   the visit after that, which leaves it alone.
 /// - `turn` is waited for before each, for as many to be put in between two frames as leave those short. What a piece
 ///   takes is mostly the browser's to do after it is there, so the frames are timed and not this.
 /// - `waits` is whether something is still to come. What was pressed is marked until then where the list `stays`, since it
@@ -229,7 +230,7 @@ const ATTRIBUTES: &str = concat!(
     r#" const stop = list.stop = new AbortController(), {signal} = stop, turn = paced(); let version;"#,
     r#" try { await null; for (const [, piece] of away(list)) { await turn(); if (signal.aborted || box.list != list) return; piece.copy && back(list, piece); }"#,
     r#" for (;;) { if (signal.aborted || box.list != list || body.ariaBusy) return; if (!list.stored && list.version == list.link.dataset.version) list.old = null;"#,
-    r#" if ([list.version, list.failed].includes(list.link.dataset.version)) return;"#,
+    r#" if ([list.version, list.failed].includes(list.link.dataset.version)) { list.beside?.stop.abort(); list.beside = null; return; }"#,
     r#" if (version != null) { version = null; await new Promise(done => setTimeout(done, 2000)); continue; }"#,
     r#" version = list.link.dataset.version; list.asking = true; says(box, list); await ask(box, list, signal, turn).finally(() => rise(box));"#,
     r#" list.version = list.pieces.every(({it}) => it.hash) ? version : null; list.is_whole = true; list.asking = list.stays = false; says(box, list); comes(); } }"#,
@@ -241,7 +242,7 @@ const ATTRIBUTES: &str = concat!(
     r#" rest.stop = () => boxes().forEach(({list}) => { halt(list); if (list) list.failed = null; });"#,
     r#" rest.beside = url => { const [to, is] = [url, body.dataset.at].map(at => new URL(at, location));"#,
     r#" if (to.pathname == is.pathname && to.search != is.search) boxes().forEach(box => { const {list} = box, of = list?.link.dataset.list; if (of == null) return;"#,
-    r#" const had = has(list), stop = new AbortController(); list.beside = {had, stop,"#,
+    r#" const had = has(list), stop = new AbortController(); body.visiting.signal.addEventListener('abort', () => body.shown || stop.abort()); list.beside = {had, stop,"#,
     r#" answer: get(box, to, had, stop.signal, {'askamastar-beside': encodeURIComponent(of)}).catch(() => null)}; }); };"#,
     r#" rest.clear = () => (held.clear(), lost.clear());"#,
     r#" rest.high = () => { const high = boxes().filter(box => box.list).map(box => [box.id, box.offsetHeight]); return high.length ? {rest: Object.fromEntries(high)} : {}; };"#,
@@ -370,13 +371,15 @@ impl Asked {
             answer.extend(piece.chars().map(|c| if c == END { ' ' } else { c }));
             answer.push(END);
         }
-        let headers = [
-            (PAGE, first()),
-            // It is at the address of a page, which it is not.
-            (header::CACHE_CONTROL, "no-store".to_owned()),
-        ];
-        (headers, Html::trusted(answer)).into_response()
+        ([(PAGE, first())], Html::trusted(answer)).into_response()
     }
+}
+
+/// `answer`, which no cache may take for the page at whose address it is.
+pub fn unstored(mut answer: Response) -> Response {
+    let no_store = HeaderValue::from_static("no-store");
+    answer.headers_mut().insert(header::CACHE_CONTROL, no_store);
+    answer
 }
 
 /// A link to a page with all of a list.

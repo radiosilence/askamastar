@@ -64,11 +64,16 @@ async fn a_row_that_opens_leaves_the_list_where_it_is() {
     assert_eq!(server.app.loads(), loads + 3, "{of}");
     // It is fifteen rem longer once it is open.
     let saw = page.read(&saw("?open=402")).await;
-    let steps = json!([
-        " | row-400 at 103 | 48176 600",
-        "row-402 | row-400 at 103 | 48416 600"
-    ]);
-    assert_eq!(saw, steps, "no more and no less in any frame");
+    let saw = saw.as_array().unwrap();
+    // The page may be drawn before what came beside it is there.
+    let steps = [
+        json!(" | row-400 at 103 | 48176 600"),
+        json!("row-402 | row-400 at 103 | 48416 600"),
+    ];
+    assert!(
+        !saw.is_empty() && steps.ends_with(saw),
+        "no more and no less in any frame: {saw:?}"
+    );
     let same = "document.querySelector('#row-404 [type=checkbox]').checked && [...document.querySelectorAll('#rest > ul')] \
                 .every((ul, nth) => ul == window.were[nth])";
     assert_eq!(page.read(same).await, json!(true));
@@ -706,5 +711,30 @@ async fn a_list_that_changes_between_the_two_is_asked_for_again() {
     .await;
     let asked = page.read(ASKED).await;
     assert_eq!(asked.as_str().unwrap().matches("whole=true").count(), 1);
+    page.close().await;
+}
+
+/// An action that is sent gives a visit up as well, and what that asked for is of no more use then.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_visit_that_is_given_up_does_not_hold_up_the_list() {
+    let (server, mut page) = all_of("/shelf?is_live=true").await;
+    down_to(&mut page, 400).await;
+    page.read(
+        "const ask = fetch; window.fetch = (to, how) => String(to).includes('open=402') \
+         ? new Promise((_, fails) => how.signal.addEventListener('abort', () => fails(how.signal.reason))) \
+         : ask(to, how); null",
+    )
+    .await;
+    page.press("#row-402 .alone").await;
+    page.until("document.body.ariaBusy == 'true'").await;
+    page.read("document.body.visiting.abort()").await;
+    page.until("!document.body.ariaBusy").await;
+    server.app.act("mark 300");
+    page.settles(&format!(
+        "!!document.querySelector('#row-300 b') && location.search == '?is_live=true' && {}",
+        has("600")
+    ))
+    .await;
     page.close().await;
 }

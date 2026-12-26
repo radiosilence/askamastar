@@ -138,7 +138,10 @@ where
     let seen = parts.headers.get("last-event-id").filter(|_| in_place);
     let Some(seen) = seen.map(|seen| seen.to_str().unwrap_or_default().to_owned()) else {
         let answer = match rest::Asked::of(&parts.headers).filter(|_| in_place) {
-            Some(asked) => piece_by_piece::<P, S>(&state, &mut parts, asked).await,
+            Some(asked) => match piece_by_piece::<P, S>(&state, &mut parts, asked).await {
+                Ok(pieces) => Ok(rest::unstored(pieces)),
+                Err(instead) => Err(Box::new(rest::unstored(*instead))),
+            },
             None => answer::<P, S>(&state, &mut parts, None).await,
         };
         let mut error = match answer {

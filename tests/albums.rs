@@ -323,6 +323,8 @@ async fn the_rest_is_asked_for_at_the_address_of_a_visit() {
             let answer = beside(at, list).await;
             assert_eq!(answer.status(), 204, "{at} {list}");
             assert!(!answer.headers().contains_key("askamastar-of"));
+            // It is at the address of a page, which a cache would have it for.
+            assert_eq!(answer.headers()["cache-control"], "no-store");
         }
     }
 }
