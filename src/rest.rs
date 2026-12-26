@@ -34,6 +34,7 @@ const END: char = '\u{c}';
 /// that comes says that the list is the same.
 ///
 /// Something in a piece can be kept as well, but not the piece itself, which would not be brought up to date then.
+/// After going back it is the server's own, if that has changed by then, unless somebody is in it or has typed there.
 #[must_use]
 pub fn rest(id: impl Display) -> Html {
     Html::trusted(format!("{}{PIECES}", keep(id)))
@@ -100,6 +101,10 @@ pub fn rest(id: impl Display) -> Html {
 ///   by its attributes, and that is no such change. So what is `seen` counts only if it is from `before` a patch to
 ///   `after` it, which are in one task.
 /// - What was typed or opened in a piece is not there as it comes `back`, as with a page.
+/// - What is kept in a piece is left as it is while the page is open, though the server may draw it otherwise by then. The
+///   piece is `stale` if it does, and all of it is asked for again as the list is `put` on the page once more. What was
+///   kept in it as it was put there is `old` until the list is what the server has, and makes room for the server's own if
+///   that `differs`, unless somebody is in it or has typed there since. So it is as in the rest of a page gone back to.
 const ATTRIBUTES: &str = concat!(
     r#" data-init="document.body.rest ??= ((body, rest, held, seen) => {"#,
     r#" rest.held = held; let shown = []; const boxes = () => shown.filter(box => box.isConnected), at = box => body.dataset.at + ' ' + box.id;"#,
@@ -127,6 +132,7 @@ const ATTRIBUTES: &str = concat!(
     r#" && new Set([...held.keys()].map(key => key.split(' ')[0])).size < 10) return;"#,
     r#" shown.some(box => box.list == list) || held.delete(key); } };"#,
     r#" const put = (box, list) => { halt(list); lost.clear(); box.list = list;"#,
+    r#" list.old = new Set(list.pieces.flatMap(({it}) => { if (it.stale) it.hash = '', list.version = null; return Array.from(it.at.querySelectorAll('[data-keep]')); }));"#,
     r#" box.replaceChildren(...list.pieces.map(piece => { const {at} = piece.it, copy = piece.copy = document.createElement(at.localName);"#,
     r#" copy.className = at.className; copy.style.cssText = at.style.cssText; copy.style.boxSizing = 'border-box'; copy.style.height = piece.high + 'px'; return copy; }));"#,
     r#" const was = (!body.by || body.by == 'back') && !list.is_whole && history.state?.rest?.[box.id];"#,
@@ -163,6 +169,9 @@ const ATTRIBUTES: &str = concat!(
     r#" const html = await next(); await turn(); signal.throwIfAborted();"#,
     r#" if (was && was.at.parentNode != box) { list.retry = true; throw 0; } room();"#,
     r#" const template = document.createElement('template'); template.innerHTML = html; const one = template.content.firstElementChild;"#,
+    r#" const news = new Map(Array.from(template.content.querySelectorAll('[data-keep]'), kept =>"#,
+    r#" { kept.removeAttribute('data-ignore-morph'); body.drawn.set(kept, kept.outerHTML); return [name(kept), kept.outerHTML]; }));"#,
+    r#" const differs = kept => news.has(name(kept)) && news.get(name(kept)) != body.drawn.get(kept);"#,
     r#" const ids = 'keep' in one.dataset ? null : Array.from(one.querySelectorAll('[id]'), name);"#,
     r#" const of = row => { const at = row.closest('[data-pieces] > *'); return pieces.find(({it}) => it.at == at); };"#,
     r#" const find = id => { const row = document.getElementById(id) ?? lost.get(id)?.row, from = row && of(row);"#,
@@ -173,18 +182,20 @@ const ATTRIBUTES: &str = concat!(
     r#" [row, ...row.querySelectorAll('[id]')].forEach(one => lost.delete(name(one))); };"#,
     r#" if (!was || wanted.has(was.sent) || same && same != was.at) { const from = same && pieces.findIndex(({it}) => it.at == same);"#,
     r#" piece = from >= 0 && same ? pieces.splice(from, 1)[0] : {it: {at: same ?? (rows.length ? one.cloneNode(false) : one), hash: '', sent: hash}};"#,
-    r#" if (same) take(same); template.content.querySelectorAll('[data-keep]').forEach(kept =>"#,
-    r#" { kept.removeAttribute('data-ignore-morph'); body.drawn.set(kept, kept.outerHTML); });"#,
-    r#" const {at} = piece.it; move(box, at, now?.it.at ?? null); pieces.splice(nth, 0, piece); if (at == one) { piece.it.hash = hash; continue; } }"#,
+    r#" if (same) take(same); const {at} = piece.it; move(box, at, now?.it.at ?? null); pieces.splice(nth, 0, piece); if (at == one) { piece.it.hash = hash; continue; } }"#,
     r#" const {at} = own(list, piece), version = body.dataset.seen, writes = document.activeElement; let goes = null;"#,
     r#" if (ids && at.contains(writes)) for (let one = writes; one != at; one = one.parentNode)"#,
     r#" if (name(one)) goes = !ids.includes(name(one)) ? one : one.hasAttribute('data-keep') ? null : goes;"#,
     r#" if (goes) { move(box, seat, at.nextSibling); move(seat, goes, null); }"#,
     r#" rows.forEach(row => { if (!at.contains(row)) take(row), move(at, row, null); });"#,
+    r#" at.querySelectorAll('[data-keep]').forEach(kept => list.old?.has(kept) && differs(kept) && !kept.contains(document.activeElement) && kept.remove());"#,
+    r#" const keeps = new Set(at.querySelectorAll('[data-keep]'));"#,
     r#" const place = Array.from(box.children).indexOf(at); patched = at; body.deafen();"#,
     r#" document.dispatchEvent(new CustomEvent('datastar-fetch', {detail: {type: 'datastar-patch-elements', el: box,"#,
     r#" argsRaw: {elements: html, selector: '#' + CSS.escape(box.id) + ' > :nth-child(' + (place + 1) + ')'}}}));"#,
-    r#" patched = null; body.dataset.seen = version; piece.it = {at: box.children[place], hash, sent: hash};"#,
+    r#" patched = null; body.dataset.seen = version; const patch = box.children[place], kept = Array.from(patch.querySelectorAll('[data-keep]'));"#,
+    r#" kept.forEach(one => keeps.has(one) || news.has(name(one)) && body.drawn.set(one, news.get(name(one))));"#,
+    r#" piece.it = {at: patch, hash, sent: hash, stale: kept.some(differs)};"#,
     r#" const last = writes == body ? had : writes; if (last && document.activeElement == body && last != body && body.contains(last)) last.focus({preventScroll: true}); }"#,
     r#" pieces.splice(all.length).forEach(({it}) => it.at.remove()); };"#,
     r#" const rise = box => { if (seat.parentNode && seat.parentNode != box) return; const gone = Array.from(seat.children), had = document.activeElement;"#,
@@ -192,7 +203,8 @@ const ATTRIBUTES: &str = concat!(
     r#" const work = async (box, list) => { if (list.stop) return;"#,
     r#" const stop = list.stop = new AbortController(), {signal} = stop, turn = paced(); let version;"#,
     r#" try { await null; for (const [, piece] of away(list)) { await turn(); if (signal.aborted || box.list != list) return; piece.copy && back(piece); }"#,
-    r#" for (;;) { if (signal.aborted || box.list != list || body.ariaBusy || [list.version, list.failed].includes(list.link.dataset.version)) return;"#,
+    r#" for (;;) { if (signal.aborted || box.list != list || body.ariaBusy) return; if (list.version == list.link.dataset.version) list.old = null;"#,
+    r#" if ([list.version, list.failed].includes(list.link.dataset.version)) return;"#,
     r#" if (version != null) { version = null; await new Promise(done => setTimeout(done, 2000)); continue; }"#,
     r#" version = list.link.dataset.version; list.asking = true; says(box, list); await ask(box, list, signal, turn).finally(() => rise(box));"#,
     r#" list.version = list.pieces.every(({it}) => it.hash) ? version : null; list.is_whole = true; list.asking = list.stays = false; says(box, list); comes(); } }"#,
@@ -222,10 +234,11 @@ const ATTRIBUTES: &str = concat!(
     r#" shown.forEach(box => { const link = links.get(box.id);"#,
     r#" if (!link) { if (box.list) halt(box.list), box.list = null, box.style.minHeight = '', 'keep' in box.dataset && box.replaceChildren(); return; }"#,
     r#" const key = at(box), was = box.list, list = !was ? held.get(key) ?? {key, pieces: []} : was.key == key ? was"#,
-    r#" : {key, stays: true, is_whole: was.is_whole, pieces: was.pieces.map(piece => ({...piece}))}; list.link = link; held.delete(key); held.set(key, list);"#,
+    r#" : {key, stays: true, is_whole: was.is_whole, old: was.old, pieces: was.pieces.map(piece => ({...piece}))}; list.link = link; held.delete(key); held.set(key, list);"#,
     r#" if (!was) list.failed = null, put(box, list); if (was != list) halt(was), box.list = list; says(box, list); work(box, list); }); room(); };"#,
     r#" const again = () => { if (document.hidden) return; boxes().forEach(({list}) => list && (list.failed = null, list.retry = !!list.stop)); rest.look(); };"#,
     r#" addEventListener('pointerdown', () => lost.forEach(one => one.had = null), true);"#,
+    r#" addEventListener('input', ({target}) => boxes().forEach(({list}) => list?.old?.forEach(kept => kept.contains(target) && list.old.delete(kept))), true);"#,
     r#" addEventListener('online', again); document.addEventListener('visibilitychange', again);"#,
     r#" return rest; })(document.body, {}, new Map(), new MutationObserver(() => {})); document.body.rest.look()""#,
 );

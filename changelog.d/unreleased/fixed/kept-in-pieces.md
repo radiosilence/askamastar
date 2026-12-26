@@ -1,0 +1,1 @@
+- **What is kept in the rest of a long list is up to date after going back.** A field in it showed what it was first drawn with, and stayed so although the server had something else by then. It stays as it is if somebody is in it or has typed there since.

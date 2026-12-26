@@ -1101,3 +1101,68 @@ async fn a_row_that_left_a_stored_page_has_nothing_kept_from_that() {
         .await;
     page.close().await;
 }
+
+/// Writes in what is kept in a piece, for which the server then has something else, and goes back to the page.
+async fn titled(while_open: bool) {
+    let (server, mut page) = all_of("/shelf?is_live=true").await;
+    down_to(&mut page, 300).await;
+    page.write("#title-300", "mine").await;
+    if while_open {
+        server.app.act("title 300");
+        page.until("document.querySelector('#all').dataset.version == 1")
+            .await;
+        page.settles(&format!(
+            "{IDLE} && document.querySelector('#title-300').value == 'mine'"
+        ))
+        .await;
+    }
+    page.press("#to-third").await;
+    page.until(&shows("Third", "/third")).await;
+    if !while_open {
+        server.app.act("title 300");
+    }
+    page.go(-1).await;
+    page.until(&format!("{} && {IDLE}", has("600"))).await;
+    page.settles("document.querySelector('#title-300').value == 'titled'")
+        .await;
+    page.close().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_is_kept_in_a_piece_is_the_servers_after_going_back() {
+    titled(false).await;
+}
+
+/// It is not compared while the page is open, and the piece is not sent again for what it says.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_is_kept_in_a_piece_that_was_sent_before_is_the_servers_after_going_back() {
+    titled(true).await;
+}
+
+/// Somebody may write in it before the server has said what is new.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_is_typed_in_a_piece_after_going_back_stays_in_what_is_kept() {
+    let (server, mut page) = all_of("/shelf?is_live=true").await;
+    down_to(&mut page, 300).await;
+    page.press("#to-third").await;
+    page.until(&shows("Third", "/third")).await;
+    server.app.act("title 300");
+    server.app.act("hold");
+    server.app.hold();
+    page.go(-1).await;
+    page.until("!!document.querySelector('#title-300')").await;
+    page.write("#title-300", "mine").await;
+    page.read("document.activeElement.blur()").await;
+    server.app.answer();
+    page.until("document.querySelector('#all').dataset.version == 1")
+        .await;
+    page.settles(&format!(
+        "{} && {IDLE} && document.querySelector('#title-300').value == 'mine'",
+        has("600")
+    ))
+    .await;
+    page.close().await;
+}

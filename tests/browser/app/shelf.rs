@@ -17,7 +17,7 @@ const PIECE: usize = 20;
 const FIRST: usize = 2;
 
 /// What has been done says what is on it: `mark 7` marks a row and `clear 7` takes that off, `drop 7` takes the row away
-/// and `put 7` puts it back, `cut` leaves no more than the page has as it opens, and `break` has the whole of it fail until `mend`, `lead` has it
+/// and `put 7` puts it back, `title 300` is in a field that is kept, `cut` leaves no more than the page has as it opens, and `break` has the whole of it fail until `mend`, `lead` has it
 /// lead elsewhere, `refuse` has it refused, `hold` has every answer wait for what is held, and `keep` has each piece kept
 /// by itself. `pad` has a border and a padding around each, `front 1` puts a row before all others, and `lift` has the
 /// open rows above the list and not in it. `named` has the `id` of its first row in that of each piece, and `lone` has each
@@ -72,6 +72,7 @@ fn is_alone(done: &[String], row: &Row) -> bool {
 pub struct Row {
     n: usize,
     is_marked: bool,
+    is_titled: bool,
     /// The page that it is on, if it is not drawn alone.
     on: Option<Shelf>,
 }
@@ -102,6 +103,7 @@ impl Row {
         (of("drop") <= of("put")).then(|| Self {
             n,
             is_marked: of("mark") > of("clear"),
+            is_titled: of("title").is_some(),
             on: on.cloned(),
         })
     }
