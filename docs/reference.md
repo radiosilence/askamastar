@@ -618,8 +618,8 @@ first was done, and never that something else has taken its place.
 This knows only a request that the browser has sent again by itself. **A form that failed may have been done all the
 same**, as when the answer is lost for good or a proxy gives up with a 504, and somebody who presses again makes another
 submission, with another `id`. So an action that must not be done twice also looks for what was made already before it
-does it again, such as a payment for the same order, or shows that and asks. The words for a failure without an answer do
-not say to try again.
+does it again, such as a payment for the same order, or shows that and asks. Its form has
+words of its own for a `data-failed` that is empty: that it may have been done, where the ones above say to try again.
 
 Without scripts there is no `id`, nor for a `@post` of the application's own. A number in the form does not do instead: two
 tabs, or a page that is gone back to, say the same one of two different submissions.
