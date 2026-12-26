@@ -1,0 +1,1 @@
+- **The site's search puts a section whose heading has the words first.** A long section that has them often enough in its text could come before it.

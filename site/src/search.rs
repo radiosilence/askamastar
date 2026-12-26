@@ -31,12 +31,14 @@ pub fn find(q: &str) -> Vec<Found> {
         .filter_map(|(doc, section)| {
             let [title, text, code] = [&section.title, &section.text, &section.code]
                 .map(|text| text.to_ascii_lowercase());
+            let in_title = words.iter().filter(|word| title.contains(*word)).count();
             let score = words.iter().map(|word| {
                 let [title, text, code] = [&title, &text, &code].map(|of| of.matches(word).count());
-                (title + text + code > 0).then_some(title * 20 + text * 2 + code)
+                (title + text + code > 0).then_some(text * 2 + code)
             });
             let score = score.sum::<Option<usize>>()?;
-            Some((score, doc, section))
+            // A long section has the more of any word.
+            Some(((in_title, score), doc, section))
         })
         .collect();
     found.sort_by_key(|(score, ..)| std::cmp::Reverse(*score));
