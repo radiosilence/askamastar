@@ -20,9 +20,21 @@ const PATIENCE: Duration = Duration::from_secs(10);
 /// How long Chrome has to start: the first few on a CI runner read it from a cold disk.
 const START: Duration = Duration::from_secs(60);
 
-pub struct Chrome {
-    process: Child,
+/// Chrome's processes and their profile, for as long as the test has them.
+struct Running {
+    keeper: Child,
+    /// The group that the processes are in.
+    group: u32,
     profile: PathBuf,
+}
+
+/// Starts what it is given in its own group, and kills all of that once its input ends: as the test lets go of it, or
+/// ends in any way, whether by a panic, a signal or Ctrl-C. Killing Chrome alone leaves the processes it has started,
+/// which go on for minutes. Its crash handler alone is in no such group, and goes by itself once Chrome has.
+const KEEPER: &str = "\"$@\" & read _; kill -KILL 0";
+
+pub struct Chrome {
+    running: Running,
     socket: WebSocketStream<MaybeTlsStream<TcpStream>>,
     session: Option<String>,
     asked: u64,
@@ -63,7 +75,9 @@ impl Chrome {
         static STARTED: AtomicU32 = AtomicU32::new(0);
         let nth = STARTED.fetch_add(1, Ordering::Relaxed);
         let profile = std::env::temp_dir().join(format!("askamastar-{}-{nth}", std::process::id()));
-        let process = Command::new(program())
+        let keeper = Command::new("/bin/sh")
+            .args(["-c", KEEPER, "sh"])
+            .arg(program())
             .args([
                 "--headless=new",
                 "--remote-debugging-port=0",
@@ -73,14 +87,21 @@ impl Chrome {
                 "--window-size=1000,800",
             ])
             .arg(format!("--user-data-dir={}", profile.display()))
+            .stdin(Stdio::piped())
             .stderr(Stdio::null())
-            .kill_on_drop(true)
+            .process_group(0)
             .spawn()
             .unwrap();
-        let (socket, _) = connect_async(socket_of(&profile).await).await.unwrap();
-        let mut chrome = Self {
-            process,
+        let running = Running {
+            group: keeper.id().unwrap(),
+            keeper,
             profile,
+        };
+        let (socket, _) = connect_async(socket_of(&running.profile).await)
+            .await
+            .unwrap();
+        let mut chrome = Self {
+            running,
             socket,
             session: None,
             asked: 0,
@@ -218,9 +239,49 @@ impl Chrome {
     }
 }
 
-impl Drop for Chrome {
+impl Drop for Running {
     fn drop(&mut self) {
-        let _ = self.process.start_kill();
+        drop(self.keeper.stdin.take());
+        let since = Instant::now();
+        // One that is still there may write in the profile as it is removed.
+        while (matches!(self.keeper.try_wait(), Ok(None)) || self.is_there())
+            && since.elapsed() < PATIENCE
+        {
+            std::thread::sleep(Duration::from_millis(10));
+        }
         let _ = std::fs::remove_dir_all(&self.profile);
     }
+}
+
+impl Running {
+    /// Whether any process is left in the group.
+    fn is_there(&self) -> bool {
+        let mut ask = std::process::Command::new("/bin/kill");
+        ask.args(["-s", "0", "--", &format!("-{}", self.group)]);
+        ask.stderr(Stdio::null())
+            .status()
+            .is_ok_and(|said| said.success())
+    }
+}
+
+/// Neither a process nor the profile, also where the test that had it panicked.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn nothing_is_left_of_it() {
+    const PAGE: &str = "data:text/html,<body><script>document.body.visit = true</script>";
+    let (send, profile) = tokio::sync::oneshot::channel();
+    let test = tokio::spawn(async move {
+        let chrome = Chrome::open(PAGE).await;
+        send.send(chrome.running.profile.clone()).unwrap();
+        panic!("as a test that fails does");
+    });
+    let profile = profile.await.unwrap();
+    assert!(test.await.unwrap_err().is_panic());
+    assert!(!profile.exists());
+    let mut all = std::process::Command::new("ps");
+    let all = all.args(["-axww", "-o", "command="]);
+    let all = String::from_utf8(all.output().unwrap().stdout).unwrap();
+    let named = profile.display().to_string();
+    let left: Vec<_> = all.lines().filter(|line| line.contains(&named)).collect();
+    assert!(left.is_empty(), "{left:#?}");
 }

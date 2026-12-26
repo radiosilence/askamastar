@@ -1,8 +1,11 @@
 //! A page on which forms and their fields change places as something is done.
 
+use std::time::Duration;
+
 use askamastar::{Address as _, Changes, Page, get, view, watch};
 use axum::extract::State;
 use axum::response::Result;
+use tokio::time::sleep;
 
 use super::App;
 use super::actions::{Do, Tell};
@@ -173,6 +176,40 @@ pub struct SharedView {
     names: [&'static str; 2],
     /// One that is searched for.
     q: String,
+}
+
+/// Forms that are typed in while they are on their way.
+#[get("/ahead")]
+pub struct Ahead {
+    is_live: bool,
+    /// How long it takes to load once something is done, so that a live page is told of that after the action is answered.
+    ms: u64,
+}
+
+#[view("browser/ahead.html")]
+pub struct AheadView {
+    done: Vec<String>,
+}
+
+impl Page for Ahead {
+    type Cx = State<App>;
+    type View = AheadView;
+
+    async fn load(&self, app: &State<App>) -> Result<AheadView> {
+        let done = app.done();
+        if !done.is_empty() {
+            sleep(Duration::from_millis(self.ms)).await;
+        }
+        Ok(AheadView { done })
+    }
+
+    fn changes(&self, app: &State<App>) -> Changes {
+        if self.is_live {
+            watch(app.changed.subscribe())
+        } else {
+            Changes::default()
+        }
+    }
 }
 
 impl Page for Shared {

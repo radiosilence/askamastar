@@ -26,7 +26,7 @@ pub use server::{Server, serve};
 
 use actions::{LOGIN, SignOut, act, gate, note, note_on, sign_out, sign_out_layered, step, tell};
 use draft::draft;
-use forms::{Mixed, Shared};
+use forms::{Ahead, Mixed, Shared};
 use others::{POSTED, large, leads_away};
 use pages::{Album, Closed, Ends, Feed, First, Home, Moved, Order, Plain, Slow, Still, Third};
 use saving::{Saving, choose};
@@ -109,6 +109,7 @@ fn router(app: App) -> Router {
         .page::<Moved>()
         .page::<Order>()
         .page::<Mixed>()
+        .page::<Ahead>()
         .page::<Shared>()
         .page::<Album>()
         .page::<Saving>()
