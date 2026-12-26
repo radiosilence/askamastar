@@ -4,13 +4,15 @@ use std::fmt::Display;
 use std::hash::BuildHasher as _;
 
 use askama_datastar::Html;
-use axum::http::{HeaderMap, HeaderName, StatusCode, header};
+use axum::extract::OriginalUri;
+use axum::http::request::Parts;
+use axum::http::{HeaderMap, HeaderName, StatusCode, Uri, header};
 use axum::response::{IntoResponse as _, Response};
 use foldhash::fast::FixedState;
-use percent_encoding::percent_decode;
+use percent_encoding::{NON_ALPHANUMERIC, percent_decode, utf8_percent_encode};
 
 use crate::body::PAGE;
-use crate::drawn::{elements, kept};
+use crate::drawn::{elements, kept, tag, tag_around};
 use crate::keep::keep;
 use crate::under::first;
 
@@ -19,6 +21,12 @@ const REST: HeaderName = HeaderName::from_static("askamastar-rest");
 
 /// The header that says which pieces of it the browser has.
 const HAS: HeaderName = HeaderName::from_static("askamastar-has");
+
+/// The header of a request that goes beside a visit, to the address of that: which list it is that the browser has.
+const BESIDE: HeaderName = HeaderName::from_static("askamastar-beside");
+
+/// The header that says which link such an answer is of, by where that leads and its version.
+const OF: HeaderName = HeaderName::from_static("askamastar-of");
 
 /// What [`rest`] writes after what [`keep()`](crate::keep()) does.
 pub const PIECES: &str = " data-pieces=\"\"";
@@ -92,6 +100,12 @@ pub fn rest(id: impl Display) -> Html {
 ///   breaks what is on its way. The browser may say so only after that, so one that is on its way then is tried once more
 ///   if it fails. Where the answer `leads` elsewhere, as to sign in, or is a refusal, asking again would have the same
 ///   answer, so a press is a visit like any other.
+/// - What is asked for goes `beside` a visit that leaves the list on the page, so that what opens in it is there as soon
+///   as the page is. Only the new page has the link to all of it, so the request is for the page, and the server draws
+///   that, reads the link in it and then what that leads to. It answers with nothing if the list is another one. What
+///   comes counts only if the link on the page says the same by then, its version included, and if the pieces are those
+///   that the request said. Otherwise it is asked for as any other. It ends with the `work` that it is for, or as a next
+///   visit begins, and not with the visit, which something typed may end later.
 /// - `turn` is waited for before each, for as many to be put in between two frames as leave those short. What a piece
 ///   takes is mostly the browser's to do after it is there, so the frames are timed and not this.
 /// - `waits` is whether something is still to come. What was pressed is marked until then where the list `stays`, since it
@@ -131,7 +145,7 @@ const ATTRIBUTES: &str = concat!(
     r#" at.style.containIntrinsicBlockSize = 'auto ' + piece.inner + 'px'; piece.copy.replaceWith(at); piece.copy = null; };"#,
     r#" const away = list => list.pieces.filter(piece => piece.copy).map(piece => (({top, bottom}) =>"#,
     r#" [Math.max(0, top - innerHeight, -bottom), piece])(piece.copy.getBoundingClientRect())).sort(([a], [b]) => a - b);"#,
-    r#" const halt = list => { list?.stop?.abort(); if (list) list.stop = list.asking = null; };"#,
+    r#" const halt = list => { list?.stop?.abort(); list?.beside?.stop.abort(); if (list) list.stop = list.asking = list.beside = null; };"#,
     r#" const room = () => { for (const [key, list] of [...held]) { const lists = [...held.values()].map(({pieces}) => pieces);"#,
     r#" if (new Set(lists.flat().map(({it}) => it)).size <= 2 * Math.max(40, ...lists.map(({length}) => length))"#,
     r#" && new Set([...held.keys()].map(key => key.split(' ')[0])).size < 10) return;"#,
@@ -153,13 +167,18 @@ const ATTRIBUTES: &str = concat!(
     r#" const own = (list, piece) => { const {it} = piece; it.at.contains(body.pressed) && body.press();"#,
     r#" if ([...held.values()].some(other => other != list && other.pieces.some(one => one.it == it))) { piece.it = {...it}; it.at = copy(it.at); }"#,
     r#" return piece.it; };"#,
+    r#" const has = ({pieces}) => pieces.map(({it}, nth) => nth < 600 ? it.hash : '').join(' ');"#,
+    r#" const get = (box, href, has, signal, more) => fetch(href, {mode: 'same-origin', cache: 'no-store', priority: 'low', signal,"#,
+    r#" headers: {'datastar-request': 'true', 'askamastar-rest': encodeURIComponent(box.id), 'askamastar-has': has, ...more}});"#,
     r#" const comes = () => body.ariaBusy || rest.waits(true) || body.press();"#,
     r#" const ask = async (box, list, signal, turn) => {"#,
     r#" list.retry = list.leads = false; const pieces = list.pieces = list.pieces.filter(({it}) => it.at.parentNode == box); let text = '';"#,
     r#" const known = new Set(pieces.map(({it}) => it.at)); Array.from(box.children).forEach(one => known.has(one) || one.remove());"#,
     r#" pieces.slice(600).forEach(({it}) => it.hash = ''); pieces.forEach(({it}) => it.sent = it.hash);"#,
-    r#" const answer = await fetch(list.link.href, {mode: 'same-origin', cache: 'no-store', priority: 'low', signal, headers: {'datastar-request': 'true',"#,
-    r#" 'askamastar-rest': encodeURIComponent(box.id), 'askamastar-has': pieces.map(({it}) => it.hash).join(' ')}});"#,
+    r#" const {link, beside} = list, of = link.getAttribute('href') + ' ' + link.dataset.version, had = has(list); list.beside = null;"#,
+    r#" signal.addEventListener('abort', () => beside?.stop.abort()); let answer = beside?.had == had && await beside.answer; signal.throwIfAborted();"#,
+    r#" if (!answer || !answer.ok || answer.redirected || decodeURIComponent(answer.headers.get('askamastar-of') ?? '') != of)"#,
+    r#" { beside?.stop.abort(); answer = await get(box, link.href, had, signal); }"#,
     r#" if (answer.redirected) { body.pages.clear(); rest.clear(); }"#,
     r#" if (answer.redirected || !answer.ok || answer.headers.get('askamastar-page') != body.dataset.under) {"#,
     r#" list.leads = answer.redirected || answer.status < 500; throw 0; }"#,
@@ -220,6 +239,10 @@ const ATTRIBUTES: &str = concat!(
     r#" rest.same = (box, page) => { const of = box.list?.link.dataset.list; return of != null && Array.from(new DOMParser().parseFromString(page, 'text/html')"#,
     r#".querySelectorAll('a[data-visit=rest]')).some(({dataset}) => dataset.rest == box.id && dataset.list == of); };"#,
     r#" rest.stop = () => boxes().forEach(({list}) => { halt(list); if (list) list.failed = null; });"#,
+    r#" rest.beside = url => { const [to, is] = [url, body.dataset.at].map(at => new URL(at, location));"#,
+    r#" if (to.pathname == is.pathname && to.search != is.search) boxes().forEach(box => { const {list} = box, of = list?.link.dataset.list; if (of == null) return;"#,
+    r#" const had = has(list), stop = new AbortController(); list.beside = {had, stop,"#,
+    r#" answer: get(box, to, had, stop.signal, {'askamastar-beside': encodeURIComponent(of)}).catch(() => null)}; }); };"#,
     r#" rest.clear = () => (held.clear(), lost.clear());"#,
     r#" rest.high = () => { const high = boxes().filter(box => box.list).map(box => [box.id, box.offsetHeight]); return high.length ? {rest: Object.fromEntries(high)} : {}; };"#,
     r#" rest.before = (page, elements) => { seen.takeRecords(); page && elements && !body.dress && boxes().forEach(({list}) => { if (!list) return;"#,
@@ -245,7 +268,7 @@ const ATTRIBUTES: &str = concat!(
     r#" if (!link) { if (box.list) halt(box.list), box.list = null, box.style.minHeight = '', 'keep' in box.dataset && box.replaceChildren(); return; }"#,
     r#" const key = at(box), was = box.list, list = !was ? held.get(key) ?? {key, pieces: []} : was.key == key ? was"#,
     r#" : {key, stays: true, is_whole: was.is_whole, old: was.old, pieces: was.pieces.map(piece => ({...piece}))}; list.link = link; held.delete(key); held.set(key, list);"#,
-    r#" if (!was) list.failed = null, put(box, list); if (was != list) halt(was), box.list = list; says(box, list); work(box, list); }); room(); };"#,
+    r#" if (!was) list.failed = null, put(box, list); if (was != list) was && ([list.beside, was.beside] = [was.beside]), halt(was), box.list = list; says(box, list); work(box, list); }); room(); };"#,
     r#" const again = () => { if (document.hidden) return; boxes().forEach(({list}) => list && (list.failed = null, list.retry = !!list.stop)); rest.look(); };"#,
     r#" addEventListener('pointerdown', () => lost.forEach(one => one.had = null), true);"#,
     r#" addEventListener('input', ({target}) => boxes().forEach(({list}) => list?.old?.forEach(kept => kept.contains(target) && list.old.delete(kept))), true);"#,
@@ -253,11 +276,28 @@ const ATTRIBUTES: &str = concat!(
     r#" return rest; })(document.body, {}, new Map(), new MutationObserver(() => {})); document.body.rest.look()""#,
 );
 
+fn quoted(text: &str) -> String {
+    text.replace('&', "&#38;").replace('"', "&#34;")
+}
+
+/// What is in an attribute that this or Askama wrote.
+fn unquoted(text: &str) -> String {
+    let marks = [
+        ("&#34;", "\""),
+        ("&#39;", "'"),
+        ("&#60;", "<"),
+        ("&#62;", ">"),
+    ];
+    let text = marks
+        .iter()
+        .fold(text.to_owned(), |text, (is, of)| text.replace(is, of));
+    text.replace("&#38;", "&")
+}
+
 /// The attributes of a link to a page with all of its list, for the rest of that to be put in the element `id`.
 pub fn link(to: &str, id: impl Display, version: impl Display) -> Html {
-    let quoted = |text: String| text.replace('&', "&#38;").replace('"', "&#34;");
-    let (to, id) = (to.replace('&', "&#38;"), quoted(id.to_string()));
-    let version = quoted(version.to_string());
+    let (to, id) = (to.replace('&', "&#38;"), quoted(&id.to_string()));
+    let version = quoted(&version.to_string());
     Html::trusted(format!(
         r#" href="{to}" data-visit="rest" data-rest="{id}" data-version="{version}"{ATTRIBUTES}"#
     ))
@@ -269,17 +309,45 @@ pub struct Asked {
     id: String,
     /// The hash of each piece that the browser has.
     has: Vec<String>,
+    /// Which list it is that the browser has, as the link to all of it says, if it is asked for beside a visit.
+    pub beside: Option<String>,
 }
 
 impl Asked {
     /// `None` if it is asked for all of it.
     pub fn of(headers: &HeaderMap) -> Option<Self> {
-        let id = percent_decode(headers.get(REST)?.as_bytes());
+        let said = |name| {
+            let said = percent_decode(headers.get(name)?.as_bytes());
+            Some(said.decode_utf8_lossy().into_owned())
+        };
+        let id = said(REST)?;
         let has = headers.get(HAS).and_then(|has| has.to_str().ok());
         let has = has.unwrap_or_default().split_ascii_whitespace();
         Some(Self {
-            id: id.decode_utf8_lossy().into_owned(),
+            id,
             has: has.map(str::to_owned).collect(),
+            beside: said(BESIDE),
+        })
+    }
+
+    /// The link to all of the `list`, in the page of a visit that was drawn as `html`. `None` if that has another list, or
+    /// none.
+    pub fn link(&self, html: &str, list: &str) -> Option<Link> {
+        let said = format!(
+            r#" data-visit="rest" data-rest="{}" data-version=""#,
+            quoted(&self.id)
+        );
+        let at = html.find(&said)?;
+        let around = tag(html, tag_around(html, at)?)?.at;
+        let (_, of) = html[around.clone()].split_once("data-list=\"")?;
+        let (of, _) = of.split_once('"')?;
+        let (_, to) = html[around.start..at]
+            .strip_suffix('"')?
+            .rsplit_once(" href=\"")?;
+        let (version, _) = html[at + said.len()..].split_once('"')?;
+        (unquoted(of) == list).then(|| Link {
+            to: unquoted(to),
+            version: unquoted(version),
         })
     }
 
@@ -308,6 +376,46 @@ impl Asked {
             (header::CACHE_CONTROL, "no-store".to_owned()),
         ];
         (headers, Html::trusted(answer)).into_response()
+    }
+}
+
+/// A link to a page with all of a list.
+pub struct Link {
+    to: String,
+    version: String,
+}
+
+impl Link {
+    /// Has `parts` ask for what it leads to. Not if that has another path, which may be of another page, or of something
+    /// that the request was not let in for.
+    pub fn follow(&self, parts: &mut Parts) -> Option<()> {
+        let to: Uri = self.to.parse().ok()?;
+        let asked = parts.extensions.get().map(|OriginalUri(uri)| uri);
+        let asked = asked.unwrap_or(&parts.uri).clone();
+        if asked.path() != to.path() {
+            return None;
+        }
+        let searching = |uri: &Uri| {
+            let query = to.query().unwrap_or_default();
+            let mut parts = uri.clone().into_parts();
+            parts.path_and_query = Some(format!("{}?{query}", uri.path()).parse().ok()?);
+            Uri::from_parts(parts).ok()
+        };
+        // An application under a path of the site is asked for what comes after that.
+        let (within, asked) = (searching(&parts.uri)?, searching(&asked)?);
+        parts.uri = within;
+        parts.extensions.insert(OriginalUri(asked));
+        Some(())
+    }
+
+    /// `answer`, which says that it is of this link.
+    pub fn answered(&self, mut answer: Response) -> Response {
+        let of = format!("{} {}", self.to, self.version);
+        let of = utf8_percent_encode(&of, NON_ALPHANUMERIC).to_string();
+        if let Ok(of) = of.try_into() {
+            answer.headers_mut().insert(OF, of);
+        }
+        answer
     }
 }
 

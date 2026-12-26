@@ -360,7 +360,7 @@ const ATTRIBUTES: &str = concat!(
     r#" else if (typeof said == 'boolean') field.checked = said; else field.value = said; el.touch(field); el.typed.add(field); }); };"#,
     r#" el.press = on => { if (el.pressed) el.pressed.ariaBusy = null; el.pressed = on; if (on) on.ariaBusy = true; };"#,
     r#" el.visit = (url, by, from = el) => el.gone ? location.assign(url) : (el.press(), ['typing', 'more', 'grow'].includes(by) || url == new URL(el.dataset.at, location) || el.store(),"#,
-    r#" el.visiting?.abort(), el.following?.abort(), el.rest?.stop(), el.visiting = new AbortController(),"#,
+    r#" el.visiting?.abort(), el.following?.abort(), el.rest?.stop(), el.visiting = new AbortController(), by == 'stay' && el.rest?.beside(url),"#,
     r#" by == 'grow' ? el.spent.add(url) : el.spent.clear(), by == 'grow' || by == 'answer' || (el.typing = null),"#,
     r#" (el.counts = !['grow', 'answer', 'typing'].includes(by)) && el.moves++, el.by = by, el.going = url, by == 'back' && el.recall(url), el.shown = false, el.ariaBusy = true, by == 'back' || el.keep(),"#,
     r#" (visiting => el.read(url, visiting.signal).then(is_absent => (visiting.signal.aborted && el.spent.delete(url), visiting == el.visiting && el.shown && el.sent.has(from) && (el.sent.get(from).shown = true),"#,

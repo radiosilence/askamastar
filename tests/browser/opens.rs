@@ -654,3 +654,56 @@ async fn a_row_that_is_moved_out_of_the_list_is_in_it_after_going_back() {
     page.settles(&has_open("")).await;
     page.close().await;
 }
+
+/// What has been asked for of the shelf since what the browser timed was cleared.
+const ASKED: &str = "performance.getEntriesByType('resource').map(({name}) => name).filter(name => name.includes('/shelf'))\
+     .map(name => name.slice(location.origin.length)).join(' ')";
+
+/// The page and the rest of the list are both asked for as it is pressed.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_row_that_opens_takes_no_second_answer() {
+    let (_server, mut page) = all_of("/shelf").await;
+    down_to(&mut page, 400).await;
+    page.read(COUNTS).await;
+    page.read("performance.clearResourceTimings()").await;
+    page.press("#row-402 .alone").await;
+    page.settles(&format!(
+        "document.querySelector('#row-402.open') && {} && {IDLE}",
+        has("600")
+    ))
+    .await;
+    assert_eq!(
+        page.read(ASKED).await,
+        json!("/shelf?open=402 /shelf?open=402")
+    );
+    assert_eq!(page.read("window.came.join()").await, json!("1"));
+    page.close().await;
+}
+
+/// What came beside the page may be older than that, which its version says.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_list_that_changes_between_the_two_is_asked_for_again() {
+    let (server, mut page) = all_of("/shelf").await;
+    down_to(&mut page, 400).await;
+    page.read("performance.clearResourceTimings()").await;
+    page.read(
+        "const ask = fetch; window.fetch = async (to, how) => { const is_rest = how?.headers?.['askamastar-rest']; \
+         if (!is_rest) await new Promise(goes => window.goes = goes); const answer = await ask(to, how); \
+         if (is_rest) window.is_there = true; return answer; }; null",
+    )
+    .await;
+    page.press("#row-402 .alone").await;
+    page.until("window.is_there").await;
+    server.app.act("mark 300");
+    page.read("window.goes()").await;
+    page.settles(&format!(
+        "document.querySelector('#row-402.open') && document.querySelector('#row-300 b') && {} && {IDLE}",
+        has("600")
+    ))
+    .await;
+    let asked = page.read(ASKED).await;
+    assert_eq!(asked.as_str().unwrap().matches("whole=true").count(), 1);
+    page.close().await;
+}

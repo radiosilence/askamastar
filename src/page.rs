@@ -188,6 +188,9 @@ where
 }
 
 /// Answers with part of the page, which nobody follows.
+///
+/// Beside a visit, that is of the page which this one has a link to. The link is read first, so that what is sent is no
+/// older than the version that it says.
 async fn piece_by_piece<P, S>(
     state: &S,
     parts: &mut Parts,
@@ -200,7 +203,18 @@ where
 {
     let (page, cx) = read::<P, S>(state, parts).await?;
     let here = Here::new(page.to_string(), Drawing::Loading);
-    Ok(asked.answer(&write(&page, &cx, here, 0).await?.html))
+    let html = write(&page, &cx, here, 0).await?.html;
+    let Some(list) = &asked.beside else {
+        return Ok(asked.answer(&html));
+    };
+    let link = asked.link(&html, list);
+    let Some(link) = link.filter(|link| link.follow(parts).is_some()) else {
+        return Ok(StatusCode::NO_CONTENT.into_response());
+    };
+    let (page, cx) = read::<P, S>(state, parts).await?;
+    let here = Here::new(page.to_string(), Drawing::Loading);
+    let html = write(&page, &cx, here, 0).await?.html;
+    Ok(link.answered(asked.answer(&html)))
 }
 
 async fn answer<P, S>(state: &S, parts: &mut Parts, seen: Option<&str>) -> Result<Response, Instead>
