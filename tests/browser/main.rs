@@ -13,6 +13,7 @@ mod kept;
 mod lists;
 mod live;
 mod opens;
+mod released;
 mod rest;
 mod said;
 mod strangers;

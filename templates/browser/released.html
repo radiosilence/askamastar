@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>{{ at.name }}</title>
+    <link rel="stylesheet" href="/release.css?v{{ release }}">
+    {{ askamastar::head() }}
+    <script type="module" src="/release.js?v{{ release }}"></script>
+    <script type="module" src="/unversioned.js"></script>
+    {% if at.name == "more" %}<script type="module" src="/more.js?v1"></script>{% endif %}
+  </head>
+  <body{{ askamastar::body() }}>
+    <h1 id="heading">{{ at.name }}</h1>
+    {% for name in ["one", "two", "more"] %}<a id="to-{{ name }}"{{ Released::at(name).link() }}>{{ name }}</a> {% endfor %}
+    <a id="stay"{{ at.q("stays").stay() }}>Stay</a>
+    <form id="search"{{ at.live_form() }}><input name="{{ Released::Q }}" value="{{ at.q }}" aria-label="Search"></form>
+    <form id="say"{{ Do::at().form() }}><input name="{{ Do::NAME }}" aria-label="Say"></form>
+    <ul id="done">{% for name in done %}<li>{{ name }}</li>{% endfor %}</ul>
+  </body>
+</html>

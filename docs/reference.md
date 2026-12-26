@@ -174,6 +174,18 @@ that page is inside.
   what it was answered with. A link that should be asked for once, such as one that signs somebody in, has
   `rel="external"`.
 
+## A new version of the application
+
+A page that is open while the application is deployed has the scripts of the old version, and is sent the markup of the
+new one. Where a link, a form or an action leads to a page with another version of a script in its `<head>`, the browser
+loads that page whole, once. The version is what is in the query of the address, as in `/app.js?v=3aab60d6`, or a hash in
+the name, as in `/app.3aab60d6.js`. Nothing is done for a script whose address stays the same, or for one that only some
+pages have.
+
+An event comes first, of the type `datastar-outdated`. An application that has something going on, such as music, calls its
+`preventDefault` to have the page in place, as [`body`](crate::body()) shows. Nothing is loaded whole for a change to an
+open page, a search that is typed or a link that stays, so what was typed is not lost.
+
 ## Going back
 
 Going back to one of the last eight pages shows it as it was left, before the server is asked, and what has changed
@@ -561,6 +573,20 @@ the address that was asked for. `detail.el` is the `<body>`, or a form whose act
 "try again" would have it done twice. An error of the application's own from `load` is none of these, whatever its status,
 and is shown by the browser. A `Content-Security-Policy` of your own needs `'self'` in its `connect-src`, or every visit looks
 like one that nothing answers.
+
+## An action that must not be done twice
+
+A form is sent once, however the connection fares. A browser may still send the request again by itself where the
+connection is cut before an answer comes, as Chrome does with one that was open already. Most actions can be done twice
+without harm. For one that cannot, such as one that makes a key or takes a payment, the server has to know the second
+request again, and the crate keeps nothing between requests that it could know it by.
+
+The form says which one it asks for, in a hidden field: the number of those that were made so far, with those that have
+been deleted since. The action stores what it makes under that number, which the database holds to be unique for each
+account. A second request then finds it there. It is the one whose answer arrives, so it is answered with what is there, as
+the first was. What is shown only once, such as a new secret, is made again in its place, since nobody has seen the
+first. A number drawn at random does not do for this. It would be another each time that the page is drawn, and a form
+whose hidden field changes is emptied.
 
 ## What a form says
 

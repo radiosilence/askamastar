@@ -17,6 +17,7 @@ mod draft;
 mod forms;
 mod others;
 mod pages;
+mod released;
 mod saving;
 mod server;
 mod shelf;
@@ -29,6 +30,7 @@ use draft::draft;
 use forms::{Ahead, Mixed, Shared};
 use others::{POSTED, large, leads_away};
 use pages::{Album, Closed, Ends, Feed, First, Home, Moved, Order, Plain, Slow, Still, Third};
+use released::released;
 use saving::{Saving, choose};
 use shelf::{Shelf, mark};
 
@@ -40,6 +42,8 @@ pub struct App {
     is_locked: Arc<Mutex<bool>>,
     drawn: Arc<AtomicU32>,
     asked: Arc<AtomicU32>,
+    /// Which release of it this is.
+    release: Arc<AtomicU32>,
     /// Another site.
     away: Arc<str>,
     /// How much of the large file has been read by something other than the browser.
@@ -66,6 +70,11 @@ impl App {
     pub fn act(&self, name: &str) {
         self.done.lock().unwrap().push(name.to_owned());
         self.changed.send_replace(());
+    }
+
+    /// Has it be the next release of itself.
+    pub fn deploy(&self) {
+        self.release.fetch_add(1, Ordering::Relaxed);
     }
 
     /// Has what is held answered from now on.
@@ -115,6 +124,7 @@ fn router(app: App) -> Router {
         .page::<Saving>()
         .page::<Shelf>()
         .merge(draft())
+        .merge(released())
         .handle(choose)
         .handle(mark)
         .handle(act)
