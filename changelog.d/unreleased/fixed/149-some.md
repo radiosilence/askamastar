@@ -1,0 +1,1 @@
+- **An optional field of an address can be set to what a loop in a template runs over.** `at.near(Some(id))` did not compile there, where `Some` is of a reference to a reference, though `at.page(id)` did. The reference also says how such a field is cleared: with a `None` that has its type, as `at.near(None::<u32>)`.

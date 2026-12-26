@@ -2,6 +2,29 @@
 
 /// A value for a field of type `T`: a `T`, or a reference to one, which is what a template passes for a field of its
 /// own. A `String` may be given as a `&str`.
+///
+/// An `Option` is given as `Some(value)` or `Some(&value)`, and as a `None` that says which of the two it is:
+///
+/// ```
+/// #[askamastar::get("/albums")]
+/// struct Albums {
+///     near: Option<u32>,
+/// }
+///
+/// let near = Albums::at().near(Some(7));
+/// assert_eq!(near.to_string(), "/albums?near=7");
+/// assert_eq!(near.near(None::<u32>).to_string(), "/albums");
+/// ```
+///
+/// Nothing would tell the compiler that for a bare one:
+///
+/// ```compile_fail,E0283
+/// # #[askamastar::get("/albums")]
+/// # struct Albums {
+/// #     near: Option<u32>,
+/// # }
+/// Albums::at().near(None);
+/// ```
 pub trait Arg<T> {
     /// The value, cloned from behind a reference.
     fn arg(self) -> T;
@@ -42,5 +65,12 @@ impl Arg<String> for &&str {
 impl<T: Clone> Arg<Option<T>> for Option<&T> {
     fn arg(self) -> Option<T> {
         self.cloned()
+    }
+}
+
+/// And of a reference to one, where `id` is what a loop runs over.
+impl<T: Clone> Arg<Option<T>> for Option<&&T> {
+    fn arg(self) -> Option<T> {
+        self.map(|value| (**value).clone())
     }
 }
