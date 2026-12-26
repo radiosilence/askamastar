@@ -1,0 +1,1 @@
+- **The browser tests leave no Chrome behind.** Each Chrome is in a process group of its own, which is killed whole as its test ends, also by a panic or by Ctrl-C. Before, the processes that Chrome had started went on for minutes, and kept their profile on the disk.
