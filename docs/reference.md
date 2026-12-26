@@ -867,17 +867,17 @@ instead of on the struct. `askama-analyzer check` reports the same in CI.
 # What it costs
 
 `cargo bench` draws the list of the `downloads` example, with nine on it and two of them moving, beside the same
-page wired to Datastar by hand. At v0.3.1, on one core of an M1 Pro:
+page wired to Datastar by hand. At v0.11.0, on one core of an M1 Pro:
 
 | | sent | gzipped | server |
 |---|--:|--:|--:|
-| Load, by hand | 3.6 kB | 1.0 kB | 5 µs |
-| Load | 19.0 kB | 5.8 kB | 18 µs |
-| Update, by hand, all of `<main>` | 4.9 kB | 0.9 kB | 11 µs |
-| Update, by hand, only the section that can change | 1.1 kB | 0.3 kB | 4 µs |
-| Update | 1.1 kB | 0.4 kB | 19 µs |
+| Load, by hand | 4.4 kB | 1.1 kB | 5 µs |
+| Load | 31.4 kB | 9.5 kB | 21 µs |
+| Update, by hand, all of `<main>` | 6.6 kB | 1.0 kB | 16 µs |
+| Update, by hand, only the section that can change | 1.4 kB | 0.4 kB | 5 µs |
+| Update | 1.2 kB | 0.4 kB | 23 µs |
 
-And a change to a list of ten thousand rows, 2.7 MB of page:
+And a change to a list of ten thousand rows, 2.7 MB of page, at v0.3.1:
 
 | | sent | server |
 |---|--:|--:|
@@ -898,8 +898,13 @@ touches. It costs the server more to find, because the whole page is drawn to be
 the 5.6 ms, 4.4 are drawing ten thousand rows. A row that is a part is all that is drawn, and what is left of its 0.09 ms
 goes on moving the text after it. None of these has a database, whose queries are most of what parts save.
 
-The markup a load has over the page by hand is the `<body>`'s attributes, 15 kB or 5 kB gzipped, the same on every page.
-They are expressions that Datastar reads, and all that askamastar has the browser do.
+The markup a load has over the page by hand is the `<body>`'s attributes, 27 kB or about 8 kB gzipped, the same on every
+page. They are expressions that Datastar reads, and all that askamastar has the browser do. The to-do list with them is
+9.8 kB gzipped, which fits in the 14 kB or so that a new connection is usually sent before the browser has answered. A
+server that compresses each page as it is asked for spends about 0.45 ms on them with gzip, or 0.35 ms with brotli at
+quality 4. They are sent as they are written: with shorter names throughout and no spare spaces, a page would be at most
+0.9 kB less, gzipped. The page with the [`rest`](crate::rest()) of a list has 17 kB more on its link, 6 kB gzipped,
+and no other page has that.
 
 An action that leads to another page takes two requests, its own and one for that page. One that leads to the live page
 it is on takes one, and the page's stream shows what it did.
