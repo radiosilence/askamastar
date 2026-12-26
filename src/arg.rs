@@ -67,3 +67,10 @@ impl<T: Clone> Arg<Option<T>> for Option<&T> {
         self.cloned()
     }
 }
+
+/// And of a reference to one, where `id` is what a loop runs over.
+impl<T: Clone> Arg<Option<T>> for Option<&&T> {
+    fn arg(self) -> Option<T> {
+        self.map(|value| (**value).clone())
+    }
+}
