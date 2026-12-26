@@ -73,7 +73,7 @@ const SEEN: &str = "data-seen=\"\"";
 ///   is not read at all, since that could say the same. Nor is one that leads back to the page shown, which a link that
 ///   signs somebody out may do: the page would stay as it is, with what they typed and opened, so the browser loads it.
 ///   It is not stored either, since going back could then load what one person was sent for the next. It brings whether
-///   the server is `absent`, which a proxy in front of it may say. A request that fails says nothing of the kind, since
+///   the server is `absent`, which a proxy in front of it may say, and Cloudflare with statuses of its own. A request that fails says nothing of the kind, since
 ///   it does so too where the address leads to another site, so the server is asked for the script that the page has
 ///   already. It is given five seconds, or as long as it takes in a browser that cannot join that limit to
 ///   the visit's own.
@@ -108,7 +108,7 @@ const SEEN: &str = "data-seen=\"\"";
 ///   where the answer `goes`. A visit that only shows what another form did is not going elsewhere. Datastar checks the
 ///   form again, whatever `formnovalidate` said to the browser, and never finishes with one it will not send; the browser
 ///   has checked what it should by the time a form submits, so it is told not to. It would also give up a form for another
-///   sent to the same address, which may be another row's.
+///   sent to the same address, which may be another row's. It says which page the form is on, for [`Back`](crate::Back).
 /// - `next` leaves in a form whose answer led somewhere the text that was typed `since` it was sent. The rest of it is as
 ///   the server wrote it. Text may have been typed behind what was sent, which is then `ahead` of it in the field. If the
 ///   server has nothing in that field, it is for one thing after another, and what was sent is taken out. The caret stays,
@@ -296,7 +296,7 @@ const ATTRIBUTES: &str = concat!(
     r#"(new URL(form.getAttribute('action') || location, document.baseURI));"#,
     r#" el.scrolls = () => history.scrollRestoration = document.hidden ? 'auto' : 'manual';"#,
     r#" el.keep = () => el.here() == el.dataset.at && (el.scrolls(), history.replaceState({...history.state, y: scrollY, ...el.rest?.high()}, ''));"#,
-    r#" el.absent = answer => [502, 503, 504].includes(answer.status) && !answer.headers.has('askamastar-page');"#,
+    r#" el.absent = answer => [502, 503, 504, 520, 521, 522, 523, 524, 530].includes(answer.status) && !answer.headers.has('askamastar-page');"#,
     r#" el.read = (url, signal) => fetch(url, {mode: 'same-origin', cache: 'no-store', headers: {'datastar-request': 'true'}, signal})"#,
     r#".then(answer => (answer.redirected && (el.pages.clear(), el.rest?.clear()), answer.headers.get('askamastar-page') == el.dataset.under && (el.by != 'grow' || answer.ok && new URL(answer.url).pathname == location.pathname)"#,
     r#" && !(answer.redirected && answer.url == new URL(el.dataset.at, location))"#,
@@ -384,7 +384,7 @@ const ATTRIBUTES: &str = concat!(
     r#" && el.dataset.live == 'page' && !el.ariaBusy && !el.lost && Date.now() - el.heard < 20000;"#,
     r#" el.send = (form, post) => form.ariaBusy == 'true' || ((sent, checks) => (el.visiting?.abort(), el.waiting++,"#,
     r#" el.sent.set(form, sent), el.touched.add(form), form.ariaBusy = true, form.removeAttribute('data-failed'),"#,
-    r#" form.noValidate = true, post({contentType: 'form', retry: 'never', requestCancellation: 'disabled'})"#,
+    r#" form.noValidate = true, post({contentType: 'form', headers: {'askamastar-from': el.here()}, retry: 'never', requestCancellation: 'disabled'})"#,
     r#".catch(() => sent.failed ??= '')"#,
     r#".then(() => sent.to && el.goes(sent.moves, new URL(sent.to, sent.from), sent.afresh, form, sent.text))"#,
     r#".then(() => (el.sent.get(sent.form) == sent && (form => (el.sent.delete(form), form.ariaBusy = null,"#,
@@ -490,7 +490,8 @@ const ATTRIBUTES: &str = concat!(
 ///
 /// # A server that is away
 ///
-/// Where nothing answers a visit, or a proxy does with a 502, a 503 or a 504, the browser loads the address and shows
+/// Where nothing answers a visit, or a proxy does with a 502, a 503 or a 504, or Cloudflare with one of its own for an
+/// origin that is away, 520 to 524 and 530, the browser loads the address and shows
 /// what it shows then. A page that should stay as it is, with what is playing or was typed on it, has something that
 /// tells people so. It hears a `datastar-fetch` event on `document` and calls its `preventDefault`:
 ///

@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use axum::http::StatusCode;
 use serde_json::{Value, json};
 use tokio::time::sleep;
 
@@ -23,7 +24,7 @@ async fn take_away(server: &mut Server, is_behind_a_proxy: bool) {
     server.stop();
     if is_behind_a_proxy {
         sleep(Duration::from_millis(300)).await;
-        server.stand_in();
+        server.stand_in(StatusCode::SERVICE_UNAVAILABLE);
     }
 }
 
@@ -67,6 +68,30 @@ async fn a_page_that_says_so_stays_where_nothing_answers_a_visit() {
         page.until(&shows("Third", "/third")).await;
         page.close().await;
     }
+}
+
+/// Cloudflare has statuses of its own for it. Another error is an answer, and is the browser's to show.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_page_stays_whichever_way_a_proxy_says_that_the_server_is_away() {
+    let (mut server, mut page) = at("/plain").await;
+    page.read(STAYS).await;
+    for status in [502, 503, 504, 520, 521, 522, 523, 524, 530] {
+        server.stop();
+        sleep(Duration::from_millis(300)).await;
+        server.stand_in(StatusCode::from_u16(status).unwrap());
+        page.read("window.told = []").await;
+        page.press("#to-third").await;
+        page.until("window.told?.length > 0").await;
+        page.settles(&format!("{} && {IDLE}", shows("Plain", "/plain")))
+            .await;
+    }
+    server.stop();
+    sleep(Duration::from_millis(300)).await;
+    server.stand_in(StatusCode::from_u16(525).unwrap());
+    page.press("#to-third").await;
+    page.until("!window.told").await;
+    page.close().await;
 }
 
 /// The page that they went back to is on the screen by then, so that is the one that stays.

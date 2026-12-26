@@ -6,7 +6,7 @@ use std::future::{Future, ready};
 use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 use axum::http::uri::PathAndQuery;
-use axum::http::{HeaderMap, StatusCode, Uri, header};
+use axum::http::{HeaderMap, HeaderName, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Redirect, Response};
 
 use crate::Address;
@@ -34,11 +34,16 @@ use crate::under::own;
 /// was done if it is [live](crate::Page::changes) and otherwise once it is loaded again. [`or`](Self::or) leads
 /// to a page of the application's choosing instead.
 ///
-/// It is the request's `Referer`, less the site's name, so it leads nowhere but this site, and nowhere on it outside the
-/// path that the application is [under](crate::RouterExt::under). A browser leaves it out under a `Referrer-Policy` of
-/// `no-referrer`. An action that takes away the page it is asked for on redirects somewhere else.
+/// An [`Action::form`](crate::Action::form) that is sent in place says which page it is on. Without scripts, and where an
+/// attribute of the application's own posts the action, it is the request's `Referer`, which a browser leaves out under a
+/// `Referrer-Policy` of `no-referrer`. Either way it leads nowhere but this site, and nowhere on it outside the path that
+/// the application is [under](crate::RouterExt::under). An action that takes away the page it is asked for on redirects
+/// somewhere else.
 #[derive(Clone, Debug)]
 pub struct Back(Option<SentFrom>);
+
+/// The header in which the `<body>` says which page a form is sent from. A browser does not leave this one out.
+const FROM: HeaderName = HeaderName::from_static("askamastar-from");
 
 #[derive(Clone, Debug)]
 struct SentFrom {
@@ -90,7 +95,7 @@ impl Back {
     }
 
     pub(crate) fn of(headers: &HeaderMap) -> Self {
-        let from = headers.get(header::REFERER);
+        let from = headers.get(FROM).or_else(|| headers.get(header::REFERER));
         let from = from.and_then(|from| Uri::try_from(from.as_bytes()).ok());
         let at = from.as_ref().and_then(Uri::path_and_query);
         let at = at.map(PathAndQuery::as_str).filter(|at| {

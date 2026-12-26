@@ -21,6 +21,27 @@ async fn a_link_followed_during_an_action_is_where_the_page_stays() {
     page.close().await;
 }
 
+/// Its answer leads to the first page where it is not told which one it was sent from.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn an_action_leads_back_where_the_browser_sends_no_referer() {
+    let (server, mut page) = at("/feed?tab=month").await;
+    page.read(
+        "document.head.append(Object.assign(document.createElement('meta'), {name: 'referrer', content: 'no-referrer'}))",
+    )
+    .await;
+    page.press("#star button").await;
+    page.until("document.querySelector('#star').ariaBusy == 'true'")
+        .await;
+    // Its list grows by itself, which its address says.
+    page.settles(&format!(
+        "document.querySelector('#heading')?.textContent == 'Feed' && location.search.startsWith('?tab=month') && {IDLE}"
+    ))
+    .await;
+    assert_eq!(server.app.done(), ["star"]);
+    page.close().await;
+}
+
 /// One that an attribute of the page's own posts, which is no form's.
 #[tokio::test]
 #[ignore = "needs Chrome"]
