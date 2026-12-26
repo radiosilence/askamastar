@@ -757,8 +757,14 @@ async fn a_row_that_moves_to_the_piece_before_is_the_same_row() {
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn a_row_that_moves_to_the_piece_after_is_the_same_row() {
-    for moves in [true, false] {
-        let (server, mut page) = all_of("/shelf?is_live=true").await;
+    for (moves, is_named) in [(true, false), (false, false), (true, true)] {
+        let (server, mut page) = at("/plain").await;
+        if is_named {
+            server.app.act("named");
+        }
+        page.read("document.body.visit('/shelf?is_live=true')")
+            .await;
+        page.until(&format!("{} && {IDLE}", has("600"))).await;
         if !moves {
             page.read("delete Element.prototype.moveBefore").await;
         }
@@ -788,6 +794,28 @@ async fn a_row_that_moves_to_the_piece_after_is_the_same_row() {
         .await;
         page.close().await;
     }
+}
+
+/// It is in no piece of the answer that is on its way, and in one of the next.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_row_that_is_put_back_is_the_same_row() {
+    let (server, mut page) = all_of("/shelf?is_live=true").await;
+    fill(&mut page, 59).await;
+    page.read(BY_HAND).await;
+    server.app.act("drop 59");
+    page.until("window.drawing.length > 0").await;
+    page.read("window.draw(1)").await;
+    page.until("!window.rows[59].closest('#rest > ul') && window.drawing.length > 0")
+        .await;
+    server.app.act("put 59");
+    page.until("document.querySelector('#all').dataset.version == 2")
+        .await;
+    page.read("window.draw(1000)").await;
+    page.until(&format!("{} && {IDLE}", has("600"))).await;
+    page.settles(&format!("{} && {}", is_as_filled(59), is_written_in(59)))
+        .await;
+    page.close().await;
 }
 
 #[tokio::test]
@@ -860,4 +888,103 @@ async fn a_row_that_moves_is_where_it_was_on_the_page_before() {
         .await;
         page.close().await;
     }
+}
+
+/// Each row of the rest is a piece of it.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_row_that_is_a_piece_is_the_same_row_where_it_moves() {
+    let (server, mut page) = at("/plain").await;
+    server.app.act("lone");
+    page.read("document.body.visit('/shelf?is_live=true')")
+        .await;
+    page.until(&format!("{} && {IDLE}", has("600"))).await;
+    for row in [300, 39] {
+        fill(&mut page, row).await;
+    }
+    // It is another piece by what it says, and in another place.
+    server.app.act("mark 300");
+    server.app.act("front 1");
+    page.until(&format!(
+        "document.querySelectorAll('#shelf li').length == 601 && {IDLE} && !!document.querySelector('#row-300 b') \
+         && document.querySelector('#rest').firstElementChild.id == 'row-39'"
+    ))
+    .await;
+    page.settles(&format!(
+        "{} && {} && {}",
+        is_as_filled(39),
+        is_as_filled(300),
+        is_written_in(39)
+    ))
+    .await;
+    page.close().await;
+}
+
+/// The server knows nothing of what a script put there, and that its answer does not have it says nothing.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_somebody_writes_in_something_kept_stays_there() {
+    let (server, mut page) = all_of("/shelf?is_live=true").await;
+    down_to(&mut page, 300).await;
+    page.read(
+        "document.querySelector('#said-300').outerHTML = '<div id=\"sheet-300\"><input id=\"in-300\"></div>'; \
+         window.field = document.querySelector('#in-300'); window.field.focus()",
+    )
+    .await;
+    server.app.act("mark 301");
+    page.until(&format!("!!document.querySelector('#row-301 b') && {IDLE}"))
+        .await;
+    page.settles(
+        "document.activeElement == window.field && document.querySelector('#kept-300').contains(window.field)",
+    )
+    .await;
+    page.close().await;
+}
+
+/// The field that somebody wrote in is on the page again, and they are no longer in it.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn the_focus_is_not_taken_back_to_a_page_that_was_left() {
+    let (server, mut page) = at("/plain").await;
+    page.read("document.body.visit('/shelf')").await;
+    page.until(&format!("{} && {IDLE}", has("600"))).await;
+    fill(&mut page, 300).await;
+    page.go(-1).await;
+    page.until(&shows("Plain", "/plain")).await;
+    server.app.act("mark 45");
+    page.go(1).await;
+    page.until(&format!(
+        "!!document.querySelector('#row-45 b') && {} && {IDLE}",
+        has("600")
+    ))
+    .await;
+    page.settles("document.activeElement == document.body")
+        .await;
+    page.close().await;
+}
+
+/// What is kept in it is the server's as the page is put there again, not that of the page as it was stored.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_row_that_left_a_stored_page_has_nothing_kept_from_that() {
+    let (server, mut page) = all_of("/shelf").await;
+    page.press("#to-third").await;
+    page.until(&shows("Third", "/third")).await;
+    for n in 0..40 {
+        server.app.act(&format!("front {n}"));
+    }
+    server.app.act("hold");
+    server.app.hold();
+    page.go(-1).await;
+    page.until("!!document.querySelector('#kept-0')").await;
+    page.read("document.querySelector('#kept-0').className = 'stored'")
+        .await;
+    server.app.answer();
+    page.until(&format!(
+        "document.querySelectorAll('#shelf li').length == 640 && {IDLE} && !!document.querySelector('#rest #kept-0')"
+    ))
+    .await;
+    page.settles("document.querySelector('#rest #kept-0').className == ''")
+        .await;
+    page.close().await;
 }

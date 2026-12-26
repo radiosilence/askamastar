@@ -16,11 +16,12 @@ const ALL: usize = 600;
 const PIECE: usize = 20;
 const FIRST: usize = 2;
 
-/// What has been done says what is on it: `mark 7` marks a row and `clear 7` takes that off, `drop 7` takes the row away,
-/// `cut` leaves no more than the page has as it opens, and `break` has the whole of it fail until `mend`, `lead` has it
+/// What has been done says what is on it: `mark 7` marks a row and `clear 7` takes that off, `drop 7` takes the row away
+/// and `put 7` puts it back, `cut` leaves no more than the page has as it opens, and `break` has the whole of it fail until `mend`, `lead` has it
 /// lead elsewhere, `refuse` has it refused, `hold` has every answer wait for what is held, and `keep` has each piece kept
 /// by itself. `pad` has a border and a padding around each, `front 1` puts a row before all others, and `lift` has the
-/// open rows above the list and not in it. `unnamed` has the link not say which list it is, and `blank` has it say nothing.
+/// open rows above the list and not in it. `named` has the `id` of its first row in that of each piece, and `lone` has each
+/// row of the rest be a piece. `unnamed` has the link not say which list it is, and `blank` has it say nothing.
 #[get("/shelf")]
 pub struct Shelf {
     whole: bool,
@@ -40,6 +41,9 @@ pub struct ShelfView {
     /// Whether each piece is kept by itself.
     has_kept: bool,
     has_padding: bool,
+    is_named: bool,
+    /// Whether each row is a piece by itself.
+    is_lone: bool,
     /// What the link says that the list is.
     list: Option<String>,
     /// The rows that are above the list.
@@ -79,7 +83,7 @@ impl Row {
             let is = |name: &String| *name == format!("{what} {n}");
             done.iter().rposition(is)
         };
-        (of("drop").is_none()).then(|| Self {
+        (of("drop") <= of("put")).then(|| Self {
             n,
             is_marked: of("mark") > of("clear"),
             on: on.cloned(),
@@ -143,6 +147,8 @@ impl Page for Shelf {
             version: done.iter().filter(|name| name.contains(' ')).count(),
             has_kept: done.iter().any(|name| name == "keep"),
             has_padding: done.iter().any(|name| name == "pad"),
+            is_named: done.iter().any(|name| name == "named"),
+            is_lone: done.iter().any(|name| name == "lone"),
             list: match done
                 .iter()
                 .find(|name| ["unnamed", "blank"].contains(&name.as_str()))

@@ -71,15 +71,19 @@ pub fn rest(id: impl Display) -> Html {
 ///   the answer may be older than the patch. What is in the element and no piece, as something that an action put
 ///   there, is taken out first: the answer has it, if it is of the list. A piece that something took out while the answer
 ///   comes has all of it asked for once more.
-/// - A row that is in another piece than before, which its `id` says, is the element that it was. Datastar looks for one
-///   only inside what it patches, so each is put in the piece before that is patched, and a piece that there was none of
-///   begins as an empty one if it has any. It comes out of a piece that is not `wanted` as it was sent, or is one that was
-///   `lost`: a patch took it off the page, which has the piece before and the head of the list lose a row before the piece
-///   comes that has it now. Those are in no page, so that nothing finds or starts them there, and are forgotten after ten
-///   seconds. A piece is made the list's `own` before a row is taken out of it: the lists of other addresses have a copy.
+/// - A row that is in another piece than before, which its `id` says, is the element that it was, and so is one that is
+///   a piece by itself. Datastar looks for one only inside what it patches, so each is put in the piece before that is
+///   patched, and a piece that there was none of begins as an empty one if it has any. It comes out of a piece that is
+///   not `wanted` as it was sent, or is one that was `lost`: a patch took it off the page, which has the piece before and
+///   the head of the list lose a row before the piece comes that has it now. A piece is made the list's `own` before a
+///   row is taken out of it: the lists of other addresses have a copy.
+/// - Those that were `lost` are in no page, so that nothing finds or starts them there. They are forgotten ten seconds
+///   later, or a minute if the list is still asked for by then, and as a list is `put` on the page. What was in a list
+///   that is taken off the page is none of them, since it is held for its address, and neither is what was `old`.
 /// - A row that somebody is writing in goes on having the focus. It is `move`d and not taken out, and has a `seat` in the
-///   list, out of sight, until its piece comes. Where the browser cannot move it, or it was in the head of the list, it is
-///   given the focus back once it is there, unless something else has it by then.
+///   list, out of sight, until its piece comes or the answer ends. Where the browser cannot move it, or it was in the head
+///   of the list, it is given the focus back once it is there, unless something else has it by then. One inside something
+///   kept stays where it is: the server does not know what a script put there.
 /// - An `id` that a piece has twice, as of an icon that is in each of its rows, says nothing of where any of them was.
 /// - One that did not come waits for a press, or for the page to be in sight or connected `again`: a phone that is locked
 ///   breaks what is on its way. The browser may say so only after that, so one that is on its way then is tried once more
@@ -98,14 +102,14 @@ pub fn rest(id: impl Display) -> Html {
 const ATTRIBUTES: &str = concat!(
     r#" data-init="document.body.rest ??= ((body, rest, held, seen) => {"#,
     r#" rest.held = held; let shown = []; const boxes = () => shown.filter(box => box.isConnected), at = box => body.dataset.at + ' ' + box.id;"#,
-    r#" const left = new MutationObserver(() => {}), lost = new Map(), seat = document.createElement('div'); let focus = null, focused = null;"#,
+    r#" const left = new MutationObserver(() => {}), lost = new Map(), seat = document.createElement('div'); let focus = null, old = [], patched = null;"#,
     r#" left.observe(body, {childList: true, subtree: true}); seat.style.cssText = 'position: absolute; height: 0; overflow: clip';"#,
     r#" const name = one => one.getAttribute('id');"#,
     r#" const move = (to, one, before) => { try { to.moveBefore(one, before); } catch { to.insertBefore(one, before); } };"#,
-    r#" const lose = gone => { const rows = gone.flatMap(one => [one, ...one.querySelectorAll('[id]')]).filter(name); if (!rows.length) return;"#,
-    r#" const used = [body.typed, body.touched].flatMap(all => Array.from(all).filter(one => gone.some(row => Node.prototype.contains.call(row, one))).map(one => [all, one]));"#,
-    r#" rows.forEach(row => lost.set(name(row), {row, used}));"#,
-    r#" setTimeout(() => rows.forEach(row => lost.get(name(row))?.row == row && lost.delete(name(row))), 10000); };"#,
+    r#" const lose = (gone, had) => { const used = [body.typed, body.touched].flatMap(all => Array.from(all).filter(one => gone.some(row => row.contains(one))).map(one => [all, one]));"#,
+    r#" const rows = gone.flatMap(one => [one, ...one.querySelectorAll('[id]')]).filter(one => name(one) && !one.closest('[data-pieces]')).map(row => ({row, used, had}));"#,
+    r#" rows.forEach(one => lost.set(name(one.row), one)); const forget = (times = 5) => setTimeout(() => times && rest.waits() ? forget(times - 1)"#,
+    r#" : rows.forEach(one => lost.get(name(one.row)) == one && lost.delete(name(one.row))), 10000); rows.length && forget(); };"#,
     r#" const paced = (many = 1, left = 1, last = 0) => async () => { if (--left > 0) return;"#,
     r#" const now = await new Promise(requestAnimationFrame), took = now - last;"#,
     r#" left = many = last && took > 60 ? Math.ceil(many / 2) : took < 40 ? Math.min(20, many + 1) : many; last = now; };"#,
@@ -158,48 +162,52 @@ const ATTRIBUTES: &str = concat!(
     r#" if (was && was.at.parentNode != box) { list.retry = true; throw 0; } room();"#,
     r#" const template = document.createElement('template'); template.innerHTML = html; const one = template.content.firstElementChild;"#,
     r#" const ids = 'keep' in one.dataset ? null : Array.from(one.querySelectorAll('[id]'), name);"#,
-    r#" const of = row => pieces.find(({it}) => it.at == Element.prototype.closest.call(row, '[data-pieces] > *'));"#,
-    r#" const rows = (ids ?? []).filter(id => ids.indexOf(id) == ids.lastIndexOf(id))"#,
-    r#".map(id => document.getElementById(id) ?? lost.get(id)?.row).filter(row => row && (!row.isConnected || seat.contains(row) || (from => from && from != now && !wanted.has(from.it.sent))(of(row))));"#,
-    r#" let piece = now; if (!was || wanted.has(was.sent)) { const at = rows.length ? one.cloneNode(false) : one;"#,
-    r#" template.content.querySelectorAll('[data-keep]').forEach(kept =>"#,
+    r#" const of = row => pieces.find(({it}) => it.at == row.closest('[data-pieces] > *'));"#,
+    r#" const find = id => { const row = document.getElementById(id) ?? lost.get(id)?.row, from = row && of(row);"#,
+    r#" return row && (!row.isConnected || seat.contains(row) || from && !wanted.has(from.it.sent)) ? row : null; };"#,
+    r#" const rows = (ids ?? []).filter(id => ids.indexOf(id) == ids.lastIndexOf(id)).map(find).filter(Boolean), same = ids && name(one) && find(name(one));"#,
+    r#" let piece = now, had = null; const take = row => { const was = lost.get(name(row)), from = of(row); if (from && from != piece) own(list, from).hash = '';"#,
+    r#" if (was) { was.used.forEach(([all, one]) => all.add(one)); if (row.contains(was.had)) had = was.had; }"#,
+    r#" [row, ...row.querySelectorAll('[id]')].forEach(one => lost.delete(name(one))); };"#,
+    r#" if (!was || wanted.has(was.sent) || same && same != was.at) { const from = same && pieces.findIndex(({it}) => it.at == same);"#,
+    r#" piece = from >= 0 && same ? pieces.splice(from, 1)[0] : {it: {at: same ?? (rows.length ? one.cloneNode(false) : one), hash: '', sent: hash}};"#,
+    r#" if (same) take(same); template.content.querySelectorAll('[data-keep]').forEach(kept =>"#,
     r#" { kept.removeAttribute('data-ignore-morph'); body.drawn.set(kept, kept.outerHTML); });"#,
-    r#" was ? was.at.before(at) : box.append(at); pieces.splice(nth, 0, piece = {it: {at, hash: at == one ? hash : '', sent: hash}}); if (at == one) continue; }"#,
+    r#" const {at} = piece.it; move(box, at, was?.at ?? null); pieces.splice(nth, 0, piece); if (at == one) { piece.it.hash = hash; continue; } }"#,
     r#" const {at} = own(list, piece), version = body.dataset.seen, writes = document.activeElement; let goes = null;"#,
-    r#" if (ids && at.contains(writes)) for (let one = writes; one != at; one = one.parentNode) if (name(one) && !ids.includes(name(one))) goes = one;"#,
+    r#" if (ids && at.contains(writes)) for (let one = writes; one != at; one = one.parentNode)"#,
+    r#" if (name(one)) goes = !ids.includes(name(one)) ? one : one.hasAttribute('data-keep') ? null : goes;"#,
     r#" if (goes) { move(box, seat, at.nextSibling); move(seat, goes, null); }"#,
-    r#" rows.forEach(row => { if (at.contains(row)) return; const from = of(row); if (from) own(list, from).hash = ''; move(at, row, null);"#,
-    r#" lost.get(name(row))?.used.forEach(([all, one]) => all.add(one)); [row, ...row.querySelectorAll('[id]')].forEach(one => lost.delete(name(one))); });"#,
-    r#" const place = Array.from(box.children).indexOf(at); body.deafen();"#,
+    r#" rows.forEach(row => { if (!at.contains(row)) take(row), move(at, row, null); });"#,
+    r#" const place = Array.from(box.children).indexOf(at); patched = at; body.deafen();"#,
     r#" document.dispatchEvent(new CustomEvent('datastar-fetch', {detail: {type: 'datastar-patch-elements', el: box,"#,
     r#" argsRaw: {elements: html, selector: '#' + CSS.escape(box.id) + ' > :nth-child(' + (place + 1) + ')'}}}));"#,
-    r#" body.dataset.seen = version; piece.it = {at: box.children[place], hash, sent: hash};"#,
-    r#" const last = writes == body ? focused : writes; if (document.activeElement != body) focused = null;"#,
-    r#" else if (last != body && body.contains(last)) { last.focus({preventScroll: true}); focused = null; } }"#,
+    r#" patched = null; body.dataset.seen = version; piece.it = {at: box.children[place], hash, sent: hash};"#,
+    r#" const last = writes == body ? had : writes; if (last && document.activeElement == body && last != body && body.contains(last)) last.focus({preventScroll: true}); }"#,
     r#" pieces.splice(all.length).forEach(({it}) => it.at.remove()); };"#,
+    r#" const rise = box => { if (seat.parentNode && seat.parentNode != box) return; const gone = Array.from(seat.children), had = document.activeElement;"#,
+    r#" seat.remove(); seat.replaceChildren(); if (box.isConnected && box.list) lose(gone, had); };"#,
     r#" const work = async (box, list) => { if (list.stop) return;"#,
     r#" const stop = list.stop = new AbortController(), {signal} = stop, turn = paced(); let version;"#,
     r#" try { await null; for (const [, piece] of away(list)) { await turn(); if (signal.aborted || box.list != list) return; piece.copy && back(piece); }"#,
     r#" for (;;) { if (signal.aborted || box.list != list || body.ariaBusy || [list.version, list.failed].includes(list.link.dataset.version)) return;"#,
     r#" if (version != null) { version = null; await new Promise(done => setTimeout(done, 2000)); continue; }"#,
-    r#" version = list.link.dataset.version; list.asking = true; says(box, list); await ask(box, list, signal, turn);"#,
+    r#" version = list.link.dataset.version; list.asking = true; says(box, list); await ask(box, list, signal, turn).finally(() => rise(box));"#,
     r#" list.version = list.pieces.every(({it}) => it.hash) ? version : null; list.is_whole = true; list.asking = list.stays = false; says(box, list); comes(); } }"#,
     r#" catch { if (!signal.aborted) stop.abort(), list.retry || (list.failed = version), setTimeout(rest.look); }"#,
-    r#" finally { if (seat.parentNode == box) { if (seat.contains(document.activeElement)) focused = document.activeElement;"#,
-    r#" lose(Array.from(seat.children)); seat.replaceChildren(); seat.remove(); }"#,
-    r#" if (list.stop == stop) { list.stop = null; list.asking = false; box.list == list && says(box, list); comes(); } } };"#,
+    r#" finally { if (list.stop == stop) { list.stop = null; list.asking = false; box.list == list && says(box, list); comes(); } } };"#,
     r#" rest.waits = stays => boxes().some(({list}) => list && (!stays || list.stays) && ![list.version, list.failed].includes(list.link.dataset.version));"#,
     r#" rest.same = (box, page) => { const of = box.list?.link.dataset.list; return of != null && Array.from(new DOMParser().parseFromString(page, 'text/html')"#,
     r#".querySelectorAll('a[data-visit=rest]')).some(({dataset}) => dataset.rest == box.id && dataset.list == of); };"#,
     r#" rest.stop = () => boxes().forEach(({list}) => { halt(list); if (list) list.failed = null; });"#,
     r#" rest.clear = () => (held.clear(), lost.clear());"#,
     r#" rest.high = () => { const high = boxes().filter(box => box.list).map(box => [box.id, box.offsetHeight]); return high.length ? {rest: Object.fromEntries(high)} : {}; };"#,
-    r#" rest.before = page => { seen.takeRecords(); left.takeRecords(); focus = document.activeElement; page && boxes().forEach(({list}) => list?.pieces.forEach(piece =>"#,
+    r#" rest.before = page => { seen.takeRecords(); left.takeRecords(); focus = document.activeElement; old = Array.from(body.old); page && boxes().forEach(({list}) => list?.pieces.forEach(piece =>"#,
     r#" { if (piece.copy) return; const {at} = piece.it, style = getComputedStyle(at); piece.high = at.getBoundingClientRect().height;"#,
     r#" piece.inner = ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'].reduce((high, side) => high - parseFloat(style[side]), piece.high); })); };"#,
     r#" rest.after = () => { const changed = seen.takeRecords(), gone = left.takeRecords();"#,
-    r#" if (boxes().some(({list}) => list)) lose(gone.filter(({target}) => !shown.includes(target)).flatMap(({removedNodes}) => Array.from(removedNodes))"#,
-    r#".filter(one => one.nodeType == 1 && !one.isConnected)); if (focus && !focus.isConnected) focused = focus; if (!changed.length) return;"#,
+    r#" if (boxes().some(({list}) => list)) lose(gone.flatMap(({target, removedNodes}) => Array.from(removedNodes)"#,
+    r#".filter(one => one.nodeType == 1 && !one.isConnected && !old.includes(one) && (one == patched || !shown.includes(target)))), focus); if (!changed.length) return;"#,
     r#" const ours = boxes().filter(box => box.list?.key == at(box)).map(({list}) => list);"#,
     r#" boxes().flatMap(({list}) => list?.pieces ?? []).filter(({it}) => changed.some(({target}) => it.at.contains(target))).forEach(({it}) => { it.hash = '';"#,
     r#" held.forEach(list => ours.includes(list) || list.pieces.some(piece => piece.it == it) && (list.version = null)); }); };"#,
