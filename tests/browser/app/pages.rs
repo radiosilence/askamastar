@@ -62,6 +62,8 @@ pub struct FeedView {
     at: Feed,
     /// The first of the rows that can be written on, which have no `id`.
     first: usize,
+    /// How many times a page was loaded, with this one.
+    nth: u32,
 }
 
 /// A page there are many of, with fields that are in no form.
@@ -279,6 +281,7 @@ impl Page for Feed {
         Ok(FeedView {
             at: self.clone(),
             first: app.done().len() + 10 * self.tab.len(),
+            nth: app.loads(),
         })
     }
 

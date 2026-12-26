@@ -169,6 +169,9 @@ pub trait Address: Route + Serialize + Clone + fmt::Display {
     /// the address in the history, so that going back leaves the list. Without scripts it is a link to a longer page.
     /// Write it only while there is more to show.
     ///
+    /// Give the link an `id`, and each row, and a step is sent as what is new, for which the page that the browser has is
+    /// loaded once more. Without one all of the longer page is sent.
+    ///
     /// It says so with `data-visit="more"`, which is what to give a component that writes its own `href`.
     #[must_use]
     fn more(&self) -> Html {

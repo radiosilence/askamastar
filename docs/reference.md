@@ -65,17 +65,26 @@ A link that changes part of the page being read, such as a tab or a row that ope
 the end of a list that leads to more of it with `more`:
 
 ```html
-<a{{ at.sort(Sort::Year).stay() }}>By year</a>
+<a id="by-year"{{ at.sort(Sort::Year).stay() }}>By year</a>
 ```
 
 ```html
-{% if more %}<a{{ at.shown(at.shown + 50).more() }}>More</a>{% endif %}
+{% if more %}<a id="more"{{ at.shown(at.shown + 50).more() }}>More</a>{% endif %}
 ```
 
 Both leave the page scrolled where it is, with what was typed in its forms, but for a `live_form`, which shows what the
 address searches for. Back undoes a `stay`. A `more` is followed by itself as it comes near the window and takes the place
 of the address in the history, so Back leaves the list; one that fails, or leads to another path, waits to be pressed, and
 none is followed while a form waits for its answer.
+
+Where that link has an `id`, and so has each row, a step is sent as the rows that are new and what else is not as it
+was, so it costs the browser about as much at the end of a long list as at the start. Whatever else says how much is
+shown takes an `id` as well, as do the links above, whose addresses have it too. A link to the start of the list, as in
+a menu, differs by its `aria-current` once more is shown, so without an `id` the first step is sent whole and those
+after it are not. The server loads the page that the browser has once more for that, beside the longer one, to compare
+the two. Nothing is kept for it, and the page need not be live. All of the longer one is sent if that page has changed
+since, on the server or by what an action did to it in the browser, or if what differs takes more than elements with an
+`id`, which is logged at `debug`. Without an `id` on the link all of it is sent each time, and the page is loaded once.
 
 Where the whole of a long list belongs on the page, `more` would have somebody scroll for what is coming anyway, and all
 of it at once stops the page for as long as the browser takes to lay it out. `rest` has the page open with the first of
@@ -367,8 +376,8 @@ should not do what is done once for whoever opens it. [`AskedBy`](crate::AskedBy
 `Stream`, or `Other` for what asks for no page. A `Cx` extracts it, and a layer reads it from the headers with
 `AskedBy::of`.
 
-`Cx` is read when a page opens, when its stream connects again, which is about once a minute, and when an action's
-answer sets a cookie. What has to count sooner, such as a session that is ended on the server, is read in `load`.
+`Cx` is read when a page opens, when the rest of its list is asked for, when its stream connects again, which is about
+once a minute, and when an action's answer sets a cookie. What has to count sooner, such as a session that is ended on the server, is read in `load`.
 
 # Parts
 

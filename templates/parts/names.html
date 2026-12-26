@@ -1,0 +1,6 @@
+<!doctype html>
+<title>Names</title>
+<body{{ askamastar::body() }}>
+  {% for n in 0..at.shown %}<p id="name-{{ n }}">{{ n }}</p>{% endfor %}
+  <a id="more"{{ at.shown(at.shown + 2).more() }}>More</a>
+</body>

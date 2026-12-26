@@ -1,0 +1,1 @@
+- **A list that grows with `more` is sent only what is new.** That takes an `id` on the link and on each row, and the server loads the page before it once more to compare the two. Without one on the link, all of the page is sent as before.

@@ -151,6 +151,12 @@ const SEEN: &str = "data-seen=\"\"";
 ///   leads to another path, such as a login, which is for a press to show. Nothing is asked for while a visit is on its
 ///   way, a search is being typed, or a form is `waiting`: its answer may name the page as it was when it was sent. A
 ///   press asks again, and leaves a visit that fails to the browser as any other does.
+/// - `from` has a step of such a list say at which address and version the page is, for the server to send what
+///   differs. Not where a link to `more` has no `id`, since all of the page would be sent anyway, where the page has
+///   the rest of a list, which is by its address, or where what is kept is of a page that was gone back to and waits
+///   for the server's own. `play` does what such an answer says, all of it before anything is drawn. Its last event,
+///   `datastar-at`, has the address, the version and the stream that the page has with that, and from there it is a
+///   page that came whole. What an action has changed on the page meanwhile is not in it, so `read` asks again then.
 ///
 /// Where the page has a list whose [`rest`](crate::Address::rest) comes by itself, the link to that gives the element a
 /// `rest`, which `src/rest.rs` describes. It is told before a patch and after it, as the page is left, scrolled or
@@ -318,10 +324,18 @@ const ATTRIBUTES: &str = concat!(
     r#" el.outdated = (elements, to) => el.leaves(new URL(to)) && el.renews(elements)"#,
     r#" && document.dispatchEvent(new CustomEvent('datastar-fetch', {cancelable: true, detail: {type: 'datastar-outdated', el, argsRaw: {to}}}));"#,
     r#" el.load = (to, by) => by == 'back' ? (el.whole = true, el.scrolls(), location.reload()) : location.assign(to);"#,
-    r#" el.read = (url, signal) => fetch(url, {mode: 'same-origin', cache: 'no-store', headers: {'datastar-request': 'true'}, signal})"#,
+    r#" el.from = () => ['more', 'grow'].includes(el.by) && el.dataset.seen && !el.old.length && !el.querySelector('a[data-visit=more]:not([id]), [data-pieces]')"#,
+    r#" ? {'askamastar-from': el.dataset.at, 'askamastar-seen': el.dataset.seen} : {};"#,
+    r#" el.play = events => events.split('\n\n').forEach(event => { const said = {}; let type; event.split('\n').forEach(line => {"#,
+    r#" const [field, name, ...rest] = line.split(' '); if (field == 'event:') type = name; else if (field == 'data:') (said[name] ??= []).push(rest.join(' ')); });"#,
+    r#" type && document.dispatchEvent(new CustomEvent('datastar-fetch', {detail: {type, el,"#,
+    r#" argsRaw: Object.fromEntries(Object.entries(said).map(([name, lines]) => [name, lines.join('\n')]))}})); });"#,
+    r#" el.read = (url, signal, from = el.from()) => fetch(url, {mode: 'same-origin', cache: 'no-store', headers: {'datastar-request': 'true', ...from}, signal})"#,
     r#".then(answer => (answer.redirected && (el.pages.clear(), el.rest?.clear()), answer.headers.get('askamastar-page') == el.dataset.under && (el.by != 'grow' || answer.ok && new URL(answer.url).pathname == location.pathname)"#,
     r#" && !(answer.redirected && answer.url == new URL(el.dataset.at, location))"#,
-    r#" ? answer.text().then(elements => signal.aborted ? undefined : el.outdated(elements, answer.url) ? answer.redirected ? answer.url : url : void el.put(elements)) : (answer.body?.cancel(), el.absent(answer))))"#,
+    r#" ? answer.text().then(said => signal.aborted ? undefined : answer.headers.get('content-type')?.startsWith('text/event-stream')"#,
+    r#" ? from['askamastar-seen'] == el.dataset.seen ? void el.play(said) : el.read(url, signal)"#,
+    r#" : el.outdated(said, answer.url) ? answer.redirected ? answer.url : url : void el.put(said)) : (answer.body?.cancel(), el.absent(answer))))"#,
     r#".catch(() => signal.aborted || fetch(location.origin + el.dataset.under + 'datastar.js', {method: 'HEAD', redirect: 'manual',"#,
     r#" cache: 'no-store', signal: AbortSignal.any?.([signal, AbortSignal.timeout(5000)]) ?? signal})"#,
     r#".then(el.absent, () => true));"#,
@@ -457,9 +471,10 @@ const ATTRIBUTES: &str = concat!(
     r#" type == 'started' && el.asked.set(from, el.moves),"#,
     r#" type == 'started' && !el.sent.has(from) && el.typed.forEach(field => el.of(field) == el.of(from) && el.typed.delete(field)),"#,
     r#" type == 'datastar-patch-elements' && (el.dress?.(), el.rest?.after(), el.hear(), el.hold(), el.note(), el.shut(), el.look(),"#,
-    r#" el.forms && el.settle(el.forms),"#,
-    r#" !argsRaw.elements?.includes('</body>')"#,
-    r#" ? el.dataset.seen = '' : ('live' in el.dataset || el.following?.abort(), el.shown === false && !['typing', 'grow', 'answer'].includes(el.by)"#,
+    r#" el.forms && el.settle(el.forms)),"#,
+    r#" type == 'datastar-at' && (delete el.dataset.live, delete el.dataset.reopenUrl, delete el.dataset.ticket, Object.assign(el.dataset, argsRaw)),"#,
+    r#" type == 'datastar-patch-elements' && !argsRaw.elements?.includes('</body>') ? el.dataset.seen = '' :"#,
+    r#" ['datastar-patch-elements', 'datastar-at'].includes(type) && (('live' in el.dataset || el.following?.abort(), el.shown === false && !['typing', 'grow', 'answer'].includes(el.by)"#,
     r#" && el.querySelectorAll('form[data-visit=live]').forEach(el.renew), el.shown = true, el.dataset.at == el.at ||"#,
     r#" (stays => (stays && ['more', 'grow'].includes(el.by) ? el.shorter.add(new URL(el.at, location).href) : el.shorter.clear(), stays || (el.counts ? el.counts = false : el.moves++, el.typing = null, el.querySelectorAll('form').forEach(el.renew),"#,
     r#" el.querySelectorAll('input, select, textarea').forEach(el.blank),"#,
@@ -553,10 +568,8 @@ pub fn body() -> Html {
         // Drawn by something other than its route, such as a test of the template.
         return Html::new();
     };
-    let (at, under) = (escaped(&here.address), first());
-    Html::trusted(format!(
-        r#" data-at="{at}" data-under="{under}" {SEEN}{ATTRIBUTES}"#
-    ))
+    let (at, under) = (said_at(&here.address), first());
+    Html::trusted(format!(r#"{at}"{under}" {SEEN}{ATTRIBUTES}"#))
 }
 
 fn escaped(address: &str) -> String {
@@ -571,11 +584,23 @@ pub struct Stream {
     pub is_whole: bool,
 }
 
+impl Stream {
+    /// What the `<body>` says of it.
+    pub const fn live(&self) -> &'static str {
+        if self.is_whole { "page" } else { "parts" }
+    }
+}
+
+/// Where the `<body>` says that the page is `at`.
+pub fn said_at(at: &str) -> String {
+    format!(" data-at=\"{}\" data-under=", escaped(at))
+}
+
 /// `page` with what is only known once it is drawn: its version and, if what it shows can change, its stream.
 pub fn versioned(page: &str, version: &str, stream: Option<&Stream>) -> Html {
     let mut seen = format!("data-seen=\"{version}\"");
-    if let Some(Stream { asked, is_whole }) = stream {
-        let live = if *is_whole { "page" } else { "parts" };
+    if let Some(stream) = stream {
+        let (asked, live) = (&stream.asked, stream.live());
         // The second is `askama_datastar`'s mark of what opens its own stream again, so that a failure of it is not told
         // of.
         write!(
