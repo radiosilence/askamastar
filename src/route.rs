@@ -59,33 +59,49 @@ pub const fn count(groups: &[&[&str]]) -> usize {
     n
 }
 
-/// The names in `groups`, one after another.
+/// The names in `groups`, one after another, for an address whose path has a value for each of `params`.
 ///
 /// # Panics
 ///
-/// As an application is compiled, if a name is there twice: an address would have two values for it.
+/// As an application is compiled, if a name is there twice, or is one of `params`: an address would have two values for it.
 #[must_use]
-pub const fn keys<const N: usize>(groups: &[&[&'static str]]) -> [&'static str; N] {
+pub const fn keys<const N: usize>(
+    params: &[&str],
+    groups: &[&[&'static str]],
+) -> [&'static str; N] {
     let mut keys = [""; N];
     let (mut n, mut group) = (0, 0);
     while group < groups.len() {
         let mut key = 0;
         while key < groups[group].len() {
-            let mut before = 0;
-            while before < n {
-                assert!(
-                    !is_same(keys[before], groups[group][key]),
-                    "two fields of an address have the same name, one of them in a group"
-                );
-                before += 1;
-            }
-            keys[n] = groups[group][key];
+            let name = groups[group][key];
+            assert!(
+                !has(params, params.len(), name),
+                "a field of a group has the name of a parameter of the path"
+            );
+            assert!(
+                !has(&keys, n, name),
+                "two fields of an address have the same name, one of them in a group"
+            );
+            keys[n] = name;
             n += 1;
             key += 1;
         }
         group += 1;
     }
     keys
+}
+
+/// Whether one of the first `n` of `names` is `name`.
+const fn has(names: &[&str], n: usize, name: &str) -> bool {
+    let mut at = 0;
+    while at < n {
+        if is_same(names[at], name) {
+            return true;
+        }
+        at += 1;
+    }
+    false
 }
 
 const fn is_same(a: &str, b: &str) -> bool {
@@ -520,4 +536,30 @@ where
     let none: Vec<_> = optional.iter().copied().filter(is_no_value).collect();
     without_empty(&none)
         .map_err(|e| Refused(StatusCode::UNPROCESSABLE_ENTITY, e.to_string().into()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::keys;
+
+    #[test]
+    fn the_names_of_an_address_are_in_the_order_of_its_fields() {
+        assert_eq!(
+            keys(&["id"], &[&["a"], &["q", "at"], &["qq"]]),
+            ["a", "q", "at", "qq"]
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "two fields of an address have the same name")]
+    fn a_name_is_there_once() {
+        let _: [_; 3] = keys(&[], &[&["q", "page"], &["q"]]);
+    }
+
+    /// The parameter would be read into both, and written twice.
+    #[test]
+    #[should_panic(expected = "the name of a parameter of the path")]
+    fn a_name_is_none_of_the_paths() {
+        let _: [_; 2] = keys(&["artist"], &[&["page"], &["artist"]]);
+    }
 }

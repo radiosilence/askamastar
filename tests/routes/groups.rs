@@ -46,6 +46,8 @@ struct Albums {
     order: Order,
     #[default(1)]
     page: u32,
+    year: Option<i32>,
+    labels: Vec<String>,
 }
 
 /// The same with all of them its own.
@@ -67,6 +69,8 @@ struct Flat {
     seed: Option<i64>,
     #[default(1)]
     page: u32,
+    year: Option<i32>,
+    labels: Vec<String>,
 }
 
 impl From<Albums> for Flat {
@@ -77,6 +81,8 @@ impl From<Albums> for Flat {
             filter,
             order: Order { seed },
             page,
+            year,
+            labels,
         } = at;
         Self {
             id,
@@ -91,6 +97,8 @@ impl From<Albums> for Flat {
             r#type: filter.r#type,
             seed,
             page,
+            year,
+            labels,
         }
     }
 }
@@ -117,9 +125,9 @@ async fn an_address_with_a_group_is_what_it_is_with_the_fields_one_by_one() {
     for search in [
         "",
         "?",
-        "?page=2&q=a+b%26c&fav=1&lossless=true&from=-3&tags=x&tags=&tags=y&tab=notes&shown=7&type=ep&seed=9&before=4",
-        "?q=&fav=0&lossless=false&from=&tags=&shown=50&page=1",
-        "?q=a&fav&lossless=perhaps&from=x&shown=many&seed=z&page=two&before=-1&tab=other",
+        "?page=2&q=a+b%26c&fav=1&lossless=true&from=-3&tags=x&tags=&tags=y&tab=notes&shown=7&type=ep&seed=9&before=4&year=1999&labels=l&labels=m",
+        "?year=&labels=&q=&fav=0&lossless=false&from=&tags=&shown=50&page=1",
+        "?q=a&fav&lossless=perhaps&from=x&shown=many&seed=z&year=then&labels=l&page=two&before=-1&tab=other",
         "?q=a&q=b&from=1&from=2&seed=1&page=3",
         "?id=8&filter=a&order=b&utm=c&q=d",
     ] {

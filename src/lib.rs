@@ -134,7 +134,7 @@ pub use askamastar_macros::get;
 /// An address that has a group is not `Deserialize` itself. Two fields of an address that have the same name do not
 /// compile, wherever they are:
 ///
-/// ```compile_fail
+/// ```compile_fail,E0080
 /// #[askamastar::group]
 /// struct Filter {
 ///     q: String,
@@ -145,6 +145,22 @@ pub use askamastar_macros::get;
 ///     #[group]
 ///     filter: Filter,
 ///     q: String,
+/// }
+/// ```
+///
+/// Nor does one in a group with the name of a parameter of the path:
+///
+/// ```compile_fail,E0080
+/// #[askamastar::group]
+/// struct Filter {
+///     artist: String,
+/// }
+///
+/// #[askamastar::get("/artists/{artist}/albums")]
+/// struct Albums {
+///     artist: String,
+///     #[group]
+///     filter: Filter,
 /// }
 /// ```
 ///

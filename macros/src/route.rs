@@ -94,6 +94,9 @@ pub fn expand(method: Method, path: &LitStr, mut item: ItemStruct) -> Result<Tok
         item.semi_token = None;
     }
     let name = &item.ident;
+    // The names are compared as the constant is worked out, which `cargo check` does of one that is used.
+    let is_checked = (!shape.groups.is_empty())
+        .then(|| quote!(const _: &[&str] = <#name as ::askamastar::Route>::KEYS;));
     Ok(quote! {
         #[derive(#derives #deserialize)]
         #[serde(crate = "::askamastar::__private::serde")]
@@ -106,6 +109,7 @@ pub fn expand(method: Method, path: &LitStr, mut item: ItemStruct) -> Result<Tok
             const KEYS: &'static [&'static str] = #keys;
             #read
         }
+        #is_checked
 
         #own
         #extract
@@ -118,6 +122,7 @@ pub fn group(mut item: ItemStruct) -> Result<TokenStream> {
         let why = "a group is a plain struct: its fields own what the address says";
         return Err(Error::new_spanned(&item.generics, why));
     }
+    refuse_strict(&item)?;
     let mut names = item.fields.iter().filter_map(|field| field.ident.as_ref());
     if let Some(ident) = names.find(|name| *name == "default") {
         let why = "`default` is the function that makes the group, so no field can have its name";
@@ -130,7 +135,11 @@ pub fn group(mut item: ItemStruct) -> Result<TokenStream> {
     }
     let (name, vis) = (&item.ident, &item.vis);
     let keys = shape.keys();
-    let (setters, consts, defaults) = (shape.setters(vis), shape.consts(vis), &shape.defaults);
+    let (setters, consts, defaults) = (
+        shape.setters(vis, "group"),
+        shape.consts(vis),
+        &shape.defaults,
+    );
     let plain = shape
         .rest
         .iter()
@@ -173,6 +182,7 @@ fn read(item: &ItemStruct, shape: &Shape) -> Result<TokenStream> {
             }
         });
     }
+    refuse_strict(item)?;
     if has_default(&item.attrs)? {
         let why = "an address with a group has the default of each field on that field";
         return Err(Error::new_spanned(&item.ident, why));
@@ -385,13 +395,27 @@ fn of_option(ty: &Type) -> Option<&Type> {
 
 /// Whether serde is told of a default.
 fn has_default(attrs: &[Attribute]) -> Result<bool> {
+    is_told(attrs, "default")
+}
+
+/// Whether serde is told `what`.
+fn is_told(attrs: &[Attribute], what: &str) -> Result<bool> {
     for attr in attrs.iter().filter(|attr| attr.path().is_ident("serde")) {
         let told = attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
-        if told.iter().any(|told| told.path().is_ident("default")) {
+        if told.iter().any(|told| told.path().is_ident(what)) {
             return Ok(true);
         }
     }
     Ok(false)
+}
+
+/// What is around a group and what is in one are read from the same text, so each sees fields that are the other's.
+fn refuse_strict(item: &ItemStruct) -> Result<()> {
+    if is_told(&item.attrs, "deny_unknown_fields")? {
+        let why = "an address with a group is read in pieces, and each has fields that the others do not know";
+        return Err(Error::new_spanned(&item.ident, why));
+    }
+    Ok(())
 }
 
 /// The types that can hold a value written as nothing at all, which reads back as the default.
@@ -428,7 +452,7 @@ fn address(path: &LitStr, fixed: &[String], shape: &Shape, item: &ItemStruct) ->
         .iter()
         .map(|(ident, _, default)| quote!(#ident: #default));
     let plain = plain.collect::<Vec<_>>();
-    let setters = shape.setters(vis);
+    let setters = shape.setters(vis, "address");
     let doc = format!("The address `{}`.", path.value());
     quote! {
         #[allow(dead_code, clippy::needless_update)]
@@ -538,9 +562,9 @@ impl Shape {
     }
 
     /// A method for each of the other fields, which changes it.
-    fn setters(&self, vis: &Visibility) -> Vec<TokenStream> {
+    fn setters(&self, vis: &Visibility, of: &str) -> Vec<TokenStream> {
         let setters = self.rest.iter().map(|(ident, ty, _)| {
-            let doc = format!("The same with another `{}`.", ident.unraw());
+            let doc = format!("The same {of} with another `{}`.", ident.unraw());
             quote! {
                 #[doc = #doc]
                 #[must_use]
@@ -552,7 +576,8 @@ impl Shape {
         setters.collect()
     }
 
-    /// The names that the other fields are sent under, in their order, with those of a group where that is.
+    /// The names that the other fields are sent under, in their order, with those of a group where that is. None is there
+    /// twice, or is one that the path has a value for.
     fn keys(&self) -> TokenStream {
         let is_group = |ident: &Ident| self.groups.contains(ident);
         let keys = self.rest.iter().map(|(ident, ty, _)| {
@@ -570,9 +595,13 @@ impl Shape {
                 .map(|(ident, ..)| ident.unraw().to_string());
             return quote!(&[#(#keys),*]);
         }
+        let params = self
+            .params
+            .iter()
+            .map(|(ident, _)| ident.unraw().to_string());
         quote!({
             const __KEYS: &[&[&str]] = &[#(#keys),*];
-            &::askamastar::__private::keys::<{ ::askamastar::__private::count(__KEYS) }>(__KEYS)
+            &::askamastar::__private::keys::<{ ::askamastar::__private::count(__KEYS) }>(&[#(#params),*], __KEYS)
         })
     }
 
@@ -794,6 +823,29 @@ mod tests {
                     }
                 )),
                 "`default` is the function",
+            ),
+            (
+                group(parse_quote!(
+                    #[serde(deny_unknown_fields)]
+                    struct A {
+                        q: String,
+                    }
+                )),
+                "is read in pieces",
+            ),
+            (
+                expand(
+                    Method::Get,
+                    &parse_quote!("/a"),
+                    parse_quote!(
+                        #[serde(deny_unknown_fields)]
+                        struct A {
+                            #[group]
+                            filter: Filter,
+                        }
+                    ),
+                ),
+                "is read in pieces",
             ),
         ];
         for (expanded, why) in refused {
