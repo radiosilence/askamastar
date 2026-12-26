@@ -37,6 +37,47 @@ async fn a_list_grows_as_its_end_comes_near_and_is_one_entry_in_the_history() {
     page.close().await;
 }
 
+/// That the page is the one that is loaded at its address.
+const AS_LOADED: &str = "(() => { const ask = new XMLHttpRequest(); ask.open('GET', location, false); ask.send(); \
+     const is = new DOMParser().parseFromString(ask.responseText, 'text/html'); \
+     const said = page => ['rows', 'more', 'find'].map(id => page.getElementById(id).outerHTML.replace(/\\s+/g, ' ')) \
+     .concat(page.body.dataset.at, page.body.dataset.seen).join(); return said(is) == said(document); })()";
+
+/// A step brings the rows that are new and what else is not as it was, and nothing that was there is drawn again.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_step_brings_what_is_new() {
+    for first in ["/feed?shown=60", "/feed?shown=60&is_live=true"] {
+        let (server, mut page) = at(first).await;
+        page.until(IDLE).await;
+        page.read(
+            "window.row = document.querySelector('#row-3'); performance.clearResourceTimings()",
+        )
+        .await;
+        for _ in 0..3 {
+            let shown = page.read(ROWS).await;
+            page.read("scrollTo(0, document.body.scrollHeight)").await;
+            page.until(&format!("{ROWS} > {shown} && {IDLE}")).await;
+        }
+        let sent = "performance.getEntriesByType('resource').filter(({name}) => name.includes('shown=')) \
+                    .map(({decodedBodySize}) => decodedBodySize)";
+        page.settles(&format!(
+            "window.row == document.querySelector('#row-3') && Math.max(...{sent}) < 4000"
+        ))
+        .await;
+        page.settles(AS_LOADED).await;
+        // A page that is live is followed from there.
+        if first.contains("is_live") {
+            server.app.act("star");
+            page.settles(
+                "document.querySelector('.by-path').getAttribute('aria-label') == 'Note on 1'",
+            )
+            .await;
+        }
+        page.close().await;
+    }
+}
+
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn a_list_that_fails_to_grow_waits_to_be_pressed() {

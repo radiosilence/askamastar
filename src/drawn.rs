@@ -7,7 +7,7 @@ use askama_datastar::Html;
 use tracing::debug;
 
 use crate::Changes;
-use crate::body::{Stream, versioned};
+use crate::body::{Stream, said_at, versioned};
 use crate::clock::Instant;
 use crate::open::lock;
 use crate::part::AnyPart;
@@ -211,23 +211,40 @@ impl Drawn {
         self.after(&was, read, stream)
     }
 
+    /// Makes it `now`, which is at the address `to`, and says what a page showing it as it was at `from` is sent to show
+    /// that, but for the address and the version. `None` if that is all of it.
+    pub fn step(&mut self, now: Self, from: &str, to: &str) -> Option<Vec<Patch>> {
+        let mut was = std::mem::replace(self, now);
+        let (from, to) = (said_at(from), said_at(to));
+        // It is in the tag of the `<body>`, which is sent only with all that is in it.
+        let at = was.markup.html.find(&from)?;
+        was.markup.swap(&[(at..at + from.len(), Markup::plain(to))]);
+        let read = Elements::of(&was.markup);
+        self.differs(&was.markup, read)
+    }
+
     /// What a page that showed `was`, with these elements, is sent.
     fn after(&mut self, was: &Markup, read: Elements, stream: &Stream) -> Vec<Patch> {
+        let sent = self.differs(was, read);
+        sent.unwrap_or_else(|| vec![self.instead(&was.html, stream)])
+    }
+
+    /// The same, or `None` if that is all of the page.
+    fn differs(&mut self, was: &Markup, read: Elements) -> Option<Vec<Patch>> {
         let is = &self.markup;
         let Some(same) = Same::of(&was.html, &is.html) else {
             self.elements = Some(read);
-            return Vec::new();
+            return Some(Vec::new());
         };
         let elements = read.next(was, is, same);
         let (old, new) = (Text::of(was, &read), Text::of(is, &elements));
         let changes = changes(&Inside::all(old), &Inside::all(new), same);
-        let sent = if let Some(changes) = changes.filter(|all| size(all) < is.html.len()) {
+        let changes = changes.filter(|all| size(all) < is.html.len());
+        let sent = changes.map(|changes| {
             let mut patches = Patches::default();
             patches.add(&was.html, is, &changes);
             patches.events(self.version())
-        } else {
-            vec![self.instead(&was.html, stream)]
-        };
+        });
         self.elements = Some(elements);
         sent
     }

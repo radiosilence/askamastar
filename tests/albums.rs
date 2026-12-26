@@ -328,3 +328,44 @@ async fn the_rest_is_asked_for_at_the_address_of_a_visit() {
         }
     }
 }
+
+/// A step of a list that grows is sent as what is new, to a browser that has the page before it as it is now.
+#[tokio::test(start_paused = true)]
+async fn a_list_that_grows_is_sent_what_is_new() {
+    let (shelf, _, app) = both();
+    for n in 0..200 {
+        shelf.add("Various", &format!("Volume {n:03}"), 1999);
+    }
+    let within = app.clone().under("/music");
+    for (app, first) in [(&app, ""), (&within, "/music")] {
+        let was = text(ask(app, &format!("{first}/"), &[]).await).await;
+        let from = attribute(&was, "data-at").unwrap();
+        let to = format!("{from}?shown=100");
+        let step = async |from: &str, seen: &str| {
+            let of = [
+                IN_PLACE,
+                ("askamastar-from", from),
+                ("askamastar-seen", seen),
+            ];
+            let answer = ask(app, &to, &of).await;
+            assert!(answer.headers().contains_key("askamastar-page"));
+            text(answer).await
+        };
+        let sent = step(from, version(&was)).await;
+        assert!(!sent.contains("</body>"), "{sent}");
+        assert_eq!(sent.matches("<li id=\"card-").count(), 50);
+        let whole = text(ask(app, &to, &[]).await).await;
+        let at = format!(
+            "event: datastar-at\ndata: at {to}\ndata: seen {}\n",
+            version(&whole)
+        );
+        assert!(sent.contains(&at), "{sent}");
+
+        // What it has now, or has no more, or is at another path, is no page to go by.
+        let titles = format!("{first}/titles");
+        for (from, seen) in [(from, "0"), (&titles, version(&was)), (&to, version(&was))] {
+            let sent = step(from, seen).await;
+            assert!(sent.contains("</body>"), "{from} {seen}");
+        }
+    }
+}

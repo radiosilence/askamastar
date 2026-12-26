@@ -375,6 +375,28 @@ impl Asked {
     }
 }
 
+/// Has `parts` ask for the address `to`. Not if that has another path, which may be of another page, or of something that the
+/// request was not let in for.
+pub fn search(parts: &mut Parts, to: &str) -> Option<()> {
+    let to: Uri = to.parse().ok()?;
+    let asked = parts.extensions.get().map(|OriginalUri(uri)| uri);
+    let asked = asked.unwrap_or(&parts.uri).clone();
+    if asked.path() != to.path() {
+        return None;
+    }
+    let searching = |uri: &Uri| {
+        let query = to.query().unwrap_or_default();
+        let mut parts = uri.clone().into_parts();
+        parts.path_and_query = Some(format!("{}?{query}", uri.path()).parse().ok()?);
+        Uri::from_parts(parts).ok()
+    };
+    // An application under a path of the site is asked for what comes after that.
+    let (within, asked) = (searching(&parts.uri)?, searching(&asked)?);
+    parts.uri = within;
+    parts.extensions.insert(OriginalUri(asked));
+    Some(())
+}
+
 /// `answer`, which no cache may take for the page at whose address it is.
 pub fn unstored(mut answer: Response) -> Response {
     let no_store = HeaderValue::from_static("no-store");
@@ -389,26 +411,9 @@ pub struct Link {
 }
 
 impl Link {
-    /// Has `parts` ask for what it leads to. Not if that has another path, which may be of another page, or of something
-    /// that the request was not let in for.
+    /// Has `parts` ask for what it leads to.
     pub fn follow(&self, parts: &mut Parts) -> Option<()> {
-        let to: Uri = self.to.parse().ok()?;
-        let asked = parts.extensions.get().map(|OriginalUri(uri)| uri);
-        let asked = asked.unwrap_or(&parts.uri).clone();
-        if asked.path() != to.path() {
-            return None;
-        }
-        let searching = |uri: &Uri| {
-            let query = to.query().unwrap_or_default();
-            let mut parts = uri.clone().into_parts();
-            parts.path_and_query = Some(format!("{}?{query}", uri.path()).parse().ok()?);
-            Uri::from_parts(parts).ok()
-        };
-        // An application under a path of the site is asked for what comes after that.
-        let (within, asked) = (searching(&parts.uri)?, searching(&asked)?);
-        parts.uri = within;
-        parts.extensions.insert(OriginalUri(asked));
-        Some(())
+        search(parts, &self.to)
     }
 
     /// `answer`, which says that it is of this link.

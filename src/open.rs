@@ -11,12 +11,14 @@ use axum::response::Response;
 use axum::response::sse::Event;
 use futures_util::StreamExt as _;
 use futures_util::stream::{self, unfold};
+use tracing::debug;
 
 use crate::Page;
 use crate::body::Stream;
 use crate::drawn::{Drawn, Patch, Written};
 use crate::here::{Drawing, Here};
 use crate::page::{Instead, write};
+use crate::step;
 use crate::until::Until;
 
 mod follows;
@@ -78,17 +80,42 @@ impl<P: Page> Open<P> {
     }
 
     /// The page, for whoever asked for it. If it is live, this is kept for them to follow.
-    pub fn show(mut self) -> Html {
+    pub fn show(self) -> Html {
+        let drawn = Arc::clone(&self.drawn);
+        drawn.whole(self.shown().as_ref())
+    }
+
+    /// What makes the page this one that a step is taken `from`, which was drawn once more as `was`. The page itself if
+    /// that is not what the browser has, or if all of it would be sent.
+    pub fn step(mut self, was: Written, from: &step::From) -> Result<Response, Self> {
+        let mut drawn = Drawn::once(was);
+        if drawn.version() != from.seen {
+            return Err(self);
+        }
+        let now = Drawn::clone(&self.drawn);
+        let Some(patches) = drawn.step(now, &from.address, &self.stream.asked.address) else {
+            debug!(
+                address = %self.stream.asked.address,
+                "a step of a list that grows is sent whole: what differs from the page before takes an `id` to be sent alone"
+            );
+            return Err(self);
+        };
+        self.drawn = Arc::new(drawn);
+        let (at, version) = (Arc::clone(&self.stream.asked.address), self.drawn.version());
+        Ok(step::answer(patches, &at, &version, self.shown().as_ref()))
+    }
+
+    /// Keeps this for whoever is shown it to follow, if it is live, and says where they do.
+    fn shown(mut self) -> Option<Stream> {
         if !self.is_live() {
-            return self.drawn.whole(None);
+            return None;
         }
         self.stream.asked.ticket = Ticket::new();
-        let html = self.drawn.whole(Some(&self.stream));
-        let (asked, size) = (self.stream.asked.clone(), self.drawn.size());
+        let (stream, size) = (self.stream.clone(), self.drawn.size());
         let hear = hear(Arc::clone(&self.follows));
         let follow = Box::new(|seen: &str, until| self.follow(seen, None, until));
-        keep(asked, size, hear, Was::Loaded(follow));
-        html
+        keep(stream.asked.clone(), size, hear, Was::Loaded(follow));
+        Some(stream)
     }
 
     /// Whether a page that is opened as this one ends would follow anything.
