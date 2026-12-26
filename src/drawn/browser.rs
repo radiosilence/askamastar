@@ -122,6 +122,18 @@ pub fn apply(html: &str, event: &str) -> String {
     html
 }
 
+/// An `id` for the `n`th of a `kind`, in each of the ways that one can be written and be sent alone.
+pub fn id(kind: &str, n: usize) -> String {
+    match n % 6 {
+        0 => format!("{kind}{n}"),
+        1 => format!("{n}{kind}"),
+        2 => format!("{kind}/é{n}/a.flac"),
+        3 => format!("{kind}[{n}](b)"),
+        4 => format!("{kind},{n}"),
+        _ => format!("{kind}'],[{n}<'>#ø"),
+    }
+}
+
 /// Numbers in no order, the same each time.
 pub struct Numbers(pub u64);
 

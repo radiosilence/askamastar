@@ -12,7 +12,7 @@ use futures_util::future::{BoxFuture, FutureExt as _, try_join_all};
 use tokio::sync::watch::Sender;
 
 use super::style::{STYLES, Style};
-use crate::drawn::browser::Numbers;
+use crate::drawn::browser::{self, Numbers};
 use crate::{Changes, Live, Page, Part, Topics, View, body, get, watch};
 
 pub const BLOCKS: usize = 9;
@@ -101,7 +101,7 @@ impl App {
             }
             Ok(Block {
                 key: (id, is_kept),
-                name: format!("{}{}", if is_kept { "k" } else { "b" }, id % self.names),
+                name: browser::id(if is_kept { "k" } else { "b" }, id % self.names),
                 item,
                 inside,
                 early,
