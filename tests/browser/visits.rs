@@ -187,8 +187,9 @@ async fn a_style_that_a_script_gave_is_put_back_where_a_policy_refuses_one_in_ma
         "window.refused = []; document.addEventListener('securitypolicyviolation', evt => \
          window.refused.push(evt.violatedDirective)); \
          document.documentElement.style.setProperty('--inset', '1px'); \
-         document.querySelector('#to-album').style.position = 'fixed'; \
-         document.querySelector('#tall').style.height = '4000px'; scrollTo(0, 1500)",
+         document.querySelector('#to-album').style.cssText = 'position: fixed; top: 0; z-index: 1'; \
+         document.querySelector('#tall').style.cssText = 'height: 4000px; opacity: 0.5; transition: opacity 1s'; \
+         scrollTo(0, 1500)",
     )
     .await;
     page.until("history.state?.y == 1500").await;
@@ -196,20 +197,23 @@ async fn a_style_that_a_script_gave_is_put_back_where_a_policy_refuses_one_in_ma
     page.until(&format!("{} && {IDLE}", shows("Album", "/albums/a")))
         .await;
     server.app.hold();
-    page.read("document.documentElement.style.setProperty('--inset', '2px')")
-        .await;
+    page.read(
+        "document.documentElement.style.setProperty('--inset', '2px'); \
+         window.moved = 0; document.addEventListener('transitionrun', () => window.moved++)",
+    )
+    .await;
     page.go(-1).await;
     page.until(&shows("Draft", draft)).await;
     page.settles("window.refused.length == 0").await;
     page.settles(&format!(
-        "{} && scrollY == 1500 && document.querySelector('#tall').style.height == '4000px' \
+        "{} && scrollY == 1500 && window.moved == 0 && document.querySelector('#tall').style.height == '4000px' \
          && document.documentElement.style.cssText == '--inset: 2px;'",
         shows("Draft", draft)
     ))
     .await;
     server.app.answer();
     page.settles(&format!(
-        "{} && {IDLE} && window.refused.length == 0 && !document.querySelector('[style], [data-styled]')",
+        "{} && {IDLE} && window.refused.length == 0 && !document.querySelector('[style], [data-left-style]')",
         shows("Draft", draft)
     ))
     .await;

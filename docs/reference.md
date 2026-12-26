@@ -162,8 +162,9 @@ that page is inside.
 Going back to one of the last eight pages shows it as it was left, before the server is asked, and what has changed
 since is then changed on it. Attributes named by `data-preserve-attr` stay as they were left. An element that is
 [kept](crate::keep()) is shown as the server first drew it, with what its fields said, except a password. The server's own
-takes its place with the answer, unless somebody is in it or has typed there by then. The pages are forgotten where the
-browser loads a page whole, as after signing out with `afresh`, and by a visit that is redirected.
+takes its place with the answer, unless somebody is in it or has typed there by then. The `style` of `<html>` is that of
+the page being left until the answer comes, so one that differs from page to page goes on the `<body>`. The pages are
+forgotten where the browser loads a page whole, as after signing out with `afresh`, and by a visit that is redirected.
 `Cache-Control: no-store` does not forget them, so signing out is an action, or a link with `rel="external"`.
 
 The pages before those in a tab's history are the browser's, which may show one as it was left, even after somebody

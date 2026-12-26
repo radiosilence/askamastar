@@ -12,7 +12,7 @@
       #tells form { display: inline }
     </style>
   </head>
-  <body{{ askamastar::body() }} data-on:read-in="@get('/into')">
+  <body{{ askamastar::body() }} data-on:read-in="@get('/into')" data-on:tell-in="@post('{{ Tell::at("late") }}')">
     <h1 id="heading">{{ heading }}</h1>
     <aside>
       <nav>

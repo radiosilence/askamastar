@@ -19,6 +19,13 @@
       <input type="submit">
       <i{{ askamastar::keep("within") }}>{{ drawn }}</i>
     </div>
+    <div{{ askamastar::keep("talk") }}>
+      <form id="comment"{{ Do::at().form() }}>
+        <input type="hidden" name="{{ Do::TO }}" value="back">
+        <input id="words" name="{{ Do::NAME }}" aria-label="Words">
+        <button>Say</button>
+      </form>
+    </div>
     <p id="tall">Tall</p>
   </body>
 </html>

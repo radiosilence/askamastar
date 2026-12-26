@@ -67,6 +67,80 @@ async fn going_back_during_a_post_of_the_pages_own_is_where_the_page_stays() {
     }
 }
 
+/// The page's own stream is asked for by the same element, once the page they went to is there.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_link_followed_during_a_post_of_the_body_is_where_the_page_stays() {
+    let (_server, mut page) = at("/plain").await;
+    page.read("document.body.dispatchEvent(new CustomEvent('tell-in')) && null")
+        .await;
+    page.press("#to-home").await;
+    page.settles(&format!(
+        "{} && {} && {IDLE}",
+        shows("Home", "/"),
+        did("late")
+    ))
+    .await;
+    page.close().await;
+}
+
+/// The page that the link leads to comes first, and it was the button that was pressed last.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_post_of_the_pages_own_after_a_link_says_where_the_page_ends() {
+    let (server, mut page) = at("/third").await;
+    page.read("document.querySelector('#to-home').href = '/slow?is_held=true'")
+        .await;
+    page.press("#to-home").await;
+    page.press("#own-late").await;
+    server.app.answer();
+    page.settles(&format!("{} && {IDLE}", shows("Plain", "/plain")))
+        .await;
+    page.close().await;
+}
+
+/// A link to the page that they are on brings no other, so the next that comes is one that they went to since.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_page_read_in_during_a_post_is_where_it_stays_after_a_link_to_the_same_page() {
+    let (_server, mut page) = at("/plain").await;
+    page.read("document.querySelector('#read').setAttribute('data-on:click', \"@get('/third')\")")
+        .await;
+    page.press("#to-plain").await;
+    page.until(IDLE).await;
+    page.press("#own-late").await;
+    page.press("#read").await;
+    page.settles(&format!(
+        "{} && {} && {IDLE}",
+        shows("Third", "/third"),
+        did("late")
+    ))
+    .await;
+    page.close().await;
+}
+
+/// The page is still on its way as the answer comes, and the address is that of the one they are leaving.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_slow_link_followed_during_a_sign_out_of_the_pages_own_is_loaded_by_the_browser() {
+    let (server, mut page) = at("/plain").await;
+    page.read(
+        "window.loaded = 'once'; document.querySelector('#to-third').href = '/slow?is_held=true'",
+    )
+    .await;
+    page.press("#own-late-afresh").await;
+    page.press("#to-third").await;
+    // Longer than the answer takes.
+    sleep(Duration::from_secs(1)).await;
+    server.app.answer();
+    page.settles(&format!(
+        "{} && window.loaded == null",
+        shows("Slow", "/slow?is_held=true")
+    ))
+    .await;
+    page.close().await;
+}
+
 /// Who is signed in has changed, so nothing of the page that they went to is left either.
 #[tokio::test]
 #[ignore = "needs Chrome"]

@@ -81,12 +81,7 @@ async fn gone_back_to() -> (Server, Chrome) {
         sleep(Duration::from_millis(20)).await;
     }
     assert_eq!(server.app.done(), ["Old title"]);
-    page.press("#to-album").await;
-    page.until(&format!("{} && {IDLE}", shows("Album", "/albums/a")))
-        .await;
-    server.app.hold();
-    page.go(-1).await;
-    page.until(&shows("Draft", DRAFT)).await;
+    leave_and_go_back(&server, &mut page).await;
     (server, page)
 }
 
@@ -130,6 +125,60 @@ async fn what_is_typed_in_a_kept_field_before_the_server_answers_stays() {
         page.settles(&format!("{IDLE} && {typed}")).await;
         page.close().await;
     }
+}
+
+/// Goes to another page and back, and leaves this one waiting for its answer.
+async fn leave_and_go_back(server: &Server, page: &mut Chrome) {
+    page.press("#to-album").await;
+    page.until(&format!("{} && {IDLE}", shows("Album", "/albums/a")))
+        .await;
+    server.app.hold();
+    page.go(-1).await;
+    page.until(&shows("Draft", DRAFT)).await;
+}
+
+/// What it said as the page was left is not what the server wrote in it, which is what an action leaves there.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_kept_form_that_is_sent_before_the_server_answers_is_empty_then() {
+    let server = Server::start();
+    server.app.answer();
+    let mut page = Chrome::open(&server.address(DRAFT)).await;
+    page.write("#words", "hello").await;
+    leave_and_go_back(&server, &mut page).await;
+    page.until("document.querySelector('#words').value == 'hello'")
+        .await;
+    page.press("#comment button").await;
+    page.until("document.querySelector('#comment').ariaBusy == 'true'")
+        .await;
+    server.app.answer();
+    page.settles(&format!(
+        "{IDLE} && document.querySelector('#words').value == ''"
+    ))
+    .await;
+    assert_eq!(server.app.done(), ["hello"]);
+    page.close().await;
+}
+
+/// The stored page has the form and the choices that the server drew, which are others than the page had by then.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_was_said_for_something_else_is_not_in_a_kept_field() {
+    let server = Server::start();
+    server.app.answer();
+    let mut page = Chrome::open(&server.address(DRAFT)).await;
+    page.write("#words", "for another").await;
+    page.read(
+        "document.querySelector('#comment [type=hidden]').value = '/plain'; \
+         document.querySelector('#pick').innerHTML = '<option>four<option>five<option selected>six'",
+    )
+    .await;
+    leave_and_go_back(&server, &mut page).await;
+    page.settles(
+        "document.querySelector('#words').value == '' && document.querySelector('#pick').value == 'two'",
+    )
+    .await;
+    page.close().await;
 }
 
 #[tokio::test]
