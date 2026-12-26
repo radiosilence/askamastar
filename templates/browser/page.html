@@ -53,9 +53,10 @@
       <form id="gate"{{ Gate::at().form() }}><button>Gate</button></form>
       {#- Each way to be told of an action, by a form and by an attribute of the page's own. -#}
       <div id="tells">
-        {%- for way in ["plain", "late", "here", "nowhere", "afresh"] %}
+        {%- for way in ["plain", "late", "here", "nowhere", "view", "afresh"] %}
           <form id="tell-{{ way }}"{{ Tell::at(*way).form() }}><button>{{ way }}</button></form>
         {%- endfor %}
+        <p id="told"></p>
         {%- for way in ["plain", "here", "nowhere", "late", "late-here", "late-afresh"] %}
           <button id="own-{{ way }}" type="button" data-on:click="@post('{{ Tell::at(*way) }}')">{{ way }}</button>
         {%- endfor %}

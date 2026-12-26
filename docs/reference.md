@@ -438,8 +438,9 @@ async fn star(State(app): State<App>, back: Back, Star { id }: Star) -> Back {
 }
 ```
 
-A browser that does not say which page that was is answered with a 204 and stays on it, and `back.or(&All::at())`
-leads to another page in that case.
+A form that is sent in place says which page it is on. Without scripts, and for a `@post` of your own, that is the
+`Referer`, which a browser leaves out under a `Referrer-Policy` of `no-referrer`. Where nothing says it, the answer is a
+204 and the browser stays on the page, and `back.or(&All::at())` leads to another in that case.
 
 `back.at::<Album>()` is that page as an address, if it is an `Album`: an action that deletes one asks whether it is the
 one being shown, and leads somewhere else if so.
@@ -525,7 +526,8 @@ async fn ban(
 }
 ```
 
-The words come in a `datastar-fetch` event of the type `datastar-said`, once the page the answer leads to is shown. Those
+The words come in a `datastar-fetch` event of the type `datastar-said`, once the page the answer leads to is shown, or the
+view that it is: `(said("Banned."), BannedView { .. })` puts the view on the page and then says so. Those
 of an action that failed come in one of the type `error`, so what shows the one can show the other. It is kept, or it would
 be emptied when what is around it is next sent:
 

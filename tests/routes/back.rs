@@ -86,6 +86,34 @@ async fn back_by_itself_leaves_the_person_where_they_are() {
     }
 }
 
+/// As a browser leaves out the `Referer` under a policy of `no-referrer`.
+#[tokio::test]
+async fn back_is_to_the_page_that_a_form_says_it_is_on() {
+    #[post("/star")]
+    struct Star;
+    async fn star(back: Back, _: Star) -> Back {
+        back
+    }
+    let app: Router = Router::new().handle(star);
+    let own = "/albums?q=a+b";
+    for (says, referer, to) in [
+        (own, None, Some(own)),
+        (own, Some("https://example.org/other"), Some(own)),
+        ("//evil.example/", None, None),
+        ("/\\evil.example/", None, None),
+        ("https://evil.example/a", None, Some("/a")),
+    ] {
+        let mut request = Request::post("/star").header("askamastar-from", says);
+        if let Some(referer) = referer {
+            request = request.header("referer", referer);
+        }
+        let request = request.body(Body::empty()).unwrap();
+        let response = app.clone().oneshot(request).await.unwrap();
+        let there = response.headers().get("location");
+        assert_eq!(there.map(|to| to.to_str().unwrap()), to, "{says}");
+    }
+}
+
 #[tokio::test]
 async fn an_action_reads_the_page_it_was_asked_for_on() {
     #[post("/delete")]
