@@ -1,0 +1,1 @@
+- **Fields that several addresses have are written once.** A struct under `#[group]` holds them, and each address has a field of that type that says `#[group]` as well. The address is what it would be with the fields one by one, and is read as it would be then.

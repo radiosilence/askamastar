@@ -148,7 +148,7 @@ mise run fast    # Cargo.lock and format, in seconds; the pre-push hook
 
 | File | What |
 |---|---|
-| `macros/src/route.rs` | `#[get]` and `#[post]`: the struct's `at`, setters, constants and extractor |
+| `macros/src/route.rs` | `#[get]` and `#[post]`: the struct's `at`, setters, constants and extractor; and `#[group]`, fields that several share |
 | `macros/src/view.rs` | `#[view]`: a template as a `View`, as markup in another and as an answer |
 | `src/route.rs` | `Route` and `Address`: reading and writing addresses |
 | `src/action.rs` | `Action`: a form that posts |

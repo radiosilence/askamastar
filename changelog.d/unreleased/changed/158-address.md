@@ -1,0 +1,1 @@
+- **`Address` no longer implies `DeserializeOwned`.** An address with a `#[group]` has no such implementation, since it is read in pieces. A function that reads an address with serde itself says so, as `A: Address + DeserializeOwned`, and takes any but those.

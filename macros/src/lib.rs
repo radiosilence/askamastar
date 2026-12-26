@@ -16,6 +16,16 @@ pub fn get(path: TokenStream, item: TokenStream) -> TokenStream {
         .into()
 }
 
+/// Fields that several addresses share: `#[group]`. Documented in `askamastar`.
+#[proc_macro_attribute]
+pub fn group(nothing: TokenStream, item: TokenStream) -> TokenStream {
+    parse_macro_input!(nothing as syn::parse::Nothing);
+    let item = parse_macro_input!(item as ItemStruct);
+    route::group(item)
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
 /// An action and what its form sends: `#[post("/albums/{id}/rename")]`. Documented in `askamastar`.
 #[proc_macro_attribute]
 pub fn post(path: TokenStream, item: TokenStream) -> TokenStream {

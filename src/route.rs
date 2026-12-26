@@ -30,10 +30,91 @@ pub trait Route: Sized {
     /// The fields the path does not name.
     #[doc(hidden)]
     const KEYS: &'static [&'static str];
+    /// It, from what a query or a form says.
+    #[doc(hidden)]
+    fn read(text: &str) -> Result<Self, ReadError>;
+}
+
+/// Why a query or a form does not make a route.
+pub type ReadError = serde_html_form::de::Error;
+
+/// Fields that several addresses share. [`group`](macro@crate::group) implements it.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a group of fields",
+    note = "a group is a struct under `#[askamastar::group]`"
+)]
+pub trait Group: Clone + Default + Serialize + DeserializeOwned {
+    /// Its fields' names, in their order.
+    const KEYS: &'static [&'static str];
+}
+
+/// How many names there are in `groups`.
+#[must_use]
+pub const fn count(groups: &[&[&str]]) -> usize {
+    let (mut n, mut group) = (0, 0);
+    while group < groups.len() {
+        n += groups[group].len();
+        group += 1;
+    }
+    n
+}
+
+/// The names in `groups`, one after another, for an address whose path has a value for each of `params`.
+///
+/// # Panics
+///
+/// As an application is compiled, if a name is there twice, or is one of `params`: an address would have two values for it.
+#[must_use]
+pub const fn keys<const N: usize>(
+    params: &[&str],
+    groups: &[&[&'static str]],
+) -> [&'static str; N] {
+    let mut keys = [""; N];
+    let (mut n, mut group) = (0, 0);
+    while group < groups.len() {
+        let mut key = 0;
+        while key < groups[group].len() {
+            let name = groups[group][key];
+            assert!(
+                !has(params, params.len(), name),
+                "a field of a group has the name of a parameter of the path"
+            );
+            assert!(
+                !has(&keys, n, name),
+                "two fields of an address have the same name, one of them in a group"
+            );
+            keys[n] = name;
+            n += 1;
+            key += 1;
+        }
+        group += 1;
+    }
+    keys
+}
+
+/// Whether one of the first `n` of `names` is `name`.
+const fn has(names: &[&str], n: usize, name: &str) -> bool {
+    let mut at = 0;
+    while at < n {
+        if is_same(names[at], name) {
+            return true;
+        }
+        at += 1;
+    }
+    false
+}
+
+const fn is_same(a: &str, b: &str) -> bool {
+    let (a, b) = (a.as_bytes(), b.as_bytes());
+    let mut at = 0;
+    while at < a.len() && at < b.len() && a[at] == b[at] {
+        at += 1;
+    }
+    at == a.len() && at == b.len()
 }
 
 /// The address of a page. [`get`](macro@crate::get) implements it.
-pub trait Address: Route + Serialize + DeserializeOwned + Clone + fmt::Display {
+pub trait Address: Route + Serialize + Clone + fmt::Display {
     #[doc(hidden)]
     fn path(&self) -> String;
     /// The same path with nothing searched for.
@@ -319,10 +400,19 @@ pub fn address<A: Address>(at: &A) -> String {
     }
 }
 
-fn read<T: DeserializeOwned>(pairs: &[&(String, String)]) -> Result<T, serde_html_form::de::Error> {
+/// What serde makes of a query or a form.
+///
+/// # Errors
+///
+/// If it does not say what `T` needs, or says it wrongly.
+pub fn read<T: DeserializeOwned>(text: &str) -> Result<T, ReadError> {
+    serde_html_form::from_str(text)
+}
+
+fn written(pairs: &[&(String, String)]) -> String {
     let mut text = form_urlencoded::Serializer::new(String::new());
     text.extend_pairs(pairs.iter().map(|(k, v)| (k, v)));
-    serde_html_form::from_str(&text.finish())
+    text.finish()
 }
 
 async fn params<T: Route>(parts: &mut Parts) -> Result<Pairs, Refused> {
@@ -349,13 +439,13 @@ async fn params<T: Route>(parts: &mut Parts) -> Result<Pairs, Refused> {
 /// # Errors
 ///
 /// If the path does not parse.
-pub async fn from_address<T: Route + DeserializeOwned>(parts: &mut Parts) -> Result<T, Refused> {
+pub async fn from_address<T: Route>(parts: &mut Parts) -> Result<T, Refused> {
     let params = params::<T>(parts).await?;
     from_parts(&params, parts.uri.query().unwrap_or_default()).ok_or_else(Refused::nowhere)
 }
 
 /// The route that `path` and `query` are the address of, if they are of `T`'s.
-pub fn from_text<T: Route + DeserializeOwned>(path: &str, query: &str) -> Option<T> {
+pub fn from_text<T: Route>(path: &str, query: &str) -> Option<T> {
     let mut left = Some(path);
     let mut params = Pairs::new();
     for part in T::PATH.split('/') {
@@ -394,23 +484,23 @@ pub fn from_text<T: Route + DeserializeOwned>(path: &str, query: &str) -> Option
     from_parts(&params, query)
 }
 
-fn from_parts<T: Route + DeserializeOwned>(params: &Pairs, query: &str) -> Option<T> {
+fn from_parts<T: Route>(params: &Pairs, query: &str) -> Option<T> {
     let mut query = pairs(query.as_bytes());
     // A parameter is what the path says it is, whatever the query says.
     query.retain(|(key, _)| T::KEYS.contains(&key.as_str()));
 
-    if let Ok(route) = read(&params.iter().chain(&query).collect::<Vec<_>>()) {
+    if let Ok(route) = T::read(&written(&params.iter().chain(&query).collect::<Vec<_>>())) {
         return Some(route);
     }
     let mut kept: Vec<_> = params.iter().collect();
     for key in T::KEYS {
         let mut with = kept.clone();
         with.extend(query.iter().filter(|(k, _)| k == key));
-        if read::<T>(&with).is_ok() {
+        if T::read(&written(&with)).is_ok() {
             kept = with;
         }
     }
-    read(&kept).ok()
+    T::read(&written(&kept)).ok()
 }
 
 /// A route from its path and the form posted to it, which must say everything. `P` is what the path says by itself. One of
@@ -421,12 +511,12 @@ fn from_parts<T: Route + DeserializeOwned>(params: &Pairs, query: &str) -> Optio
 /// If the path does not parse, the form cannot be read, or the form leaves something out or says it wrongly.
 pub async fn from_form<T, P>(request: Request, optional: &[&str]) -> Result<T, Refused>
 where
-    T: Route + DeserializeOwned,
+    T: Route,
     P: DeserializeOwned,
 {
     let (mut parts, body) = request.into_parts();
     let params = params::<T>(&mut parts).await?;
-    read::<P>(&params.iter().collect::<Vec<_>>()).map_err(|_| Refused::nowhere())?;
+    read::<P>(&written(&params.iter().collect::<Vec<_>>())).map_err(|_| Refused::nowhere())?;
     let form = RawForm::from_request(Request::from_parts(parts, body), &()).await;
     let RawForm(form) = form.map_err(|e| Refused(e.status(), e.body_text().into()))?;
     let mut form = pairs(&form);
@@ -436,7 +526,7 @@ where
         let is_kept =
             |(key, value): &&(String, String)| !value.is_empty() || !names.contains(&key.as_str());
         let kept = params.iter().chain(form.iter().filter(is_kept));
-        read(&kept.collect::<Vec<_>>())
+        T::read(&written(&kept.collect::<Vec<_>>()))
     };
     if let Ok(route) = without_empty(&[]) {
         return Ok(route);
@@ -449,4 +539,30 @@ where
     let none: Vec<_> = optional.iter().copied().filter(is_no_value).collect();
     without_empty(&none)
         .map_err(|e| Refused(StatusCode::UNPROCESSABLE_ENTITY, e.to_string().into()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::keys;
+
+    #[test]
+    fn the_names_of_an_address_are_in_the_order_of_its_fields() {
+        assert_eq!(
+            keys(&["id"], &[&["a"], &["q", "at"], &["qq"]]),
+            ["a", "q", "at", "qq"]
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "two fields of an address have the same name")]
+    fn a_name_is_there_once() {
+        let _: [_; 3] = keys(&[], &[&["q", "page"], &["q"]]);
+    }
+
+    /// The parameter would be read into both, and written twice.
+    #[test]
+    #[should_panic(expected = "the name of a parameter of the path")]
+    fn a_name_is_none_of_the_paths() {
+        let _: [_; 2] = keys(&["artist"], &[&["page"], &["artist"]]);
+    }
 }

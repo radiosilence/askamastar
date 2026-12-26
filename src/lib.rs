@@ -98,6 +98,77 @@ pub use view::View;
 /// ```
 pub use askamastar_macros::get;
 
+/// Fields that several addresses have, such as what each list of an application can be searched for and sorted by.
+///
+/// ```
+/// use askamastar::{get, group};
+///
+/// #[group]
+/// #[derive(Debug, PartialEq)]
+/// struct Filter {
+///     q: String,
+///     fav: bool,
+///     from: Option<u16>,
+/// }
+///
+/// #[get("/albums")]
+/// struct Albums {
+///     #[group]
+///     filter: Filter,
+///     #[default(1)]
+///     page: u32,
+/// }
+///
+/// let filter = Filter::default().q("moss").fav(true);
+/// let albums = Albums::at().filter(&filter);
+/// assert_eq!(albums.to_string(), "/albums?q=moss&fav=true");
+/// assert_eq!(albums.filter(filter.q("")).page(2).to_string(), "/albums?fav=true&page=2");
+/// assert_eq!(Filter::Q, "q");
+/// ```
+///
+/// The address says what it would if the fields were its own, in the same place, and is read as it would be then: one that
+/// does not parse is its default, and the others stand.
+///
+/// The struct has a method and a constant for each field, as an address does, and is made by `Filter::default()`, with
+/// each at its type's default or its `#[default(…)]`. `Clone`, `Default`, `Serialize` and `Deserialize` are derived.
+///
+/// An address that has a group is not `Deserialize` itself. Two fields of an address that have the same name do not
+/// compile, wherever they are:
+///
+/// ```compile_fail,E0080
+/// #[askamastar::group]
+/// struct Filter {
+///     q: String,
+/// }
+///
+/// #[askamastar::get("/albums")]
+/// struct Albums {
+///     #[group]
+///     filter: Filter,
+///     q: String,
+/// }
+/// ```
+///
+/// Nor does one in a group with the name of a parameter of the path:
+///
+/// ```compile_fail,E0080
+/// #[askamastar::group]
+/// struct Filter {
+///     artist: String,
+/// }
+///
+/// #[askamastar::get("/artists/{artist}/albums")]
+/// struct Albums {
+///     artist: String,
+///     #[group]
+///     filter: Filter,
+/// }
+/// ```
+///
+/// It is for the search of a [`get`](macro@get). What the path names, and what an action's form says, is a field of the
+/// route.
+pub use askamastar_macros::group;
+
 /// An action: where a form posts, and what it says.
 ///
 /// ```
@@ -187,7 +258,9 @@ pub use askamastar_macros::view;
 pub mod __private {
     pub use crate::action::action;
     pub use crate::page::part;
-    pub use crate::route::{address, from_address, from_form, segment, segments};
+    pub use crate::route::{
+        Group, ReadError, address, count, from_address, from_form, keys, read, segment, segments,
+    };
     pub use crate::under::start;
     pub use {askama, axum, serde};
 }
