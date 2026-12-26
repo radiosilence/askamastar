@@ -97,7 +97,8 @@ const SEEN: &str = "data-seen=\"\"";
 ///   server has nothing in that field, it is for one thing after another, and what was sent is taken out. The caret stays,
 ///   but in a kind of field that does not say where it is. If it has something, that is what was sent, and what was typed
 ///   is more of it. The `input` listener notes which fields were typed `on` in, and which of them have begun with something
-///   else since, so that nothing of what was sent is in them.
+///   else since, so that nothing of what was sent is in them. Until the page that the answer led to has been `shown`, a
+///   field may have nothing in it only because the page is as it was, so all of it stays if that never came.
 ///
 /// - `press` marks what was pressed for a visit: a link, a button that is not in its form, or the form. The mark is taken off
 ///   as the page is there. Where a visit left a list on it, it is once that has come as well. A press that `comes` while any
@@ -222,7 +223,7 @@ const ATTRIBUTES: &str = concat!(
     r#" el.since = sent => el.fields(sent.form).filter(field => el.is_typed(field) && field.value != sent.held.get(field));"#,
     r#" el.ahead = sent => el.since(sent).filter(field => sent.on.has(field) && !field.defaultValue && field.type != 'file');"#,
     r#" el.next = sent => {"#,
-    r#" const since = el.since(sent), ahead = el.ahead(sent);"#,
+    r#" const since = el.since(sent), ahead = sent.shown ? el.ahead(sent) : [];"#,
     r#" if (!since.length) return el.reset(sent.form), el.touched.delete(sent.form);"#,
     r#" el.fields(sent.form).forEach(field => since.includes(field) || el.clear(field));"#,
     r#" ahead.forEach(field => { const {length} = sent.held.get(field);"#,
@@ -313,7 +314,7 @@ const ATTRIBUTES: &str = concat!(
     r#" el.visiting?.abort(), el.following?.abort(), el.rest?.stop(), el.visiting = new AbortController(),"#,
     r#" by == 'grow' ? el.spent.add(url) : el.spent.clear(), by == 'grow' || by == 'answer' || (el.typing = null),"#,
     r#" ['grow', 'answer', 'typing'].includes(by) || el.moves++, el.by = by, by == 'back' && el.recall(url), el.shown = false, el.ariaBusy = true, by == 'back' || el.keep(),"#,
-    r#" (visiting => el.read(url, visiting.signal).then(is_absent => (visiting.signal.aborted && el.spent.delete(url),"#,
+    r#" (visiting => el.read(url, visiting.signal).then(is_absent => (visiting.signal.aborted && el.spent.delete(url), visiting == el.visiting && el.shown && el.sent.has(from) && (el.sent.get(from).shown = true),"#,
     r#" visiting == el.visiting && (el.ariaBusy = null, by == 'stay' && el.shown || el.press(),"#,
     r#" el.shown || visiting.signal.aborted || by == 'answer' && 'live' in el.dataset && url == new URL(el.dataset.at, location)"#,
     r#" || is_absent && el.stays(url, from) || by == 'typing' || by == 'grow' || location.assign(url), el.shown = true, el.follow(), el.rest?.waits(true) || el.press()))))(el.visiting));"#,

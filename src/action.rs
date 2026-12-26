@@ -40,8 +40,8 @@ impl Action {
     /// as another folder is chosen. What may have a line break in it goes in a `<textarea hidden>`, since such an
     /// `<input>` leaves those out.
     ///
-    /// An action that redirects empties its form, but for text that was typed since it was sent, such as the next line of a
-    /// chat. Where that was typed behind what was sent, what becomes of the two is for the server to say. If it has nothing
+    /// An action that redirects empties its form. Where that leads to the page that the form is on, text that was typed
+    /// since it was sent stays, such as the next line of a chat. Where that was typed behind what was sent, what becomes of the two is for the server to say. If it has nothing
     /// in the field by then, the field is for one thing after another, and what was sent is taken out. If it has something,
     /// as in a title that was saved, both stay. They do if the action fails, too.
     ///

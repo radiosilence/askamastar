@@ -698,6 +698,29 @@ async fn what_is_typed_behind_what_was_saved_is_more_of_it() {
     }
 }
 
+/// Another form is sent while the page that would say so is on its way, and leads nowhere.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_was_saved_is_not_taken_out_before_the_page_has_said_whether_it_was() {
+    for path in ["/ahead?ms=1000", "/ahead?is_live=true&ms=1000"] {
+        let (server, mut page) = at(path).await;
+        send(&mut page, "title", "one").await;
+        go_on(&mut page, " two").await;
+        server.app.answer();
+        page.until("document.body.ariaBusy == 'true'").await;
+        page.press("#fails button").await;
+        page.settles(&format!(
+            "!!{}.dataset.failed && {}.ariaBusy == null && {}",
+            form_of("lost"),
+            form_of("title"),
+            holds("title", "one two")
+        ))
+        .await;
+        assert_eq!(server.app.done(), ["one"]);
+        page.close().await;
+    }
+}
+
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn what_is_typed_behind_what_failed_stays_with_it() {
