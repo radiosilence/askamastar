@@ -10,6 +10,7 @@ use axum::extract::{FromRequestParts, OriginalUri, Request, State};
 use axum::http::request::Parts;
 use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
+use futures_util::future::join;
 
 use crate::body::PAGE;
 use crate::clock::Instant;
@@ -19,7 +20,7 @@ use crate::nowhere::Nowhere;
 use crate::open::{Asked, Open, Was, take};
 use crate::route::Unread;
 use crate::under::first;
-use crate::{Address, AskedBy, Changes, View, prerender, rest};
+use crate::{Address, AskedBy, Changes, View, prerender, rest, step};
 
 /// What is at an [`Address`].
 ///
@@ -235,7 +236,15 @@ where
     let (page, cx) = read::<P, S>(state, parts).await?;
     let asked = Asked::of(&parts.headers, page.to_string());
     let Some(seen) = seen else {
-        let open = Open::load(page, cx, asked).await?;
+        let open = match step::From::of(&parts.headers) {
+            Some(from) => {
+                match step::<P, S>(state, parts, Open::load(page, cx, asked), &from).await? {
+                    Ok(step) => return Ok(step),
+                    Err(open) => open,
+                }
+            }
+            None => Open::load(page, cx, asked).await?,
+        };
         let may_change = open.may_change();
         let page = open.show();
         let told = prerender::told::<P>(&parts.headers, &page, may_change);
@@ -249,4 +258,32 @@ where
     };
     let open = Open::load(page, cx, asked).await?;
     Ok(open.follow(seen, left, until))
+}
+
+/// Answers with what makes the page `open` of the one that a step is taken `from`. Both are loaded at once. That is the page
+/// `open` itself where all of it is to be sent.
+async fn step<P, S>(
+    state: &S,
+    parts: &Parts,
+    open: impl Future<Output = Result<Open<P>, Instead>>,
+    from: &step::From,
+) -> Result<Result<Response, Open<P>>, Instead>
+where
+    P: Page + FromRequestParts<S, Rejection: IntoResponse>,
+    P::Cx: FromRequestParts<S, Rejection: IntoResponse>,
+    S: Send + Sync,
+{
+    let was = async {
+        let mut parts = parts.clone();
+        rest::search(&mut parts, &from.address)?;
+        let (page, cx) = read::<P, S>(state, &mut parts).await.ok()?;
+        let here = Here::new(page.to_string(), Drawing::Loading);
+        write(&page, &cx, here, 0).await.ok()
+    };
+    let (open, was) = join(open, was).await;
+    let open = open?;
+    Ok(match was {
+        Some(was) => open.step(was, from),
+        None => Err(open),
+    })
 }
