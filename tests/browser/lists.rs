@@ -26,8 +26,8 @@ async fn a_list_grows_as_its_end_comes_near_and_is_one_entry_in_the_history() {
     let loads = u64::from(server.app.loads());
     assert_eq!(
         loads,
-        filled / 5 + 1,
-        "each length once, and the page before"
+        filled / 5 * 2,
+        "each length once, the one before it for each step, and the page before"
     );
 
     page.read("scrollTo(0, document.body.scrollHeight)").await;
@@ -84,7 +84,8 @@ async fn a_list_that_fails_to_grow_waits_to_be_pressed() {
     let (server, mut page) = at("/feed?fails_at=10").await;
     page.until("!document.body.ariaBusy").await;
     sleep(Duration::from_secs(1)).await;
-    assert_eq!(server.app.loads(), 2, "the page, and one try");
+    let of = "the page, and one try, beside the page once more";
+    assert_eq!(server.app.loads(), 3, "{of}");
     page.settles(&format!("{ROWS} == 5 && location.search == '?fails_at=10'"))
         .await;
     page.press("#more").await;
@@ -102,7 +103,8 @@ async fn a_list_that_grows_does_not_become_the_page_that_says_it_is_gone() {
     page.read("window.loaded = 'once'").await;
     page.until("!document.body.ariaBusy").await;
     sleep(Duration::from_secs(1)).await;
-    assert_eq!(server.app.loads(), 2, "the page, and one try");
+    let of = "the page, and one try, beside the page once more";
+    assert_eq!(server.app.loads(), 3, "{of}");
     page.settles(&format!(
         "{} && {ROWS} == 5",
         shows("Feed", "/feed?gone_at=10")
@@ -124,7 +126,8 @@ async fn two_lists_that_fail_to_grow_are_each_tried_once() {
     let (server, mut page) = at("/feed?fails_at=10&is_double=true").await;
     page.until("!document.body.ariaBusy").await;
     sleep(Duration::from_secs(1)).await;
-    assert_eq!(server.app.loads(), 3, "the page, and one try of each");
+    let of = "the page, and one try of each, beside the page once more";
+    assert_eq!(server.app.loads(), 5, "{of}");
     page.close().await;
 }
 
