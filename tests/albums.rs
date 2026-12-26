@@ -343,9 +343,9 @@ async fn a_list_that_grows_is_sent_what_is_new() {
     }
     let within = app.clone().under("/music");
     for (app, first) in [(&app, ""), (&within, "/music")] {
-        let was = text(ask(app, &format!("{first}/"), &[]).await).await;
+        let was = text(ask(app, &format!("{first}/?shown=100"), &[]).await).await;
         let from = attribute(&was, "data-at").unwrap();
-        let to = format!("{from}?shown=100");
+        let to = from.replace("100", "150");
         let step = async |from: &str, seen: &str| {
             let of = [
                 IN_PLACE,
