@@ -38,6 +38,19 @@ async fn a_page_is_the_same_however_it_is_asked_for() {
     assert!(whole.contains(r#"data-at="/?q=moss""#), "{whole}");
 }
 
+/// Every page has them, so what they grow by is paid at every load. The reference says how much they are.
+#[tokio::test]
+async fn the_attributes_of_the_body_are_the_size_that_the_reference_says() {
+    let (_, app) = board(&["moss"]).await;
+    let page = text(ask(&app, "/", &[]).await).await;
+    let (_, body) = page.split_once("<body").unwrap();
+    let (attributes, _) = body.split_once('\n').unwrap();
+    let size = attributes.len();
+    let said = format!("attributes, {} kB", (size + 500) / 1000);
+    let reference = include_str!("../docs/reference.md");
+    assert!(reference.contains(&said), "{size} bytes, not \"{said}\"");
+}
+
 #[tokio::test]
 async fn a_note_that_is_not_there_has_a_page_that_says_so() {
     let (_, app) = board(&["moss"]).await;
