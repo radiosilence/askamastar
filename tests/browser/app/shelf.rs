@@ -21,7 +21,8 @@ const FIRST: usize = 2;
 /// lead elsewhere, `refuse` has it refused, `hold` has every answer wait for what is held, and `keep` has each piece kept
 /// by itself. `pad` has a border and a padding around each, `front 1` puts a row before all others, and `lift` has the
 /// open rows above the list and not in it. `named` has the `id` of its first row in that of each piece, and `lone` has each
-/// row of the rest be a piece. `unnamed` has the link not say which list it is, and `blank` has it say nothing.
+/// row of the rest be a piece, as `split` has one that is open, between those before it and after it. `unnamed` has the
+/// link not say which list it is, and `blank` has it say nothing.
 #[get("/shelf")]
 pub struct Shelf {
     whole: bool,
@@ -38,18 +39,33 @@ pub struct ShelfView {
     at: Shelf,
     total: usize,
     version: usize,
-    /// Whether each piece is kept by itself.
-    has_kept: bool,
-    has_padding: bool,
-    is_named: bool,
+    /// What has been done.
+    done: Vec<String>,
     /// What the link says that the list is.
     list: Option<String>,
     /// The rows that are above the list.
     lifted: Vec<Row>,
     first: Vec<Vec<Row>>,
     others: Vec<Vec<Row>>,
-    /// The rows that are a piece each.
-    lone: Vec<Row>,
+}
+
+impl ShelfView {
+    fn does(&self, what: &str) -> bool {
+        does(&self.done, what)
+    }
+
+    fn is_alone(&self, piece: &[Row]) -> bool {
+        is_alone(&self.done, &piece[0])
+    }
+}
+
+fn does(done: &[String], what: &str) -> bool {
+    done.iter().any(|name| name == what)
+}
+
+/// Whether the row is a piece by itself.
+fn is_alone(done: &[String], row: &Row) -> bool {
+    does(done, "lone") || does(done, "split") && row.is_open()
 }
 
 #[view("browser/row.html")]
@@ -139,20 +155,24 @@ impl Page for Shelf {
             (!piece.is_empty()).then_some(piece)
         });
         let first = pieces.by_ref().take(FIRST).collect();
-        let others = pieces.take_while(|_| self.whole);
-        let (others, lone) = if done.iter().any(|name| name == "lone") {
-            (vec![], others.flatten().collect())
-        } else {
-            (others.collect(), vec![])
-        };
+        let others = pieces.take_while(|_| self.whole).flat_map(|piece| {
+            let mut parts: Vec<Vec<Row>> = vec![];
+            for row in piece {
+                match parts.last_mut() {
+                    Some(part) if ![&part[0], &row].iter().any(|row| is_alone(&done, row)) => {
+                        part.push(row);
+                    }
+                    _ => parts.push(vec![row]),
+                }
+            }
+            parts
+        });
+        let others = others.collect();
         Ok(ShelfView {
             at: self.clone(),
             total,
             // What is done to a row has its number.
             version: done.iter().filter(|name| name.contains(' ')).count(),
-            has_kept: done.iter().any(|name| name == "keep"),
-            has_padding: done.iter().any(|name| name == "pad"),
-            is_named: done.iter().any(|name| name == "named"),
             list: match done
                 .iter()
                 .find(|name| ["unnamed", "blank"].contains(&name.as_str()))
@@ -163,7 +183,7 @@ impl Page for Shelf {
             lifted: lifted.collect(),
             first,
             others,
-            lone,
+            done,
         })
     }
 

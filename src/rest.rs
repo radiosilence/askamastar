@@ -82,7 +82,8 @@ pub fn rest(id: impl Display) -> Html {
 ///   that is taken off the page is none of them, since it is held for its address, and neither is what was `old`.
 /// - A row that somebody is writing in goes on having the focus. It is `move`d and not taken out, and has a `seat` in the
 ///   list, out of sight, until its piece comes or the answer ends. Where the browser cannot move it, or it was in the head
-///   of the list, it is given the focus back once it is there, unless something else has it by then. One inside something
+///   of the list, it is given the focus back once it is there, unless something else has it by then or somebody has
+///   pressed anything since, as to close a phone's keyboard. One inside something
 ///   kept stays where it is: the server does not know what a script put there.
 /// - An `id` that a piece has twice, as of an icon that is in each of its rows, says nothing of where any of them was.
 /// - One that did not come waits for a press, or for the page to be in sight or connected `again`: a phone that is locked
@@ -105,7 +106,8 @@ const ATTRIBUTES: &str = concat!(
     r#" const left = new MutationObserver(() => {}), lost = new Map(), seat = document.createElement('div'); let focus = null, old = [], patched = null;"#,
     r#" left.observe(body, {childList: true, subtree: true}); seat.style.cssText = 'position: absolute; height: 0; overflow: clip';"#,
     r#" const name = one => one.getAttribute('id');"#,
-    r#" const move = (to, one, before) => { try { to.moveBefore(one, before); } catch { to.insertBefore(one, before); } };"#,
+    r#" const move = (to, one, before) => { const had = document.activeElement; try { to.moveBefore(one, before); } catch { to.insertBefore(one, before); }"#,
+    r#" if (had != document.activeElement && one.contains(had)) had.focus({preventScroll: true}); };"#,
     r#" const lose = (gone, had) => { const used = [body.typed, body.touched].flatMap(all => Array.from(all).filter(one => gone.some(row => row.contains(one))).map(one => [all, one]));"#,
     r#" const rows = gone.flatMap(one => [one, ...one.querySelectorAll('[id]')]).filter(one => name(one) && !one.closest('[data-pieces]')).map(row => ({row, used, had}));"#,
     r#" rows.forEach(one => lost.set(name(one.row), one)); const forget = (times = 5) => setTimeout(() => times && rest.waits() ? forget(times - 1)"#,
@@ -162,7 +164,7 @@ const ATTRIBUTES: &str = concat!(
     r#" if (was && was.at.parentNode != box) { list.retry = true; throw 0; } room();"#,
     r#" const template = document.createElement('template'); template.innerHTML = html; const one = template.content.firstElementChild;"#,
     r#" const ids = 'keep' in one.dataset ? null : Array.from(one.querySelectorAll('[id]'), name);"#,
-    r#" const of = row => pieces.find(({it}) => it.at == row.closest('[data-pieces] > *'));"#,
+    r#" const of = row => { const at = row.closest('[data-pieces] > *'); return pieces.find(({it}) => it.at == at); };"#,
     r#" const find = id => { const row = document.getElementById(id) ?? lost.get(id)?.row, from = row && of(row);"#,
     r#" return row && (!row.isConnected || seat.contains(row) || from && !wanted.has(from.it.sent)) ? row : null; };"#,
     r#" const rows = (ids ?? []).filter(id => ids.indexOf(id) == ids.lastIndexOf(id)).map(find).filter(Boolean), same = ids && name(one) && find(name(one));"#,
@@ -173,7 +175,7 @@ const ATTRIBUTES: &str = concat!(
     r#" piece = from >= 0 && same ? pieces.splice(from, 1)[0] : {it: {at: same ?? (rows.length ? one.cloneNode(false) : one), hash: '', sent: hash}};"#,
     r#" if (same) take(same); template.content.querySelectorAll('[data-keep]').forEach(kept =>"#,
     r#" { kept.removeAttribute('data-ignore-morph'); body.drawn.set(kept, kept.outerHTML); });"#,
-    r#" const {at} = piece.it; move(box, at, was?.at ?? null); pieces.splice(nth, 0, piece); if (at == one) { piece.it.hash = hash; continue; } }"#,
+    r#" const {at} = piece.it; move(box, at, now?.it.at ?? null); pieces.splice(nth, 0, piece); if (at == one) { piece.it.hash = hash; continue; } }"#,
     r#" const {at} = own(list, piece), version = body.dataset.seen, writes = document.activeElement; let goes = null;"#,
     r#" if (ids && at.contains(writes)) for (let one = writes; one != at; one = one.parentNode)"#,
     r#" if (name(one)) goes = !ids.includes(name(one)) ? one : one.hasAttribute('data-keep') ? null : goes;"#,
@@ -221,6 +223,7 @@ const ATTRIBUTES: &str = concat!(
     r#" : {key, stays: true, is_whole: was.is_whole, pieces: was.pieces.map(piece => ({...piece}))}; list.link = link; held.delete(key); held.set(key, list);"#,
     r#" if (!was) list.failed = null, put(box, list); if (was != list) halt(was), box.list = list; says(box, list); work(box, list); }); room(); };"#,
     r#" const again = () => { if (document.hidden) return; boxes().forEach(({list}) => list && (list.failed = null, list.retry = !!list.stop)); rest.look(); };"#,
+    r#" addEventListener('pointerdown', () => lost.forEach(one => one.had = null), true);"#,
     r#" addEventListener('online', again); document.addEventListener('visibilitychange', again);"#,
     r#" return rest; })(document.body, {}, new Map(), new MutationObserver(() => {})); document.body.rest.look()""#,
 );

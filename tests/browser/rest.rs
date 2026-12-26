@@ -920,6 +920,90 @@ async fn a_row_that_is_a_piece_is_the_same_row_where_it_moves() {
     page.close().await;
 }
 
+/// Taking one out has all after it move, each as it was sent or patched as well.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_row_that_is_a_piece_goes_on_being_written_in_as_it_moves() {
+    for (moves, acts) in [
+        (true, &["drop 45"][..]),
+        (false, &["drop 45"]),
+        (true, &["drop 45", "mark 300"]),
+        (false, &["drop 45", "mark 300"]),
+    ] {
+        let (server, mut page) = at("/plain").await;
+        server.app.act("lone");
+        page.read("document.body.visit('/shelf')").await;
+        page.until(&format!("{} && {IDLE}", has("600"))).await;
+        if !moves {
+            page.read("delete Element.prototype.moveBefore").await;
+        }
+        fill(&mut page, 300).await;
+        // They come in one answer, since the page hears of neither.
+        for act in acts {
+            server.app.act(act);
+        }
+        page.read("document.body.visit('/shelf', 'stay')").await;
+        page.until(&format!(
+            "{} && {IDLE} && !!document.querySelector('#row-300 b') == {}",
+            has("599"),
+            acts.len() > 1
+        ))
+        .await;
+        page.settles(&format!("{} && {}", is_as_filled(300), is_written_in(300)))
+            .await;
+        page.close().await;
+    }
+}
+
+/// It is the first of its piece, which the list of the page before has as well.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_row_that_opens_as_a_piece_of_its_own_is_the_same_row() {
+    let (server, mut page) = at("/plain").await;
+    server.app.act("split");
+    page.read("document.body.visit('/shelf')").await;
+    page.until(&format!("{} && {IDLE}", has("600"))).await;
+    fill(&mut page, 400).await;
+    page.press("#row-400 .alone").await;
+    page.until(&format!(
+        "!!document.querySelector('#rest > #row-400.open') && {} && {IDLE}",
+        has("600")
+    ))
+    .await;
+    page.settles(&is_as_filled(400)).await;
+    page.go(-1).await;
+    page.settles(&format!(
+        "!!document.querySelector('#rest > ul > #row-400:not(.open):first-child') && {} && {IDLE}",
+        has("600")
+    ))
+    .await;
+    page.close().await;
+}
+
+/// They may have closed the keyboard of a phone that way.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn the_focus_is_not_given_back_to_somebody_who_pressed_elsewhere() {
+    let (server, mut page) = all_of("/shelf?is_live=true").await;
+    fill(&mut page, 39).await;
+    page.read(BY_HAND).await;
+    server.app.act("front 1");
+    page.until("!window.rows[39].isConnected && window.drawing.length > 0")
+        .await;
+    page.press("#heading").await;
+    page.read("window.draw(1000)").await;
+    page.until(&format!(
+        "document.querySelectorAll('#shelf li').length == 601 && {IDLE}"
+    ))
+    .await;
+    page.settles(&format!(
+        "{} && document.activeElement == document.body",
+        is_as_filled(39)
+    ))
+    .await;
+    page.close().await;
+}
+
 /// The server knows nothing of what a script put there, and that its answer does not have it says nothing.
 #[tokio::test]
 #[ignore = "needs Chrome"]

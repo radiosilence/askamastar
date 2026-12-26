@@ -115,6 +115,7 @@ place, and goes on with it.
   led elsewhere, as to sign in, or was a refusal, the press goes to the page of the link.
 - An item is known by its `id`. One that moves to another piece, or out of the first of them into the rest, is the element
   that it was, with its focus and what is ticked and typed in it. Without an `id` it is as the server draws it.
+  Of one that moves from the rest up into the first of the list, neither the focus nor the text is promised.
 - What an action puts among the pieces is taken out as the list is next asked for, which has it where it belongs.
 - `data-list` is for a page on which something in the list opens, or that has another reason for links that stay. The list
   stays with it for as long as that says the same, and nobody loses their place in it. Without it, such a link has all of
