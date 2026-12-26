@@ -1,6 +1,6 @@
 //! An address is read back as it was written, and says no more than it has to.
 
-use askamastar::{RouterExt, get, post};
+use askamastar::{RouterExt, View as _, get, post, view};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
@@ -35,6 +35,25 @@ async fn an_address_leaves_out_what_is_already_so() {
     assert_eq!(
         album.page(2).tab(Tab::Notes).to_string(),
         "/artists/a/albums/7?tab=notes&page=2"
+    );
+}
+
+#[view("parts/near.html")]
+struct Near {
+    at: Album,
+    ids: Vec<u32>,
+}
+
+#[test]
+fn an_optional_field_is_set_and_cleared_in_a_template() {
+    let at = Album::at("a", 7).near(Some(3));
+    let ids = vec![9];
+    let drawn = Near { at, ids }.draw().unwrap();
+    let addresses: Vec<_> = drawn.split_whitespace().collect();
+    let near = |id| format!("/artists/a/albums/7?near={id}");
+    assert_eq!(
+        addresses,
+        [&near(9), &near(7), &near(3), "/artists/a/albums/7"]
     );
 }
 

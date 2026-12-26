@@ -41,6 +41,10 @@ field is `path`, and a `/` in what it holds is one in the address.
 
 `None` and an empty list are written as nothing. An `Option<String>` reads `?q=` as `Some("")`.
 
+An `Option` is set with `Some(value)`, by value or by reference, and cleared with a `None` that has its type:
+`at.near(None::<u32>)`. A bare `None` does not compile, with "type annotations needed": in a template `Some(id)` is
+often a `Some` of a reference, so a method takes both an `Option<u32>` and an `Option<&u32>`, and `None` could be either.
+
 In a template, `link` writes a link's attributes and `form` a search form's:
 
 ```html
