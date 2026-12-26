@@ -19,7 +19,7 @@ pub(crate) const KEEP: &str = " data-keep=\"\" data-ignore-morph=\"\"";
 /// a search that is being typed, and a link written with [`stay`](crate::Address::stay) or
 /// [`more`](crate::Address::more): what is kept stays for as long as the path is the same. So nothing in it should be
 /// drawn from the address, such as a link that exports what was searched for. An element that moves from one list to
-/// another is put there as the server drew it.
+/// another is put there as the server drew it, but for one that moves within the [`rest`](crate::rest()) of a list.
 ///
 /// What is inside stays, so an `id` in there belongs to nothing outside, then or later: what is sent for that would be put
 /// in here if this comes first.

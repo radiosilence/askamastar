@@ -694,3 +694,170 @@ async fn what_something_else_put_among_the_pieces_moves_none_of_them() {
     .await;
     page.close().await;
 }
+
+/// Ticks a row, and writes in it.
+async fn fill(page: &mut Chrome, row: u32) {
+    // A piece that was out of sight cannot be pressed until it is drawn.
+    page.read(
+        "document.head.insertAdjacentHTML('beforeend', '<style>#rest > ul { content-visibility: visible }</style>')",
+    )
+    .await;
+    page.press(&format!("#row-{row} [type=checkbox]")).await;
+    page.write(&format!("#row-{row} [name=note]"), "half a word")
+        .await;
+    page.read(&format!(
+        "(window.rows ??= {{}})[{row}] = document.querySelector('#row-{row}')"
+    ))
+    .await;
+}
+
+/// That it is the element it was, with its tick and what was written in it.
+fn is_as_filled(row: u32) -> String {
+    format!(
+        "(row => row == window.rows[{row}] && row.querySelector('[type=checkbox]').checked \
+         && row.querySelector('[name=note]').value == 'half a word')(document.querySelector('#row-{row}'))"
+    )
+}
+
+/// That it is what somebody writes in.
+fn is_written_in(row: u32) -> String {
+    format!("document.activeElement == window.rows[{row}].querySelector('[name=note]')")
+}
+
+/// The pieces are cut by their count, so each has the first row of the next once one is taken out of the first.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_row_that_moves_to_the_piece_before_is_the_same_row() {
+    for moves in [true, false] {
+        let (server, mut page) = all_of("/shelf?is_live=true").await;
+        if !moves {
+            page.read("delete Element.prototype.moveBefore").await;
+        }
+        for row in [80, 60] {
+            fill(&mut page, row).await;
+        }
+        // What is kept in one is as a script left it.
+        let said = "document.querySelector('#said-300').textContent";
+        page.read(&format!("{said} = 'by a script'")).await;
+        server.app.act("drop 45");
+        page.settles(&format!(
+            "{} && {IDLE} && document.querySelector('#rest > :first-child').contains(window.rows[60]) \
+             && {said} == 'by a script' && {} && {} && {}",
+            has("599"),
+            is_as_filled(60),
+            is_as_filled(80),
+            is_written_in(60)
+        ))
+        .await;
+        page.close().await;
+    }
+}
+
+/// It is in neither until the piece that it goes to has come, and somebody goes on writing in it meanwhile.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_row_that_moves_to_the_piece_after_is_the_same_row() {
+    for moves in [true, false] {
+        let (server, mut page) = all_of("/shelf?is_live=true").await;
+        if !moves {
+            page.read("delete Element.prototype.moveBefore").await;
+        }
+        // The last of them goes to a piece that there was none of.
+        for row in [599, 79, 59] {
+            fill(&mut page, row).await;
+        }
+        page.read("document.querySelector('#row-59 [name=note]').value = 'half a '")
+            .await;
+        page.read(BY_HAND).await;
+        server.app.act("front 1");
+        page.until("window.drawing.length > 0").await;
+        page.read("window.draw(1)").await;
+        page.until("!window.rows[59].closest('#rest > ul') && window.drawing.length > 0")
+            .await;
+        page.ask("Input.insertText", json!({"text": "word"})).await;
+        page.read("window.draw(1000)").await;
+        page.settles(&format!(
+            "document.querySelectorAll('#shelf li').length == 601 && {IDLE} && {} && {} && {} && {} \
+             && document.querySelector('#rest > :last-child').contains(window.rows[599]) \
+             && document.querySelectorAll('#rest > *').length == 29",
+            is_as_filled(59),
+            is_as_filled(79),
+            is_as_filled(599),
+            is_written_in(59)
+        ))
+        .await;
+        page.close().await;
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_row_that_moves_from_the_page_into_the_rest_is_the_same_row() {
+    let (server, mut page) = all_of("/shelf?is_live=true").await;
+    fill(&mut page, 39).await;
+    server.app.act("front 1");
+    page.settles(&format!(
+        "document.querySelectorAll('#shelf li').length == 601 && {IDLE} \
+         && document.querySelector('#rest').contains(window.rows[39]) && {} && {}",
+        is_as_filled(39),
+        is_written_in(39)
+    ))
+    .await;
+    page.close().await;
+}
+
+/// One that is open is above the list here, and in it once it is closed.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_row_that_a_visit_puts_back_in_the_rest_is_the_same_row() {
+    let (server, mut page) = at("/plain").await;
+    server.app.act("lift");
+    page.read("document.body.visit('/shelf?open=402')").await;
+    page.until(&format!("{} && {IDLE}", has("599"))).await;
+    page.read(
+        "window.row = document.querySelector('#lifted #row-402'); \
+         window.row.querySelector('[type=checkbox]').checked = true; document.body.visit('/shelf', 'stay')",
+    )
+    .await;
+    page.settles(&format!(
+        "{} && {IDLE} && document.querySelector('#rest #row-402') == window.row \
+         && window.row.querySelector('[type=checkbox]').checked",
+        has("600")
+    ))
+    .await;
+    page.close().await;
+}
+
+/// The list of the page before has the same elements, and none of its rows is taken out of it.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_row_that_moves_is_where_it_was_on_the_page_before() {
+    for (change, now) in [("drop 45", 599), ("front 1", 601)] {
+        let (server, mut page) = all_of("/shelf?is_live=true").await;
+        down_to(&mut page, 400).await;
+        let top = page.read(TOP).await;
+        page.press("#row-402 .alone").await;
+        page.settles(&format!(
+            "document.querySelector('#row-402.open') && {} && {IDLE}",
+            has("600")
+        ))
+        .await;
+        server.app.act(change);
+        page.settles(&format!(
+            "document.querySelectorAll('#shelf li').length == {now} && {IDLE}"
+        ))
+        .await;
+        server.app.act("hold");
+        server.app.hold();
+        page.go(-1).await;
+        page.settles(&format!("{} && {TOP} == {top}", has("600")))
+            .await;
+        server.app.answer();
+        page.settles(&format!(
+            "document.querySelectorAll('#shelf li').length == {now} && !document.querySelector('.open') && {IDLE} \
+             && new Set([...document.querySelectorAll('#shelf li')].map(li => li.id)).size == {now}"
+        ))
+        .await;
+        page.close().await;
+    }
+}

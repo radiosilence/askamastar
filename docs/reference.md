@@ -111,6 +111,8 @@ place, and goes on with it.
 - The link is `hidden` once all of it is there. It has `aria-busy` until then, and `data-failed` if it does not come. A press
   asks again then, and the page does so by itself when it comes back into sight or is connected again. Where the answer
   led elsewhere, as to sign in, or was a refusal, the press goes to the page of the link.
+- An item is known by its `id`. One that moves to another piece, or out of the first of them into the rest, is the element
+  that it was, with its focus and what is ticked and typed in it. Without an `id` it is as the server draws it.
 - What an action puts among the pieces is taken out as the list is next asked for, which has it where it belongs.
 - `data-list` is for a page on which something in the list opens, or that has another reason for links that stay. The list
   stays with it for as long as that says the same, and nobody loses their place in it. Without it, such a link has all of
