@@ -83,9 +83,8 @@ pub fn apply(html: &str, event: &str) -> String {
         return html;
     }
     let ids = line("selector ").unwrap_or_default();
-    let mut ids = ids
-        .split(',')
-        .map(|id| id.trim_start_matches("[id=\"").trim_end_matches("\"]"));
+    let ids = ids.trim_start_matches("[id=\"").trim_end_matches("\"]");
+    let mut ids = ids.split("\"],[id=\"");
     match mode.as_deref() {
         Some("remove") => {
             for id in ids {

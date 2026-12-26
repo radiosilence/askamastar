@@ -1,0 +1,1 @@
+- **An element is sent alone whatever its `id` is.** One whose `id` had anything in it but ASCII letters, digits and `-_.:`, such as a path or a name with an accent, was sent with all that is around it. Only one with a space, a `"`, a `&` or a `\` in it still is.
