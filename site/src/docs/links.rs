@@ -10,6 +10,7 @@ pub const HERE: &str = "https://askamastar.radiosilence.dev";
 
 /// Where docs.rs has each item that the docs name. A test compares them with what `cargo doc` writes.
 const ITEMS: [(&str, &str); 16] = [
+    ("AskedBy", "enum.AskedBy.html"),
     ("Back", "struct.Back.html"),
     ("Page::changes", "trait.Page.html#method.changes"),
     ("Page::load", "trait.Page.html#tymethod.load"),

@@ -4,7 +4,7 @@ use std::convert::Infallible;
 use std::future::Future;
 use std::sync::Arc;
 
-use askama_datastar::{Html, address, events, go, is_datastar};
+use askama_datastar::{Html, address, events, go};
 use axum::body::Body;
 use axum::extract::{FromRequestParts, OriginalUri, Request, State};
 use axum::http::request::Parts;
@@ -19,7 +19,7 @@ use crate::nowhere::Nowhere;
 use crate::open::{Asked, Open, Was, take};
 use crate::route::Unread;
 use crate::under::first;
-use crate::{Address, Changes, View, prerender, rest};
+use crate::{Address, AskedBy, Changes, View, prerender, rest};
 
 /// What is at an [`Address`].
 ///
@@ -47,7 +47,7 @@ pub trait Page: Address + Send + Sync + 'static {
     /// session too. One that refuses the request, as when nobody is signed in, answers it.
     ///
     /// It is asked for each time that the page connects: as it opens, and about once a minute from then on. That is how long
-    /// a page may still be sent to somebody who may no longer see it.
+    /// a page may still be sent to somebody who may no longer see it. [`AskedBy`] says which of these it is asked for.
     ///
     /// One is kept for as long as the page is open, and for ten seconds after a page is sent to somebody who does not open
     /// its stream, so it holds nothing that there are few of, such as a connection to the database.
@@ -134,10 +134,11 @@ where
     P::Cx: FromRequestParts<S, Rejection: IntoResponse>,
     S: Clone + Send + Sync + 'static,
 {
-    let in_place = is_datastar(&parts.headers);
-    let seen = parts.headers.get("last-event-id").filter(|_| in_place);
+    let asked_by = AskedBy::of(&parts.headers);
+    let seen = parts.headers.get("last-event-id");
+    let seen = seen.filter(|_| asked_by == AskedBy::Stream);
     let Some(seen) = seen.map(|seen| seen.to_str().unwrap_or_default().to_owned()) else {
-        let answer = match rest::Asked::of(&parts.headers).filter(|_| in_place) {
+        let answer = match rest::Asked::of(&parts.headers).filter(|_| asked_by == AskedBy::Page) {
             Some(asked) => piece_by_piece::<P, S>(&state, &mut parts, asked).await,
             None => answer::<P, S>(&state, &mut parts, None).await,
         };
