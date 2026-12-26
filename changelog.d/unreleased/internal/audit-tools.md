@@ -1,0 +1,1 @@
+- **The audit installs only the tools it runs.** It asked GitHub for the others without a token, and failed when that was refused.
