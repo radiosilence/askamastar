@@ -30,7 +30,7 @@ struct Running {
 
 /// Starts what it is given in its own group, and kills all of that once its input ends: as the test lets go of it, or
 /// ends in any way, whether by a panic, a signal or Ctrl-C. Killing Chrome alone leaves the processes it has started,
-/// which go on for minutes.
+/// which go on for minutes. Its crash handler alone is in no such group, and goes by itself once Chrome has.
 const KEEPER: &str = "\"$@\" & read _; kill -KILL 0";
 
 pub struct Chrome {
