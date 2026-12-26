@@ -33,11 +33,10 @@ async fn an_action_leads_back_where_the_browser_sends_no_referer() {
     page.press("#star button").await;
     page.until("document.querySelector('#star').ariaBusy == 'true'")
         .await;
-    // Its list grows by itself, which its address says.
-    page.settles(&format!(
-        "document.querySelector('#heading')?.textContent == 'Feed' && location.search.startsWith('?tab=month') && {IDLE}"
-    ))
-    .await;
+    // Its list grows by itself, which its address says, and the page is busy for as long as each step takes.
+    let is_there = "document.querySelector('#heading')?.textContent == 'Feed' && location.search.startsWith('?tab=month')";
+    page.until(&format!("{is_there} && {IDLE}")).await;
+    page.settles(is_there).await;
     assert_eq!(server.app.done(), ["star"]);
     page.close().await;
 }
