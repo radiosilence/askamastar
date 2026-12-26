@@ -1,0 +1,1 @@
+- **What was typed in a kept field is put back only beside the buttons that it had.** Going back compared the field and its form with what the server had drawn, and not the buttons of the form, which may have become those of another record since. A form that has a style was taken for another one, so what was typed in it was lost.
