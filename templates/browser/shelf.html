@@ -49,8 +49,8 @@
         <ul>{% for row in piece %}{{ row }}{% endfor %}</ul>
       {%- endfor %}
       <div{{ askamastar::rest("rest") }}>
+        {%- for row in lone %}{{ row }}{% endfor %}
         {%- for piece in others %}
-          {%- if is_lone %}{% for row in piece %}{{ row }}{% endfor %}{% continue %}{% endif %}
           <ul{% if is_named %} id="from-{{ piece[0].n }}"{% endif %}{% if has_kept %}{{ askamastar::keep(loop.index) }}{% endif %}{% if has_padding %} class="padded"{% endif %}
             data-attr:data-lit="$lit ? 'yes' : 'no'"
           >

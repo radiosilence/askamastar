@@ -42,14 +42,14 @@ pub struct ShelfView {
     has_kept: bool,
     has_padding: bool,
     is_named: bool,
-    /// Whether each row is a piece by itself.
-    is_lone: bool,
     /// What the link says that the list is.
     list: Option<String>,
     /// The rows that are above the list.
     lifted: Vec<Row>,
     first: Vec<Vec<Row>>,
     others: Vec<Vec<Row>>,
+    /// The rows that are a piece each.
+    lone: Vec<Row>,
 }
 
 #[view("browser/row.html")]
@@ -139,7 +139,12 @@ impl Page for Shelf {
             (!piece.is_empty()).then_some(piece)
         });
         let first = pieces.by_ref().take(FIRST).collect();
-        let others = pieces.take_while(|_| self.whole).collect();
+        let others = pieces.take_while(|_| self.whole);
+        let (others, lone) = if done.iter().any(|name| name == "lone") {
+            (vec![], others.flatten().collect())
+        } else {
+            (others.collect(), vec![])
+        };
         Ok(ShelfView {
             at: self.clone(),
             total,
@@ -148,7 +153,6 @@ impl Page for Shelf {
             has_kept: done.iter().any(|name| name == "keep"),
             has_padding: done.iter().any(|name| name == "pad"),
             is_named: done.iter().any(|name| name == "named"),
-            is_lone: done.iter().any(|name| name == "lone"),
             list: match done
                 .iter()
                 .find(|name| ["unnamed", "blank"].contains(&name.as_str()))
@@ -159,6 +163,7 @@ impl Page for Shelf {
             lifted: lifted.collect(),
             first,
             others,
+            lone,
         })
     }
 
