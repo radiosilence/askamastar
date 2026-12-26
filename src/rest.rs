@@ -46,10 +46,11 @@ pub fn rest(id: impl Display) -> Html {
 /// It gives the `<body>` its `rest`, which has what follows. A page without such a link never does.
 ///
 /// - A list is `held` by the address of its page and the `id` of its element: its pieces in order, each with its height
-///   and that without its padding and border, and the version that it was all there at. `it` is the element of a piece and
-///   the hash that it was sent with, and may be in several lists. There is only `room` for as many of those as two lists
-///   have, since thousands of elements each is a lot for a phone, and the list that was on the page longest ago goes first. Short ones count as forty. Lists that
-///   have the same pieces are of no more addresses than there are pages to go back to, and the one shown.
+///   and that without its padding and border, and the version that it was all there at. `it` is the element of a piece
+///   and the hash that it was sent with, and may be in several lists. There is only `room` for as many of those as two
+///   lists have, since thousands of elements each is a lot for a phone, and the list that was on the page longest ago
+///   goes first. Short ones count as forty. Lists that have the same pieces are of no more addresses than there are
+///   pages to go back to, and the one shown.
 /// - An element stays on the page as a visit is made that `stay`s, where the link that comes names the `same` list. At
 ///   the new address it has a list of its own, of the same pieces and of no version. One that is to be patched is copied
 ///   first for the lists of other addresses that have it, so going back finds each as it was left. What is kept in a copy
