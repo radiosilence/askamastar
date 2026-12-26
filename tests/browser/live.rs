@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use axum::http::StatusCode;
 use serde_json::json;
 use tokio::time::sleep;
 
@@ -184,7 +185,7 @@ async fn a_restart_behind_a_proxy_is_not_told_of_as_something_that_failed() {
     .await;
     server.stop();
     sleep(Duration::from_millis(300)).await;
-    server.stand_in();
+    server.stand_in(StatusCode::SERVICE_UNAVAILABLE);
     page.until("failed.length > 0").await;
     assert_eq!(page.read("failed[0]").await, json!(["503", "body", false]));
     server.stop();

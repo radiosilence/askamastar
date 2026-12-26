@@ -94,9 +94,9 @@ impl Server {
         self.goes_on = None;
     }
 
-    /// Answers as a proxy does while what is behind it, which has been stopped, restarts.
-    pub fn stand_in(&mut self) {
-        let answer = async || StatusCode::SERVICE_UNAVAILABLE;
+    /// Answers with `status` as a proxy does while what is behind it, which has been stopped, restarts.
+    pub fn stand_in(&mut self, status: StatusCode) {
+        let answer = async move || status;
         self.running = Some(serve(self.at, |_| Router::new().fallback(answer)).1);
     }
 
