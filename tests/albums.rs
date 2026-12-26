@@ -328,7 +328,7 @@ async fn the_rest_is_asked_for_at_the_address_of_a_visit() {
         }
 
         // So is what is said of an address that cannot be read, though that is a page of the application's own.
-        let answer = beside(&format!("{first}/titles?whole=perhaps"), "/titles").await;
+        let answer = beside(&format!("{first}/albums/five"), "/titles").await;
         assert_eq!(answer.status(), 404);
         assert_eq!(answer.headers()["cache-control"], "no-store");
     }

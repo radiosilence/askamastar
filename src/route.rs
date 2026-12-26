@@ -127,7 +127,7 @@ pub trait Address: Route + Serialize + DeserializeOwned + Clone + fmt::Display {
     /// is the same list, as when a row in it opens, the link to the rest says so with a `data-list` beside its attributes:
     /// `<a{{ at.whole(true).rest("rest", version) }} data-list="{{ at.open(vec![]) }}">`. What is there then stays for as
     /// long as that says the same, and only the pieces that differ are sent. They are asked for beside the visit, at its
-    /// address, for which that page is loaded once more. It is any text that has everything the list
+    /// address, for which that page is loaded once more, whether the list turns out to be the same or not. It is any text that has everything the list
     /// is ordered and narrowed by, and nothing that may differ while the list is the same: the address without what is
     /// open, or how much is shown of another list. The reference has an example.
     ///

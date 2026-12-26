@@ -138,14 +138,14 @@ where
     let seen = parts.headers.get("last-event-id");
     let seen = seen.filter(|_| asked_by == AskedBy::Stream);
     let Some(seen) = seen.map(|seen| seen.to_str().unwrap_or_default().to_owned()) else {
-        let answer = match rest::Asked::of(&parts.headers).filter(|_| asked_by == AskedBy::Page) {
-            Some(asked) => match piece_by_piece::<P, S>(&state, &mut parts, asked).await {
-                Ok(pieces) => Ok(rest::unstored(pieces)),
-                Err(instead) => Err(Box::new(rest::unstored(*instead))),
-            },
+        let asked = rest::Asked::of(&parts.headers).filter(|_| asked_by == AskedBy::Page);
+        let is_rest = asked.is_some();
+        let answer = match asked {
+            Some(asked) => piece_by_piece::<P, S>(&state, &mut parts, asked).await,
             None => answer::<P, S>(&state, &mut parts, None).await,
         };
         let mut error = match answer {
+            Ok(rest) if is_rest => return rest::unstored(rest),
             Ok(page) => return page,
             Err(instead) => *instead,
         };
@@ -159,7 +159,11 @@ where
         // Tells it from what a proxy says while the application is away. It is no page of any path.
         let no_page = HeaderValue::from_static("none");
         error.headers_mut().entry(PAGE).or_insert(no_page);
-        return error;
+        return if is_rest {
+            rest::unstored(error)
+        } else {
+            error
+        };
     };
     let at = OriginalUri::from_request_parts(&mut parts, &()).await;
     let at = at.map_or_else(

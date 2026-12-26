@@ -34,7 +34,7 @@ mod written;
 use details::left_open;
 use diff::{FEW, Inside, Text, changes, size};
 use elements::{Elements, Reread};
-pub use html::{elements, tag, tag_around, tags_have};
+pub use html::{attribute, elements, tag, tag_around, tags_have};
 pub use markup::{Markup, kept};
 use nested::{Nested, Place, Swap};
 pub use patch::Patch;

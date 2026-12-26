@@ -12,7 +12,7 @@ use foldhash::fast::FixedState;
 use percent_encoding::{NON_ALPHANUMERIC, percent_decode, utf8_percent_encode};
 
 use crate::body::PAGE;
-use crate::drawn::{elements, kept, tag, tag_around};
+use crate::drawn::{attribute, elements, kept, tag, tag_around};
 use crate::keep::keep;
 use crate::under::first;
 
@@ -281,18 +281,41 @@ fn quoted(text: &str) -> String {
     text.replace('&', "&#38;").replace('"', "&#34;")
 }
 
-/// What is in an attribute that this or Askama wrote.
+/// What an attribute says, which was written as `text`. An entity that has a name other than these five is left as it is, so
+/// a list that says one is taken for another, and its rest is asked for once the page is there.
 fn unquoted(text: &str) -> String {
-    let marks = [
-        ("&#34;", "\""),
-        ("&#39;", "'"),
-        ("&#60;", "<"),
-        ("&#62;", ">"),
-    ];
-    let text = marks
-        .iter()
-        .fold(text.to_owned(), |text, (is, of)| text.replace(is, of));
-    text.replace("&#38;", "&")
+    let (first, parts) = text
+        .split_once('&')
+        .map_or((text, None), |(first, rest)| (first, Some(rest)));
+    let mut said = first.to_owned();
+    for part in parts.into_iter().flat_map(|rest| rest.split('&')) {
+        let one = part.split_once(';').and_then(|(name, after)| {
+            let c = match name {
+                "amp" => '&',
+                "quot" => '"',
+                "apos" => '\'',
+                "lt" => '<',
+                "gt" => '>',
+                _ => {
+                    let number = name.strip_prefix('#')?;
+                    let number = match number.strip_prefix(['x', 'X']) {
+                        Some(number) => u32::from_str_radix(number, 16),
+                        None => number.parse(),
+                    };
+                    char::from_u32(number.ok()?)?
+                }
+            };
+            Some((c, after))
+        });
+        if let Some((c, after)) = one {
+            said.push(c);
+            said.push_str(after);
+        } else {
+            said.push('&');
+            said.push_str(part);
+        }
+    }
+    said
 }
 
 /// The attributes of a link to a page with all of its list, for the rest of that to be put in the element `id`.
@@ -340,8 +363,7 @@ impl Asked {
         );
         let at = html.find(&said)?;
         let around = tag(html, tag_around(html, at)?)?.at;
-        let (_, of) = html[around.clone()].split_once("data-list=\"")?;
-        let (of, _) = of.split_once('"')?;
+        let of = attribute(&html[around.clone()], "data-list")?;
         let (_, to) = html[around.start..at]
             .strip_suffix('"')?
             .rsplit_once(" href=\"")?;
@@ -431,4 +453,18 @@ fn hash(piece: &str) -> String {
     let four = |bits: u32| [bits, bits >> 6, bits >> 12, bits >> 18].map(six);
     let halves = [three(&hash[..3]), three(&hash[3..6])];
     halves.into_iter().flat_map(four).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{quoted, unquoted};
+
+    #[test]
+    fn what_an_attribute_says_is_read_as_a_browser_does() {
+        let said = "/a?b=\"c\"&d='<e>'&amp;";
+        assert_eq!(unquoted(&quoted(said)), said);
+        let written = "/a?b=&quot;c&#x22;&amp;d=&#39;&lt;e&gt;&apos;&amp;amp;";
+        assert_eq!(unquoted(written), said);
+        assert_eq!(unquoted("a&b;c&"), "a&b;c&");
+    }
 }

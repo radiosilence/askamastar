@@ -124,10 +124,12 @@ place, and goes on with it.
   stays with it for as long as that says the same, and nobody loses their place in it. Without it, such a link has all of
   the rest sent again. It has everything that the list is ordered and narrowed by, and nothing that may differ while the
   list is the same. That is the address without what is open, and without how much is shown of a list that has `more`.
-- The rest is asked for beside a visit that such a link or form makes, so what opens in it is there after one round trip.
-  The server draws the page twice for that, once for each request, and all of the list once. What comes for the rest
-  counts only if it is of the version that the page has, and is asked for again if the list has changed between the two.
-  Where the link to all of the list has another path than the page, the rest is asked for once the page is there.
+- The rest of a list with `data-list` is asked for beside a visit that such a link or form makes, so what opens in it is
+  there after one round trip. That is a second request, for which the server loads the page once more, and it goes with
+  every such visit to the same path with another search: a tab, a filter or another order as well as a row that opens.
+  Where `data-list` is another one then, or the link to all of the list has another path than the page, it brings
+  nothing, and the rest is asked for once the page is there. A page with two such lists makes one request for each. A
+  list that changes between the two is loaded whole twice.
 
 What is open is in the address, so that Back closes it. A link in each row to the page with that row open as well would be
 another in every row once one has opened, and all of the list would be sent again for that. A button is the same whatever

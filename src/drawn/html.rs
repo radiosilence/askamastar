@@ -178,6 +178,40 @@ pub fn names(tag: &str) -> impl Iterator<Item = &str> {
     written.map(|name| name.split('=').next().unwrap_or(name))
 }
 
+/// The value of the attribute `name` of a tag as it is written, whatever quotes it is in. The first of that name counts, as
+/// in a browser.
+pub fn attribute<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
+    let apart = |c: char| c.is_ascii_whitespace() || c == '/';
+    let mut rest = &tag[tag.find(|c| apart(c) || c == '>')?..];
+    loop {
+        rest = rest.trim_start_matches(apart);
+        if rest.is_empty() || rest.starts_with('>') {
+            return None;
+        }
+        // A name may begin with a `=`.
+        let mut ends = rest.char_indices().skip(1);
+        let end = ends.find(|(_, c)| apart(*c) || matches!(c, '=' | '>'));
+        let (named, after) = rest.split_at(end.map_or(rest.len(), |(at, _)| at));
+        let (value, after) = match after.trim_ascii_start().strip_prefix('=') {
+            None => ("", after),
+            Some(value) => {
+                let value = value.trim_ascii_start();
+                let quote = value.chars().next().filter(|c| matches!(c, '"' | '\''));
+                if let Some(quote) = quote {
+                    value[1..].split_once(quote)?
+                } else {
+                    let end = value.find(|c: char| c.is_ascii_whitespace() || c == '>');
+                    value.split_at(end.unwrap_or(value.len()))
+                }
+            }
+        };
+        if named.eq_ignore_ascii_case(name) {
+            return Some(value);
+        }
+        rest = after;
+    }
+}
+
 /// Where the text of an element that holds only text ends.
 fn text_end(html: &str, start: usize, name: &str) -> usize {
     let bytes = html.as_bytes();
@@ -313,7 +347,25 @@ pub fn read_inside(html: &str) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use super::elements;
+    use super::{attribute, elements};
+
+    #[test]
+    fn an_attribute_is_read_as_a_browser_does() {
+        for (tag, is) in [
+            ("<a data-list=\"/a b\">", Some("/a b")),
+            (
+                "<a title=\"data-list='no'\" data-list='/\"a\"' data-list=\"no\">",
+                Some("/\"a\""),
+            ),
+            ("<a data-list=/titles?a=b>", Some("/titles?a=b")),
+            ("<a\n  DATA-LIST = \"a\"/>", Some("a")),
+            ("<a hidden data-list>", Some("")),
+            ("<a data-lists=\"no\" x-data-list=no>", None),
+            ("<a>", None),
+        ] {
+            assert_eq!(attribute(tag, "data-list"), is, "{tag}");
+        }
+    }
 
     #[test]
     fn each_element_is_whole_whatever_is_in_it() {
