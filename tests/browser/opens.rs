@@ -60,14 +60,20 @@ async fn a_row_that_opens_leaves_the_list_where_it_is() {
     ))
     .await;
     assert_eq!(page.read(CAME).await, json!("1"), "the piece it is in");
-    assert_eq!(server.app.loads(), loads + 2, "the page and the rest of it");
+    let of = "the page for each of the two requests, and the rest of it";
+    assert_eq!(server.app.loads(), loads + 3, "{of}");
     // It is fifteen rem longer once it is open.
     let saw = page.read(&saw("?open=402")).await;
-    let steps = json!([
-        " | row-400 at 103 | 48176 600",
-        "row-402 | row-400 at 103 | 48416 600"
-    ]);
-    assert_eq!(saw, steps, "no more and no less in any frame");
+    let saw = saw.as_array().unwrap();
+    // The page may be drawn before what came beside it is there.
+    let steps = [
+        json!(" | row-400 at 103 | 48176 600"),
+        json!("row-402 | row-400 at 103 | 48416 600"),
+    ];
+    assert!(
+        !saw.is_empty() && steps.ends_with(saw),
+        "no more and no less in any frame: {saw:?}"
+    );
     let same = "document.querySelector('#row-404 [type=checkbox]').checked && [...document.querySelectorAll('#rest > ul')] \
                 .every((ul, nth) => ul == window.were[nth])";
     assert_eq!(page.read(same).await, json!(true));
@@ -190,7 +196,7 @@ async fn a_press_is_marked_until_the_row_is_open() {
                  && document.querySelector('#row-402 .{what}').ariaBusy == 'true' && {OPEN} == ''"
             ))
             .await;
-            assert_eq!(server.app.loads(), loads + 2, "{what}");
+            assert_eq!(server.app.loads(), loads + 3, "{what}");
         }
         // Another is another visit.
         page.press(&format!("#row-404 .{what}")).await;
@@ -652,5 +658,155 @@ async fn a_row_that_is_moved_out_of_the_list_is_in_it_after_going_back() {
     .await;
     page.go(-1).await;
     page.settles(&has_open("")).await;
+    page.close().await;
+}
+
+/// What has been asked for of the shelf since what the browser timed was cleared.
+const ASKED: &str = "performance.getEntriesByType('resource').map(({name}) => name).filter(name => name.includes('/shelf'))\
+     .map(name => name.slice(location.origin.length)).join(' ')";
+
+/// The page and the rest of the list are both asked for as it is pressed.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_row_that_opens_takes_no_second_answer() {
+    let (_server, mut page) = all_of("/shelf").await;
+    down_to(&mut page, 400).await;
+    page.read(COUNTS).await;
+    page.read("performance.clearResourceTimings()").await;
+    page.press("#row-402 .alone").await;
+    page.settles(&format!(
+        "document.querySelector('#row-402.open') && {} && {IDLE}",
+        has("600")
+    ))
+    .await;
+    assert_eq!(
+        page.read(ASKED).await,
+        json!("/shelf?open=402 /shelf?open=402")
+    );
+    assert_eq!(page.read("window.came.join()").await, json!("1"));
+    page.close().await;
+}
+
+/// What came beside the page may be older than that, which its version says.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_list_that_changes_between_the_two_is_asked_for_again() {
+    let (server, mut page) = all_of("/shelf").await;
+    down_to(&mut page, 400).await;
+    page.read("performance.clearResourceTimings()").await;
+    page.read(
+        "const ask = fetch; window.fetch = async (to, how) => { const is_rest = how?.headers?.['askamastar-rest']; \
+         if (!is_rest) await new Promise(goes => window.goes = goes); const answer = await ask(to, how); \
+         if (is_rest) window.is_there = true; return answer; }; null",
+    )
+    .await;
+    page.press("#row-402 .alone").await;
+    page.until("window.is_there").await;
+    server.app.act("mark 300");
+    page.read("window.goes()").await;
+    page.settles(&format!(
+        "document.querySelector('#row-402.open') && document.querySelector('#row-300 b') && {} && {IDLE}",
+        has("600")
+    ))
+    .await;
+    let asked = page.read(ASKED).await;
+    assert_eq!(asked.as_str().unwrap().matches("whole=true").count(), 1);
+    page.close().await;
+}
+
+/// An action that is sent gives a visit up as well, and what that asked for is of no more use then.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_visit_that_is_given_up_does_not_hold_up_the_list() {
+    let (server, mut page) = all_of("/shelf?is_live=true").await;
+    down_to(&mut page, 400).await;
+    page.read(
+        "const ask = fetch; window.fetch = (to, how) => String(to).includes('open=402') \
+         ? new Promise((_, fails) => how.signal.addEventListener('abort', () => fails(how.signal.reason))) \
+         : ask(to, how); null",
+    )
+    .await;
+    page.press("#row-402 .alone").await;
+    page.until("document.body.ariaBusy == 'true'").await;
+    page.read("document.body.visiting.abort()").await;
+    page.until("!document.body.ariaBusy").await;
+    server.app.act("mark 300");
+    page.settles(&format!(
+        "!!document.querySelector('#row-300 b') && location.search == '?is_live=true' && {}",
+        has("600")
+    ))
+    .await;
+    page.close().await;
+}
+
+/// A server with one thread, or a browser with one connection to spare, has the page first.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn the_page_is_asked_for_first_and_does_not_wait_for_the_rest() {
+    let (server, mut page) = at("/shelf?is_held=true").await;
+    server.app.answer();
+    page.until(&has_open("")).await;
+    down_to(&mut page, 400).await;
+    server.app.hold();
+    page.read(
+        "window.asked = []; const ask = fetch; window.fetch = (to, how) => \
+         { window.asked.push(how?.headers?.['askamastar-rest'] ? 'rest' : 'page'); return ask(to, how); }; null",
+    )
+    .await;
+    page.press("#row-402 .alone").await;
+    page.settles(&format!(
+        "location.search.endsWith('open=402') && !document.body.ariaBusy && {OPEN} == ''"
+    ))
+    .await;
+    assert_eq!(page.read("window.asked.join()").await, json!("page,rest"));
+    server.app.answer();
+    page.settles(&has_open("402")).await;
+    assert_eq!(page.read("window.asked.join()").await, json!("page,rest"));
+    page.close().await;
+}
+
+/// The browser cannot know that the list is another one there, so the server says that it has nothing of this one.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_link_that_changes_the_list_has_the_rest_of_the_new_one() {
+    let (_server, mut page) = all_of("/shelf").await;
+    page.read("performance.clearResourceTimings()").await;
+    page.press("#fours").await;
+    page.settles(&format!(
+        "location.search == '?q=4' && {} && {IDLE} \
+         && [...document.querySelectorAll('#shelf li')].every(li => li.id.includes('4'))",
+        has("195")
+    ))
+    .await;
+    assert_eq!(
+        page.read(ASKED).await,
+        json!("/shelf?q=4 /shelf?q=4 /shelf?whole=true&q=4")
+    );
+    page.close().await;
+}
+
+/// What comes beside the page is of the version before that, and so is what the page's link said as it was asked for.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_change_between_the_two_answers_is_there_in_the_end() {
+    let (server, mut page) = at("/shelf?is_held=true&is_live=true").await;
+    server.app.answer();
+    page.until(&has_open("")).await;
+    down_to(&mut page, 400).await;
+    server.app.hold();
+    page.press("#row-402 .alone").await;
+    page.settles(&format!(
+        "location.search.endsWith('open=402') && !document.body.ariaBusy && {OPEN} == ''"
+    ))
+    .await;
+    server.app.act("mark 300");
+    page.until("document.querySelector('#all').dataset.version == 1")
+        .await;
+    server.app.answer();
+    page.settles(&format!(
+        "!!document.querySelector('#row-300 b') && {}",
+        has_open("402")
+    ))
+    .await;
     page.close().await;
 }
