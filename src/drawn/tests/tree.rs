@@ -1,7 +1,7 @@
 //! A page that is changed a little at a time, in every way that one can be, and some of which is parts.
 
 use crate::drawn::Written;
-use crate::drawn::browser::Numbers;
+use crate::drawn::browser::{Numbers, id};
 use crate::drawn::pages::Pages;
 use crate::keep::keep;
 
@@ -43,7 +43,7 @@ const KINDS: [Kind; 13] = [
 ];
 
 /// How many names there are for elements, which is few enough for two to have the same now and then.
-const NAMES: usize = 40;
+pub const NAMES: usize = 40;
 
 /// About as many as there are on the page.
 const ITEMS: usize = 24;
@@ -215,7 +215,7 @@ impl Item {
     /// `is_kept` if it is in something that is. What is there has names of its own.
     fn write_inner(&self, to: &mut Pages, is_kept: bool) {
         let (text, name) = (self.text, self.name);
-        let name = format!("{}{name}", if is_kept { "k" } else { "e" });
+        let name = id(if is_kept { "k" } else { "e" }, name);
         let (start, end) = match self.kind {
             Kind::Element => (format!("<div id=\"{name}\">{text}"), "</div>"),
             Kind::Marked => (format!("<div class=\"a\" id=\"{name}\">{text}"), "</div>"),

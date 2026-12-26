@@ -958,19 +958,23 @@ skip. `start_paused` passes over the waiting where nothing that is loaded needs 
 # Limits
 
 - An `Option` or a list in a search has no default but `None` or the empty one. An address says nothing for those, so
-  with another default there would be no address for them.
+  with another default there would be no address for them. A type of the application's own, such as an `enum`, says
+  which of its values is the default and has a word for each of the others.
 - A field of a search cannot be called `at`, `link`, `stay`, `more`, `rest`, `form`, `live_form` or `redirect`. Each
   field has a method of its name, and those are methods that every address has. A [`#[group]`](crate::group) has none of
   them, so a field in one can have any of these names.
 - A list whose items change places is sent whole if there is anything but space between them, such as a comma. That would
-  have to move as well, and has no name to be moved by.
+  have to move as well, and has no name to be moved by. One that a stylesheet draws, as `li + li::before`, is not between
+  them.
 - What is inside an `<svg>`, a `<math>`, a `<pre>` or a `<template>` is sent with all of that element. A browser reads
-  the same markup otherwise by itself than it does inside one of those.
+  the same markup otherwise by itself than it does inside one of those, and what is in a `<template>` is not on the page.
+  In a `<pre>` every space shows, and an item that is taken out leaves the space beside it. A log that grows a line at a
+  time is a list with an `id` on each line and `white-space: pre` on it.
 - An element whose end tag is left out is sent with what is around it, since where it ends is for the browser to work
-  out. So is one whose `id` has anything in it but ASCII letters, digits and `-_.:`, which would have to be escaped to
-  be found.
+  out. So is one whose `id` has a space, a `"`, a `&` or a `\` in it.
 - A part that a handler answers with is not followed until the page around it is next loaded. The page's stream has
-  not loaded it, so it does not know that it is there.
+  not loaded it, so it does not know that it is there, and to find out it would load the whole page after each such
+  answer. An action that adds something to follow answers with `Back`, which has the page loaded.
 
 # Examples
 

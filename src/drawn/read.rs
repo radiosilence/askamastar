@@ -64,9 +64,10 @@ pub const WHOLE: [&str; 4] = ["svg", "math", "template", "pre"];
 /// Elements that are not found by their `id`, or do nothing when they are put there afresh.
 const FIXED: [&str; 6] = ["html", "head", "body", "script", "style", "noscript"];
 
-/// Whether an `id` says the same in HTML, in a selector and in the document.
+/// Whether an `id` says the same in HTML, in a selector, where it is in quotes, and in the document. A `&` may begin a
+/// character's name, and a space is between two `id`s where several are told of.
 fn is_plain(id: &str) -> bool {
-    let plain = |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':');
+    let plain = |b: u8| b > b' ' && b != 0x7f && !matches!(b, b'"' | b'&' | b'\\');
     !id.is_empty() && id.bytes().all(plain)
 }
 
@@ -251,6 +252,10 @@ mod tests {
             ),
             ("<p title=it's id=\"a\"></p>", "a"),
             ("<title id=\"a\"><b id=\"b\"></b></title>", "a"),
+            (
+                "<i id=\"é\"></i><i id=\"a/b,c](d)#\"></i><i id=\"<'>\"></i>",
+                "é a/b,c](d)# <'>",
+            ),
         ] {
             assert_eq!(tree(html), expected, "{html}");
         }
@@ -304,7 +309,7 @@ mod tests {
             ("<noscript><i id=\"a\"></i></noscript>", ""),
             ("<template id=\"a\"><i id=\"b\"></i></template>", "a"),
             (
-                "<body id=\"a\"><i id=\"a&amp;b\"></i><i id=\"\"></i><i id=\"é\"></i></body>",
+                "<body id=\"a\"><i id=\"a&amp;b\"></i><i id=\"\"></i><i id=\"a b\"></i><i id=\"a\\b\"></i><i id='\"'></i></body>",
                 "",
             ),
             ("<i id=\"a\"></i></b></div><i id=\"b\">", "a"),

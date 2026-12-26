@@ -65,6 +65,42 @@ async fn a_row_that_moves_keeps_its_focus_and_what_is_typed_and_open_in_it() {
     page.close().await;
 }
 
+/// One that has more in it than letters and digits is found by it all the same.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_row_is_put_moved_and_taken_out_by_whatever_its_id_is() {
+    let (server, mut page) = at("/named").await;
+    page.read(
+        "window.sent = [], document.addEventListener('datastar-fetch', ({detail}) => \
+         detail.type.startsWith('datastar-') && sent.push(detail.argsRaw.elements ?? ''))",
+    )
+    .await;
+    for (nth, (name, rows)) in [
+        ("a", "a"),
+        ("b", "ba"),
+        ("c", "cba"),
+        ("a", "acb"),
+        ("-c", "ab"),
+        ("b", "ba"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        if nth == 2 {
+            // The first of them are shorter with the list around them.
+            page.read("sent = []").await;
+        }
+        server.app.act(name);
+        page.until(&format!(
+            "[...document.querySelectorAll('#rows li')].map(li => li.textContent).join('') == '{rows}'"
+        ))
+        .await;
+    }
+    let is_alone = "sent.length >= 4 && !sent.some(elements => elements.includes('id=\"rows\"'))";
+    assert_eq!(page.read(is_alone).await, json!(true));
+    page.close().await;
+}
+
 /// It is told of what changes in its part and of nothing else, so it is loaded again as one that follows nothing is.
 #[tokio::test]
 #[ignore = "needs Chrome"]

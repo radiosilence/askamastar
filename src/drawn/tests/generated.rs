@@ -3,7 +3,7 @@
 use std::fmt::Write as _;
 
 use super::{next, sent, stream, texts, tree};
-use crate::drawn::browser::{Numbers, apply, pages, spaced};
+use crate::drawn::browser::{Numbers, apply, id, pages, spaced};
 use crate::drawn::elements::Elements;
 use crate::drawn::markup::Markup;
 use crate::drawn::{Drawn, Node};
@@ -11,7 +11,7 @@ use crate::drawn::{Drawn, Node};
 /// They differ in every way at once.
 #[test]
 fn whatever_changes_the_page_ends_as_it_is() {
-    fn list(numbers: &mut Numbers, ids: &mut Vec<u32>, depth: u32) -> String {
+    fn list(numbers: &mut Numbers, ids: &mut Vec<usize>, depth: u32) -> String {
         let mut html = String::new();
         for _ in 0..numbers.below(6) {
             match numbers.below(60) {
@@ -20,20 +20,25 @@ fn whatever_changes_the_page_ends_as_it_is() {
                 12..=17 => html += "<br>",
                 18..=23 => html += "<hr class=\"a\"> ",
                 // What cannot be sent alone, and may have the same `id` as something that could.
-                24 => write!(html, "<p id=\"e{}\">open", numbers.below(12)).unwrap(),
-                25 => write!(html, "<svg><g id=\"e{}\"/></svg>", numbers.below(12)).unwrap(),
-                26 => write!(html, "<i id=\"e{}\">again</i>", numbers.below(12)).unwrap(),
+                24 => write!(html, "<p id=\"{}\">open", id("e", numbers.below(12))).unwrap(),
+                25 => write!(
+                    html,
+                    "<svg><g id=\"{}\"/></svg>",
+                    id("e", numbers.below(12))
+                )
+                .unwrap(),
+                26 => write!(html, "<i id=\"{}\">again</i>", id("e", numbers.below(12))).unwrap(),
                 _ if ids.is_empty() => {}
                 _ => {
                     // Near the first, so that most stay in order.
-                    let id = ids.remove(numbers.below(3).min(ids.len() - 1));
+                    let id = id("e", ids.remove(numbers.below(3).min(ids.len() - 1)));
                     let inside = if depth > 0 && numbers.below(2) == 0 {
                         list(numbers, ids, depth - 1)
                     } else {
                         numbers.below(3).to_string()
                     };
                     let tag = ["", " class=\"b\""][usize::from(numbers.below(9) == 0)];
-                    write!(html, "\n<div id=\"e{id}\"{tag}>{inside}</div>").unwrap();
+                    write!(html, "\n<div id=\"{id}\"{tag}>{inside}</div>").unwrap();
                 }
             }
         }
@@ -76,9 +81,10 @@ fn whatever_order_a_list_is_put_in_the_page_ends_as_it_is() {
         let space = ["", "\n  "][usize::from(numbers.below(20) > 0)];
         let end = ["", " "][numbers.below(2)];
         let mut list = String::new();
-        for id in &ids {
+        for n in &ids {
+            let id = id("r", *n);
             let text = if numbers.below(9) == 0 { "new" } else { row };
-            write!(list, "{space}<li id=\"r{id}\">{text}</li>").unwrap();
+            write!(list, "{space}<li id=\"{id}\">{text}</li>").unwrap();
         }
         let is = format!("<body><ul id=\"list\">{list}{end}</ul><p>{foot}</p></body>");
         if !was.is_empty() && is != was {
@@ -102,6 +108,7 @@ fn a_page_is_what_it_would_be_if_it_were_drawn_afresh() {
     let mut page = Drawn::once(all.page());
     let mut shown = all.page().html;
     let mut alone = 0;
+    let whole = format!("id=\"{}\"", id("e", tree::NAMES));
     for step in pages(6000) {
         let was = page.markup.html.split("<p>foot").next().unwrap().to_owned();
         let changed = all.change(&mut numbers);
@@ -138,7 +145,7 @@ fn a_page_is_what_it_would_be_if_it_were_drawn_afresh() {
         );
         let elements = &page.elements.as_ref().unwrap().all;
         assert_eq!(*elements, Elements::of(&is.markup).all, "{}", of());
-        alone += usize::from(events.iter().any(|event| !event.contains("id=\"e40\"")));
+        alone += usize::from(events.iter().any(|event| !event.contains(&whole)));
     }
     assert!(alone > 2000, "{alone}");
 }

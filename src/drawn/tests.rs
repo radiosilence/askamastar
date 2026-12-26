@@ -113,6 +113,39 @@ fn what_changed_is_sent_and_nothing_around_it() {
 }
 
 #[test]
+fn a_row_is_found_by_whatever_its_id_is() {
+    let foot = "foot ".repeat(60);
+    let page = |rows: &[(&str, &str)]| {
+        let row = |(id, text): &(&str, &str)| format!(" <li id=\"{id}/é,b](c)#\">{text}</li>");
+        let rows: String = rows.iter().map(row).collect();
+        format!("<body><ul id=\"list\">{rows} </ul><p>{foot}</p></body>")
+    };
+    let was = page(&[("a", "1"), ("b", "2"), ("c", "3"), ("d", "4")]);
+    for (rows, expected) in [
+        (
+            &[("a", "1"), ("b", "x"), ("c", "3"), ("d", "4")][..],
+            "<li id=\"b/é,b](c)#\">x</li>",
+        ),
+        (
+            &[("a", "1"), ("d", "4")],
+            "selector [id=\"b/é,b](c)#\"],[id=\"c/é,b](c)#\"]|mode remove",
+        ),
+        (
+            &[("a", "1"), ("b", "2"), ("n", "5"), ("c", "3"), ("d", "4")],
+            "selector [id=\"b/é,b](c)#\"]|mode after",
+        ),
+        (
+            &[("d", "4"), ("a", "1"), ("b", "2"), ("c", "3")],
+            "order before d/é,b](c)# a/é,b](c)#",
+        ),
+    ] {
+        let said = said(&was, &page(rows));
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert!(said[0].starts_with(expected), "{said:?}");
+    }
+}
+
+#[test]
 fn what_is_kept_is_not_a_change_and_comes_with_what_is_new() {
     let long = "a row that is longer than what is said of where to put another".repeat(3);
     let row = |id: u32, kept: &str| {
