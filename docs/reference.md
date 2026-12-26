@@ -326,6 +326,11 @@ async fn sign_out(session: Session, SignOut {}: SignOut) -> impl IntoResponse {
   a list, which `rest` loads, and where the server no longer knows what the page showed, as after a restart.
   `data-preserve-attr="open"` keeps it open through those as well.
 
+A page that is loaded in place cannot be redirected to a sign-in on another site, and an open one that connects again
+should not do what is done once for whoever opens it. [`AskedBy`](crate::AskedBy) says which it is: `Browser`, `Page`,
+`Stream`, or `Other` for what asks for no page. A `Cx` extracts it, and a layer reads it from the headers with
+`AskedBy::of`.
+
 `Cx` is read when a page opens, when its stream connects again, which is about once a minute, and when an action's
 answer sets a cookie. What has to count sooner, such as a session that is ended on the server, is read in `load`.
 
