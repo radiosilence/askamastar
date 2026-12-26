@@ -4,7 +4,7 @@
   {%- if let Some(on) = on %}
     <input type="checkbox" aria-label="Tick {{ n }}">
     <a class="alone"{{ on.whole(false).open(vec![self.n]).stay() }}>Open</a>
-    <button class="too" form="opens" name="{{ Shelf::OPEN }}" value="{{ n }}">Open too</button>
+    <button class="too" type="button" data-press="submit" form="opens" name="{{ Shelf::OPEN }}" value="{{ n }}">Open <i>too</i></button>
     {%- if self.is_open() %}
       <a class="close"{{ self.closed(on).stay() }}>Close</a>
     {%- endif %}

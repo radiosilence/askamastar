@@ -130,6 +130,9 @@ pub trait Address: Route + Serialize + DeserializeOwned + Clone + fmt::Display {
     /// is ordered and narrowed by, and nothing that may differ while the list is the same: the address without what is
     /// open, or how much is shown of another list. The reference has an example.
     ///
+    /// A button in a row, of a form that is not in the list, is written with `type="button" data-press="submit"` in the
+    /// `others`, for the reason that [`form`](Self::form) gives.
+    ///
     /// It is for a list that has an end. One that may be longer than anybody wants has [`more`](Self::more).
     #[must_use]
     fn rest(&self, id: impl fmt::Display, version: impl fmt::Display) -> Html {
@@ -145,6 +148,15 @@ pub trait Address: Route + Serialize + DeserializeOwned + Clone + fmt::Display {
     /// With `data-visit="stay"` beside these it leaves the page as [`stay`](Self::stay) does:
     /// `<form id="opens"{{ at.form() }} data-visit="stay">`. Its buttons can be anywhere on the page, with a
     /// `form="opens"`.
+    ///
+    /// Where there are thousands of those, as with one in each row of a long list, they are
+    /// `<button type="button" data-press="submit" form="opens">`. As a submit is put in the page, Chrome goes over all the
+    /// fields of its form, so a list takes longer to put in the more of it there is. One of these is a submit only while it
+    /// is pressed, with the mouse or a key, and does all that a submit does then. That is the `<body>`'s doing, so without
+    /// scripts it does nothing. A `type="button"` without the `data-press` is left alone.
+    ///
+    /// It is for rows, and not for the only button of a form. While it is not pressed the form has no such submit, so Enter
+    /// in a field does not press it, and `requestSubmit` refuses it.
     #[must_use]
     fn form(&self) -> Html {
         Html::trusted(format!(" action=\"{}\"", self.path()))

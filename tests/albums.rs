@@ -244,6 +244,10 @@ async fn the_rest_of_the_titles_is_what_the_page_does_not_have() {
     assert_eq!(hashes.split(' ').count(), 7);
     assert_eq!(pieces.matches('\u{c}').count(), 7);
     assert_eq!(titles(pieces), 223 - 72);
+    // The rows that the page opens with have buttons that work without scripts.
+    let late = "<button type=\"button\" data-press=\"submit\" form=\"opens\"";
+    assert_eq!(pieces.matches(late).count(), 223 - 72);
+    assert_eq!(page.matches("<button form=\"opens\"").count(), 72);
     assert_eq!(rest(hashes).await, format!("{hashes}\u{c}"));
 
     // Those after it in the alphabet are where they were.
