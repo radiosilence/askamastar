@@ -52,6 +52,7 @@ pub fn expand(method: Method, path: &LitStr, mut item: ItemStruct) -> Result<Tok
         params,
         has_rest,
     } = parse(path)?;
+    refuse_names(method, &params, &item)?;
     let mut shape = shape(method, path, &params, &mut item)?;
     shape.has_rest = has_rest;
 
@@ -116,6 +117,11 @@ pub fn group(mut item: ItemStruct) -> Result<TokenStream> {
     if !item.generics.params.is_empty() {
         let why = "a group is a plain struct: its fields own what the address says";
         return Err(Error::new_spanned(&item.generics, why));
+    }
+    let mut names = item.fields.iter().filter_map(|field| field.ident.as_ref());
+    if let Some(ident) = names.find(|name| *name == "default") {
+        let why = "`default` is the function that makes the group, so no field can have its name";
+        return Err(Error::new_spanned(ident, why));
     }
     let nowhere = LitStr::new("/", item.ident.span());
     let shape = shape(Method::Get, &nowhere, &[], &mut item)?;
@@ -233,7 +239,11 @@ fn shape(method: Method, path: &LitStr, params: &[String], item: &mut ItemStruct
         let is_param = params.contains(&ident.unraw().to_string());
         let is_group = field.attrs.iter().any(|attr| attr.path().is_ident("group"));
         field.attrs.retain(|attr| !attr.path().is_ident("group"));
-        refuse_field(method, &ident, &ty, is_param)?;
+        if method == Method::Get && is_one_of(&ty, &["HashSet"]) {
+            let why =
+                "a `HashSet` is in no order, so a page would have many addresses: use a `BTreeSet`";
+            return Err(Error::new_spanned(ty, why));
+        }
         if is_group {
             refuse_group(method, field, default.as_ref(), is_param)?;
             shape.groups.push(ident.clone());
@@ -297,12 +307,8 @@ fn shape(method: Method, path: &LitStr, params: &[String], item: &mut ItemStruct
     Ok(shape)
 }
 
-/// A field that would hide something every route has, or that would give a page many addresses.
-fn refuse_field(method: Method, ident: &Ident, ty: &Type, is_param: bool) -> Result<()> {
-    if ident == "at" {
-        let why = "`at` is the function that makes the address, so no field can have its name";
-        return Err(Error::new_spanned(ident, why));
-    }
+/// A field that would hide something every route has.
+fn refuse_names(method: Method, params: &[String], item: &ItemStruct) -> Result<()> {
     let methods = [
         "link",
         "stay",
@@ -312,16 +318,19 @@ fn refuse_field(method: Method, ident: &Ident, ty: &Type, is_param: bool) -> Res
         "live_form",
         "redirect",
     ];
-    if method == Method::Get && !is_param && methods.iter().any(|name| ident == name) {
-        let why = format!(
-            "`{ident}` is a method every address has, and a field of its search would hide it"
-        );
-        return Err(Error::new_spanned(ident, why));
-    }
-    if method == Method::Get && is_one_of(ty, &["HashSet"]) {
-        let why =
-            "a `HashSet` is in no order, so a page would have many addresses: use a `BTreeSet`";
-        return Err(Error::new_spanned(ty, why));
+    for ident in item.fields.iter().filter_map(|field| field.ident.as_ref()) {
+        if ident == "at" {
+            let why = "`at` is the function that makes the address, so no field can have its name";
+            return Err(Error::new_spanned(ident, why));
+        }
+        let is_param = params.contains(&ident.unraw().to_string());
+        if method == Method::Get && !is_param && methods.iter().any(|name| ident == name) {
+            let why = format!(
+                "`{ident}` is a method every address has, and a field of its search would hide it: \
+                 one in a `#[group]` can have the name"
+            );
+            return Err(Error::new_spanned(ident, why));
+        }
     }
     Ok(())
 }
@@ -777,6 +786,14 @@ mod tests {
                     }
                 )),
                 "a group has no other in it",
+            ),
+            (
+                group(parse_quote!(
+                    struct A {
+                        default: String,
+                    }
+                )),
+                "`default` is the function",
             ),
         ];
         for (expanded, why) in refused {

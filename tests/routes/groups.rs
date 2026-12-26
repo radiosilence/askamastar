@@ -148,6 +148,31 @@ fn a_group_is_set_as_any_field_is() {
     );
 }
 
+/// Every address has a method of each of these names, which a field of its own would hide.
+#[tokio::test]
+async fn a_field_of_a_group_can_have_the_name_of_what_an_address_does() {
+    #[group]
+    #[derive(Debug)]
+    struct Shape {
+        form: String,
+        at: Option<u32>,
+        link: bool,
+    }
+    #[get("/shapes")]
+    #[derive(Debug)]
+    struct Shapes {
+        #[group]
+        shape: Shape,
+    }
+    async fn shapes(Shapes { shape }: Shapes) -> String {
+        format!("{} {:?} {}", shape.form, shape.at, shape.link)
+    }
+    let at = Shapes::at().shape(Shape::default().form("round").at(Some(3)).link(true));
+    assert_eq!(at.to_string(), "/shapes?form=round&at=3&link=true");
+    let app: Router = Router::new().handle(shapes);
+    assert_eq!(ask(&app, &at.to_string()).await, "round Some(3) true");
+}
+
 #[tokio::test]
 async fn an_action_reads_a_group_of_the_page_it_was_asked_for_on() {
     #[post("/star")]

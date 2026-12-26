@@ -910,7 +910,8 @@ skip. `start_paused` passes over the waiting where nothing that is loaded needs 
 - An `Option` or a list in a search has no default but `None` or the empty one. An address says nothing for those, so
   with another default there would be no address for them.
 - A field of a search cannot be called `at`, `link`, `stay`, `more`, `rest`, `form`, `live_form` or `redirect`. Each
-  field has a method of its name, and those are methods that every address has.
+  field has a method of its name, and those are methods that every address has. A [`#[group]`](crate::group) has none of
+  them, so a field in one can have any of these names.
 - A list whose items change places is sent whole if there is anything but space between them, such as a comma. That would
   have to move as well, and has no name to be moved by.
 - What is inside an `<svg>`, a `<math>`, a `<pre>` or a `<template>` is sent with all of that element. A browser reads
