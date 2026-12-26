@@ -182,8 +182,6 @@ async fn going_back_to_a_page_with_a_newer_script_loads_it_whole_where_it_was_sc
         if !is_stored {
             page.read("document.body.pages.clear()").await;
         }
-        // What is written on the page that is left is nothing to the one gone back to.
-        page.write("#note", "half a word").await;
         server.app.deploy();
         page.go(-1).await;
         page.settles(&format!(
@@ -197,31 +195,8 @@ async fn going_back_to_a_page_with_a_newer_script_loads_it_whole_where_it_was_sc
     }
 }
 
-#[tokio::test]
-#[ignore = "needs Chrome"]
-async fn going_back_to_text_that_was_typed_leaves_it_there() {
-    let (server, mut page) = opened().await;
-    page.write("#note", "half a word").await;
-    page.press("#to-two").await;
-    page.until(&shows("two", "/released/two")).await;
-    server.app.deploy();
-    page.go(-1).await;
-    page.settles(&format!(
-        "{} && {IDLE} && window.loaded == 'once' && !window.told.length && document.querySelector('#note').value == 'half a word'",
-        shows("one", "/released/one")
-    ))
-    .await;
-    page.press("#to-two").await;
-    page.settles(&format!(
-        "{} && !window.loaded",
-        shows("two", "/released/two")
-    ))
-    .await;
-    page.close().await;
-}
-
-/// It answers with the page that it was asked for on, which has moved. A page that is followed only in part is asked for
-/// again then, and its stream would lead there as well, by a second visit.
+/// It answers with the page that it was asked for on, which has moved. The stream of a page that is followed only in part
+/// would lead there as well, so there is none here.
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn an_action_that_leads_to_a_page_with_a_newer_script_has_it_loaded_whole() {
@@ -232,8 +207,7 @@ async fn an_action_that_leads_to_a_page_with_a_newer_script_has_it_loaded_whole(
         shows("draft", "/released/draft")
     ))
     .await;
-    page.read("document.addEventListener('datastar-fetch', evt => evt.detail.type == 'datastar-outdated' && (sessionStorage.told = (sessionStorage.told ?? '') + new URL(evt.detail.argsRaw.to).pathname))")
-        .await;
+    page.read("document.body.follow = () => {}").await;
     server.app.deploy();
     page.press("#leave button").await;
     page.settles(&format!(
@@ -242,10 +216,6 @@ async fn an_action_that_leads_to_a_page_with_a_newer_script_has_it_loaded_whole(
     ))
     .await;
     assert_eq!(server.app.done(), ["left"]);
-    assert_eq!(
-        page.read("sessionStorage.told").await,
-        json!("/released/two")
-    );
     page.close().await;
 }
 

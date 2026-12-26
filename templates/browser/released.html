@@ -27,7 +27,6 @@
     </form>
     {% if let Some(count) = count %}{{ count }}{% endif %}
     <form id="say"{{ Do::at().form() }}><input name="{{ Do::NAME }}" aria-label="Say"></form>
-    <div{{ askamastar::keep("written") }}><input id="note" aria-label="Note"></div>
     <ul id="done">{% for name in done %}<li>{{ name }}</li>{% endfor %}</ul>
     {% if at.name == "long" %}<p style="height: 300vh"></p>{% endif %}
   </body>

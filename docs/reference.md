@@ -195,8 +195,8 @@ is kept with it, so what is said of it is in a signal, which the next page shows
 ></output>
 ```
 
-Nothing is loaded whole for a change to an open page, a search that is typed, a link that stays, or going back to a page
-that has again what was written in something that is kept, so nothing that is there is lost. What an action said is lost where the page that it leads to
+Nothing is loaded whole for a change to an open page, a search that is typed or a link that stays, so what was typed is
+not lost. What an action said is lost where the page that it leads to
 is loaded whole.
 
 ## Going back
