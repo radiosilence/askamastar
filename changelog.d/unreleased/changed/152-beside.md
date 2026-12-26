@@ -1,0 +1,1 @@
+- **What opens in the rest of a long list is there after one round trip.** The rest is asked for beside a visit that leaves the list on the page, and no longer after it. The server loads the page once more for each such visit to the same path, also for one to another order, filter or tab, where the list is another one and nothing is gained.

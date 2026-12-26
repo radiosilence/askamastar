@@ -138,11 +138,14 @@ where
     let seen = parts.headers.get("last-event-id");
     let seen = seen.filter(|_| asked_by == AskedBy::Stream);
     let Some(seen) = seen.map(|seen| seen.to_str().unwrap_or_default().to_owned()) else {
-        let answer = match rest::Asked::of(&parts.headers).filter(|_| asked_by == AskedBy::Page) {
+        let asked = rest::Asked::of(&parts.headers).filter(|_| asked_by == AskedBy::Page);
+        let is_rest = asked.is_some();
+        let answer = match asked {
             Some(asked) => piece_by_piece::<P, S>(&state, &mut parts, asked).await,
             None => answer::<P, S>(&state, &mut parts, None).await,
         };
         let mut error = match answer {
+            Ok(rest) if is_rest => return rest::unstored(rest),
             Ok(page) => return page,
             Err(instead) => *instead,
         };
@@ -156,7 +159,11 @@ where
         // Tells it from what a proxy says while the application is away. It is no page of any path.
         let no_page = HeaderValue::from_static("none");
         error.headers_mut().entry(PAGE).or_insert(no_page);
-        return error;
+        return if is_rest {
+            rest::unstored(error)
+        } else {
+            error
+        };
     };
     let at = OriginalUri::from_request_parts(&mut parts, &()).await;
     let at = at.map_or_else(
@@ -189,6 +196,9 @@ where
 }
 
 /// Answers with part of the page, which nobody follows.
+///
+/// Beside a visit, that is of the page which this one has a link to. The link is read first, so that what is sent is no
+/// older than the version that it says.
 async fn piece_by_piece<P, S>(
     state: &S,
     parts: &mut Parts,
@@ -201,7 +211,18 @@ where
 {
     let (page, cx) = read::<P, S>(state, parts).await?;
     let here = Here::new(page.to_string(), Drawing::Loading);
-    Ok(asked.answer(&write(&page, &cx, here, 0).await?.html))
+    let html = write(&page, &cx, here, 0).await?.html;
+    let Some(list) = &asked.beside else {
+        return Ok(asked.answer(&html));
+    };
+    let link = asked.link(&html, list);
+    let Some(link) = link.filter(|link| link.follow(parts).is_some()) else {
+        return Ok(StatusCode::NO_CONTENT.into_response());
+    };
+    let (page, cx) = read::<P, S>(state, parts).await?;
+    let here = Here::new(page.to_string(), Drawing::Loading);
+    let html = write(&page, &cx, here, 0).await?.html;
+    Ok(link.answered(asked.answer(&html)))
 }
 
 async fn answer<P, S>(state: &S, parts: &mut Parts, seen: Option<&str>) -> Result<Response, Instead>
