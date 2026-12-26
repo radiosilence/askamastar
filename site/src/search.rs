@@ -17,7 +17,7 @@ pub struct Found {
     pub extract: Vec<(&'static str, bool)>,
 }
 
-/// The sections that have every word of `q` in them, those that have them in their headings first.
+/// The sections that have every word of `q` in them, those that have them all in their headings first.
 pub fn find(q: &str) -> Vec<Found> {
     let words = words(q);
     if words.is_empty() {
@@ -31,14 +31,14 @@ pub fn find(q: &str) -> Vec<Found> {
         .filter_map(|(doc, section)| {
             let [title, text, code] = [&section.title, &section.text, &section.code]
                 .map(|text| text.to_ascii_lowercase());
-            let in_title = words.iter().filter(|word| title.contains(*word)).count();
             let score = words.iter().map(|word| {
                 let [title, text, code] = [&title, &text, &code].map(|of| of.matches(word).count());
-                (title + text + code > 0).then_some(text * 2 + code)
+                (title + text + code > 0).then_some(title * 20 + text * 2 + code)
             });
             let score = score.sum::<Option<usize>>()?;
-            // A long section has the more of any word.
-            Some(((in_title, score), doc, section))
+            // A long section has the more of any word, and a short word is in many a heading.
+            let is_named = words.iter().all(|word| title.contains(word));
+            Some(((is_named, score), doc, section))
         })
         .collect();
     found.sort_by_key(|(score, ..)| std::cmp::Reverse(*score));
@@ -127,6 +127,8 @@ mod tests {
     fn a_section_is_found_by_its_heading_first() {
         let found = find("what it costs");
         assert_eq!(found[0].section.title, "What it costs");
+        // Two of these are in other headings, as letters of other words.
+        assert_eq!(find("what is a part")[0].section.title, "Parts");
         assert!(
             find("ladder cellar")
                 .iter()
