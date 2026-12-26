@@ -8,10 +8,14 @@
     <script type="module" src="/release.js?v{{ release }}"></script>
     <script type="module" src="/unversioned.js"></script>
     {% if at.name == "more" %}<script type="module" src="/more.js?v1"></script>{% endif %}
+    <style>
+      nav { position: fixed; top: 0; right: 0 }
+      .long { height: 300vh }
+    </style>
   </head>
   <body{{ askamastar::body() }}>
     <h1 id="heading">{{ at.name }}</h1>
-    <nav style="position: fixed; top: 0; right: 0">{% for name in ["one", "two", "more", "draft", "long"] %}<a id="to-{{ name }}"{{ Released::at(*name).link() }}>{{ name }}</a> {% endfor %}</nav>
+    <nav>{% for name in ["one", "two", "more", "draft", "long"] %}<a id="to-{{ name }}"{{ Released::at(*name).link() }}>{{ name }}</a> {% endfor %}</nav>
     <a id="stay"{{ at.q("stays").stay() }}>Stay</a>
     <form id="search"{{ at.live_form() }}><input name="{{ Released::Q }}" value="{{ at.q }}" aria-label="Search"></form>
     <audio id="player"></audio>
@@ -32,6 +36,6 @@
     {% if let Some(count) = count %}{{ count }}{% endif %}
     <form id="say"{{ Do::at().form() }}><input name="{{ Do::NAME }}" aria-label="Say"></form>
     <ul id="done">{% for name in done %}<li>{{ name }}</li>{% endfor %}</ul>
-    {% if at.name == "long" %}<p style="height: 300vh"></p>{% endif %}
+    {% if at.name == "long" %}<p class="long"></p>{% endif %}
   </body>
 </html>
