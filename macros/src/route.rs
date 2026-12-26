@@ -230,36 +230,16 @@ fn shape(method: Method, path: &LitStr, params: &[String], item: &mut ItemStruct
         let default = take_default(field)?;
         let ident = field.ident.clone().expect("the fields are named");
         let ty = field.ty.clone();
-        let groups = field
-            .attrs
-            .iter()
-            .filter(|attr| attr.path().is_ident("group"));
-        let is_group = groups.count() > 0;
-        field.attrs.retain(|attr| !attr.path().is_ident("group"));
-        if ident == "at" {
-            let why = "`at` is the function that makes the address, so no field can have its name";
-            return Err(Error::new_spanned(ident, why));
-        }
         let is_param = params.contains(&ident.unraw().to_string());
-        let methods = [
-            "link",
-            "stay",
-            "more",
-            "rest",
-            "form",
-            "live_form",
-            "redirect",
-        ];
-        if method == Method::Get && !is_param && methods.iter().any(|name| ident == name) {
-            let why = format!(
-                "`{ident}` is a method every address has, and a field of its search would hide it"
-            );
-            return Err(Error::new_spanned(ident, why));
-        }
-        if method == Method::Get && is_one_of(&ty, &["HashSet"]) {
-            let why =
-                "a `HashSet` is in no order, so a page would have many addresses: use a `BTreeSet`";
-            return Err(Error::new_spanned(ty, why));
+        let is_group = field.attrs.iter().any(|attr| attr.path().is_ident("group"));
+        field.attrs.retain(|attr| !attr.path().is_ident("group"));
+        refuse_field(method, &ident, &ty, is_param)?;
+        if is_group {
+            refuse_group(method, field, default.as_ref(), is_param)?;
+            shape.groups.push(ident.clone());
+            let default = quote!(::core::default::Default::default());
+            shape.rest.push((ident, ty, default));
+            continue;
         }
         if is_param {
             if let Some(default) = default {
@@ -268,37 +248,11 @@ fn shape(method: Method, path: &LitStr, params: &[String], item: &mut ItemStruct
                     format!("`{ident}` is in the path, so every address gives it"),
                 ));
             }
-            if is_group {
-                let why = format!("`{ident}` is in the path, which has one value there");
-                return Err(Error::new_spanned(ident, why));
-            }
             if is_one_of(&ty, &LISTS) {
                 let why = "a parameter of a path is one value: `{*parameter}` is a text with every `/` in it";
                 return Err(Error::new_spanned(ty, why));
             }
             shape.params.push((ident, ty));
-            continue;
-        }
-        if is_group {
-            if method == Method::Post {
-                let why = "a form says each field of an action, so they are its own";
-                return Err(Error::new_spanned(ident, why));
-            }
-            if let Some(default) = default {
-                let why = "a group has the default of each of its fields on that field";
-                return Err(Error::new_spanned(default, why));
-            }
-            if let Some(attr) = field
-                .attrs
-                .iter()
-                .find(|attr| attr.path().is_ident("serde"))
-            {
-                let why = "a group is read a field at a time, and serde is told of those";
-                return Err(Error::new_spanned(attr, why));
-            }
-            shape.groups.push(ident.clone());
-            let default = quote!(::core::default::Default::default());
-            shape.rest.push((ident, ty, default));
             continue;
         }
         if let Some(expr) = default {
@@ -341,6 +295,63 @@ fn shape(method: Method, path: &LitStr, params: &[String], item: &mut ItemStruct
         .params
         .sort_by_key(|(ident, _)| params.iter().position(|param| ident.unraw() == param));
     Ok(shape)
+}
+
+/// A field that would hide something every route has, or that would give a page many addresses.
+fn refuse_field(method: Method, ident: &Ident, ty: &Type, is_param: bool) -> Result<()> {
+    if ident == "at" {
+        let why = "`at` is the function that makes the address, so no field can have its name";
+        return Err(Error::new_spanned(ident, why));
+    }
+    let methods = [
+        "link",
+        "stay",
+        "more",
+        "rest",
+        "form",
+        "live_form",
+        "redirect",
+    ];
+    if method == Method::Get && !is_param && methods.iter().any(|name| ident == name) {
+        let why = format!(
+            "`{ident}` is a method every address has, and a field of its search would hide it"
+        );
+        return Err(Error::new_spanned(ident, why));
+    }
+    if method == Method::Get && is_one_of(ty, &["HashSet"]) {
+        let why =
+            "a `HashSet` is in no order, so a page would have many addresses: use a `BTreeSet`";
+        return Err(Error::new_spanned(ty, why));
+    }
+    Ok(())
+}
+
+/// A group that is somewhere other than in the search of an address, or that says what is for its own fields to say.
+fn refuse_group(
+    method: Method,
+    field: &Field,
+    default: Option<&Expr>,
+    is_param: bool,
+) -> Result<()> {
+    let ident = &field.ident;
+    if is_param {
+        let why = "a group is no parameter of the path, which has one value there";
+        return Err(Error::new_spanned(ident, why));
+    }
+    if method == Method::Post {
+        let why = "a form says each field of an action, so they are its own";
+        return Err(Error::new_spanned(ident, why));
+    }
+    if let Some(default) = default {
+        let why = "a group has the default of each of its fields on that field";
+        return Err(Error::new_spanned(default, why));
+    }
+    let mut attrs = field.attrs.iter();
+    if let Some(attr) = attrs.find(|attr| attr.path().is_ident("serde")) {
+        let why = "a group is read a field at a time, and serde is told of those";
+        return Err(Error::new_spanned(attr, why));
+    }
+    Ok(())
 }
 
 /// Whether a type is one of `names`, however its path is written.
@@ -728,7 +739,7 @@ mod tests {
                         }
                     ),
                 ),
-                "`filter` is in the path",
+                "a group is no parameter of the path",
             ),
             (
                 expand(

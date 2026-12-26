@@ -105,7 +105,9 @@ async fn ask(app: &Router, address: &str) -> String {
 #[tokio::test]
 async fn an_address_with_a_group_is_what_it_is_with_the_fields_one_by_one() {
     async fn grouped(at: Albums) -> String {
-        format!("{at} {:?}", Flat::from(at.clone()))
+        // `Flat::from` is what sets its `from`.
+        let flat: Flat = at.clone().into();
+        format!("{at} {flat:?}")
     }
     async fn flat(at: Flat) -> String {
         format!("{at} {at:?}")
