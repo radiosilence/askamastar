@@ -60,7 +60,8 @@ async fn a_row_that_opens_leaves_the_list_where_it_is() {
     ))
     .await;
     assert_eq!(page.read(CAME).await, json!("1"), "the piece it is in");
-    assert_eq!(server.app.loads(), loads + 2, "the page and the rest of it");
+    let of = "the page for each of the two requests, and the rest of it";
+    assert_eq!(server.app.loads(), loads + 3, "{of}");
     // It is fifteen rem longer once it is open.
     let saw = page.read(&saw("?open=402")).await;
     let steps = json!([
@@ -190,7 +191,7 @@ async fn a_press_is_marked_until_the_row_is_open() {
                  && document.querySelector('#row-402 .{what}').ariaBusy == 'true' && {OPEN} == ''"
             ))
             .await;
-            assert_eq!(server.app.loads(), loads + 2, "{what}");
+            assert_eq!(server.app.loads(), loads + 3, "{what}");
         }
         // Another is another visit.
         page.press(&format!("#row-404 .{what}")).await;
