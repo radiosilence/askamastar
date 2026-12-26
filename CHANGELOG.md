@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.10.0
+
+### Added
+
+- **A button in a long list can be a submit only while it is pressed.** As a submit is put in the page, Chrome goes over all the fields of its form, so the rest of a list whose rows open by a button took longer to put in the more of it there was: with 7,000 rows, 0.8 s in all in the example and 3.6 s in an application. Such a button is now written with `type="button" data-press="submit"`, and the `<body>` makes it a submit as it is pressed, with the mouse or a key. It does nothing without scripts. A `type="button"` without the `data-press` is left alone, whatever its `form`.
+- **An action can say what it did beside a view.** `(said("Two-step sign-in is off."), Factors { .. })` puts the view on the page and then says the words, in the event that those of a redirect come in. Before, they were dropped from an answer that had a body.
+- **`AskedBy` says whether a page is opened, loaded in place or followed.** It is read from a request by a page's `Cx` or by a layer: `Browser` may be sent to a sign-in on another site, `Page` and `Stream` may not, and `Other` asks for no page. Applications read `last-event-id` and `datastar-request` for it, which are how the `<body>` works and not theirs to know.
+
+### Changed
+
+- **What opens in the rest of a long list is there after one round trip.** The rest is asked for beside a visit that leaves the list on the page, and no longer after it. The server loads the page once more for each such visit to the same path, also for one to another order, filter or tab, where the list is another one and nothing is gained.
+
+### Fixed
+
+- **What is typed while a form is on its way stays when it is answered.** An action that redirects to the page it was sent from emptied its form whatever had been typed since, so the next line of a chat was lost if it was begun before the last one was answered. Text that was typed since stays now. What was sent is taken from in front of it where the server has nothing in the field, and stays with it where the field holds what was saved.
+- **A page reached by going back several at once is where it was left.** It opened at its top if a page after it had been loaded whole, as with `history.go(-2)` or a long press on Back.
+- **What is kept is as it was left while a page is gone back to.** Its fields showed what the server had first drawn until the answer came, which then took away what had been typed meanwhile, and the focus. They say what they did, except where that may be private, as a password or a field with `autocomplete="off"` is, and an element that somebody is in or has typed in stays. One could also stay for good as it was stored, where the page being left had something in its place with `data-ignore-morph`.
+- **An action that an attribute of your own posts leaves people where they have gone.** Somebody who had followed a link or gone back before its answer came was taken to the page that led to, or shown it under the address of another. They stay where they are now, as after a form from `form()`, and are told what was done there. Signing out while a link is loading leads to that link's page and not back to the one being left.
+- **Going back breaks no Content Security Policy.** A style that a script had set, as `data-show` does, was put back as markup, which a policy without `'unsafe-inline'` refuses and reports. It is set as a script sets it, and that of `<html>` is left as it is.
+- **An item that moves from one piece of a long list to another keeps its tick, its text and its focus.** So does one that moves between those and the first of the list. It is known by its `id`, and was drawn again before.
+- **What is kept in the rest of a long list is up to date after going back.** A field in it showed what it was first drawn with, and stayed so although the server had something else by then. It stays as it is if somebody is in it or has typed there since.
+- **An optional field of an address can be set to what a loop in a template runs over.** `at.near(Some(id))` did not compile there, where `Some` is of a reference to a reference, though `at.page(id)` did. The reference also says how such a field is cleared: with a `None` that has its type, as `at.near(None::<u32>)`.
+- **`Back` works where the browser sends no `Referer`.** A form that is sent in place says itself which page it is on, in a header that a `Referrer-Policy` does not take away. Before, the answer led nowhere under `no-referrer`, and nothing told the page that the action was done.
+- **Cloudflare's own errors count as a server that is not there.** It answers for an origin that is away with 520 to 524 and 530, and a visit that met one was left to the browser, which ended whatever the page had going on. It now raises `datastar-unreached`, as after a 502, a 503 or a 504.
+
+### Internal
+
+- **The tests ask GitHub for their tools with a token.** Without one a release failed when others had used up the runner's allowance.
+- **The site's search puts a section whose heading has every word first.** A long section that has them often enough in its text could come before it.
+- **The browser tests leave no Chrome behind.** Each Chrome is in a process group of its own, which is killed whole as its test ends, also by a panic or by Ctrl-C. Before, the processes that Chrome had started went on for minutes, and kept their profile on the disk.
+- **The audit installs only the tools it runs.** It asked GitHub for the others without a token, and failed when that was refused.
+- **What was typed in a kept field is put back only beside the buttons that it had.** Going back compared the field and its form with what the server had drawn, and not the buttons of the form, which may have become those of another record since. A form that has a style was taken for another one, so what was typed in it was lost.
+- **Only `main` can publish to crates.io.** The publish job runs in a GitHub environment that no other branch may use.
+
 ## 0.9.0
 
 ### Changed
