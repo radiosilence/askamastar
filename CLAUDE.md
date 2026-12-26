@@ -150,6 +150,7 @@ mise run fast    # Cargo.lock and format, in seconds; the pre-push hook
 | `src/route.rs` | `Route` and `Address`: reading and writing addresses |
 | `src/action.rs` | `Action`: a form that posts |
 | `src/back.rs` | `Back`: the page a form was sent from |
+| `src/asked_by.rs` | `AskedBy`: whether a page is opened, loaded in place or followed |
 | `src/page.rs` | `Page`: loading a page, serving it and handing it on to be followed |
 | `src/part.rs` | `Part` and `Live`: a view that can load itself, and one written into what is around it |
 | `src/instead.rs` | `instead`: a page drawn in place of one that cannot be loaded |
