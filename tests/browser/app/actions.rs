@@ -32,7 +32,8 @@ pub struct NoteOn {
     text: String,
 }
 
-/// Does `name` after `ms`, and leads to `to`, or fails, which it does when the test says so if it is `held`.
+/// Does `name` after `ms`, and leads to `to`, or fails. If it is `held` it fails when the test has it answered, and if it is
+/// `held back` it is done then.
 #[post("/do")]
 pub struct Do {
     name: String,
@@ -83,7 +84,7 @@ pub async fn act(State(app): State<App>, back: Back, Do { name, ms, to }: Do) ->
     if to == "fail" {
         return Err(StatusCode::INTERNAL_SERVER_ERROR.into());
     }
-    if to == "held" {
+    if to == "held" || to == "held back" {
         app.is_answered().await;
     }
     if to == "words" || to == "held" {
@@ -93,7 +94,7 @@ pub async fn act(State(app): State<App>, back: Back, Do { name, ms, to }: Do) ->
         return Err((StatusCode::BAD_REQUEST, "Say which.").into());
     }
     app.act(&name);
-    if to == "back" {
+    if to == "back" || to == "held back" {
         return Ok(back.or(&Home::at()).into_response());
     }
     let answer = Redirect::to(&to);

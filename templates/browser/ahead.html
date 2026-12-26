@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Ahead</title>
+    {{ askamastar::head() }}
+  </head>
+  <body{{ askamastar::body() }}>
+    <h1 id="heading">Ahead</h1>
+    <main id="all">
+      {#- For one thing after another. -#}
+      <form id="chat"{{ Do::at().form() }}>
+        <input type="hidden" name="{{ Do::TO }}" value="held back">
+        <input id="line" name="{{ Do::NAME }}" data-bind:line aria-label="Line">
+        <input id="line-too" data-bind:line aria-label="Line too">
+        <output id="says" data-text="$line"></output>
+        <input id="beside" aria-label="Beside">
+        <select id="tone" aria-label="Tone"><option>a</option><option>b</option></select>
+        <button>Send</button>
+      </form>
+      <form id="invite"{{ Do::at().form() }}>
+        <input type="hidden" name="{{ Do::TO }}" value="held back">
+        {#- One that tells the server of each letter, as to say that somebody is typing. -#}
+        <input
+          type="email"
+          id="guest"
+          name="{{ Do::NAME }}"
+          data-on:input="@get('/nothing')"
+          aria-label="Guest"
+        >
+        <button>Invite</button>
+      </form>
+      {#- The same, in another element each time something is done. -#}
+      <section id="after-{{ done.len() }}">
+        <form{{ Do::at().form() }}>
+          <input type="hidden" name="{{ Do::TO }}" value="held back">
+          <input id="moved" name="{{ Do::NAME }}" aria-label="Moved">
+          <button>Send</button>
+        </form>
+      </section>
+      {#- For the same thing each time, which has nothing in it at first. -#}
+      <form id="edit"{{ Do::at().form() }}>
+        <input type="hidden" name="{{ Do::TO }}" value="held back">
+        <input
+          id="title"
+          name="{{ Do::NAME }}"
+          value="{% if let Some(title) = done.last() %}{{ title }}{% endif %}"
+          aria-label="Title"
+        >
+        <button>Save</button>
+      </form>
+      <form id="fails"{{ Do::at().form() }}>
+        <input type="hidden" name="{{ Do::TO }}" value="held">
+        <input id="lost" name="{{ Do::NAME }}" aria-label="Lost">
+        <button>Send</button>
+      </form>
+    </main>
+    <ul id="done">{% for name in done %}<li>{{ name }}</li>{% endfor %}</ul>
+  </body>
+</html>
