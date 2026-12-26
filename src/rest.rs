@@ -46,9 +46,9 @@ pub fn rest(id: impl Display) -> Html {
 /// It gives the `<body>` its `rest`, which has what follows. A page without such a link never does.
 ///
 /// - A list is `held` by the address of its page and the `id` of its element: its pieces in order, each with its height
-///   and that without its padding and border, and the version that it was all there at. `it` is the element of a piece and the hash that it was sent with, and may
-///   be in several lists. There is only `room` for as many of those as two lists have, since thousands of elements each is
-///   a lot for a phone, and the list that was on the page longest ago goes first. Short ones count as forty. Lists that
+///   and that without its padding and border, and the version that it was all there at. `it` is the element of a piece and
+///   the hash that it was sent with, and may be in several lists. There is only `room` for as many of those as two lists
+///   have, since thousands of elements each is a lot for a phone, and the list that was on the page longest ago goes first. Short ones count as forty. Lists that
 ///   have the same pieces are of no more addresses than there are pages to go back to, and the one shown.
 /// - An element stays on the page as a visit is made that `stay`s, where the link that comes names the `same` list. At
 ///   the new address it has a list of its own, of the same pieces and of no version. One that is to be patched is copied
@@ -105,6 +105,8 @@ pub fn rest(id: impl Display) -> Html {
 ///   piece is `stale` if it does, and all of it is asked for again as the list is `put` on the page once more. What was
 ///   kept in it as it was put there is `old` until the list is what the server has, and makes room for the server's own if
 ///   that `differs`, unless somebody is in it or has typed there since. So it is as in the rest of a page gone back to.
+///   A page that is `stored` says the version that the list had, so it is no word of the server's. Where the page that
+///   comes has a row of the rest among the first, its patch takes the row there, so what is kept in it goes before that.
 const ATTRIBUTES: &str = concat!(
     r#" data-init="document.body.rest ??= ((body, rest, held, seen) => {"#,
     r#" rest.held = held; let shown = []; const boxes = () => shown.filter(box => box.isConnected), at = box => body.dataset.at + ' ' + box.id;"#,
@@ -120,9 +122,11 @@ const ATTRIBUTES: &str = concat!(
     r#" const paced = (many = 1, left = 1, last = 0) => async () => { if (--left > 0) return;"#,
     r#" const now = await new Promise(requestAnimationFrame), took = now - last;"#,
     r#" left = many = last && took > 60 ? Math.ceil(many / 2) : took < 40 ? Math.min(20, many + 1) : many; last = now; };"#,
-    r#" const back = piece => {"#,
+    r#" const outer = at => Array.from(at.querySelectorAll('[data-keep]')).filter(kept => !at.contains(kept.parentElement.closest('[data-keep]')));"#,
+    r#" const back = (list, piece) => {"#,
     r#" const {at} = piece.it; at.querySelectorAll('form').forEach(body.renew); at.querySelectorAll('input, select, textarea').forEach(body.blank);"#,
     r#" at.querySelectorAll('dialog[open]').forEach(dialog => dialog.removeAttribute('open'));"#,
+    r#" outer(at).forEach(kept => list.old?.add(kept));"#,
     r#" at.style.containIntrinsicBlockSize = 'auto ' + piece.inner + 'px'; piece.copy.replaceWith(at); piece.copy = null; };"#,
     r#" const away = list => list.pieces.filter(piece => piece.copy).map(piece => (({top, bottom}) =>"#,
     r#" [Math.max(0, top - innerHeight, -bottom), piece])(piece.copy.getBoundingClientRect())).sort(([a], [b]) => a - b);"#,
@@ -132,18 +136,19 @@ const ATTRIBUTES: &str = concat!(
     r#" && new Set([...held.keys()].map(key => key.split(' ')[0])).size < 10) return;"#,
     r#" shown.some(box => box.list == list) || held.delete(key); } };"#,
     r#" const put = (box, list) => { halt(list); lost.clear(); box.list = list;"#,
-    r#" list.old = new Set(list.pieces.flatMap(({it}) => { if (it.stale) it.hash = '', list.version = null; return Array.from(it.at.querySelectorAll('[data-keep]')); }));"#,
+    r#" list.old = new Set(); list.stored = !!body.dress; list.pieces.forEach(({it}) => { if (it.stale) it.hash = '', list.version = null; });"#,
     r#" box.replaceChildren(...list.pieces.map(piece => { const {at} = piece.it, copy = piece.copy = document.createElement(at.localName);"#,
     r#" copy.className = at.className; copy.style.cssText = at.style.cssText; copy.style.boxSizing = 'border-box'; copy.style.height = piece.high + 'px'; return copy; }));"#,
     r#" const was = (!body.by || body.by == 'back') && !list.is_whole && history.state?.rest?.[box.id];"#,
     r#" if (was) { box.style.minHeight = was + 'px'; body.by || scrollTo(0, history.state.y); }"#,
     r#" seen.observe(box, {subtree: true, childList: true, attributes: true, characterData: true});"#,
-    r#" Promise.resolve().then(() => away(list).forEach(([far, piece]) => far || back(piece))); };"#,
+    r#" Promise.resolve().then(() => away(list).forEach(([far, piece]) => far || back(list, piece))); };"#,
     r#" const says = (box, {link, is_whole, asking, failed}) => { const has_failed = failed == link.dataset.version;"#,
     r#" link.hidden = !!is_whole && !has_failed; link.ariaBusy = asking ? true : null; link.toggleAttribute('data-failed', has_failed);"#,
     r#" if (is_whole || has_failed) box.style.minHeight = ''; };"#,
     r#" const copy = at => { const one = at.cloneNode(true), [from, to] = [at, one].map(one => Array.from(one.querySelectorAll('[data-keep]')));"#,
-    r#" to.forEach((kept, nth) => kept.outerHTML = body.drawn.get(from[nth]) ?? ''); return one; };"#,
+    r#" to.forEach((kept, nth) => { const html = body.drawn.get(from[nth]); if (html) kept.insertAdjacentHTML('beforebegin', html), body.drawn.set(kept.previousElementSibling, html); kept.remove(); });"#,
+    r#" return one; };"#,
     r#" const own = (list, piece) => { const {it} = piece; it.at.contains(body.pressed) && body.press();"#,
     r#" if ([...held.values()].some(other => other != list && other.pieces.some(one => one.it == it))) { piece.it = {...it}; it.at = copy(it.at); }"#,
     r#" return piece.it; };"#,
@@ -188,12 +193,12 @@ const ATTRIBUTES: &str = concat!(
     r#" if (name(one)) goes = !ids.includes(name(one)) ? one : one.hasAttribute('data-keep') ? null : goes;"#,
     r#" if (goes) { move(box, seat, at.nextSibling); move(seat, goes, null); }"#,
     r#" rows.forEach(row => { if (!at.contains(row)) take(row), move(at, row, null); });"#,
-    r#" at.querySelectorAll('[data-keep]').forEach(kept => list.old?.has(kept) && differs(kept) && !kept.contains(document.activeElement) && kept.remove());"#,
-    r#" const keeps = new Set(at.querySelectorAll('[data-keep]'));"#,
+    r#" outer(at).forEach(kept => list.old?.has(kept) && differs(kept) && !kept.contains(document.activeElement) && kept.remove());"#,
+    r#" const keeps = new Set(outer(at));"#,
     r#" const place = Array.from(box.children).indexOf(at); patched = at; body.deafen();"#,
     r#" document.dispatchEvent(new CustomEvent('datastar-fetch', {detail: {type: 'datastar-patch-elements', el: box,"#,
     r#" argsRaw: {elements: html, selector: '#' + CSS.escape(box.id) + ' > :nth-child(' + (place + 1) + ')'}}}));"#,
-    r#" patched = null; body.dataset.seen = version; const patch = box.children[place], kept = Array.from(patch.querySelectorAll('[data-keep]'));"#,
+    r#" patched = null; body.dataset.seen = version; const patch = box.children[place], kept = outer(patch);"#,
     r#" kept.forEach(one => keeps.has(one) || news.has(name(one)) && body.drawn.set(one, news.get(name(one))));"#,
     r#" piece.it = {at: patch, hash, sent: hash, stale: kept.some(differs)};"#,
     r#" const last = writes == body ? had : writes; if (last && document.activeElement == body && last != body && body.contains(last)) last.focus({preventScroll: true}); }"#,
@@ -202,8 +207,8 @@ const ATTRIBUTES: &str = concat!(
     r#" seat.remove(); seat.replaceChildren(); if (box.isConnected && box.list) lose(gone, had); };"#,
     r#" const work = async (box, list) => { if (list.stop) return;"#,
     r#" const stop = list.stop = new AbortController(), {signal} = stop, turn = paced(); let version;"#,
-    r#" try { await null; for (const [, piece] of away(list)) { await turn(); if (signal.aborted || box.list != list) return; piece.copy && back(piece); }"#,
-    r#" for (;;) { if (signal.aborted || box.list != list || body.ariaBusy) return; if (list.version == list.link.dataset.version) list.old = null;"#,
+    r#" try { await null; for (const [, piece] of away(list)) { await turn(); if (signal.aborted || box.list != list) return; piece.copy && back(list, piece); }"#,
+    r#" for (;;) { if (signal.aborted || box.list != list || body.ariaBusy) return; if (!list.stored && list.version == list.link.dataset.version) list.old = null;"#,
     r#" if ([list.version, list.failed].includes(list.link.dataset.version)) return;"#,
     r#" if (version != null) { version = null; await new Promise(done => setTimeout(done, 2000)); continue; }"#,
     r#" version = list.link.dataset.version; list.asking = true; says(box, list); await ask(box, list, signal, turn).finally(() => rise(box));"#,
@@ -216,7 +221,11 @@ const ATTRIBUTES: &str = concat!(
     r#" rest.stop = () => boxes().forEach(({list}) => { halt(list); if (list) list.failed = null; });"#,
     r#" rest.clear = () => (held.clear(), lost.clear());"#,
     r#" rest.high = () => { const high = boxes().filter(box => box.list).map(box => [box.id, box.offsetHeight]); return high.length ? {rest: Object.fromEntries(high)} : {}; };"#,
-    r#" rest.before = page => { seen.takeRecords(); left.takeRecords(); focus = document.activeElement; old = Array.from(body.old); page && boxes().forEach(({list}) => list?.pieces.forEach(piece =>"#,
+    r#" rest.before = (page, elements) => { seen.takeRecords(); page && elements && !body.dress && boxes().forEach(({list}) => { if (!list) return;"#,
+    r#" list.stored = false; if (!list.old?.size) return; const to = new DOMParser().parseFromString(elements, 'text/html');"#,
+    r#" list.old.forEach(kept => { const one = to.getElementById(name(kept)); if (!one || one.closest('[data-pieces]')) return; one.removeAttribute('data-ignore-morph');"#,
+    r#" one.outerHTML == body.drawn.get(kept) || kept.contains(document.activeElement) || kept.remove(); }); });"#,
+    r#" left.takeRecords(); focus = document.activeElement; old = Array.from(body.old); page && boxes().forEach(({list}) => list?.pieces.forEach(piece =>"#,
     r#" { if (piece.copy) return; const {at} = piece.it, style = getComputedStyle(at); piece.high = at.getBoundingClientRect().height;"#,
     r#" piece.inner = ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'].reduce((high, side) => high - parseFloat(style[side]), piece.high); })); };"#,
     r#" rest.after = () => { const changed = seen.takeRecords(), gone = left.takeRecords();"#,

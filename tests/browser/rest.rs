@@ -1141,6 +1141,81 @@ async fn what_is_kept_in_a_piece_that_was_sent_before_is_the_servers_after_going
     titled(true).await;
 }
 
+/// The page is still the stored one as the visit back is given up for what the action leads to.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_is_kept_in_a_piece_is_the_servers_after_an_action_on_the_way_back() {
+    let (server, mut page) = all_of("/shelf").await;
+    page.press("#to-third").await;
+    page.until(&shows("Third", "/third")).await;
+    server.app.act("title 300");
+    server.app.act("hold");
+    server.app.hold();
+    page.go(-1).await;
+    page.until("!!document.querySelector('#title-300') && document.body.ariaBusy == 'true'")
+        .await;
+    page.press("#here button").await;
+    page.until("!!document.querySelector('#here[aria-busy]') || document.body.moves > 0")
+        .await;
+    server.app.answer();
+    page.until(&format!(
+        "{} && {IDLE} && !!document.querySelector('#row-300 b')",
+        has("600")
+    ))
+    .await;
+    page.settles("document.querySelector('#title-300').value == 'titled'")
+        .await;
+    page.close().await;
+}
+
+/// A piece that is kept is not brought up to date, so what is in it is not taken out for something newer.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_is_kept_in_a_piece_that_is_kept_is_there_after_going_back() {
+    let (server, mut page) = at("/plain").await;
+    server.app.act("keep");
+    page.read("document.body.visit('/shelf')").await;
+    page.until(&format!("{} && {IDLE}", has("600"))).await;
+    page.press("#to-third").await;
+    page.until(&shows("Third", "/third")).await;
+    server.app.act("title 300");
+    page.go(-1).await;
+    page.until(&format!(
+        "{} && {IDLE} && document.querySelector('#all').dataset.version == 1",
+        has("600")
+    ))
+    .await;
+    page.settles("!!document.querySelector('#title-300')").await;
+    page.close().await;
+}
+
+/// The page's own answer takes the row out of the rest, which has it as it was left by the time that comes.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_is_kept_in_a_row_that_left_the_rest_is_the_servers_after_going_back() {
+    let (server, mut page) = all_of("/shelf").await;
+    page.press("#to-third").await;
+    page.until(&shows("Third", "/third")).await;
+    for n in 0..61 {
+        server.app.act(&format!("drop {n}"));
+    }
+    server.app.act("title 100");
+    server.app.act("hold");
+    server.app.hold();
+    page.go(-1).await;
+    page.until("!!document.querySelector('#rest #title-100')")
+        .await;
+    server.app.answer();
+    page.until(&format!(
+        "{} && {IDLE} && !!document.querySelector('#shelf > ul #row-100')",
+        has("539")
+    ))
+    .await;
+    page.settles("document.querySelector('#title-100').value == 'titled'")
+        .await;
+    page.close().await;
+}
+
 /// Somebody may write in it before the server has said what is new.
 #[tokio::test]
 #[ignore = "needs Chrome"]
