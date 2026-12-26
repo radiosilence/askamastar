@@ -9,6 +9,7 @@ mod client;
 
 // The example's files name these as an application's do, by `crate`.
 use albums::{by_hand, routes, session, shelf};
+use askamastar::RouterExt as _;
 use axum::Router;
 use client::{Following, IN_PLACE, ask, attribute, send, text, version};
 use futures_util::StreamExt as _;
@@ -283,4 +284,52 @@ async fn the_rest_of_the_titles_is_what_the_page_does_not_have() {
         ask(&app, "/titles?whole=true", &nowhere).await.status(),
         404
     );
+}
+
+/// Beside a visit, the browser knows no more than where that goes and which list it has.
+#[tokio::test]
+async fn the_rest_is_asked_for_at_the_address_of_a_visit() {
+    let (shelf, _, app) = both();
+    for n in 0..200 {
+        shelf.add("Various", &format!("Volume {n:03}"), 1999);
+    }
+    let within = app.clone().under("/music");
+    for (app, first) in [(&app, ""), (&within, "/music")] {
+        let headers = [IN_PLACE, ("askamastar-rest", "rest")];
+        let whole = format!("{first}/titles?whole=true&open=124");
+        let whole = text(ask(app, &whole, &headers).await).await;
+        let at = format!("{first}/titles?open=124");
+        let beside = async |at: &str, list: &str| {
+            let list = list.replace('/', "%2F");
+            let of = [("askamastar-has", ""), ("askamastar-beside", &list)];
+            ask(app, at, &[&headers[..], &of].concat()).await
+        };
+        let answer = beside(&at, &format!("{first}/titles")).await;
+        let of = percent_encoding::percent_decode(answer.headers()["askamastar-of"].as_bytes());
+        let of = of.decode_utf8().unwrap().into_owned();
+        assert_eq!(text(answer).await, whole);
+
+        // It is what the link on the page says.
+        let page = text(ask(app, &at, &[]).await).await;
+        let (to, version) = of.split_once(' ').unwrap();
+        let link = format!(
+            " href=\"{}\" data-visit=\"rest\" data-rest=\"rest\" data-version=\"{version}\"",
+            to.replace('&', "&#38;")
+        );
+        assert!(page.contains(&link), "{link}");
+
+        // Another list has nothing of this one, and a page with all of it has no link to that.
+        for (at, list) in [(&*at, "/other"), (to, &format!("{first}/titles"))] {
+            let answer = beside(at, list).await;
+            assert_eq!(answer.status(), 204, "{at} {list}");
+            assert!(!answer.headers().contains_key("askamastar-of"));
+            // It is at the address of a page, which a cache would have it for.
+            assert_eq!(answer.headers()["cache-control"], "no-store");
+        }
+
+        // So is what is said of an address that cannot be read, though that is a page of the application's own.
+        let answer = beside(&format!("{first}/albums/five"), "/titles").await;
+        assert_eq!(answer.status(), 404);
+        assert_eq!(answer.headers()["cache-control"], "no-store");
+    }
 }

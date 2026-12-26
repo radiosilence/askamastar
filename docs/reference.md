@@ -124,6 +124,12 @@ place, and goes on with it.
   stays with it for as long as that says the same, and nobody loses their place in it. Without it, such a link has all of
   the rest sent again. It has everything that the list is ordered and narrowed by, and nothing that may differ while the
   list is the same. That is the address without what is open, and without how much is shown of a list that has `more`.
+- The rest of a list with `data-list` is asked for beside a visit that such a link or form makes, so what opens in it is
+  there after one round trip. That is a second request, for which the server loads the page once more, and it goes with
+  every such visit to the same path with another search: a tab, a filter or another order as well as a row that opens.
+  Where `data-list` is another one then, or the link to all of the list has another path than the page, it brings
+  nothing, and the rest is asked for once the page is there. A page with two such lists makes one request for each. A
+  list that changes between the two is loaded whole twice.
 
 What is open is in the address, so that Back closes it. A link in each row to the page with that row open as well would be
 another in every row once one has opened, and all of the list would be sent again for that. A button is the same whatever
@@ -206,10 +212,11 @@ since is then changed on it. Attributes named by `data-preserve-attr` stay as th
 [kept](crate::keep()) is shown as the server first drew it, with what its fields said, unless that may be private: a
 password, a one-time code, something of a payment card, or whatever has `autocomplete="off"`, on the field or on its
 form. [`keep`](crate::keep()) says which other fields are as they were drawn. The server's own element takes its place
-with the answer, unless somebody is in it or has typed there by then. The `style` of `<html>` is that of the page being
-left until the answer comes, so one that differs from page to page goes on the `<body>`. The pages are forgotten where
-the browser loads a page whole, as after signing out with `afresh`, and by a visit that is redirected. `Cache-Control:
-no-store` does not forget them, so signing out is an action, or a link with `rel="external"`.
+with the answer, unless somebody is in it or has typed there by then. In the rest of a list that is only where the
+server has something else for it. The `style` of `<html>` is that of the page being left until the answer comes, so one
+that differs from page to page goes on the `<body>`. The pages are forgotten where the browser loads a page whole, as
+after signing out with `afresh`, and by a visit that is redirected. `Cache-Control: no-store` does not forget them, so
+signing out is an action, or a link with `rel="external"`.
 
 The pages before those in a tab's history are the browser's, which may show one as it was left, even after somebody
 has signed out. A page with something private on it sends `Cache-Control: no-store`, and a field for something private
