@@ -47,15 +47,15 @@ const SEEN: &str = "data-seen=\"\"";
 ///   changes what is different. A picture that had loaded is drawn with the rest, not a moment later as a lazy one is.
 ///   A dialog is closed, and nothing is on its way. What is kept is as the server drew it, which `note` has, and `fill`
 ///   notes what its fields said. A field is known by its `id` and its name, where there are as many of those in what
-///   was drawn. It and its form are to be as they were drawn, but for what changes as they are used, since a patch may
-///   have made it another row's, whose action is in an attribute of either. Nothing is noted of a field that may be
-///   private, as it, its form or its type says, now or as drawn, nor of one that is on its way to the server. `recall`
-///   sets that as somebody typing it would, so the server's is still what the form is `reset` to. Datastar does not
-///   compare what is kept, nor what the application has it ignore, so what came with the stored page is `old`: it goes
-///   as the answer is put on the page, which brings its own, unless somebody is in it or has typed there since. What
-///   Datastar ignores on both pages, such as a player, has been there all along. The pages are in the memory of this
-///   document, so what loads another forgets them, as signing out does. So does a visit that is redirected, which one
-///   that signs somebody out by a link may be.
+///   was drawn. It, its form and the buttons in that are to be as they were drawn, but for what changes as they are
+///   used, since a patch may have made it another row's, whose action is in an attribute of one of them. Nothing is
+///   noted of a field that may be private, as it, its form or its type says, now or as drawn, nor of one that is on its
+///   way to the server. `recall` sets that as somebody typing it would, so the server's is still what the form is
+///   `reset` to. Datastar does not compare what is kept, nor what the application has it ignore, so what came with the
+///   stored page is `old`: it goes as the answer is put on the page, which brings its own, unless somebody is in it or
+///   has typed there since. What Datastar ignores on both pages, such as a player, has been there all along. The pages
+///   are in the memory of this document, so what loads another forgets them, as signing out does. So does a visit that
+///   is redirected, which one that signs somebody out by a link may be.
 /// - A Content Security Policy refuses a style in markup, and not one that a script sets. So a stored page has the
 ///   styles there were in `data-left-style`, and `recall` has them set as a script does before anything reads where
 ///   things are, or what has a transition would move. That needs no telling who gave an element its style: one that the
@@ -314,10 +314,12 @@ const ATTRIBUTES: &str = concat!(
     r#" el.note = () => document.querySelectorAll('[data-keep]').forEach(kept => el.drawn.has(kept) || el.drawn.set(kept, kept.outerHTML));"#,
     r#" el.note();"#,
     r#" el.fill = (to, from) => { const what = 'input:not([type=hidden], [type=file], [type=submit], [type=button], [type=reset], [type=image]), textarea, select';"#,
-    r#" const is_box = ({type}) => ['checkbox', 'radio'].includes(type), changing = ['value', 'checked', 'class', 'style', 'aria-busy', 'data-failed'];"#,
+    r#" const is_box = ({type}) => ['checkbox', 'radio'].includes(type), changing = ['checked', 'class', 'style', 'disabled', 'data-failed', 'data-left-style'];"#,
     r#" const is_private = field => field.type == 'password' || [field, el.of(field)].some(one => /\boff\b|password|one-time-code|\bcc-/i.test(one?.getAttribute('autocomplete')));"#,
-    r#" const written = field => JSON.stringify([field, el.of(field)].map(one => one && [one.localName == 'form' && el.posts(one),"#,
-    r#" ...one.getAttributeNames().filter(name => !changing.includes(name)).sort().map(name => [name, one.getAttribute(name)])]));"#,
+    r#" const has = (one, but) => one.getAttributeNames().filter(name => name != but && !changing.includes(name) && !name.startsWith('aria-'))"#,
+    r#".sort().map(name => [name, one.getAttribute(name)]);"#,
+    r#" const written = field => JSON.stringify([has(field, 'value'), (form => form && [has(form), el.posts(form), el.fields(form)"#,
+    r#".filter(one => form.contains(one) && one.matches('button, [type=submit], [type=button], [type=reset]')).map(one => has(one, 'type'))])(el.of(field))]);"#,
     r#" const kinds = one => [one, ...one.querySelectorAll(what)].filter(field => field.matches(what)).reduce((kinds, field) =>"#,
     r#" ((kinds[[field.id, field.name, is_box(field) && field.value].join('\n')] ??= []).push(field), kinds), {});"#,
     r#" const says = field => is_box(field) ? field.checked : field.options ? Array.from(field.selectedOptions, ({value}) => value) : field.value;"#,

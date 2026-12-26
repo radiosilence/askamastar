@@ -19,8 +19,13 @@ pub(crate) const KEEP: &str = " data-keep=\"\" data-ignore-morph=\"\"";
 /// takes its place with the answer, unless somebody is in it or has typed there by then. A field is as it was drawn if
 /// what it said may be private: a password, a one-time code, something of a payment card, or whatever has
 /// `autocomplete="off"`, on the field or on its form. So is one whose form was still being sent, one that a `form`
-/// attribute ties to a form it is not in, and one whose attributes, or its form's, have changed since, as those of
-/// another row have. Its value, class and style may change.
+/// attribute ties to a form it is not in, and one whose attributes, or those of its form or of a button in that, have
+/// changed since, as those of another row have. What says how they look or what state they are in may change.
+///
+/// Two things are not seen by that. An action on an element around the field may have become another row's while the
+/// field did not change, so it goes on the field, its form or a button in the form. And only a form from
+/// [`form`](crate::Action::form) is known to be on its way, so the text of one that a `@post` of your own sends is
+/// there again if the page is left before the answer.
 ///
 /// A page is its address, the search included, so following a link to `?page=2` leaves it for another. The exceptions are
 /// a search that is being typed, and a link written with [`stay`](crate::Address::stay) or
