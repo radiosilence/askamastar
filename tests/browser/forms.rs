@@ -2,7 +2,8 @@
 
 use serde_json::json;
 
-use crate::{IDLE, at};
+use crate::chrome::Chrome;
+use crate::{IDLE, at, did};
 
 /// The form that `field` is in, in the page's script.
 fn form_of(field: &str) -> String {
@@ -553,6 +554,157 @@ async fn what_is_searched_for_is_the_addresss_to_say() {
     page.until(&format!(
         "location.search == '' && {IDLE} && {}",
         holds("q", "")
+    ))
+    .await;
+    page.close().await;
+}
+
+/// A page that is not live, one that is, and one that is told of what an action did only after its answer.
+const AHEAD: [&str; 3] = [
+    "/ahead",
+    "/ahead?is_live=true",
+    "/ahead?is_live=true&ms=300",
+];
+
+/// Writes `text` in `field`, sends it with Enter, and has the action wait for its answer.
+async fn send(page: &mut Chrome, field: &str, text: &str) {
+    page.write(&format!("#{field}"), text).await;
+    page.enter().await;
+    page.until(&format!("{}.ariaBusy == 'true'", form_of(field)))
+        .await;
+}
+
+/// Writes `text` where the caret is.
+async fn go_on(page: &mut Chrome, text: &str) {
+    for letter in text.chars() {
+        page.ask("Input.insertText", json!({"text": letter.to_string()}))
+            .await;
+    }
+}
+
+/// The caret is in the middle of it. What was not typed since is as the server wrote it.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_is_typed_behind_what_was_sent_is_for_the_next() {
+    for path in AHEAD {
+        let (server, mut page) = at(path).await;
+        page.read(&choose("tone", 1)).await;
+        page.write("#beside", "gone").await;
+        send(&mut page, "line", "one").await;
+        go_on(&mut page, "two").await;
+        page.read("document.querySelector('#line').setSelectionRange(4, 4)")
+            .await;
+        server.app.answer();
+        page.until(&format!(
+            "{IDLE} && {} && {} && {} && {} && {} && {}",
+            did("one"),
+            holds("line", "two"),
+            holds("line-too", "two"),
+            says("two"),
+            holds("beside", ""),
+            holds("tone", "a"),
+        ))
+        .await;
+        go_on(&mut page, "-").await;
+        page.settles(&format!("{} && {}", holds("line", "t-wo"), says("t-wo")))
+            .await;
+        // It is sent as any other.
+        page.enter().await;
+        page.settles(&format!(
+            "{IDLE} && {} && {}",
+            did("one,t-wo"),
+            holds("line", "")
+        ))
+        .await;
+        page.close().await;
+    }
+}
+
+/// The one has no caret that a script could ask for. The other is in another form's element by then.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_is_typed_behind_what_was_sent_is_for_the_next_in_any_field() {
+    for (field, first, second) in [("guest", "a@b.c", "x@y.z"), ("moved", "one", "two")] {
+        for path in AHEAD {
+            let (server, mut page) = at(path).await;
+            send(&mut page, field, first).await;
+            go_on(&mut page, second).await;
+            server.app.answer();
+            page.settles(&format!(
+                "{IDLE} && {} && {}",
+                did(first),
+                holds(field, second)
+            ))
+            .await;
+            page.close().await;
+        }
+    }
+}
+
+/// It begins as what was sent did, and nothing of that is left in it. The other had nothing in it as it was sent.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_is_typed_in_place_of_what_was_sent_stays() {
+    for path in AHEAD {
+        let (server, mut page) = at(path).await;
+        send(&mut page, "line", "one").await;
+        page.read("document.querySelector('#line').select()").await;
+        go_on(&mut page, "one more").await;
+        page.write("#beside", "new").await;
+        server.app.answer();
+        page.settles(&format!(
+            "{IDLE} && {} && {} && {}",
+            did("one"),
+            holds("line", "one more"),
+            holds("beside", "new")
+        ))
+        .await;
+        page.close().await;
+    }
+}
+
+/// The field had nothing in it before the first, and the server says what was sent from then on.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_is_typed_behind_what_was_saved_is_more_of_it() {
+    for path in AHEAD {
+        let (server, mut page) = at(path).await;
+        send(&mut page, "title", "one").await;
+        go_on(&mut page, " two").await;
+        server.app.answer();
+        page.settles(&format!(
+            "{IDLE} && {} && {}",
+            did("one"),
+            holds("title", "one two")
+        ))
+        .await;
+        server.app.hold();
+        page.enter().await;
+        page.until(&format!("{}.ariaBusy == 'true'", form_of("title")))
+            .await;
+        go_on(&mut page, "!").await;
+        server.app.answer();
+        page.settles(&format!(
+            "{IDLE} && {} && {}",
+            did("one,one two"),
+            holds("title", "one two!")
+        ))
+        .await;
+        page.close().await;
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_is_typed_behind_what_failed_stays_with_it() {
+    let (server, mut page) = at("/ahead").await;
+    send(&mut page, "lost", "one").await;
+    go_on(&mut page, "two").await;
+    server.app.answer();
+    page.settles(&format!(
+        "!!{}.dataset.failed && {}",
+        form_of("lost"),
+        holds("lost", "onetwo")
     ))
     .await;
     page.close().await;

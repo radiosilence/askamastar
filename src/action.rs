@@ -25,9 +25,9 @@ impl Action {
     ///
     /// Text stays where somebody else changes the very same thing meanwhile, too, and what is sent then replaces theirs. A
     /// field that shares its name with others of the form, or whose form gains or loses a name, needs an `id` for that.
-    /// Once the form is answered, and has not failed, its fields say what the server does again. They also do as soon as
-    /// a `@post` or `@get` of your own is made from inside the form, and where the server draws something else in one that
-    /// it makes `readonly` or `disabled`. A box that is ticked or an option that is chosen always does, and so does an
+    /// Once the form is answered, and has not failed, its fields say what the server does again, but for text that was
+    /// typed since it was sent. They also do as soon as a `@post` or `@get` of your own is made from inside the form, and
+    /// where the server draws something else in one that it makes `readonly` or `disabled`. A box that is ticked or an option that is chosen always does, and so does an
     /// element of your own.
     ///
     /// Give the form an `id`, or its fields, where what is around it may be another element the next time, such as one
@@ -40,8 +40,13 @@ impl Action {
     /// as another folder is chosen. What may have a line break in it goes in a `<textarea hidden>`, since such an
     /// `<input>` leaves those out.
     ///
-    /// An action that redirects empties its form. One that answers with a view leaves it as it is, since the view may be
-    /// there to say what is wrong with what was typed. Where the form in that view is for the next thing, as where a key
+    /// An action that redirects empties its form, but for text that was typed since it was sent, such as the next line of a
+    /// chat. Where that was typed behind what was sent, what becomes of the two is for the server to say. If it has nothing
+    /// in the field by then, the field is for one thing after another, and what was sent is taken out. If it has something,
+    /// as in a title that was saved, both stay. They do if the action fails, too.
+    ///
+    /// One that answers with a view leaves its form as it is, since the view may be there to say what is wrong with what
+    /// was typed. Where the form in that view is for the next thing, as where a key
     /// was made and is shown this once, it says so in a hidden field, such as how many there are now.
     ///
     /// It may be in a part of a page that is drawn as the page is loaded, or by the handler that answers with it. Drawn
