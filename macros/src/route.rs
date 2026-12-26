@@ -30,6 +30,8 @@ struct Shape {
     params: Vec<(Ident, Type)>,
     /// The others, each with the expression that makes its default.
     rest: Vec<(Ident, Type, TokenStream)>,
+    /// Those of them that hold fields which several addresses share.
+    groups: Vec<Ident>,
     /// The names of those that are `None` where a form leaves them out.
     optional: Vec<String>,
     /// Whether the last of `params` is all that is left of the path.
@@ -53,10 +55,8 @@ pub fn expand(method: Method, path: &LitStr, mut item: ItemStruct) -> Result<Tok
     let mut shape = shape(method, path, &params, &mut item)?;
     shape.has_rest = has_rest;
 
-    let keys = shape
-        .rest
-        .iter()
-        .map(|(ident, ..)| ident.unraw().to_string());
+    let keys = shape.keys();
+    let read = read(&item, &shape)?;
     let (filter, derives, own) = match method {
         Method::Get => (
             quote!(GET),
@@ -68,6 +68,20 @@ pub fn expand(method: Method, path: &LitStr, mut item: ItemStruct) -> Result<Tok
         ),
         Method::Post => (quote!(POST), quote!(), action(path, &fixed, &shape, &item)),
     };
+    // One with a group is not read by serde as a whole, which has only texts for what is in another struct.
+    let deserialize = shape
+        .groups
+        .is_empty()
+        .then(|| quote!(::askamastar::__private::serde::Deserialize));
+    for field in &mut item.fields {
+        if field
+            .ident
+            .as_ref()
+            .is_some_and(|name| shape.groups.contains(name))
+        {
+            field.attrs.push(parse_quote!(#[serde(flatten)]));
+        }
+    }
     let extract = extract(
         &item,
         &shape,
@@ -80,7 +94,7 @@ pub fn expand(method: Method, path: &LitStr, mut item: ItemStruct) -> Result<Tok
     }
     let name = &item.ident;
     Ok(quote! {
-        #[derive(#derives ::askamastar::__private::serde::Deserialize)]
+        #[derive(#derives #deserialize)]
         #[serde(crate = "::askamastar::__private::serde")]
         #item
 
@@ -88,11 +102,108 @@ pub fn expand(method: Method, path: &LitStr, mut item: ItemStruct) -> Result<Tok
             const PATH: &'static str = #path;
             const METHOD: ::askamastar::__private::axum::routing::MethodFilter =
                 ::askamastar::__private::axum::routing::MethodFilter::#filter;
-            const KEYS: &'static [&'static str] = &[#(#keys),*];
+            const KEYS: &'static [&'static str] = #keys;
+            #read
         }
 
         #own
         #extract
+    })
+}
+
+/// `#[group]`: fields that several addresses have, which are in each as if they were its own.
+pub fn group(mut item: ItemStruct) -> Result<TokenStream> {
+    if !item.generics.params.is_empty() {
+        let why = "a group is a plain struct: its fields own what the address says";
+        return Err(Error::new_spanned(&item.generics, why));
+    }
+    let nowhere = LitStr::new("/", item.ident.span());
+    let shape = shape(Method::Get, &nowhere, &[], &mut item)?;
+    if let Some(group) = shape.groups.first() {
+        return Err(Error::new_spanned(group, "a group has no other in it"));
+    }
+    let (name, vis) = (&item.ident, &item.vis);
+    let keys = shape.keys();
+    let (setters, consts, defaults) = (shape.setters(vis), shape.consts(vis), &shape.defaults);
+    let plain = shape
+        .rest
+        .iter()
+        .map(|(ident, _, default)| quote!(#ident: #default));
+    Ok(quote! {
+        #[derive(
+            ::core::clone::Clone,
+            ::askamastar::__private::serde::Serialize,
+            ::askamastar::__private::serde::Deserialize,
+        )]
+        #[serde(crate = "::askamastar::__private::serde")]
+        #item
+
+        #[allow(dead_code, clippy::needless_update)]
+        impl #name {
+            #(#setters)*
+            #(#consts)*
+            #(#defaults)*
+        }
+
+        impl ::core::default::Default for #name {
+            fn default() -> Self {
+                Self { #(#plain,)* }
+            }
+        }
+
+        impl ::askamastar::__private::Group for #name {
+            const KEYS: &'static [&'static str] = #keys;
+        }
+    })
+}
+
+/// How a route that has groups is read: its own fields by themselves, and each group from the same text. serde would read a
+/// struct in another from a copy of what was sent in which everything is a text, so no number and no `bool`.
+fn read(item: &ItemStruct, shape: &Shape) -> Result<TokenStream> {
+    if shape.groups.is_empty() {
+        return Ok(quote! {
+            fn read(text: &str) -> ::core::result::Result<Self, ::askamastar::__private::ReadError> {
+                ::askamastar::__private::read(text)
+            }
+        });
+    }
+    if has_default(&item.attrs)? {
+        let why = "an address with a group has the default of each field on that field";
+        return Err(Error::new_spanned(&item.ident, why));
+    }
+    let groups = &shape.groups;
+    let is_group = |field: &&Field| {
+        field
+            .ident
+            .as_ref()
+            .is_some_and(|name| groups.contains(name))
+    };
+    let own = item.fields.iter().filter(|field| !is_group(field));
+    let names: Vec<_> = own.clone().map(|field| &field.ident).collect();
+    let fields = own.map(|field| {
+        let attrs = field
+            .attrs
+            .iter()
+            .filter(|attr| attr.path().is_ident("serde"));
+        let (name, ty) = (&field.ident, &field.ty);
+        quote!(#(#attrs)* #name: #ty)
+    });
+    let attrs = item
+        .attrs
+        .iter()
+        .filter(|attr| attr.path().is_ident("serde"));
+    Ok(quote! {
+        fn read(text: &str) -> ::core::result::Result<Self, ::askamastar::__private::ReadError> {
+            #[derive(::askamastar::__private::serde::Deserialize)]
+            #[serde(crate = "::askamastar::__private::serde")]
+            #(#attrs)*
+            struct __Own { #(#fields),* }
+            let __Own { #(#names),* } = ::askamastar::__private::read(text)?;
+            ::core::result::Result::Ok(Self {
+                #(#names,)*
+                #(#groups: ::askamastar::__private::read(text)?,)*
+            })
+        }
     })
 }
 
@@ -101,6 +212,7 @@ fn shape(method: Method, path: &LitStr, params: &[String], item: &mut ItemStruct
     let mut shape = Shape {
         params: Vec::new(),
         rest: Vec::new(),
+        groups: Vec::new(),
         optional: Vec::new(),
         has_rest: false,
         defaults: Vec::new(),
@@ -118,6 +230,12 @@ fn shape(method: Method, path: &LitStr, params: &[String], item: &mut ItemStruct
         let default = take_default(field)?;
         let ident = field.ident.clone().expect("the fields are named");
         let ty = field.ty.clone();
+        let groups = field
+            .attrs
+            .iter()
+            .filter(|attr| attr.path().is_ident("group"));
+        let is_group = groups.count() > 0;
+        field.attrs.retain(|attr| !attr.path().is_ident("group"));
         if ident == "at" {
             let why = "`at` is the function that makes the address, so no field can have its name";
             return Err(Error::new_spanned(ident, why));
@@ -150,11 +268,37 @@ fn shape(method: Method, path: &LitStr, params: &[String], item: &mut ItemStruct
                     format!("`{ident}` is in the path, so every address gives it"),
                 ));
             }
+            if is_group {
+                let why = format!("`{ident}` is in the path, which has one value there");
+                return Err(Error::new_spanned(ident, why));
+            }
             if is_one_of(&ty, &LISTS) {
                 let why = "a parameter of a path is one value: `{*parameter}` is a text with every `/` in it";
                 return Err(Error::new_spanned(ty, why));
             }
             shape.params.push((ident, ty));
+            continue;
+        }
+        if is_group {
+            if method == Method::Post {
+                let why = "a form says each field of an action, so they are its own";
+                return Err(Error::new_spanned(ident, why));
+            }
+            if let Some(default) = default {
+                let why = "a group has the default of each of its fields on that field";
+                return Err(Error::new_spanned(default, why));
+            }
+            if let Some(attr) = field
+                .attrs
+                .iter()
+                .find(|attr| attr.path().is_ident("serde"))
+            {
+                let why = "a group is read a field at a time, and serde is told of those";
+                return Err(Error::new_spanned(attr, why));
+            }
+            shape.groups.push(ident.clone());
+            let default = quote!(::core::default::Default::default());
+            shape.rest.push((ident, ty, default));
             continue;
         }
         if let Some(expr) = default {
@@ -264,16 +408,7 @@ fn address(path: &LitStr, fixed: &[String], shape: &Shape, item: &ItemStruct) ->
         .iter()
         .map(|(ident, _, default)| quote!(#ident: #default));
     let plain = plain.collect::<Vec<_>>();
-    let setters = shape.rest.iter().map(|(ident, ty, _)| {
-        let doc = format!("The same address with another `{}`.", ident.unraw());
-        quote! {
-            #[doc = #doc]
-            #[must_use]
-            #vis fn #ident(&self, #ident: impl ::askamastar::Arg<#ty>) -> Self {
-                Self { #ident: ::askamastar::Arg::arg(#ident), ..::core::clone::Clone::clone(self) }
-            }
-        }
-    });
+    let setters = shape.setters(vis);
     let doc = format!("The address `{}`.", path.value());
     quote! {
         #[allow(dead_code, clippy::needless_update)]
@@ -382,9 +517,50 @@ impl Shape {
             .collect()
     }
 
+    /// A method for each of the other fields, which changes it.
+    fn setters(&self, vis: &Visibility) -> Vec<TokenStream> {
+        let setters = self.rest.iter().map(|(ident, ty, _)| {
+            let doc = format!("The same with another `{}`.", ident.unraw());
+            quote! {
+                #[doc = #doc]
+                #[must_use]
+                #vis fn #ident(&self, #ident: impl ::askamastar::Arg<#ty>) -> Self {
+                    Self { #ident: ::askamastar::Arg::arg(#ident), ..::core::clone::Clone::clone(self) }
+                }
+            }
+        });
+        setters.collect()
+    }
+
+    /// The names that the other fields are sent under, in their order, with those of a group where that is.
+    fn keys(&self) -> TokenStream {
+        let is_group = |ident: &Ident| self.groups.contains(ident);
+        let keys = self.rest.iter().map(|(ident, ty, _)| {
+            if is_group(ident) {
+                quote!(<#ty as ::askamastar::__private::Group>::KEYS)
+            } else {
+                let key = ident.unraw().to_string();
+                quote!(&[#key])
+            }
+        });
+        if self.groups.is_empty() {
+            let keys = self
+                .rest
+                .iter()
+                .map(|(ident, ..)| ident.unraw().to_string());
+            return quote!(&[#(#keys),*]);
+        }
+        quote!({
+            const __KEYS: &[&[&str]] = &[#(#keys),*];
+            &::askamastar::__private::keys::<{ ::askamastar::__private::count(__KEYS) }>(__KEYS)
+        })
+    }
+
     /// The names the other fields are sent under.
     fn consts(&self, vis: &Visibility) -> Vec<TokenStream> {
-        let consts = self.rest.iter().map(|(ident, ..)| {
+        let others = self.rest.iter();
+        let others = others.filter(|(ident, ..)| !self.groups.contains(ident));
+        let consts = others.map(|(ident, ..)| {
             let key = ident.unraw().to_string();
             let name = Ident::new(&key.to_uppercase(), ident.span());
             let doc = format!("The name `{key}` is sent under, for a form's field.");
@@ -486,7 +662,7 @@ fn parse(path: &LitStr) -> Result<Path> {
 mod tests {
     use syn::{ItemStruct, LitStr, parse_quote};
 
-    use super::{Method, expand};
+    use super::{Method, expand, group};
 
     fn refusal(path: &str, item: ItemStruct) -> String {
         let path = LitStr::new(path, proc_macro2::Span::call_site());
@@ -522,6 +698,79 @@ mod tests {
             ),
         ] {
             assert_eq!(refusal(path, id()), why, "{path}");
+        }
+    }
+
+    #[test]
+    fn a_group_that_is_none_says_why() {
+        let refused = [
+            (
+                expand(
+                    Method::Post,
+                    &parse_quote!("/a"),
+                    parse_quote!(
+                        struct A {
+                            #[group]
+                            filter: Filter,
+                        }
+                    ),
+                ),
+                "a form says each field of an action",
+            ),
+            (
+                expand(
+                    Method::Get,
+                    &parse_quote!("/{filter}"),
+                    parse_quote!(
+                        struct A {
+                            #[group]
+                            filter: Filter,
+                        }
+                    ),
+                ),
+                "`filter` is in the path",
+            ),
+            (
+                expand(
+                    Method::Get,
+                    &parse_quote!("/a"),
+                    parse_quote!(
+                        struct A {
+                            #[group]
+                            #[default(Filter::all())]
+                            filter: Filter,
+                        }
+                    ),
+                ),
+                "on that field",
+            ),
+            (
+                expand(
+                    Method::Get,
+                    &parse_quote!("/a"),
+                    parse_quote!(
+                        #[serde(default)]
+                        struct A {
+                            #[group]
+                            filter: Filter,
+                        }
+                    ),
+                ),
+                "on that field",
+            ),
+            (
+                group(parse_quote!(
+                    struct A {
+                        #[group]
+                        filter: Filter,
+                    }
+                )),
+                "a group has no other in it",
+            ),
+        ];
+        for (expanded, why) in refused {
+            let refused = expanded.expect_err("it should not compile").to_string();
+            assert!(refused.contains(why), "{refused}");
         }
     }
 

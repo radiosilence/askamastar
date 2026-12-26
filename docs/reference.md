@@ -39,6 +39,10 @@ parameter that does not parse is a 404.
 A parameter is one segment of the path. The last can be all that is left of it, as `{*path}` in `/files/{*path}`: its
 field is `path`, and a `/` in what it holds is one in the address.
 
+Fields that several addresses have, such as what each list can be searched for, are written once, in a struct under
+[`#[group]`](crate::group), and each address has a field of that type which says `#[group]` as well. It is set as any
+other is, `at.filter(at.filter.q("moss"))`, and the address is what it would be with the fields one by one.
+
 `None` and an empty list are written as nothing. An `Option<String>` reads `?q=` as `Some("")`.
 
 An `Option` is set with `Some(value)`, by value or by reference, and cleared with a `None` that has its type:
