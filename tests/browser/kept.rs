@@ -207,6 +207,30 @@ async fn what_is_on_its_way_as_the_page_is_left_is_not_in_a_kept_field_again() {
     page.close().await;
 }
 
+/// Neither a style nor what a button says of its own state makes a form another one.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_kept_field_says_what_it_did_in_a_form_that_changed_as_it_was_used() {
+    let server = Server::start();
+    server.app.answer();
+    let mut page = Chrome::open(&server.address(DRAFT)).await;
+    page.write("#words", "hello").await;
+    page.write("#within-form", "there").await;
+    page.read(
+        "document.querySelector('#around').style.maxWidth = '40em'; \
+         document.querySelector('#comment button').disabled = true; \
+         document.querySelector('#comment button').ariaExpanded = 'true'",
+    )
+    .await;
+    leave_and_go_back(&server, &mut page).await;
+    page.settles(
+        "['#words', '#within-form'].map(at => document.querySelector(at).value).join() == 'hello,there' \
+         && document.querySelector('#around').style.maxWidth == '40em'",
+    )
+    .await;
+    page.close().await;
+}
+
 /// The stored page has the form and the choices that the server drew, which are others than the page had by then.
 #[tokio::test]
 #[ignore = "needs Chrome"]
@@ -217,15 +241,16 @@ async fn what_was_said_for_something_else_is_not_in_a_kept_field() {
     page.write("#words", "for another").await;
     page.read(
         "document.querySelector('#comment [type=hidden]').value = '/plain'; \
-         document.querySelector('#title').value = document.querySelector('#name').value = 'for another'; \
+         document.querySelectorAll('#title, #name, #entitled').forEach(field => field.value = 'for another'); \
          document.querySelector('#title').setAttribute('data-on:change', \"@post('/draft/two')\"); \
          document.querySelector('#rename').setAttribute('data-on:submit', \"@post('/draft/two')\"); \
+         document.querySelector('#entitled + button').setAttribute('data-on:click', \"@post('/draft/two')\"); \
          document.querySelector('#pick').innerHTML = '<option>four<option>five<option selected>six'",
     )
     .await;
     leave_and_go_back(&server, &mut page).await;
     page.settles(
-        "['#words', '#name', '#title', '#pick'].map(at => document.querySelector(at).value).join() == ',,Old,two'",
+        "['#words', '#name', '#entitled', '#title', '#pick'].map(at => document.querySelector(at).value).join() == ',,,Old,two'",
     )
     .await;
     page.close().await;

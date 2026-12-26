@@ -26,7 +26,9 @@
         <button>Say</button>
       </form>
       <form id="rename" data-on:submit="@post('/draft/one')"><input id="name" aria-label="Name"></form>
+      <form><input id="entitled" aria-label="Entitled"><button type="button" data-on:click="@post('/draft/one')">Save</button></form>
     </div>
+    <form id="around"><div{{ askamastar::keep("inside") }}><input id="within-form" aria-label="Within a form"></div></form>
     <div{{ askamastar::keep("private") }}>
       <input id="public" aria-label="Public">
       <input autocomplete="off" aria-label="Off">
