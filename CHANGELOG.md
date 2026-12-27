@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.1
+
+### Internal
+
+- **A browser test no longer fails as a list grows.** It took the page for one that had failed to come to rest while a step of its list was on its way.
+- **The size of the `<body>`'s attributes is in the reference and is held to it.** They are 27 kB, or about 8 kB gzipped, where the docs still said the 15 kB of 0.3.1, and a test fails once they are no longer what the reference says.
+
 ## 0.11.0
 
 ### Added
