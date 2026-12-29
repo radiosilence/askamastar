@@ -32,11 +32,7 @@ async fn open_as_one(at: &str, path: &str) -> Chrome {
     let mut page = Chrome::open(&format!("{at}/search")).await;
     let cookie = json!({"url": at, "name": "visitor", "value": "1"});
     page.ask("Network.setCookie", cookie).await;
-    let to = json!({"url": format!("{at}{path}")});
-    page.ask("Page.navigate", to).await;
-    let is_there = "document.readyState == 'complete' && !!document.body.visit";
-    page.until(&format!("location.pathname == '{path}' && {is_there}"))
-        .await;
+    page.load(&format!("{at}{path}")).await;
     page
 }
 
@@ -108,12 +104,7 @@ async fn there_is_a_way_to_the_search_on_every_page_of_a_phone() {
     let mut page = Chrome::open(&at).await;
     on_a_phone(&mut page).await;
     for address in ["/", "/tutorial", "/list/"] {
-        let to = json!({"url": format!("{at}{address}")});
-        page.ask("Page.navigate", to).await;
-        page.until(&format!(
-            "location.pathname == '{address}' && !!document.querySelector('.find')"
-        ))
-        .await;
+        page.load(&format!("{at}{address}")).await;
         page.press(".find").await;
         page.until("location.pathname == '/search' && document.activeElement.id == 'q'")
             .await;
@@ -169,12 +160,7 @@ async fn every_text_can_be_read_in_the_dark_and_in_the_light() {
         let docs = docs::all().iter().map(docs::Doc::address);
         let others = ["/list/tasks/3", "/window/", "/search?q=part"];
         for address in docs.chain(others.map(str::to_owned)) {
-            page.ask("Page.navigate", json!({"url": format!("{at}{address}")}))
-                .await;
-            page.until(&format!(
-                "location.pathname + location.search == '{address}' && document.readyState == 'complete'"
-            ))
-            .await;
+            page.load(&format!("{at}{address}")).await;
             let least = page.read(LEAST).await;
             assert!(
                 least[0].as_f64().is_some_and(|contrast| contrast >= 4.5),
@@ -334,12 +320,7 @@ async fn no_page_is_wider_than_a_small_window() {
         "/nothing",
     ];
     for address in docs.chain(others.map(str::to_owned)) {
-        page.ask("Page.navigate", json!({"url": format!("{at}{address}")}))
-            .await;
-        page.until(&format!(
-            "location.pathname + location.search == '{address}' && document.readyState == 'complete'"
-        ))
-        .await;
+        page.load(&format!("{at}{address}")).await;
         page.read("document.querySelectorAll('details').forEach(details => details.open = true)")
             .await;
         // Its scrollbar takes some of the window on one system, and is drawn over the page on another.
