@@ -47,7 +47,7 @@
     </header>
     <main id="shelf">
       {%- for piece in first %}
-        <ul>{% for row in piece %}{{ row }}{% endfor %}</ul>
+        <ul{% if self.does("known") %} id="first-{{ loop.index }}"{% endif %}>{% for row in piece %}{{ row }}{% endfor %}</ul>
       {%- endfor %}
       <div{{ askamastar::rest("rest") }}>
         {%- for piece in others %}

@@ -1007,13 +1007,25 @@ async fn the_focus_is_not_given_back_to_somebody_who_pressed_elsewhere() {
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn a_row_that_moves_from_the_rest_into_the_page_is_the_same_row() {
-    for (moves, is_live) in [(true, true), (false, true), (true, false), (false, false)] {
-        let at = if is_live {
+    // A list that has an `id` is sent the row alone, as one that is new.
+    for (moves, is_live, is_known) in [
+        (true, true, false),
+        (false, true, false),
+        (true, false, false),
+        (false, false, false),
+        (true, true, true),
+    ] {
+        let to = if is_live {
             "/shelf?is_live=true"
         } else {
             "/shelf"
         };
-        let (server, mut page) = all_of(at).await;
+        let (server, mut page) = at("/plain").await;
+        if is_known {
+            server.app.act("known");
+        }
+        page.read(&format!("document.body.visit('{to}')")).await;
+        page.until(&format!("{} && {IDLE}", has("600"))).await;
         if !moves {
             page.read("delete Element.prototype.moveBefore").await;
         }
@@ -1031,6 +1043,231 @@ async fn a_row_that_moves_from_the_rest_into_the_page_is_the_same_row() {
             .await;
         page.close().await;
     }
+}
+
+/// Does `act`, which the list hears of before the page does, and waits for the list to have `heard`. The page is told by
+/// [`tell_the_page`].
+async fn tell_the_list_first(server: &Server, page: &mut Chrome, act: &str, heard: &str) {
+    page.read(
+        "((ask, asks) => window.fetch = async (to, how) => { \
+             if (how?.headers?.['askamastar-rest'] && !asks++) await new Promise(goes => window.goes = goes); \
+             return ask(to, how); })(window.fetch, 0); null",
+    )
+    .await;
+    server.app.act("mark 300");
+    page.until("!!window.goes").await;
+    page.read(
+        "window.told = []; window.holds = evt => { if (evt.detail.el != document.body) return; \
+             window.told.push(evt.detail); evt.stopImmediatePropagation(); }; \
+         addEventListener('datastar-fetch', window.holds, true)",
+    )
+    .await;
+    server.app.act(act);
+    page.until("window.told.some(({type}) => type == 'datastar-patch-elements')")
+        .await;
+    page.read("window.goes()").await;
+    page.until(&format!("{heard} && {IDLE}")).await;
+}
+
+async fn tell_the_page(page: &mut Chrome) {
+    page.read(
+        "removeEventListener('datastar-fetch', window.holds, true); \
+         window.told.forEach(detail => document.dispatchEvent(new CustomEvent('datastar-fetch', {detail})))",
+    )
+    .await;
+}
+
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_row_that_the_list_hears_of_before_the_page_is_the_same_row() {
+    for (act, row, heard, now) in [
+        (
+            "front 1",
+            39,
+            "!!document.querySelector('#rest #row-39')",
+            601,
+        ),
+        (
+            "drop 3",
+            40,
+            "!document.querySelector('#rest #row-40')",
+            599,
+        ),
+    ] {
+        for done in [&[][..], &["lone"], &["known"], &["lone", "known"]] {
+            let (server, mut page) = at("/plain").await;
+            for what in done {
+                server.app.act(what);
+            }
+            page.read("document.body.visit('/shelf?is_live=true')")
+                .await;
+            page.until(&format!("{} && {IDLE}", has("600"))).await;
+            fill(&mut page, row).await;
+            tell_the_list_first(&server, &mut page, act, heard).await;
+            tell_the_page(&mut page).await;
+            page.settles(&format!(
+                "document.querySelectorAll('#shelf li').length == {now} && {IDLE} \
+                 && !!document.querySelector('#rest #row-{row}') == {} && {} && {}",
+                row == 39,
+                is_as_filled(row),
+                is_written_in(row)
+            ))
+            .await;
+            page.close().await;
+        }
+    }
+}
+
+/// One more before all others has the list hear of a row with something kept in it, which is the last of the page's own.
+const TO_THE_REST: (&str, &str) = ("front 1", "!!document.querySelector('#rest #row-0')");
+
+/// The page where that is so.
+async fn all_before_the_last() -> (Server, Chrome) {
+    let (server, mut page) = all_of("/shelf?is_live=true").await;
+    for _ in 1..40 {
+        server.app.act("front 1");
+    }
+    page.until(&format!(
+        "document.querySelectorAll('#shelf li').length == 639 && {IDLE}"
+    ))
+    .await;
+    (server, page)
+}
+
+/// What somebody put in something kept comes with it, and is not what the server says of a row that is new.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_is_kept_in_a_row_that_the_list_hears_of_first_stays_in_it() {
+    let (server, mut page) = all_before_the_last().await;
+    page.read(
+        "window.row = document.querySelector('#row-0'); window.row.querySelector('#said-0').textContent = 'said'; \
+         window.row.querySelector('#title-0').value = 'half a word'",
+    )
+    .await;
+    let (act, heard) = TO_THE_REST;
+    tell_the_list_first(&server, &mut page, act, heard).await;
+    tell_the_page(&mut page).await;
+    page.settles(&format!(
+        "document.querySelectorAll('#shelf li').length == 640 && {IDLE} && document.querySelector('#rest #row-0') == window.row \
+         && document.querySelector('#said-0').textContent == 'said' && document.querySelector('#title-0').value == 'half a word'"
+    ))
+    .await;
+    page.close().await;
+}
+
+/// The page has both for a moment. Datastar's patch is not to have it forgotten that somebody has used the new one, and
+/// what is kept in that is of the same row.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_new_row_that_somebody_has_used_stays() {
+    for (does, has_done) in [
+        (
+            "[type=checkbox]",
+            "row.querySelector('[type=checkbox]').checked",
+        ),
+        ("form button", "!!row.querySelector('form[data-failed]')"),
+    ] {
+        let (server, mut page) = all_before_the_last().await;
+        page.read(
+            "document.head.insertAdjacentHTML('beforeend', '<style>#rest > ul { content-visibility: visible }</style>'); \
+             document.querySelector('#said-0').textContent = 'said'; \
+             (ask => window.fetch = async (to, how) => { if (!String(to).endsWith('/shelf/0/mark')) return ask(to, how); \
+                 await new Promise(goes => window.fails = goes); return new Response('no', {status: 500}); })(window.fetch); null",
+        )
+        .await;
+        let (act, heard) = TO_THE_REST;
+        tell_the_list_first(&server, &mut page, act, heard).await;
+        page.read("window.row = document.querySelector('#rest #row-0'); window.kept = window.row.querySelector('#kept-0'); null")
+            .await;
+        page.press(&format!("#rest #row-0 {does}")).await;
+        page.press("#heading").await;
+        tell_the_page(&mut page).await;
+        page.until("document.querySelectorAll('#row-0').length == 1")
+            .await;
+        page.read("window.fails?.()").await;
+        page.settles(&format!(
+            "document.querySelectorAll('#shelf li').length == 640 && !document.querySelector('[aria-busy]') \
+             && (row => row == window.row && row.contains(window.kept) && {has_done})(document.querySelector('#row-0'))"
+        ))
+        .await;
+        page.close().await;
+    }
+}
+
+/// The server has another title for the row by then, which the page is to have once it is shown again.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_was_kept_in_a_row_that_the_list_hears_of_first_is_the_servers_after_going_back() {
+    let (server, mut page) = all_before_the_last().await;
+    server.app.act("title 0");
+    page.until(&format!(
+        "document.querySelector('#all').dataset.version == 40 && {IDLE}"
+    ))
+    .await;
+    page.read("window.row = document.querySelector('#row-0'); null")
+        .await;
+    let (act, heard) = TO_THE_REST;
+    tell_the_list_first(&server, &mut page, act, heard).await;
+    tell_the_page(&mut page).await;
+    page.settles(&format!(
+        "document.querySelectorAll('#shelf li').length == 640 && {IDLE} && document.querySelector('#rest #row-0') == window.row \
+         && document.querySelector('#title-0').value == ''"
+    ))
+    .await;
+    page.press("#to-third").await;
+    page.until(&shows("Third", "/third")).await;
+    page.go(-1).await;
+    page.until(&format!(
+        "document.querySelectorAll('#shelf li').length == 640 && {IDLE}"
+    ))
+    .await;
+    page.settles("document.querySelector('#title-0').value == 'titled'")
+        .await;
+    page.close().await;
+}
+
+/// The list of the page before has the same elements, and is not to have what the row becomes after that.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_piece_that_the_page_has_now_is_in_the_list_of_the_page_before() {
+    let (server, mut page) = at("/plain").await;
+    server.app.act("lone");
+    page.read("document.body.visit('/shelf?is_live=true')")
+        .await;
+    page.until(&format!("{} && {IDLE}", has("600"))).await;
+    page.press("#row-41 .alone").await;
+    page.settles(&format!(
+        "!!document.querySelector('#row-41.open') && {} && {IDLE}",
+        has("600")
+    ))
+    .await;
+    fill(&mut page, 40).await;
+    let heard = "!document.querySelector('#rest #row-40')";
+    tell_the_list_first(&server, &mut page, "drop 3", heard).await;
+    tell_the_page(&mut page).await;
+    page.settles(&format!("{} && {IDLE} && {}", has("599"), is_as_filled(40)))
+        .await;
+    page.press("#row-40 .alone").await;
+    page.settles(&format!(
+        "!!document.querySelector('#row-40.open') && {} && {IDLE}",
+        has("599")
+    ))
+    .await;
+    server.app.act("hold");
+    server.app.hold();
+    page.go(-2).await;
+    page.settles(&format!(
+        "{} && !!document.querySelector('#rest > #row-40') && !document.querySelector('.open')",
+        has("600")
+    ))
+    .await;
+    server.app.answer();
+    page.settles(&format!(
+        "{} && {IDLE} && !document.querySelector('.open')",
+        has("599")
+    ))
+    .await;
+    page.close().await;
 }
 
 /// The server knows nothing of what a script put there, and that its answer does not have it says nothing.

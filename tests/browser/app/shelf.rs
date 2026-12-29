@@ -22,8 +22,8 @@ const FIRST: usize = 2;
 /// every answer wait for what is held, and `keep` has each piece kept by itself. `pad` has a border and a padding around
 /// each, `front 1` puts a row before all others, and `lift` has the open rows above the list and not in it. `named` has
 /// the `id` of its first row in that of each piece, and `lone` has each row of the rest be a piece, as `split` has one that
-/// is open, between those before it and after it. `unnamed` has the link not say which list it is, and `blank` has it say
-/// nothing.
+/// is open, between those before it and after it. `known` has each piece that the page has as it opens be known by an `id`.
+/// `unnamed` has the link not say which list it is, and `blank` has it say nothing.
 #[get("/shelf")]
 pub struct Shelf {
     whole: bool,
