@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.11.3
+
+### Fixed
+
+- **An item of a long list keeps what is typed in it whichever part of the page hears of a move first.** One that went between the first of the list and the `rest` of it was replaced by a blank one, and lost its text, its tick and the focus, if the rest had been asked for again before the page's own update came. The same happened in the usual order to one that came out of the rest into a list with an `id`. It is the element that it was in both.
+
+### Internal
+
+- **An issue is open while `main` is failing.** `main-red.yml` opens it when CI/CD fails there and closes it when it passes.
+- **The site is published again.** Its stylesheet is made from koan-kit-web 0.33, as its markup already was. Two browser tests that failed now and then wait for the whole of a page, and the one of a redirected visit fails where the pages before it are not forgotten.
+- **One formatting check before a push.** The Claude Code hook that ran before a push is gone, because hk's pre-push hook checks the formatting whoever pushes.
+- **Cargo dependencies updated.** `koan-kit-web`.
+
 ## 0.11.2
 
 ### Internal

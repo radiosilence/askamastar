@@ -151,11 +151,11 @@ dependencies = [
 
 [[package]]
 name = "askamastar"
-version = "0.11.2"
+version = "0.11.3"
 dependencies = [
  "askama",
  "askama_datastar",
- "askamastar-macros 0.11.2",
+ "askamastar-macros 0.11.3",
  "axum",
  "foldhash",
  "form_urlencoded",
@@ -190,7 +190,7 @@ dependencies = [
 
 [[package]]
 name = "askamastar-macros"
-version = "0.11.2"
+version = "0.11.3"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -205,7 +205,7 @@ version = "0.0.0"
 dependencies = [
  "askama",
  "askama_datastar",
- "askamastar 0.11.2",
+ "askamastar 0.11.3",
  "axum",
  "comrak",
  "flate2",
