@@ -114,11 +114,17 @@ impl Chrome {
         chrome.session = session["sessionId"].as_str().map(str::to_owned);
         chrome.ask("Runtime.enable", json!({})).await;
         chrome.ask("Page.enable", json!({})).await;
-        chrome.ask("Page.navigate", json!({"url": url})).await;
+        chrome.load(url).await;
         chrome
-            .until("location.href != 'about:blank' && document.readyState == 'complete' && !!document.body.visit")
+    }
+
+    /// Loads `url` in place of what is open, which is marked since it may be at `url` too, and waits until all of it is
+    /// there. Before its stylesheet is, what is on it is somewhere else, and a press lands beside it.
+    pub async fn load(&mut self, url: &str) {
+        self.read("window.is_left = true").await;
+        self.ask("Page.navigate", json!({"url": url})).await;
+        self.until("!window.is_left && document.readyState == 'complete' && !!document.body.visit")
             .await;
-        chrome
     }
 
     /// What the protocol answers.

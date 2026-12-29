@@ -298,17 +298,24 @@ async fn a_page_that_is_left_while_it_grows_is_shown_at_once_too() {
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn a_visit_that_is_redirected_forgets_the_pages_before_it() {
-    let (_server, mut page) = at("/plain").await;
-    page.press("#to-third").await;
+    let (_server, mut page) = at("/").await;
+    page.press("#to-plain").await;
     page.settles(&format!(
-        "{} && document.body.pages.has('/plain')",
+        "{} && document.body.pages.has('/')",
+        shows("Plain", "/plain")
+    ))
+    .await;
+    // Not to the page that is open, which would be loaded whole and have no pages to forget.
+    page.read(
+        "window.is_same = true, document.querySelector('#to-feed').href = '/feed?leaves_at=5'",
+    )
+    .await;
+    page.press("#to-feed").await;
+    page.settles(&format!(
+        "window.is_same && {} && document.body.pages.size == 0",
         shows("Third", "/third")
     ))
     .await;
-    page.read("document.querySelector('#to-feed').href = '/feed?leaves_at=5'")
-        .await;
-    page.press("#to-feed").await;
-    page.settles("document.body.pages.size == 0").await;
     page.close().await;
 }
 

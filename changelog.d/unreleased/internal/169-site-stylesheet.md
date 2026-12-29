@@ -1,0 +1,1 @@
+- **The site is published again.** Its stylesheet is made from koan-kit-web 0.33, as its markup already was. Two browser tests that failed now and then wait for the whole of a page, and the one of a redirected visit fails where the pages before it are not forgotten.
