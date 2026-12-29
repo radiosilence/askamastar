@@ -1045,8 +1045,9 @@ async fn a_row_that_moves_from_the_rest_into_the_page_is_the_same_row() {
     }
 }
 
-/// Does `act`, which the list hears of before the page does, and tells the page once the list `has_heard`.
-async fn tell_the_list_first(server: &Server, page: &mut Chrome, act: &str, has_heard: &str) {
+/// Does `act`, which the list hears of before the page does, and waits for the list to have `heard`. The page is told by
+/// [`tell_the_page`].
+async fn tell_the_list_first(server: &Server, page: &mut Chrome, act: &str, heard: &str) {
     page.read(
         "((ask, asks) => window.fetch = async (to, how) => { \
              if (how?.headers?.['askamastar-rest'] && !asks++) await new Promise(goes => window.goes = goes); \
@@ -1065,7 +1066,10 @@ async fn tell_the_list_first(server: &Server, page: &mut Chrome, act: &str, has_
     page.until("window.told.some(({type}) => type == 'datastar-patch-elements')")
         .await;
     page.read("window.goes()").await;
-    page.until(&format!("{has_heard} && {IDLE}")).await;
+    page.until(&format!("{heard} && {IDLE}")).await;
+}
+
+async fn tell_the_page(page: &mut Chrome) {
     page.read(
         "removeEventListener('datastar-fetch', window.holds, true); \
          window.told.forEach(detail => document.dispatchEvent(new CustomEvent('datastar-fetch', {detail})))",
@@ -1076,7 +1080,7 @@ async fn tell_the_list_first(server: &Server, page: &mut Chrome, act: &str, has_
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn a_row_that_the_list_hears_of_before_the_page_is_the_same_row() {
-    for (act, row, has_heard, now) in [
+    for (act, row, heard, now) in [
         (
             "front 1",
             39,
@@ -1099,7 +1103,8 @@ async fn a_row_that_the_list_hears_of_before_the_page_is_the_same_row() {
                 .await;
             page.until(&format!("{} && {IDLE}", has("600"))).await;
             fill(&mut page, row).await;
-            tell_the_list_first(&server, &mut page, act, has_heard).await;
+            tell_the_list_first(&server, &mut page, act, heard).await;
+            tell_the_page(&mut page).await;
             page.settles(&format!(
                 "document.querySelectorAll('#shelf li').length == {now} && {IDLE} \
                  && !!document.querySelector('#rest #row-{row}') == {} && {} && {}",
@@ -1113,10 +1118,11 @@ async fn a_row_that_the_list_hears_of_before_the_page_is_the_same_row() {
     }
 }
 
-/// What somebody put in something kept comes with it, and is not what the server says of a row that is new.
-#[tokio::test]
-#[ignore = "needs Chrome"]
-async fn what_is_kept_in_a_row_that_the_list_hears_of_first_stays_in_it() {
+/// One more before all others has the list hear of a row with something kept in it, which is the last of the page's own.
+const TO_THE_REST: (&str, &str) = ("front 1", "!!document.querySelector('#rest #row-0')");
+
+/// The page where that is so.
+async fn all_before_the_last() -> (Server, Chrome) {
     let (server, mut page) = all_of("/shelf?is_live=true").await;
     for _ in 1..40 {
         server.app.act("front 1");
@@ -1125,18 +1131,98 @@ async fn what_is_kept_in_a_row_that_the_list_hears_of_first_stays_in_it() {
         "document.querySelectorAll('#shelf li').length == 639 && {IDLE}"
     ))
     .await;
+    (server, page)
+}
+
+/// What somebody put in something kept comes with it, and is not what the server says of a row that is new.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_is_kept_in_a_row_that_the_list_hears_of_first_stays_in_it() {
+    let (server, mut page) = all_before_the_last().await;
     page.read(
         "window.row = document.querySelector('#row-0'); window.row.querySelector('#said-0').textContent = 'said'; \
          window.row.querySelector('#title-0').value = 'half a word'",
     )
     .await;
-    let has_heard = "!!document.querySelector('#rest #row-0')";
-    tell_the_list_first(&server, &mut page, "front 1", has_heard).await;
+    let (act, heard) = TO_THE_REST;
+    tell_the_list_first(&server, &mut page, act, heard).await;
+    tell_the_page(&mut page).await;
     page.settles(&format!(
         "document.querySelectorAll('#shelf li').length == 640 && {IDLE} && document.querySelector('#rest #row-0') == window.row \
          && document.querySelector('#said-0').textContent == 'said' && document.querySelector('#title-0').value == 'half a word'"
     ))
     .await;
+    page.close().await;
+}
+
+/// The page has both for a moment. Datastar's patch is not to have it forgotten that somebody has used the new one, and
+/// what is kept in that is of the same row.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn a_new_row_that_somebody_has_used_stays() {
+    for (does, has_done) in [
+        (
+            "[type=checkbox]",
+            "row.querySelector('[type=checkbox]').checked",
+        ),
+        ("form button", "!!row.querySelector('form[data-failed]')"),
+    ] {
+        let (server, mut page) = all_before_the_last().await;
+        page.read(
+            "document.head.insertAdjacentHTML('beforeend', '<style>#rest > ul { content-visibility: visible }</style>'); \
+             document.querySelector('#said-0').textContent = 'said'; \
+             (ask => window.fetch = async (to, how) => { if (!String(to).endsWith('/shelf/0/mark')) return ask(to, how); \
+                 await new Promise(goes => window.fails = goes); return new Response('no', {status: 500}); })(window.fetch); null",
+        )
+        .await;
+        let (act, heard) = TO_THE_REST;
+        tell_the_list_first(&server, &mut page, act, heard).await;
+        page.read("window.row = document.querySelector('#rest #row-0'); window.kept = window.row.querySelector('#kept-0'); null")
+            .await;
+        page.press(&format!("#rest #row-0 {does}")).await;
+        page.press("#heading").await;
+        tell_the_page(&mut page).await;
+        page.until("document.querySelectorAll('#row-0').length == 1")
+            .await;
+        page.read("window.fails?.()").await;
+        page.settles(&format!(
+            "document.querySelectorAll('#shelf li').length == 640 && !document.querySelector('[aria-busy]') \
+             && (row => row == window.row && row.contains(window.kept) && {has_done})(document.querySelector('#row-0'))"
+        ))
+        .await;
+        page.close().await;
+    }
+}
+
+/// The server has another title for the row by then, which the page is to have once it is shown again.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn what_was_kept_in_a_row_that_the_list_hears_of_first_is_the_servers_after_going_back() {
+    let (server, mut page) = all_before_the_last().await;
+    server.app.act("title 0");
+    page.until(&format!(
+        "document.querySelector('#all').dataset.version == 40 && {IDLE}"
+    ))
+    .await;
+    page.read("window.row = document.querySelector('#row-0'); null")
+        .await;
+    let (act, heard) = TO_THE_REST;
+    tell_the_list_first(&server, &mut page, act, heard).await;
+    tell_the_page(&mut page).await;
+    page.settles(&format!(
+        "document.querySelectorAll('#shelf li').length == 640 && {IDLE} && document.querySelector('#rest #row-0') == window.row \
+         && document.querySelector('#title-0').value == ''"
+    ))
+    .await;
+    page.press("#to-third").await;
+    page.until(&shows("Third", "/third")).await;
+    page.go(-1).await;
+    page.until(&format!(
+        "document.querySelectorAll('#shelf li').length == 640 && {IDLE}"
+    ))
+    .await;
+    page.settles("document.querySelector('#title-0').value == 'titled'")
+        .await;
     page.close().await;
 }
 
@@ -1156,8 +1242,9 @@ async fn a_piece_that_the_page_has_now_is_in_the_list_of_the_page_before() {
     ))
     .await;
     fill(&mut page, 40).await;
-    let has_heard = "!document.querySelector('#rest #row-40')";
-    tell_the_list_first(&server, &mut page, "drop 3", has_heard).await;
+    let heard = "!document.querySelector('#rest #row-40')";
+    tell_the_list_first(&server, &mut page, "drop 3", heard).await;
+    tell_the_page(&mut page).await;
     page.settles(&format!("{} && {IDLE} && {}", has("599"), is_as_filled(40)))
         .await;
     page.press("#row-40 .alone").await;

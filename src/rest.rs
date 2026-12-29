@@ -93,8 +93,9 @@ pub fn rest(id: impl Display) -> Html {
 /// - The page and the list are told of a change by different answers, and either may come first. A row that goes from one to
 ///   the other may so be there already, drawn anew, as the one that it was is `lost`, or come later without Datastar having
 ///   found that. They `meet` as soon as only the new one is on the page: the other takes its place, and Datastar makes it
-///   what the new one says. Not if somebody is in the new one or has typed there. Nor within the page or within the list,
-///   where one that was taken off and comes again may be meant to be another.
+///   what the new one says. If somebody is in the new one, or has `used` a field or a form of it, that stays, and what is
+///   in the other is forgotten with it. That is noted apart from what is `typed`, which has no ticks after a patch. Nor do
+///   they meet within the page or within the list, where one that was taken off and comes again may be meant to be another.
 /// - A row that somebody is writing in goes on having the focus. It is `move`d and not taken out, and has a `seat` in the
 ///   list, out of sight, until its piece comes or the answer ends. Where the browser cannot move it, or it was in the head
 ///   of the list, it is given the focus back once it is there, unless something else has it by then or somebody has
@@ -131,23 +132,23 @@ pub fn rest(id: impl Display) -> Html {
 const ATTRIBUTES: &str = concat!(
     r#" data-init="document.body.rest ??= ((body, rest, held, seen) => {"#,
     r#" rest.held = held; let shown = []; const boxes = () => shown.filter(box => box.isConnected), at = box => body.dataset.at + ' ' + box.id;"#,
-    r#" const left = new MutationObserver(() => {}), lost = new Map(), seat = document.createElement('div'); let focus = null, old = [], patched = null;"#,
+    r#" const left = new MutationObserver(() => {}), lost = new Map(), used = new WeakSet(), seat = document.createElement('div'); let focus = null, old = [], patched = null;"#,
     r#" left.observe(body, {childList: true, subtree: true}); seat.style.cssText = 'position: absolute; height: 0; overflow: clip';"#,
     r#" const name = one => one.getAttribute('id');"#,
     r#" const move = (to, one, before) => { const had = document.activeElement; try { to.moveBefore(one, before); } catch { to.insertBefore(one, before); }"#,
     r#" if (had != document.activeElement && one.contains(had)) had.focus({preventScroll: true}); };"#,
-    r#" const lose = (gone, had, in_rest = false, give = null) => { const used = [body.typed, body.touched].flatMap(all => Array.from(all).filter(one => gone.some(row => row.contains(one))).map(one => [all, one]));"#,
-    r#" const rows = gone.flatMap(one => [one, ...one.querySelectorAll('[id]')]).filter(one => name(one) && !one.closest('[data-pieces]')).map(row => ({row, used, had, in_rest, give}));"#,
+    r#" const lose = (gone, had, in_rest = false, give = null) => { const noted = [body.typed, body.touched].flatMap(all => Array.from(all).filter(one => gone.some(row => row.contains(one))).map(one => [all, one]));"#,
+    r#" const rows = gone.flatMap(one => [one, ...one.querySelectorAll('[id]')]).filter(one => name(one) && !one.closest('[data-pieces]')).map(row => ({row, noted, had, in_rest, give}));"#,
     r#" rows.forEach(one => lost.set(name(one.row), one)); const forget = (times = 5) => setTimeout(() => times && rest.waits() ? forget(times - 1)"#,
     r#" : rows.forEach(one => lost.get(name(one.row)) == one && lost.delete(name(one.row))), 10000); rows.length && forget();"#,
     r#" const all = patched ? rows : Array.from(lost.values()); all.length && Promise.resolve().then(() => all.forEach(meet)); };"#,
-    r#" const found = row => { const was = lost.get(name(row)); was?.give?.(row); was?.used.forEach(([all, one]) => all.add(one));"#,
-    r#" [row, ...row.querySelectorAll('[id]')].forEach(one => lost.delete(name(one))); return was; };"#,
+    r#" const drop = row => [row, ...row.querySelectorAll('[id]')].forEach(one => lost.delete(name(one)));"#,
+    r#" const found = row => { const was = lost.get(name(row)); was?.give?.(row); was?.noted.forEach(([all, one]) => all.add(one)); drop(row); return was; };"#,
     r#" const tell = argsRaw => { const version = body.dataset.seen; body.deafen();"#,
     r#" document.dispatchEvent(new CustomEvent('datastar-fetch', {detail: {type: 'datastar-patch-elements', el: shown[0], argsRaw}})); body.dataset.seen = version; };"#,
     r#" const meet = was => { const {row, had, in_rest} = was, [one, other] = document.querySelectorAll('#' + CSS.escape(name(row)));"#,
-    r#" if (!one || other || lost.get(name(row)) != was || !boxes().some(({list}) => list) || !one.closest('[data-pieces]') != in_rest || one.localName != row.localName"#,
-    r#" || one.contains(document.activeElement) || Array.from(body.typed).some(field => one.contains(field))) return;"#,
+    r#" if (!one || other || lost.get(name(row)) != was || !boxes().some(({list}) => list) || !one.closest('[data-pieces]') != in_rest || one.localName != row.localName) return;"#,
+    r#" if (one.contains(document.activeElement) || Array.from(one.querySelectorAll('*')).some(at => used.has(at))) return drop(row);"#,
     r#" boxes().forEach(({list}) => list?.pieces.forEach(piece => { if (!piece.it.at.contains(one)) return; const it = own(list, piece); if (it.at == one) it.at = row; }));"#,
     r#" one.querySelectorAll('[data-keep]').forEach(kept => kept.setAttribute('data-ignore-morph', '')); const elements = one.outerHTML;"#,
     r#" found(row); one.replaceWith(row); tell({elements});"#,
@@ -287,6 +288,7 @@ const ATTRIBUTES: &str = concat!(
     r#" : {key, stays: true, is_whole: was.is_whole, old: was.old, pieces: was.pieces.map(piece => ({...piece}))}; list.link = link; held.delete(key); held.set(key, list);"#,
     r#" if (!was) list.failed = null, put(box, list); if (was != list) was && ([list.beside, was.beside] = [was.beside]), halt(was), box.list = list; says(box, list); work(box, list); }); room(); };"#,
     r#" const again = () => { if (document.hidden) return; boxes().forEach(({list}) => list && (list.failed = null, list.retry = !!list.stop)); rest.look(); };"#,
+    r#" ['input', 'submit'].forEach(type => addEventListener(type, ({target}) => used.add(target), true));"#,
     r#" addEventListener('pointerdown', () => lost.forEach(one => one.had = null), true);"#,
     r#" addEventListener('input', ({target}) => boxes().forEach(({list}) => list?.old?.forEach(kept => kept.contains(target) && list.old.delete(kept))), true);"#,
     r#" addEventListener('online', again); document.addEventListener('visibilitychange', again);"#,
